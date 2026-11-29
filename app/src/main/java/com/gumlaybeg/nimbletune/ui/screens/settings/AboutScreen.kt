@@ -20,6 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -104,7 +105,7 @@ fun AboutScreen(
                 },
                 trailingContent = {
                     IconButton(
-                        onClick = { uriHandler.openUri("https://github.com/samyak2403/Simple-Tube") },
+                        onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune") },
                         onLongClick = {}
                     ) {
                         Icon(
@@ -125,19 +126,19 @@ fun AboutScreen(
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Person),
                     title = { Text("Developer") },
-                    description = { Text("Samyak Kamble") },
-                    onClick = { uriHandler.openUri("https://github.com/samyak2403") }
+                    description = { Text("gumlaybeg") },
+                    onClick = { uriHandler.openUri("https://github.com/gumlaybeg") }
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Code),
                     title = { Text("GitHub Repository") },
-                    description = { Text("samyak2403/Simple-Tube") },
-                    onClick = { uriHandler.openUri("https://github.com/samyak2403/Simple-Tube") }
+                    description = { Text("gumlaybeg/NimbleTune") },
+                    onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune") }
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Favorite),
                     title = { Text("Special Thanks") },
-                    description = { Text("Zion Huang for InnerTune base project") },
+                    description = { Text("Zion Huang (InnerTune) & Samyak Kamble (Simple-Tube)") },
                     onClick = { uriHandler.openUri("https://github.com/z-huang/InnerTune") }
                 )
             )
@@ -147,10 +148,16 @@ fun AboutScreen(
             title = "App Information",
             items = listOf(
                 Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.History),
+                    title = { Text(stringResource(R.string.Changelog)) },
+                    description = { Text("View releases, beta builds, and commits") },
+                    onClick = { navController.navigate("settings/changelog") }
+                ),
+                Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Description),
                     title = { Text("License") },
                     description = { Text("GNU General Public License v3.0") },
-                    onClick = { uriHandler.openUri("https://github.com/samyak2403/Simple-Tube/blob/main/LICENSE") }
+                    onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune/blob/main/LICENSE") }
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Info),

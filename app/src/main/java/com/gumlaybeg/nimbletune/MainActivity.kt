@@ -200,6 +200,7 @@ import com.gumlaybeg.nimbletune.ui.screens.search.OnlineSearchResult
 import com.gumlaybeg.nimbletune.ui.screens.search.OnlineSearchScreen
 import com.gumlaybeg.nimbletune.ui.screens.settings.AboutScreen
 import com.gumlaybeg.nimbletune.ui.screens.settings.AppearanceSettings
+import com.gumlaybeg.nimbletune.ui.screens.settings.ChangelogScreen
 import com.gumlaybeg.nimbletune.ui.screens.settings.BackupAndRestore
 import com.gumlaybeg.nimbletune.ui.screens.settings.ContentSettings
 import com.gumlaybeg.nimbletune.ui.screens.settings.DEFAULT_ENABLED_TABS
@@ -1197,6 +1198,11 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("settings/about") {
                                     AboutScreen(navController, scrollBehavior)
+                                }
+                                composable("settings/changelog") {
+                                    ChangelogScreen(
+                                        onDismiss = { navController.navigateUp() }
+                                    )
                                 }
                                 composable("login") {
                                     LoginScreen(navController)
