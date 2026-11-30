@@ -22,7 +22,6 @@ import com.gumlaybeg.nimbletune.extensions.getQueueWindows
 import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.playback.MusicService.MusicBinder
 import com.gumlaybeg.nimbletune.playback.queues.Queue
-import com.gumlaybeg.nimbletune.utils.reportException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -221,9 +220,6 @@ class PlayerConnection(
     }
 
     override fun onPlayerErrorChanged(playbackError: PlaybackException?) {
-        if (playbackError != null) {
-            reportException(playbackError)
-        }
         error.value = playbackError
     }
 

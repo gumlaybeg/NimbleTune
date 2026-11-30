@@ -93,7 +93,12 @@ object YTPlayerUtils {
     )
 
     private val poTokenGenerator = PoTokenGenerator()
-    private val urlClientHints = java.util.concurrent.ConcurrentHashMap<String, YouTubeClient>()
+    private val urlClientHints: MutableMap<String, YouTubeClient> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, YouTubeClient>(256, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, YouTubeClient>?): Boolean = size > 250
+            }
+        )
     private val cachedOkResponses = java.util.concurrent.ConcurrentHashMap<String, CachedPlayerResponseEntry>()
     private val failedVideoClients = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
     private val lastResolvedVideoClient = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -120,9 +125,6 @@ object YTPlayerUtils {
     }
 
     private fun trackUrlClientHint(url: String, client: YouTubeClient) {
-        if (urlClientHints.size > 250) {
-            urlClientHints.clear()
-        }
         urlClientHints[url] = client
     }
 
@@ -507,7 +509,13 @@ object YTPlayerUtils {
                     if (cached.client.useWebPoTokens && cached.webStreamingPot != null) {
                         url += "&pot=${cached.webStreamingPot}"
                     }
-                    if (validateStatus(url, cached.client, expectedMimeType = videoFmt.mimeType)) {
+                    if (validateStatus(
+                            url = url,
+                            client = cached.client,
+                            expectedMimeType = videoFmt.mimeType,
+                            expectedContentLength = videoFmt.contentLength,
+                        )
+                    ) {
                         trackUrlClientHint(url, cached.client)
                         lastResolvedVideoClient[videoId] = cached.client.clientName
                         DebugLogManager.logInfo(
@@ -535,19 +543,20 @@ object YTPlayerUtils {
         val allOrderedClients = buildList {
             preferredYtClient?.let { add(it) }
             listOf(
-                ANDROID_CREATOR,
                 ANDROID_VR_1_65_10,
                 ANDROID_VR_1_61_48,
+                ANDROID_VR_NO_AUTH,
+                ANDROID_VR_1_43_32,
                 IPADOS,
                 IOS,
-                MOBILE,
-                ANDROID_VR_NO_AUTH,
-                WEB_REMIX,
                 VISIONOS,
+                WEB_REMIX,
+                TVHTML5_SIMPLY,
+                ANDROID_CREATOR,
+                MOBILE,
                 WEB,
                 MWEB,
                 ANDROID_TESTSUITE,
-                TVHTML5_SIMPLY,
             ).filterTo(this) { c -> none { it === c } }
         }
         val videoClients = allOrderedClients.filter { it.clientName !in excludedClientNames }
@@ -593,8 +602,14 @@ object YTPlayerUtils {
             if (client.useWebPoTokens && webStreamingPot != null) {
                 url += "&pot=$webStreamingPot"
             }
-            if (!validateStatus(url, client, expectedMimeType = videoFormat.mimeType)) {
-                failureReasons += "${client.clientName}: HTTP/container check failed (${videoFormat.height}p)"
+            if (!validateStatus(
+                    url = url,
+                    client = client,
+                    expectedMimeType = videoFormat.mimeType,
+                    expectedContentLength = videoFormat.contentLength,
+                )
+            ) {
+                failureReasons += "${client.clientName}: HTTP/seek check failed (${videoFormat.height}p)"
                 continue
             }
 
@@ -723,29 +738,34 @@ object YTPlayerUtils {
         url: String,
         client: YouTubeClient? = null,
         expectedMimeType: String? = null,
+        expectedContentLength: Long? = null,
     ): Boolean {
         try {
             val httpUrl = url.toHttpUrlOrNull()
             val clientParam = httpUrl?.queryParameter("c")?.uppercase()
             val userAgent = client?.userAgent ?: userAgentForClientParam(clientParam)
             val isNative = client?.isNativeClient() ?: isNativeAppClientParam(clientParam)
-            val requestBuilder = okhttp3.Request.Builder()
-                .get()
-                .url(url)
-                .addHeader("Range", "bytes=0-1024")
-                .addHeader("Accept-Encoding", "identity")
-                .addHeader("User-Agent", userAgent)
-            if (!isNative) {
-                val origin = client?.requestOrigin()
-                    ?: if (clientParam == "WEB_REMIX") YouTubeClient.ORIGIN_YOUTUBE_MUSIC else YouTubeClient.ORIGIN_YOUTUBE
-                val referer = client?.requestReferer()
-                    ?: if (clientParam == "WEB_REMIX") YouTubeClient.REFERER_YOUTUBE_MUSIC else YouTubeClient.REFERER_YOUTUBE
-                requestBuilder
-                    .addHeader("Referer", referer)
-                    .addHeader("Origin", origin)
+
+            fun buildRangeRequest(rangeHeader: String): okhttp3.Request {
+                val requestBuilder = okhttp3.Request.Builder()
+                    .get()
+                    .url(url)
+                    .addHeader("Range", rangeHeader)
+                    .addHeader("Accept-Encoding", "identity")
+                    .addHeader("User-Agent", userAgent)
+                if (!isNative) {
+                    val origin = client?.requestOrigin()
+                        ?: if (clientParam == "WEB_REMIX") YouTubeClient.ORIGIN_YOUTUBE_MUSIC else YouTubeClient.ORIGIN_YOUTUBE
+                    val referer = client?.requestReferer()
+                        ?: if (clientParam == "WEB_REMIX") YouTubeClient.REFERER_YOUTUBE_MUSIC else YouTubeClient.REFERER_YOUTUBE
+                    requestBuilder
+                        .addHeader("Referer", referer)
+                        .addHeader("Origin", origin)
+                }
+                return requestBuilder.build()
             }
 
-            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+            httpClient.newCall(buildRangeRequest("bytes=0-1024")).execute().use { response ->
                 val isSuccess = response.isSuccessful || response.code == 206
                 if (!isSuccess) {
                     Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): false (${response.code})")
@@ -795,9 +815,27 @@ object YTPlayerUtils {
                         }
                     }
                 }
-                Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): true (${response.code})")
-                return true
             }
+
+            // Probe a mid-stream range to verify seeking/skipping won't fail with HTTP 403
+            if (expectedContentLength != null && expectedContentLength > 65_536L) {
+                val midStart = expectedContentLength / 2L
+                val midEnd = (midStart + 15L).coerceAtMost(expectedContentLength - 1L)
+                httpClient.newCall(buildRangeRequest("bytes=$midStart-$midEnd")).execute().use { seekResponse ->
+                    if (!seekResponse.isSuccessful && seekResponse.code != 206) {
+                        Log.w(TAG, "URL seek validation failed (${client?.clientName ?: clientParam}): ${seekResponse.code}")
+                        return false
+                    }
+                    val probeByte = seekResponse.body?.byteStream()?.use { it.read() } ?: -1
+                    if (probeByte == -1) {
+                        Log.w(TAG, "URL seek validation returned empty body (${client?.clientName ?: clientParam})")
+                        return false
+                    }
+                }
+            }
+
+            Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): true")
+            return true
         } catch (e: Exception) {
             Log.w(TAG, "URL validation error for ${client?.clientName ?: "unknown"}: ${e.message}")
         }

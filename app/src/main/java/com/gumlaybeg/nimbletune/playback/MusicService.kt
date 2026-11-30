@@ -322,11 +322,6 @@ class MusicService : MediaLibraryService(),
 
                         val currentMediaItem = player.currentMediaItem
                         val mediaId = currentMediaItem?.mediaId
-                        DebugLogManager.logError(
-                            "MusicService",
-                            "Playback error [${mediaId ?: "none"}] isVideo=${currentMediaItem?.isVideoItem} code=${error.errorCode} (${error.errorCodeName}): ${error.message}",
-                            error
-                        )
                         val hasCachedData = mediaId != null && try {
                             !downloadCache.getCachedSpans(mediaId).isNullOrEmpty()
                         } catch (_: Exception) {
@@ -351,6 +346,20 @@ class MusicService : MediaLibraryService(),
                                         error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                                 ))
 
+                        val isRecovering = isCacheOrStreamError && currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR
+                        if (isRecovering) {
+                            DebugLogManager.logWarn(
+                                "MusicService",
+                                "Recovering playback [${mediaId ?: "none"}] isVideo=${currentMediaItem?.isVideoItem} code=${error.errorCode} (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
+                            )
+                        } else {
+                            DebugLogManager.logError(
+                                "MusicService",
+                                "Playback error [${mediaId ?: "none"}] isVideo=${currentMediaItem?.isVideoItem} code=${error.errorCode} (${error.errorCodeName}): ${error.message}",
+                                error
+                            )
+                        }
+
                         if (isCacheOrStreamError) {
                             if (mediaId != null) {
                                 songUrlCache.remove(mediaId)
@@ -370,9 +379,9 @@ class MusicService : MediaLibraryService(),
                                 }
                             }
 
-                            // Retry once with an alternate video client before falling back to audio-only
+                            // Retry with alternate video clients before falling back to audio-only
                             if (mediaId != null && currentMediaItem.isVideoItem && !failedVideoTrackIds.contains(mediaId)) {
-                                val forceAudioFallback = consecutivePlaybackErr >= 1 ||
+                                val forceAudioFallback = consecutivePlaybackErr >= MAX_CONSECUTIVE_ERR ||
                                     error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
                                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
                                 if (forceAudioFallback) {
