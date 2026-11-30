@@ -20,6 +20,16 @@ android {
         versionCode = 7
         versionName = "0.2.2.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "FLAVOR", "\"universal\"")
+    }
+
+    signingConfigs {
+        create("debugConfig") {
+            storeFile = file("${rootDir}/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -31,6 +41,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debugConfig")
         }
         create("userdebug") {
             initWith(getByName("release"))
@@ -42,47 +53,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-    }
-
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            isUniversalApk = false
-        }
-    }
-
-    flavorDimensions.add("abi")
-
-    productFlavors {
-        create("universal") {
-            isDefault = true
-            dimension = "abi"
-            ndk {
-                abiFilters.addAll(listOf("x86", "x86_64", "armeabi-v7a", "arm64-v8a"))
-            }
-        }
-        create("arm64") {
-            dimension = "abi"
-            ndk {
-                abiFilters.add("arm64-v8a")
-            }
-        }
-        create("x86_64") {
-            dimension = "abi"
-            ndk {
-                abiFilters.add("x86_64")
-            }
-        }
-    }
-
-    applicationVariants.all {
-        val variant = this
-        variant.outputs
-            .map { it as com.android.build.gradle.internal.api.BaseVariantOutputImpl }
-            .forEach { output ->
-                output.outputFileName = "NimbleTune-${variant.versionName}-${variant.baseName}.apk"
-            }
     }
 
     compileOptions {
