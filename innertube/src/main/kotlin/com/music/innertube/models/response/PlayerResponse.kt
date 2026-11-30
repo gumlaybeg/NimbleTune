@@ -66,7 +66,8 @@ data class PlayerResponse(
             val lastModified: Long?,
             val signatureCipher: String?,
             val cipher: String?,
-            val audioTrack: AudioTrack?
+            val audioTrack: AudioTrack?,
+            val projectionType: String? = null,
         ) {
             val isAudio: Boolean
                 get() = width == null

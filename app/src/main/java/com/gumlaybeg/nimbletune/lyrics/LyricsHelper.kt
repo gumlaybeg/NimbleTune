@@ -11,10 +11,12 @@ import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.gumlaybeg.nimbletune.models.MediaMetadata
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -160,10 +162,20 @@ class LyricsHelper @Inject constructor(
                                             if (lyrics.isNotBlank() && lyrics != LYRICS_NOT_FOUND) {
                                                 channel.send(Triple(index, provider.name, lyrics))
                                             }
-                                        }.onFailure {
-                                            reportException(it)
+                                        }.onFailure { err ->
+                                            if (err is CancellationException) throw err
+                                            if (isRoutineLyricsMiss(err)) {
+                                                DebugLogManager.logInfo(
+                                                    "LyricsHelper",
+                                                    "${provider.name}: ${err.message ?: "No lyrics found"}",
+                                                )
+                                            } else {
+                                                reportException(err)
+                                            }
                                         }
                                     }
+                                } catch (e: CancellationException) {
+                                    throw e
                                 } catch (e: Exception) {
                                     reportException(e)
                                 }
@@ -231,6 +243,8 @@ class LyricsHelper @Inject constructor(
                                 }
                             }
                         }
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         reportException(e)
                     } finally {
@@ -286,17 +300,31 @@ class LyricsHelper @Inject constructor(
         val allResult = mutableListOf<LyricsResult>()
         getOrderedProviders().forEach { provider ->
             if (provider.isEnabled(context)) {
-                runCatching {
+                try {
                     provider.getAllLyrics(mediaId, songTitle, songArtists, duration, album) { lyrics ->
                         val result = LyricsResult(provider.name, lyrics)
                         allResult += result
                         callback(result)
                     }
-                }.onFailure { reportException(it) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (isRoutineLyricsMiss(e)) {
+                        DebugLogManager.logInfo(
+                            "LyricsHelper",
+                            "${provider.name}: ${e.message ?: "No lyrics found"}",
+                        )
+                    } else {
+                        reportException(e)
+                    }
+                }
             }
         }
         cache.put(cacheKey, allResult)
     }
+
+    private fun isRoutineLyricsMiss(error: Throwable): Boolean =
+        error is IllegalStateException || error is NoSuchElementException
 
     private fun recordProvider(mediaId: String, provider: String) {
         _lyricsProvidersMap.update { it + (mediaId to provider) }

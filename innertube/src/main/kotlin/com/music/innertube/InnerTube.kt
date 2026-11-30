@@ -481,17 +481,17 @@ class InnerTube {
         client: YouTubeClient,
         videoId: String,
     ) = withRetry {
-        httpClient.post("https://music.youtube.com/youtubei/v1/get_transcript") {
-            parameter("key", "AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3")
-            headers {
-                append("Content-Type", "application/json")
-            }
+        val idBytes = videoId.encodeToByteArray()
+        val encodedParams = Base64.Default.encode(
+            byteArrayOf(0x0A, idBytes.size.toByte()) + idBytes
+        )
+        httpClient.post("https://www.youtube.com/youtubei/v1/get_transcript") {
+            expectSuccess = false
+            ytClient(client, setLogin = false)
             setBody(
                 GetTranscriptBody(
-                    context = client.toContext(locale, null, null),
-                    params = Base64.Default.encode(
-                        "\n${11.toChar()}$videoId".encodeToByteArray()
-                    )
+                    context = client.toContext(locale, visitorData, null),
+                    params = encodedParams,
                 )
             )
         }

@@ -71,6 +71,7 @@ import com.music.innertube.pages.SearchSummary
 import com.music.innertube.pages.SearchSummaryPage
 import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
@@ -1623,14 +1624,27 @@ object YouTube {
     }
 
     suspend fun transcript(videoId: String): Result<String> = runCatching {
-        val response = innerTube.getTranscript(WEB, videoId).body<GetTranscriptResponse>()
-        response.actions?.firstOrNull()?.updateEngagementPanelAction?.content?.transcriptRenderer?.body?.transcriptBodyRenderer?.cueGroups?.joinToString(separator = "\n") { group ->
-            val time = group.transcriptCueGroupRenderer.cues[0].transcriptCueRenderer.startOffsetMs
-            val text = group.transcriptCueGroupRenderer.cues[0].transcriptCueRenderer.cue.simpleText
+        if (videoId.isBlank() || videoId.startsWith("LA")) {
+            throw NoSuchElementException("No subtitles available")
+        }
+        val httpResponse = innerTube.getTranscript(WEB, videoId)
+        if (!httpResponse.status.isSuccess()) {
+            throw NoSuchElementException("No subtitles available (HTTP ${httpResponse.status.value})")
+        }
+        val response = httpResponse.body<GetTranscriptResponse>()
+        val cueGroups = response.actions?.firstOrNull()
+            ?.updateEngagementPanelAction?.content?.transcriptRenderer?.body?.transcriptBodyRenderer?.cueGroups
+        if (cueGroups.isNullOrEmpty()) {
+            throw NoSuchElementException("No subtitles available")
+        }
+        cueGroups.mapNotNull { group ->
+            val cue = group.transcriptCueGroupRenderer.cues.firstOrNull()?.transcriptCueRenderer ?: return@mapNotNull null
+            val time = cue.startOffsetMs
+            val text = cue.cue.simpleText
                 .trim('♪')
                 .trim(' ')
             "[%02d:%02d.%03d]$text".format(time / 60000, (time / 1000) % 60, time % 1000)
-        }!!
+        }.joinToString(separator = "\n")
     }
 
     suspend fun visitorData(): Result<String> = runCatching {

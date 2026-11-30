@@ -2,8 +2,21 @@ package com.gumlaybeg.nimbletune.utils
 
 import android.content.pm.PackageManager
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
+import java.util.concurrent.CancellationException
+
+private fun Throwable.hasCancellationCause(): Boolean {
+    var current: Throwable? = this
+    var depth = 0
+    while (current != null && depth < 16) {
+        if (current is CancellationException) return true
+        current = current.cause
+        depth++
+    }
+    return false
+}
 
 fun reportException(throwable: Throwable) {
+    if (throwable.hasCancellationCause()) return
     throwable.printStackTrace()
     DebugLogManager.logError(
         tag = "Exception",

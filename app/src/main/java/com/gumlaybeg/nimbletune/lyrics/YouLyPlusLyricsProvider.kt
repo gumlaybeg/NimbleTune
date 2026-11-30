@@ -12,6 +12,7 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -120,10 +121,12 @@ private object YouLyPlusApi {
                 }
             }
             throw IllegalStateException("No lyrics found from any YouLyPlus server")
+        } catch (e: CancellationException) {
+            throw e
         } finally {
             scope.coroutineContext.cancelChildren()
         }
-    }
+    }.onFailure { if (it is CancellationException) throw it }
 
     suspend fun getAllLyrics(
         title: String,

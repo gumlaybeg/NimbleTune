@@ -65,9 +65,28 @@ object YTPlayerUtils {
     private val poTokenGenerator = PoTokenGenerator()
     private val urlClientHints = java.util.concurrent.ConcurrentHashMap<String, YouTubeClient>()
     private val cachedOkResponses = java.util.concurrent.ConcurrentHashMap<String, CachedPlayerResponseEntry>()
+    private val failedVideoClients = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+    private val lastResolvedVideoClient = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun clearCachedVideoStream(videoId: String) {
         cachedOkResponses.remove(videoId)
+    }
+
+    fun markLastVideoClientFailed(videoId: String) {
+        val clientName = lastResolvedVideoClient.remove(videoId) ?: return
+        failedVideoClients
+            .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
+            .add(clientName)
+    }
+
+    fun clearVideoClientFailures(videoId: String? = null) {
+        if (videoId == null) {
+            failedVideoClients.clear()
+            lastResolvedVideoClient.clear()
+        } else {
+            failedVideoClients.remove(videoId)
+            lastResolvedVideoClient.remove(videoId)
+        }
     }
 
     private fun trackUrlClientHint(url: String, client: YouTubeClient) {
@@ -430,8 +449,11 @@ object YTPlayerUtils {
         videoId: String,
         preferredClient: PlaybackClient = PlaybackClient.AUTO,
     ): Result<VideoStreamData> = runCatching {
+        val excludedClientNames = failedVideoClients[videoId]?.toSet().orEmpty()
         val now = System.currentTimeMillis()
-        cachedOkResponses[videoId]?.takeIf { now - it.cachedAtMs < 120_000L }?.let { cached ->
+        cachedOkResponses[videoId]?.takeIf {
+            now - it.cachedAtMs < 120_000L && it.client.clientName !in excludedClientNames
+        }?.let { cached ->
             val adaptive = cached.response.streamingData?.adaptiveFormats
             val videoFmt = if (!adaptive.isNullOrEmpty()) findBestVideoFormat(adaptive) else null
             if (videoFmt != null && (videoFmt.height ?: 0) >= 1080) {
@@ -440,9 +462,13 @@ object YTPlayerUtils {
                     if (cached.client.useWebPoTokens && cached.webStreamingPot != null) {
                         url += "&pot=${cached.webStreamingPot}"
                     }
-                    if (validateStatus(url, cached.client)) {
+                    if (validateStatus(url, cached.client, expectedMimeType = videoFmt.mimeType)) {
                         trackUrlClientHint(url, cached.client)
-                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved ${videoFmt.height}p video from shared ${cached.client.clientName} response")
+                        lastResolvedVideoClient[videoId] = cached.client.clientName
+                        DebugLogManager.logInfo(
+                            TAG,
+                            "[$videoId] Resolved ${videoFmt.height}p video (${videoFmt.mimeType.substringBefore(';')}, itag=${videoFmt.itag}) from shared ${cached.client.clientName} response",
+                        )
                         return@runCatching VideoStreamData(
                             format = videoFmt,
                             streamUrl = url,
@@ -461,24 +487,26 @@ object YTPlayerUtils {
             it.playerRequestPoToken to it.streamingDataPoToken
         } ?: (null to null)
 
-        val videoClients = buildList {
+        val allOrderedClients = buildList {
             preferredClient.toYouTubeClient()?.let { add(it) }
             listOf(
+                VISIONOS,
                 ANDROID_VR_1_65_10,
                 ANDROID_VR_1_61_48,
-                VISIONOS,
-                ANDROID_VR_NO_AUTH,
                 ANDROID_CREATOR,
-                ANDROID_TESTSUITE,
+                ANDROID_VR_NO_AUTH,
                 WEB_REMIX,
                 WEB,
                 IPADOS,
                 IOS,
                 MOBILE,
                 MWEB,
+                ANDROID_TESTSUITE,
                 TVHTML5_SIMPLY,
             ).filterTo(this) { c -> none { it === c } }
         }
+        val videoClients = allOrderedClients.filter { it.clientName !in excludedClientNames }
+            .ifEmpty { allOrderedClients }
 
         var fallbackCandidate: VideoStreamData? = null
         val failureReasons = mutableListOf<String>()
@@ -520,8 +548,8 @@ object YTPlayerUtils {
             if (client.useWebPoTokens && webStreamingPot != null) {
                 url += "&pot=$webStreamingPot"
             }
-            if (!validateStatus(url, client)) {
-                failureReasons += "${client.clientName}: HTTP check failed (${videoFormat.height}p)"
+            if (!validateStatus(url, client, expectedMimeType = videoFormat.mimeType)) {
+                failureReasons += "${client.clientName}: HTTP/container check failed (${videoFormat.height}p)"
                 continue
             }
 
@@ -534,7 +562,11 @@ object YTPlayerUtils {
                 client = client,
             )
             if ((videoFormat.height ?: 0) >= 1080) {
-                DebugLogManager.logInfo(TAG, "[$videoId] Resolved ${videoFormat.height}p video via ${client.clientName}")
+                lastResolvedVideoClient[videoId] = client.clientName
+                DebugLogManager.logInfo(
+                    TAG,
+                    "[$videoId] Resolved ${videoFormat.height}p video (${videoFormat.mimeType.substringBefore(';')}, itag=${videoFormat.itag}) via ${client.clientName}",
+                )
                 return@runCatching data
             }
             if (fallbackCandidate == null || (videoFormat.height ?: 0) > (fallbackCandidate.format.height ?: 0)) {
@@ -543,7 +575,11 @@ object YTPlayerUtils {
         }
 
         if (fallbackCandidate != null) {
-            DebugLogManager.logInfo(TAG, "[$videoId] Resolved fallback ${fallbackCandidate.format.height}p video via ${fallbackCandidate.client.clientName}")
+            lastResolvedVideoClient[videoId] = fallbackCandidate.client.clientName
+            DebugLogManager.logInfo(
+                TAG,
+                "[$videoId] Resolved fallback ${fallbackCandidate.format.height}p video (${fallbackCandidate.format.mimeType.substringBefore(';')}, itag=${fallbackCandidate.format.itag}) via ${fallbackCandidate.client.clientName}",
+            )
             return@runCatching fallbackCandidate
         }
 
@@ -596,8 +632,20 @@ object YTPlayerUtils {
     private fun findBestVideoFormat(
         adaptiveFormats: List<PlayerResponse.StreamingData.Format>,
     ): PlayerResponse.StreamingData.Format? {
-        val videoFormats = adaptiveFormats.filter { !it.isAudio && (it.height ?: 0) > 0 }
-        if (videoFormats.isEmpty()) return null
+        val rawVideoFormats = adaptiveFormats.filter {
+            val len = it.contentLength
+            !it.isAudio &&
+                (it.width ?: 0) > 0 &&
+                (it.height ?: 0) > 0 &&
+                (len == null || len > 0L)
+        }
+        if (rawVideoFormats.isEmpty()) return null
+
+        val standardFormats = rawVideoFormats.filter {
+            val proj = it.projectionType
+            proj == null || proj.equals("RECTANGULAR", ignoreCase = true)
+        }
+        val videoFormats = standardFormats.ifEmpty { rawVideoFormats }
 
         val hdOrHigher = videoFormats.filter { (it.height ?: 0) >= 1080 }
         val pool = if (hdOrHigher.isNotEmpty()) hdOrHigher else videoFormats
@@ -624,7 +672,11 @@ object YTPlayerUtils {
         }
     }
 
-    fun validateStatus(url: String, client: YouTubeClient? = null): Boolean {
+    fun validateStatus(
+        url: String,
+        client: YouTubeClient? = null,
+        expectedMimeType: String? = null,
+    ): Boolean {
         try {
             val httpUrl = url.toHttpUrlOrNull()
             val clientParam = httpUrl?.queryParameter("c")?.uppercase()
@@ -645,11 +697,59 @@ object YTPlayerUtils {
                     .addHeader("Origin", origin)
             }
 
-            val response = httpClient.newCall(requestBuilder.build()).execute()
-            val isSuccess = response.isSuccessful || response.code == 206
-            response.close()
-            Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): $isSuccess (${response.code})")
-            return isSuccess
+            httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                val isSuccess = response.isSuccessful || response.code == 206
+                if (!isSuccess) {
+                    Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): false (${response.code})")
+                    return false
+                }
+                val respContentType = response.header("Content-Type")?.lowercase().orEmpty()
+                if (respContentType.contains("text/html") || respContentType.contains("application/json")) {
+                    Log.w(TAG, "URL validation rejected unexpected Content-Type '$respContentType' (${client?.clientName ?: clientParam})")
+                    return false
+                }
+                if (expectedMimeType != null) {
+                    val header = ByteArray(16)
+                    val bytesRead = response.body?.byteStream()?.use { stream ->
+                        var total = 0
+                        while (total < header.size) {
+                            val n = stream.read(header, total, header.size - total)
+                            if (n <= 0) break
+                            total += n
+                        }
+                        total
+                    } ?: 0
+                    if (bytesRead < 8) {
+                        Log.w(TAG, "URL validation got too few bytes ($bytesRead) for ${client?.clientName ?: clientParam}")
+                        return false
+                    }
+                    val firstByte = header[0].toInt() and 0xFF
+                    if (firstByte == '<'.code || firstByte == '{'.code) {
+                        Log.w(TAG, "URL validation rejected HTML/JSON payload for ${client?.clientName ?: clientParam}")
+                        return false
+                    }
+                    val mimeLower = expectedMimeType.lowercase()
+                    if (mimeLower.contains("mp4")) {
+                        val boxType = String(header, 4, 4, Charsets.US_ASCII)
+                        val validBoxes = setOf("ftyp", "moov", "styp", "sidx", "mdat", "free", "skip", "wide")
+                        if (boxType !in validBoxes) {
+                            Log.w(TAG, "URL validation rejected invalid MP4 box '$boxType' for ${client?.clientName ?: clientParam}")
+                            return false
+                        }
+                    } else if (mimeLower.contains("webm")) {
+                        val isEbml = (header[0].toInt() and 0xFF) == 0x1A &&
+                            (header[1].toInt() and 0xFF) == 0x45 &&
+                            (header[2].toInt() and 0xFF) == 0xDF &&
+                            (header[3].toInt() and 0xFF) == 0xA3
+                        if (!isEbml) {
+                            Log.w(TAG, "URL validation rejected invalid WebM header for ${client?.clientName ?: clientParam}")
+                            return false
+                        }
+                    }
+                }
+                Log.d(TAG, "URL validation result (${client?.clientName ?: clientParam}): true (${response.code})")
+                return true
+            }
         } catch (e: Exception) {
             reportException(e)
         }

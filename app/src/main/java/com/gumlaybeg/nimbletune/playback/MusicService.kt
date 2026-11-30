@@ -358,31 +358,37 @@ class MusicService : MediaLibraryService(),
                                 }
                             }
 
-                            // If video stream failed once already (or decoder failed), gracefully fall back to audio-only so video items never become unplayable
-                            if (mediaId != null && currentMediaItem.isVideoItem && !failedVideoTrackIds.contains(mediaId) &&
-                                (consecutivePlaybackErr >= 1 || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
-                            ) {
-                                failedVideoTrackIds.add(mediaId)
-                                DebugLogManager.logWarn("MusicService", "[$mediaId] Video stream failed, falling back to audio-only")
-                                playbackClients.update { map ->
-                                    val prev = map[mediaId] ?: PlaybackClientInfo()
-                                    map + (mediaId to prev.copy(videoQualityLabel = "Audio fallback"))
-                                }
-                                val retryIndex = player.currentMediaItemIndex
-                                val currentPosition = player.currentPosition.coerceAtLeast(0L)
-                                val wasPlaying = player.playWhenReady || player.isPlaying
-                                mainHandler.post {
-                                    if (player.isReleased) return@post
-                                    if (retryIndex in 0 until player.mediaItemCount) {
-                                        player.replaceMediaItem(retryIndex, currentMediaItem)
-                                        player.seekTo(retryIndex, currentPosition)
-                                        player.prepare()
-                                        if (wasPlaying) {
-                                            player.play()
+                            // Retry once with an alternate video client before falling back to audio-only
+                            if (mediaId != null && currentMediaItem.isVideoItem && !failedVideoTrackIds.contains(mediaId)) {
+                                val forceAudioFallback = consecutivePlaybackErr >= 1 ||
+                                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                                    error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+                                if (forceAudioFallback) {
+                                    failedVideoTrackIds.add(mediaId)
+                                    consecutivePlaybackErr = 0
+                                    DebugLogManager.logWarn("MusicService", "[$mediaId] Video stream failed, falling back to audio-only")
+                                    playbackClients.update { map ->
+                                        val prev = map[mediaId] ?: PlaybackClientInfo()
+                                        map + (mediaId to prev.copy(videoQualityLabel = "Audio fallback"))
+                                    }
+                                    val retryIndex = player.currentMediaItemIndex
+                                    val currentPosition = player.currentPosition.coerceAtLeast(0L)
+                                    val wasPlaying = player.playWhenReady || player.isPlaying
+                                    mainHandler.post {
+                                        if (player.isReleased) return@post
+                                        if (retryIndex in 0 until player.mediaItemCount) {
+                                            player.replaceMediaItem(retryIndex, currentMediaItem)
+                                            player.seekTo(retryIndex, currentPosition)
+                                            player.prepare()
+                                            if (wasPlaying) {
+                                                player.play()
+                                            }
                                         }
                                     }
+                                    return
+                                } else {
+                                    YTPlayerUtils.markLastVideoClientFailed(mediaId)
                                 }
-                                return
                             }
 
                             if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {
@@ -483,6 +489,7 @@ class MusicService : MediaLibraryService(),
                     // start playback again on seek
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         super.onMediaItemTransition(mediaItem, reason)
+                        consecutivePlaybackErr = 0
                         hasRenderedFirstVideoFrame.value = false
                         this@MusicService.videoSize.value = VideoSize.UNKNOWN
 
@@ -603,6 +610,8 @@ class MusicService : MediaLibraryService(),
             .collectLatest(scope) {
                 songUrlCache.clear()
                 videoUrlCache.clear()
+                failedVideoTrackIds.clear()
+                YTPlayerUtils.clearVideoClientFailures()
                 playbackClients.update { current ->
                     current.filterValues { info -> info.isLocal || info.isCached }
                 }
@@ -1172,7 +1181,7 @@ class MusicService : MediaLibraryService(),
             val currentTime = System.currentTimeMillis()
             val bufferTime = 30000L
             videoUrlCache[rawId]?.takeIf { it.second > currentTime + bufferTime }?.let { cached ->
-                return@Factory dataSpec.withUri(cached.first.toUri()).subrange(dataSpec.uriPositionOffset, VIDEO_CHUNK_LENGTH)
+                return@Factory dataSpec.withUri(cached.first.toUri())
             }
             videoUrlCache.remove(rawId)
 
@@ -1227,7 +1236,7 @@ class MusicService : MediaLibraryService(),
             val expiryTime = System.currentTimeMillis() + (videoData.streamExpiresInSeconds * 1000L)
             videoUrlCache[rawId] = videoData.streamUrl to expiryTime
 
-            dataSpec.withUri(videoData.streamUrl.toUri()).subrange(dataSpec.uriPositionOffset, VIDEO_CHUNK_LENGTH)
+            dataSpec.withUri(videoData.streamUrl.toUri())
         }
     }
 
@@ -1428,6 +1437,5 @@ class MusicService : MediaLibraryService(),
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
-        const val VIDEO_CHUNK_LENGTH = 2 * 1024 * 1024L
     }
 }

@@ -16,6 +16,7 @@ import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
 import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
@@ -50,6 +51,9 @@ object PaxSenixLyricsProvider : LyricsProvider {
     ): Result<String> {
         return try {
             PaxsenixApi.getLyrics(title, artist, duration, album)
+                .onFailure { if (it is CancellationException) throw it }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Exception in getLyrics")
             Result.failure(e)
@@ -66,6 +70,8 @@ object PaxSenixLyricsProvider : LyricsProvider {
     ) {
         try {
             PaxsenixApi.getAllLyrics(title, artist, duration, album, callback)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Error fetching lyrics from Paxsenix")
         }
