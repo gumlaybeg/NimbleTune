@@ -4,6 +4,7 @@ import com.gumlaybeg.lrclib.models.Track
 import com.gumlaybeg.lrclib.models.bestMatchingFor
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -18,6 +19,10 @@ import kotlin.math.abs
 object LrcLib {
     private val client by lazy {
         HttpClient {
+            install(HttpTimeout) {
+                requestTimeoutMillis = 8000
+                connectTimeoutMillis = 5000
+            }
             install(ContentNegotiation) {
                 json(
                     Json {
@@ -79,11 +84,12 @@ object LrcLib {
                     count++
                     it.syncedLyrics.let(callback)
                 } else {
-                    if (it.syncedLyrics != null && abs(it.duration - duration) <= 2) {
+                    val trackDur = it.duration
+                    if (it.syncedLyrics != null && trackDur != null && abs(trackDur - duration) <= 2) {
                         count++
                         it.syncedLyrics.let(callback)
                     }
-                    if (it.plainLyrics != null && abs(it.duration - duration) <= 2 && plain == 0) {
+                    if (it.plainLyrics != null && trackDur != null && abs(trackDur - duration) <= 2 && plain == 0) {
                         count++
                         plain++
                         it.plainLyrics.let(callback)

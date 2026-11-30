@@ -60,6 +60,9 @@ import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mp4.FragmentedMp4Extractor
+import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaController
@@ -1242,7 +1245,14 @@ class MusicService : MediaLibraryService(),
 
     private fun createMediaSourceFactory(): MediaSource.Factory {
         val audioFactory = ProgressiveMediaSource.Factory(createDataSourceFactory())
-        val videoFactory = ProgressiveMediaSource.Factory(createVideoDataSourceFactory())
+        val videoExtractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+            .setFragmentedMp4ExtractorFlags(
+                FragmentedMp4Extractor.FLAG_WORKAROUND_EVERY_VIDEO_FRAME_IS_SYNC_FRAME or
+                FragmentedMp4Extractor.FLAG_WORKAROUND_IGNORE_TFDT_BOX
+            )
+            .setMp4ExtractorFlags(Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
+        val videoFactory = ProgressiveMediaSource.Factory(createVideoDataSourceFactory(), videoExtractorsFactory)
         return object : MediaSource.Factory {
             override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory {
                 audioFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
@@ -1266,7 +1276,12 @@ class MusicService : MediaLibraryService(),
                         .setCustomCacheKey(null)
                         .build()
                     val videoSource = videoFactory.createMediaSource(videoMediaItem)
-                    return MergingMediaSource(audioSource, videoSource)
+                    return MergingMediaSource(
+                        /* adjustPeriodTimeOffsets = */ true,
+                        /* clipDurations = */ true,
+                        audioSource,
+                        videoSource
+                    )
                 }
                 return audioSource
             }

@@ -4,11 +4,23 @@ import android.content.pm.PackageManager
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import java.util.concurrent.CancellationException
 
-private fun Throwable.hasCancellationCause(): Boolean {
+private fun Throwable.isBenignOrCancellation(): Boolean {
     var current: Throwable? = this
     var depth = 0
     while (current != null && depth < 16) {
         if (current is CancellationException) return true
+        if (current is kotlinx.coroutines.CancellationException) return true
+        val msg = current.message?.lowercase().orEmpty()
+        val className = current.javaClass.name.lowercase()
+        if (className.contains("cancellation") || msg.contains("was cancelled") || msg.contains("job was cancelled")) {
+            return true
+        }
+        if (msg.contains("no lyrics available") || msg.contains("no tracks found on paxsenix") ||
+            msg.contains("lyrics unavailable") || msg.contains("lyrics endpoint not found") ||
+            msg.contains("no subtitles available") || msg.contains("precondition check failed")
+        ) {
+            return true
+        }
         current = current.cause
         depth++
     }
@@ -16,7 +28,11 @@ private fun Throwable.hasCancellationCause(): Boolean {
 }
 
 fun reportException(throwable: Throwable) {
-    if (throwable.hasCancellationCause()) return
+    if (throwable.isBenignOrCancellation()) {
+        val msg = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName
+        DebugLogManager.logInfo("Exception", msg)
+        return
+    }
     throwable.printStackTrace()
     DebugLogManager.logError(
         tag = "Exception",

@@ -6,6 +6,8 @@ import com.gumlaybeg.nimbletune.constants.EnableLrcLibKey
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 
+import kotlinx.coroutines.CancellationException
+
 object LrcLibLyricsProvider : LyricsProvider {
     override val name = "LrcLib"
 
@@ -19,6 +21,7 @@ object LrcLibLyricsProvider : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> = LrcLib.getLyrics(title, artist, duration, album)
+        .onFailure { if (it is CancellationException) throw it }
 
     override suspend fun getAllLyrics(
         id: String,

@@ -490,19 +490,19 @@ object YTPlayerUtils {
         val allOrderedClients = buildList {
             preferredClient.toYouTubeClient()?.let { add(it) }
             listOf(
-                VISIONOS,
-                ANDROID_VR_1_65_10,
-                ANDROID_VR_1_61_48,
-                ANDROID_CREATOR,
-                ANDROID_VR_NO_AUTH,
-                WEB_REMIX,
                 WEB,
+                WEB_REMIX,
+                VISIONOS,
+                ANDROID_CREATOR,
                 IPADOS,
                 IOS,
                 MOBILE,
                 MWEB,
                 ANDROID_TESTSUITE,
                 TVHTML5_SIMPLY,
+                ANDROID_VR_1_65_10,
+                ANDROID_VR_1_61_48,
+                ANDROID_VR_NO_AUTH,
             ).filterTo(this) { c -> none { it === c } }
         }
         val videoClients = allOrderedClients.filter { it.clientName !in excludedClientNames }
@@ -751,14 +751,14 @@ object YTPlayerUtils {
                 return true
             }
         } catch (e: Exception) {
-            reportException(e)
+            Log.w(TAG, "URL validation error for ${client?.clientName ?: "unknown"}: ${e.message}")
         }
         return false
     }
 
     private fun getSignatureTimestampOrNull(videoId: String): Int? {
         return NewPipeExtractor.getSignatureTimestamp(videoId)
-            .onFailure { reportException(it) }
+            .onFailure { Log.w(TAG, "[$videoId] Signature timestamp fetch failed: ${it.message}") }
             .getOrNull()
     }
 
@@ -777,7 +777,7 @@ object YTPlayerUtils {
         try {
             return poTokenGenerator.getWebClientPoToken(videoId, sessionId)
         } catch (e: Exception) {
-            reportException(e)
+            Log.w(TAG, "[$videoId] PO token generation failed: ${e.message}")
         }
         return null
     }
