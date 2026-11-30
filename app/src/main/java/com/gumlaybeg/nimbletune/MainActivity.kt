@@ -46,10 +46,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -178,6 +180,7 @@ import com.gumlaybeg.nimbletune.ui.screens.HistoryScreen
 import com.gumlaybeg.nimbletune.ui.screens.HomeScreen
 import com.gumlaybeg.nimbletune.ui.screens.LoginScreen
 import com.gumlaybeg.nimbletune.ui.screens.MoodAndGenresScreen
+import com.gumlaybeg.nimbletune.ui.screens.MusicRecognitionScreen
 import com.gumlaybeg.nimbletune.ui.screens.Screens
 import com.gumlaybeg.nimbletune.ui.screens.SetupWizard
 import com.gumlaybeg.nimbletune.ui.screens.StatsScreen
@@ -822,29 +825,43 @@ class MainActivity : ComponentActivity() {
                                         },
                                         trailingIcon = {
                                             if (active) {
-                                                if (query.text.isNotEmpty()) {
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    if (query.text.isNotEmpty()) {
+                                                        IconButton(
+                                                            onClick = { onQueryChange(TextFieldValue("")) }
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Close,
+                                                                contentDescription = null
+                                                            )
+                                                        }
+                                                    } else {
+                                                        IconButton(
+                                                            onClick = {
+                                                                onActiveChange(false)
+                                                                navController.navigate("recognize")
+                                                            }
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.GraphicEq,
+                                                                contentDescription = stringResource(R.string.music_recognition)
+                                                            )
+                                                        }
+                                                    }
                                                     IconButton(
-                                                        onClick = { onQueryChange(TextFieldValue("")) }
+                                                        onClick = {
+                                                            searchSource =
+                                                                if (searchSource == SearchSource.ONLINE) SearchSource.LOCAL else SearchSource.ONLINE
+                                                        }
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Rounded.Close,
+                                                            imageVector = when (searchSource) {
+                                                                SearchSource.LOCAL -> Icons.Rounded.LibraryMusic
+                                                                SearchSource.ONLINE -> Icons.Rounded.Language
+                                                            },
                                                             contentDescription = null
                                                         )
                                                     }
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        searchSource =
-                                                            if (searchSource == SearchSource.ONLINE) SearchSource.LOCAL else SearchSource.ONLINE
-                                                    }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = when (searchSource) {
-                                                            SearchSource.LOCAL -> Icons.Rounded.LibraryMusic
-                                                            SearchSource.ONLINE -> Icons.Rounded.Language
-                                                        },
-                                                        contentDescription = null
-                                                    )
                                                 }
                                             } else if (navBackStackEntry?.destination?.route in listOf(
                                                     Screens.Home.route,
@@ -856,15 +873,27 @@ class MainActivity : ComponentActivity() {
                                                     Screens.Library.route
                                                 )
                                             ) {
-                                                IconButton(
-                                                    onClick = {
-                                                        navController.navigate("settings")
+                                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                                    IconButton(
+                                                        onClick = {
+                                                            navController.navigate("recognize")
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.GraphicEq,
+                                                            contentDescription = stringResource(R.string.music_recognition)
+                                                        )
                                                     }
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Settings,
-                                                        contentDescription = null
-                                                    )
+                                                    IconButton(
+                                                        onClick = {
+                                                            navController.navigate("settings")
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Settings,
+                                                            contentDescription = null
+                                                        )
+                                                    }
                                                 }
                                             }
                                         },
@@ -1210,6 +1239,9 @@ class MainActivity : ComponentActivity() {
 
                                 composable("setup_wizard") {
                                     SetupWizard(navController)
+                                }
+                                composable("recognize") {
+                                    MusicRecognitionScreen(navController)
                                 }
                             }
                         }

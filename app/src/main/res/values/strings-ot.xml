@@ -236,5 +236,41 @@ while also allowing users to translate our app as well. New, specific strings to
 <string name="show_original">Show original</string>
 <string name="error_loading_changelog">Error loading changelog</string>
 <string name="error_loading_commits">Error loading commits</string>
-    
+
+<!-- Music Recognition -->
+    <string name="music_recognition">Music recognition</string>
+    <string name="recognition_mode_shazam">Match Audio</string>
+    <string name="recognition_mode_sing">Sing or Hum</string>
+    <string name="recognition_tap_to_listen">Tap to identify a song</string>
+    <string name="recognition_tap_to_sing">Tap to sing lyrics or hum</string>
+    <string name="recognition_listening">Listening…</string>
+    <string name="recognition_identifying">Identifying track…</string>
+    <string name="recognition_listening_sing">Sing a few lyrics clearly…</string>
+    <string name="recognition_listening_hum">Humming detected — analyzing pitch &amp; audio…</string>
+    <string name="recognition_mic_permission_title">Microphone access needed</string>
+    <string name="recognition_mic_permission_desc">Allow microphone permission so NimbleTune can listen to nearby music or your singing to identify songs.</string>
+    <string name="recognition_grant_permission">Allow Microphone</string>
+    <string name="recognition_no_match">Couldn\'t recognize the song. Try getting closer to the sound or singing a clearer lyric phrase.</string>
+    <string name="recognition_try_again">Try Again</string>
+    <string name="recognition_stop">Stop Listening</string>
+    <string name="recognition_play_now">Play Now</string>
+    <string name="recognition_play_next">Play Next</string>
+    <string name="recognition_other_matches">Possible matches</string>
+    <string name="recognition_heard_lyrics">Heard lyrics</string>
+    <string name="recognition_search_lyrics_hint">Edit or type remembered lyrics…</string>
+    <string name="recognition_search_lyrics_action">Find by Lyrics</string>
+    <string name="recognition_source_shazam">Matched via Shazam</string>
+    <string name="recognition_source_lyrics">Matched via Lyrics &amp; YouTube Music</string>
+    <string name="recognition_recent">Recent discoveries</string>
+
+<!-- Album Screen -->
+    <string name="album_badge">ALBUM</string>
+    <string name="album_explicit">E</string>
+    <string name="album_released">Released %s</string>
+    <string name="album_favorite">Favorite album</string>
+    <string name="album_download">Download album</string>
+    <string name="album_remove_download">Remove downloads</string>
+    <string name="album_more_options">Album options</string>
+    <string name="track_more_options">Track options</string>
+
 </resources>

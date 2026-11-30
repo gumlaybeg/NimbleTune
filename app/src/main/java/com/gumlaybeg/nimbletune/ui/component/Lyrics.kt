@@ -136,6 +136,7 @@ import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyle
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyleKey
 import com.gumlaybeg.nimbletune.constants.LyricsGlowEffectKey
 import com.gumlaybeg.nimbletune.constants.LyricsLineSpacingKey
+import com.gumlaybeg.nimbletune.constants.LyricsRomanizeAsMainKey
 import com.gumlaybeg.nimbletune.constants.LyricsTextPositionKey
 import com.gumlaybeg.nimbletune.constants.PlayerBackgroundStyleKey
 import com.gumlaybeg.nimbletune.constants.ShowLyricsKey
@@ -246,7 +247,7 @@ fun Lyrics(
     }
 
     var currentLineIndex by remember { mutableIntStateOf(-1) }
-    var currentPlaybackPosition by remember { mutableLongStateOf(0L) }
+    val currentPlaybackPositionState = remember { mutableLongStateOf(0L) }
     var deferredCurrentLineIndex by rememberSaveable { mutableIntStateOf(0) }
     var previousLineIndex by rememberSaveable { mutableIntStateOf(0) }
     var lastPreviewTime by rememberSaveable { mutableLongStateOf(0L) }
@@ -368,7 +369,8 @@ fun Lyrics(
         lastMainMaxSeen = -1
     }
 
-    LaunchedEffect(lyrics, lines, lyricsAnimationStyle) {
+    LaunchedEffect(lyrics, lines, lyricsAnimationStyle, showLyrics) {
+        if (!showLyrics) return@LaunchedEffect
         if (lyrics.isNullOrEmpty() || !lyrics.startsWith("[")) {
             currentLineIndex = -1
             activeLineIndices = emptySet()
@@ -378,14 +380,16 @@ fun Lyrics(
             var lastPlayerPos = playerConnection.player.currentPosition
             var lastUpdateTime = System.currentTimeMillis()
             val hasWordTimings = lines.any { !it.words.isNullOrEmpty() }
+            var lastEvaluatedPos = Long.MIN_VALUE
 
             while (isActive) {
                 withFrameNanos { }
                 val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
-                isSeeking = sliderPosition != null
+                val seekingNow = sliderPosition != null
+                if (isSeeking != seekingNow) isSeeking = seekingNow
 
-                val position = if (isSeeking) {
+                val position = if (seekingNow) {
                     sliderPosition!!
                 } else {
                     val playerPos = playerConnection.player.currentPosition
@@ -398,16 +402,26 @@ fun Lyrics(
                     lastPlayerPos + (if (isPlaying) elapsed else 0L)
                 }
 
-                currentPlaybackPosition = position
+                if (currentPlaybackPositionState.longValue != position) {
+                    currentPlaybackPositionState.longValue = position
+                }
+
+                // Only re-scan line indices when playback position actually moved >= 12ms or on first frame.
+                if (lastEvaluatedPos != Long.MIN_VALUE && kotlin.math.abs(position - lastEvaluatedPos) < 12L && !seekingNow) {
+                    continue
+                }
+                lastEvaluatedPos = position
 
                 val initialActiveIndices = findActiveLineIndices(lines, position)
-                val scrollActiveIndicesRaw = findActiveLineIndices(
-                    lines,
-                    position + (if (hasWordTimings) 0L else 250L)
-                )
+                val scrollActiveIndicesRaw = if (hasWordTimings) {
+                    initialActiveIndices
+                } else {
+                    findActiveLineIndices(lines, position + 250L)
+                }
 
-                val scrollActiveIndices = scrollActiveIndicesRaw.toMutableSet()
+                val scrollActiveIndices = HashSet<Int>(scrollActiveIndicesRaw.size + 2)
                 for (i in scrollActiveIndicesRaw) {
+                    scrollActiveIndices.add(i)
                     if (lines.getOrNull(i)?.isBackground == true) {
                         for (j in i - 1 downTo 0) {
                             if (lines.getOrNull(j)?.isBackground == false) {
@@ -418,27 +432,37 @@ fun Lyrics(
                     }
                 }
 
-                val newActiveIndices = initialActiveIndices.toMutableSet()
-                for (i in initialActiveIndices) {
-                    if (lines.getOrNull(i)?.isBackground == true) {
-                        for (j in i - 1 downTo 0) {
-                            if (lines.getOrNull(j)?.isBackground == false) {
-                                newActiveIndices.add(j)
-                                break
+                val newActiveIndices = if (hasWordTimings) {
+                    scrollActiveIndices
+                } else {
+                    HashSet<Int>(initialActiveIndices.size + 2).apply {
+                        for (i in initialActiveIndices) {
+                            add(i)
+                            if (lines.getOrNull(i)?.isBackground == true) {
+                                for (j in i - 1 downTo 0) {
+                                    if (lines.getOrNull(j)?.isBackground == false) {
+                                        add(j)
+                                        break
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
-                val scrollMax = scrollActiveIndices
-                    .filter { !lines[it].isBackground }
-                    .maxOrNull() ?: (scrollActiveIndices.maxOrNull() ?: -1)
+                var scrollMax = -1
+                var fallbackMax = -1
+                for (idx in scrollActiveIndices) {
+                    if (idx > fallbackMax) fallbackMax = idx
+                    if (!lines[idx].isBackground && idx > scrollMax) scrollMax = idx
+                }
+                if (scrollMax == -1) scrollMax = fallbackMax
 
                 val isCurrentTargetStillActive = scrollTargetIndex in scrollActiveIndices
                 val anyStillActive = scrollActiveIndices.isNotEmpty()
 
                 val shouldScroll = when {
-                    isSeeking -> true
+                    seekingNow -> true
                     !isCurrentTargetStillActive && anyStillActive && scrollMax > scrollTargetIndex -> true
                     !isCurrentTargetStillActive && !anyStillActive && previousScrollActiveIndices.isNotEmpty() -> true
                     scrollTargetIndex == -1 && anyStillActive -> true
@@ -448,7 +472,7 @@ fun Lyrics(
 
                 if (shouldScroll) {
                     val targetToScroll = when {
-                        isSeeking -> scrollMax
+                        seekingNow -> scrollMax
                         !isCurrentTargetStillActive && anyStillActive -> scrollMax
                         !isCurrentTargetStillActive && !anyStillActive -> {
                             (lastMainMaxSeen + 1 until lines.size).firstOrNull {
@@ -457,7 +481,7 @@ fun Lyrics(
                         }
                         else -> scrollMax
                     }
-                    if (targetToScroll != -1 && (isSeeking || targetToScroll > scrollTargetIndex)) {
+                    if (targetToScroll != -1 && (seekingNow || targetToScroll > scrollTargetIndex)) {
                         scrollTargetIndex = targetToScroll
                     }
                 }
@@ -466,9 +490,15 @@ fun Lyrics(
                     lastMainMaxSeen = scrollMax
                 }
 
-                previousScrollActiveIndices = scrollActiveIndices
-                activeLineIndices = newActiveIndices
-                currentLineIndex = scrollMax
+                if (previousScrollActiveIndices != scrollActiveIndices) {
+                    previousScrollActiveIndices = scrollActiveIndices
+                }
+                if (activeLineIndices != newActiveIndices) {
+                    activeLineIndices = newActiveIndices
+                }
+                if (currentLineIndex != scrollMax) {
+                    currentLineIndex = scrollMax
+                }
             }
         } else {
             while (isActive) {
@@ -476,7 +506,7 @@ fun Lyrics(
                 val sliderPosition = sliderPositionProvider()
                 isSeeking = sliderPosition != null
                 val position = sliderPosition ?: playerConnection.player.currentPosition
-                currentPlaybackPosition = position
+                currentPlaybackPositionState.longValue = position
                 currentLineIndex = findCurrentLineIndex(lines, position)
             }
         }
@@ -603,7 +633,7 @@ fun Lyrics(
                 maxHeightPx = constraints.maxHeight.toFloat(),
                 activeListIndex = activeListIndex,
                 deferredCurrentLineIndex = deferredCurrentLineIndex,
-                currentPlaybackPosition = currentPlaybackPosition,
+                playbackPositionProvider = { currentPlaybackPositionState.longValue },
                 isAutoScrollEnabled = isAutoScrollEnabled,
                 onDisableAutoScroll = {
                     isAutoScrollEnabled = false
@@ -695,7 +725,7 @@ fun Lyrics(
                     }
                 }
 
-                val effectivePlaybackPosition = currentPlaybackPosition
+                val effectivePlaybackPosition = currentPlaybackPositionState.longValue
 
                 itemsIndexed(
                     items = lines,
@@ -1382,7 +1412,7 @@ private fun MetroLyricsContent(
     maxHeightPx: Float,
     activeListIndex: Int,
     deferredCurrentLineIndex: Int,
-    currentPlaybackPosition: Long,
+    playbackPositionProvider: () -> Long,
     isAutoScrollEnabled: Boolean,
     onDisableAutoScroll: () -> Unit,
     isLyricsProviderShown: Boolean,
@@ -1402,6 +1432,7 @@ private fun MetroLyricsContent(
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
+    val (romanizeAsMain) = rememberPreference(LyricsRomanizeAsMainKey, false)
 
     // Non-snapshot backing map updated during measure; synced to Compose state between frames.
     val measuredHeights = remember(lyrics, mergedLyricsList) { mutableMapOf<Int, Int>() }
@@ -1703,20 +1734,27 @@ private fun MetroLyricsContent(
                             val item = listItem.entry
                             val isSelected = selectedIndices.contains(index)
 
-                            val pairedMainLineIndex = if (item.isBackground) {
-                                (index - 1 downTo 0).firstOrNull { lines.getOrNull(it)?.isBackground == false } ?: -1
-                            } else -1
-                            val isInGapWithMain = if (item.isBackground && pairedMainLineIndex != -1) {
-                                val pairedMainLine = lines[pairedMainLineIndex]
-                                currentPlaybackPosition >= pairedMainLine.time && currentPlaybackPosition <= item.time
-                            } else false
+                            val pairedMainLineIndex = remember(index, item.isBackground, lines) {
+                                if (item.isBackground) {
+                                    (index - 1 downTo 0).firstOrNull { lines.getOrNull(it)?.isBackground == false } ?: -1
+                                } else -1
+                            }
+                            val isInGapWithMain by remember(index, item, pairedMainLineIndex) {
+                                derivedStateOf {
+                                    if (item.isBackground && pairedMainLineIndex != -1) {
+                                        val pos = playbackPositionProvider()
+                                        val pairedMainLine = lines[pairedMainLineIndex]
+                                        pos >= pairedMainLine.time && pos <= item.time
+                                    } else false
+                                }
+                            }
                             val bgVisible = !item.isBackground ||
                                 (activeLineIndices.contains(pairedMainLineIndex) || activeLineIndices.contains(index) || isInGapWithMain)
 
                             MetroLyricsLine(
                                 entry = item,
                                 nextEntryTime = lines.getOrNull(index + 1)?.time,
-                                effectivePlaybackPosition = currentPlaybackPosition,
+                                playbackPositionProvider = playbackPositionProvider,
                                 lyricsOffset = 0L,
                                 isSynced = isSynced,
                                 isActive = activeLineIndices.contains(index),
@@ -1730,6 +1768,7 @@ private fun MetroLyricsContent(
                                 isSelected = isSelected,
                                 expressiveAccent = expressiveAccent,
                                 bgVisible = bgVisible,
+                                romanizeAsMain = romanizeAsMain,
                                 onClick = {
                                     if (isSelectionModeActive) {
                                         onToggleSelection(index)
@@ -1749,13 +1788,19 @@ private fun MetroLyricsContent(
                             )
                         }
                         is LyricsListItem.Indicator -> {
-                            val indicatorVisible = isAutoScrollEnabled &&
-                                currentPlaybackPosition >= listItem.gapStartMs &&
-                                currentPlaybackPosition <= listItem.gapEndMs - 650L
+                            val indicatorVisible by remember(listItem, isAutoScrollEnabled) {
+                                derivedStateOf {
+                                    if (!isAutoScrollEnabled) false
+                                    else {
+                                        val pos = playbackPositionProvider()
+                                        pos >= listItem.gapStartMs && pos <= listItem.gapEndMs - 650L
+                                    }
+                                }
+                            }
                             IntervalIndicator(
                                 gapStartMs = listItem.gapStartMs,
                                 gapEndMs = listItem.gapEndMs - 650L,
-                                currentPositionMs = currentPlaybackPosition,
+                                playbackPositionProvider = playbackPositionProvider,
                                 visible = indicatorVisible,
                                 color = expressiveAccent,
                                 modifier = Modifier
@@ -1775,13 +1820,14 @@ private fun MetroLyricsContent(
 internal fun IntervalIndicator(
     gapStartMs: Long,
     gapEndMs: Long,
-    currentPositionMs: Long,
+    playbackPositionProvider: () -> Long,
     visible: Boolean,
     color: Color,
     modifier: Modifier = Modifier,
 ) {
     val alpha = remember { Animatable(0f) }
     val rowHeightPx = remember { Animatable(0f) }
+    val progressPath = remember { Path() }
 
     LaunchedEffect(visible) {
         if (visible) {
@@ -1795,16 +1841,6 @@ internal fun IntervalIndicator(
 
     val targetHeightDp = 72.dp
 
-    val progress = if (gapEndMs > gapStartMs) {
-        ((currentPositionMs - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
-    } else 0f
-
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 100, easing = LinearEasing),
-        label = "intervalProgress"
-    )
-
     Box(
         modifier = modifier
             .height(targetHeightDp * rowHeightPx.value)
@@ -1816,38 +1852,43 @@ internal fun IntervalIndicator(
         contentAlignment = Alignment.Center
     ) {
         Canvas(
-            modifier = Modifier
-                .size(36.dp)
-                .alpha(alpha.value)
+            modifier = Modifier.size(36.dp)
         ) {
+            val currentAlpha = alpha.value
+            if (currentAlpha <= 0.01f) return@Canvas
+
             val strokePx = 3.dp.toPx()
             val baseRadius = (size.minDimension - strokePx * 2f) / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
 
             drawCircle(
-                color = color.copy(alpha = 0.2f),
+                color = color.copy(alpha = 0.2f * currentAlpha),
                 radius = baseRadius,
                 center = center,
                 style = Stroke(width = strokePx)
             )
 
-            if (animatedProgress > 0.005f) {
-                val sweepDeg = 360f * animatedProgress
+            val progress = if (gapEndMs > gapStartMs) {
+                ((playbackPositionProvider() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
+            } else 0f
+
+            if (progress > 0.005f) {
+                val sweepDeg = 360f * progress
                 val steps = (sweepDeg / 4f).toInt().coerceAtLeast(8)
                 val waveAmplitude = 1.3.dp.toPx()
                 val waveCount = 8f
-                val path = Path()
+                progressPath.reset()
                 for (s in 0..steps) {
                     val frac = s.toFloat() / steps
                     val angleRad = ((-90f + sweepDeg * frac) * PI / 180.0).toFloat()
                     val r = baseRadius + sin(angleRad * waveCount) * waveAmplitude
                     val x = center.x + r * cos(angleRad)
                     val y = center.y + r * sin(angleRad)
-                    if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                    if (s == 0) progressPath.moveTo(x, y) else progressPath.lineTo(x, y)
                 }
                 drawPath(
-                    path = path,
-                    color = color,
+                    path = progressPath,
+                    color = color.copy(alpha = currentAlpha),
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
             }

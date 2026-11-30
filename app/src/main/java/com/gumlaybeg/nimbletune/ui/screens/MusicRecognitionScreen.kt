@@ -1,0 +1,888 @@
+package com.gumlaybeg.nimbletune.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
+import coil.compose.AsyncImage
+import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
+import com.gumlaybeg.nimbletune.LocalPlayerConnection
+import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.extensions.toMediaItem
+import com.gumlaybeg.nimbletune.models.toMediaMetadata
+import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
+import com.gumlaybeg.nimbletune.recognition.RecognitionSource
+import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
+import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionMode
+import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
+import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
+import com.music.innertube.models.WatchEndpoint
+import java.util.Locale
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun MusicRecognitionScreen(
+    navController: NavController,
+    viewModel: MusicRecognitionViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val playerConnection = LocalPlayerConnection.current
+    val uiState by viewModel.uiState.collectAsState()
+
+    var hasMicPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    val speechRecognizer = remember(context) {
+        if (SpeechRecognizer.isRecognitionAvailable(context)) {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        } else {
+            null
+        }
+    }
+
+    DisposableEffect(speechRecognizer) {
+        speechRecognizer?.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) = Unit
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) {
+                viewModel.onSpeechRmsChanged(rmsdB)
+            }
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() = Unit
+            override fun onError(error: Int) {
+                viewModel.onSpeechError(error)
+            }
+            override fun onResults(results: Bundle?) {
+                val best = results
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+                viewModel.onSpeechFinal(best)
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults
+                    ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    ?.firstOrNull()
+                    .orEmpty()
+                viewModel.onSpeechPartial(partial)
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+
+        onDispose {
+            speechRecognizer?.destroy()
+            viewModel.stopListening()
+        }
+    }
+
+    fun beginListeningSession() {
+        when (uiState.mode) {
+            MusicRecognitionMode.SHAZAM -> {
+                speechRecognizer?.cancel()
+                viewModel.startAudioCaptureForShazam()
+            }
+            MusicRecognitionMode.SING_OR_HUM -> {
+                if (speechRecognizer != null) {
+                    viewModel.startSingSession(useHumMonitor = false)
+                    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                        putExtra(
+                            RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                        )
+                        putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                        putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+                    }
+                    speechRecognizer.startListening(intent)
+                } else {
+                    viewModel.startSingSession(useHumMonitor = true)
+                }
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasMicPermission = granted
+        if (granted) {
+            beginListeningSession()
+        }
+    }
+
+    fun playTrack(track: RecognizedTrack) {
+        val song = track.youtubeSong
+        if (song != null && playerConnection != null) {
+            playerConnection.playQueue(
+                YouTubeQueue(
+                    endpoint = WatchEndpoint(videoId = song.id),
+                    preloadItem = song.toMediaMetadata(),
+                )
+            )
+        } else {
+            val q = "${track.title} ${track.artist}".trim()
+            if (q.isNotBlank()) {
+                navController.navigate("search/${android.net.Uri.encode(q)}")
+            }
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.music_recognition)) },
+                navigationIcon = {
+                    IconButton(
+                        onClick = {
+                            speechRecognizer?.cancel()
+                            viewModel.stopListening()
+                            navController.navigateUp()
+                        },
+                        modifier = Modifier.testTag("recognize_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.action_back)
+                        )
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        val playerBottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = innerPadding.calculateTopPadding()),
+            contentPadding = PaddingValues(
+                start = 20.dp,
+                end = 20.dp,
+                top = 12.dp,
+                bottom = playerBottomPadding + 24.dp
+            ),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            item {
+                SingleChoiceSegmentedButtonRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 460.dp)
+                ) {
+                    SegmentedButton(
+                        selected = uiState.mode == MusicRecognitionMode.SHAZAM,
+                        onClick = {
+                            speechRecognizer?.cancel()
+                            viewModel.selectMode(MusicRecognitionMode.SHAZAM)
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.GraphicEq,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("mode_shazam_button")
+                    ) {
+                        Text(stringResource(R.string.recognition_mode_shazam))
+                    }
+                    SegmentedButton(
+                        selected = uiState.mode == MusicRecognitionMode.SING_OR_HUM,
+                        onClick = {
+                            speechRecognizer?.cancel()
+                            viewModel.selectMode(MusicRecognitionMode.SING_OR_HUM)
+                        },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        icon = {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        },
+                        modifier = Modifier.testTag("mode_sing_button")
+                    ) {
+                        Text(stringResource(R.string.recognition_mode_sing))
+                    }
+                }
+            }
+
+            item {
+                if (!hasMicPermission) {
+                    ElevatedCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp),
+                        shape = RoundedCornerShape(24.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(44.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.recognition_mic_permission_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                textAlign = TextAlign.Center
+                            )
+                            Text(
+                                text = stringResource(R.string.recognition_mic_permission_desc),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            Button(
+                                onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("grant_mic_permission_button")
+                            ) {
+                                Text(stringResource(R.string.recognition_grant_permission))
+                            }
+                        }
+                    }
+                } else {
+                    RecognitionOrbHero(
+                        mode = uiState.mode,
+                        phase = uiState.phase,
+                        audioLevel = uiState.audioLevel,
+                        detectedNote = uiState.detectedNote,
+                        detectedFreqHz = uiState.detectedFreqHz,
+                        noteHistory = uiState.noteHistory,
+                        heardLyrics = uiState.heardLyrics,
+                        elapsedSeconds = uiState.elapsedSeconds,
+                        useHumFallback = uiState.useHumFallbackMonitor,
+                        onToggleListen = {
+                            if (uiState.phase == RecognitionPhase.LISTENING ||
+                                uiState.phase == RecognitionPhase.IDENTIFYING
+                            ) {
+                                speechRecognizer?.cancel()
+                                viewModel.stopListening()
+                            } else {
+                                beginListeningSession()
+                            }
+                        }
+                    )
+                }
+            }
+
+            if (uiState.mode == MusicRecognitionMode.SING_OR_HUM) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = uiState.editableLyricsQuery,
+                            onValueChange = viewModel::onEditableLyricsChange,
+                            placeholder = { Text(stringResource(R.string.recognition_search_lyrics_hint)) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(
+                                onSearch = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) }
+                            ),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) },
+                                    enabled = uiState.editableLyricsQuery.isNotBlank(),
+                                    modifier = Modifier.testTag("search_sung_lyrics_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Search,
+                                        contentDescription = stringResource(R.string.recognition_search_lyrics_action)
+                                    )
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("sung_lyrics_input")
+                        )
+                    }
+                }
+            }
+
+            if (uiState.phase == RecognitionPhase.NO_MATCH || uiState.phase == RecognitionPhase.ERROR) {
+                item {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(20.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                text = uiState.errorMessage ?: stringResource(R.string.recognition_no_match),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                            FilledTonalButton(
+                                onClick = {
+                                    if (hasMicPermission) beginListeningSession()
+                                    else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                },
+                                modifier = Modifier.testTag("recognition_retry_button")
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.recognition_try_again))
+                            }
+                        }
+                    }
+                }
+            }
+
+            val primaryMatch = uiState.primaryMatch
+            if (primaryMatch != null) {
+                item {
+                    PrimaryMatchCard(
+                        track = primaryMatch,
+                        onPlayNow = { playTrack(primaryMatch) },
+                        onPlayNext = {
+                            val song = primaryMatch.youtubeSong
+                            if (song != null && playerConnection != null) {
+                                playerConnection.enqueueNext(song.toMediaItem())
+                            }
+                        },
+                        onSearchTrack = {
+                            val q = "${primaryMatch.title} ${primaryMatch.artist}".trim()
+                            navController.navigate("search/${android.net.Uri.encode(q)}")
+                        }
+                    )
+                }
+            }
+
+            if (uiState.otherMatches.isNotEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(R.string.recognition_other_matches),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                    )
+                }
+                items(uiState.otherMatches) { track ->
+                    MatchListRow(
+                        track = track,
+                        onClick = { playTrack(track) }
+                    )
+                }
+            }
+
+            if (uiState.recentDiscoveries.isNotEmpty() && uiState.primaryMatch == null) {
+                item {
+                    Text(
+                        text = stringResource(R.string.recognition_recent),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = 520.dp)
+                    )
+                }
+                items(uiState.recentDiscoveries) { track ->
+                    MatchListRow(
+                        track = track,
+                        onClick = { playTrack(track) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecognitionOrbHero(
+    mode: MusicRecognitionMode,
+    phase: RecognitionPhase,
+    audioLevel: Float,
+    detectedNote: String?,
+    detectedFreqHz: Float?,
+    noteHistory: List<String>,
+    heardLyrics: String,
+    elapsedSeconds: Int,
+    useHumFallback: Boolean,
+    onToggleListen: () -> Unit,
+) {
+    val isListening = phase == RecognitionPhase.LISTENING || phase == RecognitionPhase.IDENTIFYING
+    val infiniteTransition = rememberInfiniteTransition(label = "orbPulse")
+    val pulse by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.14f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "pulseScale"
+    )
+    val smoothLevel by animateFloatAsState(
+        targetValue = audioLevel,
+        animationSpec = tween(120),
+        label = "micLevel"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.size(210.dp)
+        ) {
+            if (isListening) {
+                Box(
+                    modifier = Modifier
+                        .size(200.dp)
+                        .scale(0.88f + smoothLevel * 0.24f)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                )
+                Box(
+                    modifier = Modifier
+                        .size(164.dp)
+                        .scale(pulse * (0.94f + smoothLevel * 0.14f))
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(164.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                )
+            }
+
+            Surface(
+                onClick = onToggleListen,
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primary,
+                tonalElevation = 6.dp,
+                shadowElevation = 10.dp,
+                modifier = Modifier
+                    .size(128.dp)
+                    .testTag("recognition_listen_button")
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier.background(
+                        Brush.linearGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primary,
+                                MaterialTheme.colorScheme.tertiary,
+                            )
+                        )
+                    )
+                ) {
+                    if (phase == RecognitionPhase.IDENTIFYING) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(44.dp)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = when {
+                                isListening -> Icons.Rounded.Stop
+                                mode == MusicRecognitionMode.SHAZAM -> Icons.Rounded.GraphicEq
+                                else -> Icons.Rounded.Mic
+                            },
+                            contentDescription = stringResource(
+                                if (isListening) R.string.recognition_stop else R.string.music_recognition
+                            ),
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(48.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        Text(
+            text = when (phase) {
+                RecognitionPhase.IDENTIFYING -> stringResource(R.string.recognition_identifying)
+                RecognitionPhase.LISTENING -> when {
+                    mode == MusicRecognitionMode.SING_OR_HUM && useHumFallback ->
+                        stringResource(R.string.recognition_listening_hum)
+                    mode == MusicRecognitionMode.SING_OR_HUM ->
+                        stringResource(R.string.recognition_listening_sing)
+                    else -> "${stringResource(R.string.recognition_listening)} (${elapsedSeconds}s)"
+                }
+                else -> stringResource(
+                    if (mode == MusicRecognitionMode.SHAZAM) R.string.recognition_tap_to_listen
+                    else R.string.recognition_tap_to_sing
+                )
+            },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center
+        )
+
+        AnimatedVisibility(visible = isListening && (detectedNote != null || noteHistory.isNotEmpty())) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (detectedNote != null) {
+                    FilterChip(
+                        selected = true,
+                        onClick = {},
+                        label = {
+                            Text(
+                                text = if (detectedFreqHz != null) {
+                                    "$detectedNote · ${detectedFreqHz.toInt()} Hz"
+                                } else detectedNote
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    )
+                }
+                if (noteHistory.size > 1) {
+                    Text(
+                        text = noteHistory.takeLast(5).joinToString(" → "),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = heardLyrics.isNotBlank()) {
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    text = "\"$heardLyrics\"",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PrimaryMatchCard(
+    track: RecognizedTrack,
+    onPlayNow: () -> Unit,
+    onPlayNext: () -> Unit,
+    onSearchTrack: () -> Unit,
+) {
+    ElevatedCard(
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.elevatedCardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .testTag("recognition_result_card")
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                AsyncImage(
+                    model = track.coverUrl,
+                    contentDescription = track.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (track.source == RecognitionSource.SHAZAM) R.string.recognition_source_shazam
+                            else R.string.recognition_source_lyrics
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = track.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (track.artist.isNotBlank()) {
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    if (!track.album.isNullOrBlank()) {
+                        Text(
+                            text = track.album,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+
+            if (!track.lyricsSnippet.isNullOrBlank()) {
+                Text(
+                    text = track.lyricsSnippet,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onPlayNow,
+                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("recognition_play_now_button")
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.recognition_play_now))
+                }
+                if (track.youtubeSong != null) {
+                    OutlinedButton(
+                        onClick = onPlayNext,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("recognition_play_next_button")
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.recognition_play_next))
+                    }
+                } else {
+                    OutlinedButton(
+                        onClick = onSearchTrack,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.search))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MatchListRow(
+    track: RecognizedTrack,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 520.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AsyncImage(
+                model = track.coverUrl,
+                contentDescription = track.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = track.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = track.artist,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!track.lyricsSnippet.isNullOrBlank()) {
+                    Text(
+                        text = track.lyricsSnippet,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.Rounded.PlayArrow,
+                contentDescription = stringResource(R.string.recognition_play_now),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 72.dp),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        )
+    }
+}

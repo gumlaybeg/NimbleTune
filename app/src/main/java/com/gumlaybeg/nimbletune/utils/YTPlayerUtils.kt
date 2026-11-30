@@ -18,13 +18,27 @@ import com.gumlaybeg.nimbletune.utils.potoken.PoTokenResult
 import com.music.innertube.NewPipeExtractor
 import com.music.innertube.YouTube
 import com.music.innertube.models.YouTubeClient
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_CREATOR
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_MUSIC
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_NO_SDK
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_TESTSUITE
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_UNPLUGGED
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_43_32
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_61_48
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import com.music.innertube.models.YouTubeClient.Companion.IOS
+import com.music.innertube.models.YouTubeClient.Companion.IOS_MUSIC
+import com.music.innertube.models.YouTubeClient.Companion.IPADOS
 import com.music.innertube.models.YouTubeClient.Companion.MOBILE
+import com.music.innertube.models.YouTubeClient.Companion.MWEB
+import com.music.innertube.models.YouTubeClient.Companion.TVHTML5
 import com.music.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
 import com.music.innertube.models.YouTubeClient.Companion.VISIONOS
+import com.music.innertube.models.YouTubeClient.Companion.WEB_CREATOR
+import com.music.innertube.models.YouTubeClient.Companion.WEB_EMBEDDED
+import com.music.innertube.models.YouTubeClient.Companion.WEB_MUSIC
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
+import com.music.innertube.models.YouTubeClient.Companion.WEB_SAFARI
 import com.music.innertube.models.response.PlayerResponse
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -39,6 +53,28 @@ object YTPlayerUtils {
 
     private val poTokenGenerator = PoTokenGenerator()
 
+    private fun userAgentForClientParam(clientParam: String?): String = when (clientParam) {
+        "IOS" -> IOS.userAgent
+        "IOS_MUSIC" -> IOS_MUSIC.userAgent
+        "VISIONOS" -> VISIONOS.userAgent
+        "ANDROID_VR" -> ANDROID_VR_NO_AUTH.userAgent
+        "ANDROID" -> MOBILE.userAgent
+        "ANDROID_MUSIC" -> ANDROID_MUSIC.userAgent
+        "ANDROID_CREATOR" -> ANDROID_CREATOR.userAgent
+        "ANDROID_TESTSUITE" -> ANDROID_TESTSUITE.userAgent
+        "ANDROID_UNPLUGGED" -> ANDROID_UNPLUGGED.userAgent
+        "MWEB" -> MWEB.userAgent
+        "TVHTML5" -> TVHTML5.userAgent
+        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> TVHTML5_SIMPLY_EMBEDDED_PLAYER.userAgent
+        "WEB_EMBEDDED_PLAYER" -> WEB_EMBEDDED.userAgent
+        else -> YouTubeClient.USER_AGENT_WEB
+    }
+
+    private fun isNativeAppClientParam(clientParam: String?): Boolean = clientParam in setOf(
+        "IOS", "IOS_MUSIC", "VISIONOS", "ANDROID", "ANDROID_VR",
+        "ANDROID_MUSIC", "ANDROID_CREATOR", "ANDROID_TESTSUITE", "ANDROID_UNPLUGGED"
+    )
+
     fun createPlaybackOkHttpClient(): OkHttpClient {
         return OkHttpClient.Builder()
             .proxy(YouTube.proxy)
@@ -48,16 +84,10 @@ object YTPlayerUtils {
                 val host = url.host
                 if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
                     val clientParam = url.queryParameter("c")
-                    val userAgent = when (clientParam) {
-                        "IOS" -> YouTubeClient.IOS.userAgent
-                        "VISIONOS" -> "com.google.ios.youtube/19.29.1 (Apple Vision Pro; visionOS 1.2; gzip)"
-                        "ANDROID_VR" -> YouTubeClient.ANDROID_VR_NO_AUTH.userAgent
-                        "ANDROID" -> YouTubeClient.MOBILE.userAgent
-                        else -> YouTubeClient.USER_AGENT_WEB
-                    }
+                    val userAgent = userAgentForClientParam(clientParam)
                     val newRequestBuilder = request.newBuilder()
                         .header("User-Agent", userAgent)
-                    if (clientParam != "IOS" && clientParam != "VISIONOS" && clientParam != "ANDROID" && clientParam != "ANDROID_VR") {
+                    if (!isNativeAppClientParam(clientParam)) {
                         newRequestBuilder
                             .header("Referer", "https://www.youtube.com/")
                             .header("Origin", "https://www.youtube.com")
@@ -73,12 +103,26 @@ object YTPlayerUtils {
     val MAIN_CLIENT: YouTubeClient = VISIONOS
 
     val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
+        ANDROID_MUSIC,
+        IOS_MUSIC,
         ANDROID_NO_SDK,
         IOS,
+        IPADOS,
         MOBILE,
         ANDROID_VR_NO_AUTH,
+        ANDROID_VR_1_61_48,
+        ANDROID_VR_1_43_32,
+        ANDROID_CREATOR,
+        ANDROID_UNPLUGGED,
+        ANDROID_TESTSUITE,
+        MWEB,
+        WEB_MUSIC,
         WEB_REMIX,
+        WEB_SAFARI,
+        WEB_EMBEDDED,
+        TVHTML5,
         TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+        WEB_CREATOR,
     )
 
     data class PlaybackData(
@@ -271,19 +315,13 @@ object YTPlayerUtils {
         try {
             val httpUrl = url.toHttpUrlOrNull()
             val clientParam = httpUrl?.queryParameter("c")
-            val userAgent = when (clientParam) {
-                "IOS" -> YouTubeClient.IOS.userAgent
-                "VISIONOS" -> "com.google.ios.youtube/19.29.1 (Apple Vision Pro; visionOS 1.2; gzip)"
-                "ANDROID_VR" -> YouTubeClient.ANDROID_VR_NO_AUTH.userAgent
-                "ANDROID" -> YouTubeClient.MOBILE.userAgent
-                else -> YouTubeClient.USER_AGENT_WEB
-            }
+            val userAgent = userAgentForClientParam(clientParam)
             val requestBuilder = okhttp3.Request.Builder()
                 .get()
                 .url(url)
                 .addHeader("Range", "bytes=0-1024")
                 .addHeader("User-Agent", userAgent)
-            if (clientParam != "IOS" && clientParam != "VISIONOS" && clientParam != "ANDROID" && clientParam != "ANDROID_VR") {
+            if (!isNativeAppClientParam(clientParam)) {
                 requestBuilder
                     .addHeader("Referer", "https://www.youtube.com/")
                     .addHeader("Origin", "https://www.youtube.com")

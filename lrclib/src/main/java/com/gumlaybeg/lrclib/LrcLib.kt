@@ -100,6 +100,15 @@ object LrcLib {
         queryLyrics(artist = artist, title = title, album = null)
     }
 
+    suspend fun searchByQuery(
+        query: String,
+    ): Result<List<Track>> = runCatching {
+        client
+            .get("/api/search") {
+                parameter("q", query)
+            }.body<List<Track>>()
+    }
+
     @JvmInline
     value class Lyrics(
         val text: String,
