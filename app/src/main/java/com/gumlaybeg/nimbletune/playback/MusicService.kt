@@ -240,6 +240,7 @@ class MusicService : MediaLibraryService(),
     private var isAudioEffectSessionOpened = false
 
     var consecutivePlaybackErr = 0
+    private var lastTransitionMediaId: String? = null
     private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
     private val videoUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
     private val failedVideoTrackIds = ConcurrentHashMap.newKeySet<String>()
@@ -410,6 +411,8 @@ class MusicService : MediaLibraryService(),
                                 } else {
                                     YTPlayerUtils.markLastVideoClientFailed(mediaId)
                                 }
+                            } else if (mediaId != null && !currentMediaItem.isVideoItem) {
+                                YTPlayerUtils.markLastAudioClientFailed(mediaId)
                             }
 
                             if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {
@@ -518,7 +521,11 @@ class MusicService : MediaLibraryService(),
                     // start playback again on seek
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         super.onMediaItemTransition(mediaItem, reason)
-                        consecutivePlaybackErr = 0
+                        val newMediaId = mediaItem?.mediaId
+                        if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                            consecutivePlaybackErr = 0
+                        }
+                        lastTransitionMediaId = newMediaId
                         hasRenderedFirstVideoFrame.value = false
                         this@MusicService.videoSize.value = VideoSize.UNKNOWN
 
@@ -640,7 +647,7 @@ class MusicService : MediaLibraryService(),
                 songUrlCache.clear()
                 videoUrlCache.clear()
                 failedVideoTrackIds.clear()
-                YTPlayerUtils.clearVideoClientFailures()
+                YTPlayerUtils.clearClientFailures()
                 playbackClients.update { current ->
                     current.filterValues { info -> info.isLocal || info.isCached }
                 }
@@ -877,6 +884,7 @@ class MusicService : MediaLibraryService(),
             queueBoard.initialized = true
         }
         failedVideoTrackIds.clear()
+        YTPlayerUtils.clearClientFailures()
         queueTitle = title
         queuePlaylistId = queue.playlistId
 
@@ -1028,7 +1036,10 @@ class MusicService : MediaLibraryService(),
             .setUpstreamDataSourceFactory(
                 DefaultDataSource.Factory(
                     this,
-                    OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient())
+                    ChunkedHttpDataSource.Factory(
+                        upstreamFactory = OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient()),
+                        chunkSize = AUDIO_CHUNK_LENGTH,
+                    )
                 )
             )
             .setCacheWriteDataSinkFactory(null)
@@ -1192,7 +1203,7 @@ class MusicService : MediaLibraryService(),
             songUrlCache[mediaId] = streamUrl to expiryTime
             Log.d("MusicService", "[$mediaId] Cached stream URL, expires in ${playbackData.streamExpiresInSeconds}s")
 
-            dataSpec.withUri(streamUrl.toUri()).subrange(dataSpec.uriPositionOffset, CHUNK_LENGTH)
+            dataSpec.withUri(streamUrl.toUri())
         }
     }
 
@@ -1480,6 +1491,7 @@ class MusicService : MediaLibraryService(),
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        const val AUDIO_CHUNK_LENGTH = 1024 * 1024L
         const val VIDEO_CHUNK_LENGTH = 2 * 1024 * 1024L
     }
 }

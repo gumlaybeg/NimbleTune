@@ -8,6 +8,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 class PoTokenGenerator {
     private val TAG = "PoTokenGenerator"
@@ -26,7 +27,11 @@ class PoTokenGenerator {
         }
 
         return try {
-            runBlocking { getWebClientPoToken(videoId, sessionId, forceRecreate = false) }
+            runBlocking {
+                withTimeoutOrNull(5_000L) {
+                    getWebClientPoToken(videoId, sessionId, forceRecreate = false)
+                }
+            }
         } catch (e: Exception) {
             when (e) {
                 is BadWebViewException -> {

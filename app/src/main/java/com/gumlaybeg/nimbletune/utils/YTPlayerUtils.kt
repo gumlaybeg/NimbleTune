@@ -45,20 +45,32 @@ import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.music.innertube.models.YouTubeClient.Companion.WEB_SAFARI
 import com.music.innertube.models.response.PlayerResponse
 import com.music.innertube.models.IpVersion
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
 import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.util.concurrent.TimeUnit
 
 object YTPlayerUtils {
 
     private const val TAG = "YTPlayerUtils"
+    private const val PLAYER_REQUEST_TIMEOUT_MS = 8_000L
 
     private val sharedConnectionPool = ConnectionPool(8, 5, TimeUnit.MINUTES)
+
+    private val dynamicProxySelector = object : ProxySelector() {
+        override fun select(uri: URI?): List<Proxy> = listOf(YouTube.proxy ?: Proxy.NO_PROXY)
+        override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
+    }
 
     private val playbackDns = object : Dns {
         override fun lookup(hostname: String): List<InetAddress> {
@@ -76,7 +88,7 @@ object YTPlayerUtils {
     }
 
     private val httpClient = OkHttpClient.Builder()
-        .proxy(YouTube.proxy)
+        .proxySelector(dynamicProxySelector)
         .dns(playbackDns)
         .connectionPool(sharedConnectionPool)
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -100,11 +112,20 @@ object YTPlayerUtils {
             }
         )
     private val cachedOkResponses = java.util.concurrent.ConcurrentHashMap<String, CachedPlayerResponseEntry>()
+    private val failedAudioClients = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+    private val lastResolvedAudioClient = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val failedVideoClients = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
     private val lastResolvedVideoClient = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     fun clearCachedVideoStream(videoId: String) {
         cachedOkResponses.remove(videoId)
+    }
+
+    fun markLastAudioClientFailed(videoId: String) {
+        val clientName = lastResolvedAudioClient.remove(videoId) ?: return
+        failedAudioClients
+            .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
+            .add(clientName)
     }
 
     fun markLastVideoClientFailed(videoId: String) {
@@ -114,14 +135,22 @@ object YTPlayerUtils {
             .add(clientName)
     }
 
-    fun clearVideoClientFailures(videoId: String? = null) {
+    fun clearClientFailures(videoId: String? = null) {
         if (videoId == null) {
+            failedAudioClients.clear()
+            lastResolvedAudioClient.clear()
             failedVideoClients.clear()
             lastResolvedVideoClient.clear()
         } else {
+            failedAudioClients.remove(videoId)
+            lastResolvedAudioClient.remove(videoId)
             failedVideoClients.remove(videoId)
             lastResolvedVideoClient.remove(videoId)
         }
+    }
+
+    fun clearVideoClientFailures(videoId: String? = null) {
+        clearClientFailures(videoId)
     }
 
     private fun trackUrlClientHint(url: String, client: YouTubeClient) {
@@ -155,7 +184,7 @@ object YTPlayerUtils {
 
     fun createPlaybackOkHttpClient(): OkHttpClient {
         return OkHttpClient.Builder()
-            .proxy(YouTube.proxy)
+            .proxySelector(dynamicProxySelector)
             .dns(playbackDns)
             .connectionPool(sharedConnectionPool)
             .connectTimeout(15, TimeUnit.SECONDS)
@@ -196,19 +225,19 @@ object YTPlayerUtils {
             .build()
     }
 
-    val MAIN_CLIENT: YouTubeClient = VISIONOS
+    val MAIN_CLIENT: YouTubeClient = ANDROID_VR_1_65_10
 
     val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
-        ANDROID_MUSIC,
-        IOS_MUSIC,
-        ANDROID_NO_SDK,
+        ANDROID_VR_1_61_48,
+        ANDROID_VR_NO_AUTH,
         IOS,
         IPADOS,
-        MOBILE,
-        ANDROID_VR_NO_AUTH,
-        ANDROID_VR_1_65_10,
-        ANDROID_VR_1_61_48,
         ANDROID_VR_1_43_32,
+        VISIONOS,
+        IOS_MUSIC,
+        ANDROID_MUSIC,
+        ANDROID_NO_SDK,
+        MOBILE,
         ANDROID_CREATOR,
         ANDROID_UNPLUGGED,
         ANDROID_TESTSUITE,
@@ -309,8 +338,6 @@ object YTPlayerUtils {
     ): Result<PlaybackData> = runCatching {
         Log.d(TAG, "Playback info requested: $videoId (preferredClient=$preferredClient)")
 
-        val signatureTimestamp = getSignatureTimestampOrNull(videoId)
-
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) {
             YouTube.dataSyncId
@@ -318,17 +345,38 @@ object YTPlayerUtils {
             YouTube.visitorData
         }
 
-        Log.d(TAG, "[$videoId] signatureTimestamp: $signatureTimestamp, isLoggedIn: $isLoggedIn")
-
-        val (webPlayerPot, webStreamingPot) = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
-            Pair(it.playerRequestPoToken, it.streamingDataPoToken)
-        } ?: Pair(null, null).also {
-            Log.w(TAG, "[$videoId] No po token")
+        var signatureTimestampLoaded = false
+        var cachedSignatureTimestamp: Int? = null
+        fun ensureSignatureTimestamp(): Int? {
+            if (!signatureTimestampLoaded) {
+                signatureTimestampLoaded = true
+                cachedSignatureTimestamp = getSignatureTimestampOrNull(videoId)
+                Log.d(TAG, "[$videoId] signatureTimestamp: $cachedSignatureTimestamp, isLoggedIn: $isLoggedIn")
+            }
+            return cachedSignatureTimestamp
         }
 
+        var poTokensLoaded = false
+        var cachedWebPlayerPot: String? = null
+        var cachedWebStreamingPot: String? = null
+        fun ensureWebPoTokens(): Pair<String?, String?> {
+            if (!poTokensLoaded) {
+                poTokensLoaded = true
+                val pair = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
+                    Pair(it.playerRequestPoToken, it.streamingDataPoToken)
+                } ?: Pair(null, null).also {
+                    Log.w(TAG, "[$videoId] No po token")
+                }
+                cachedWebPlayerPot = pair.first
+                cachedWebStreamingPot = pair.second
+            }
+            return cachedWebPlayerPot to cachedWebStreamingPot
+        }
+
+        val excludedAudioClients = failedAudioClients[videoId]?.toSet().orEmpty()
         val preferredYtClient = preferredClient.toYouTubeClient()
         val defaultClients = listOf(MAIN_CLIENT) + STREAM_FALLBACK_CLIENTS.toList()
-        val candidateClients = if (preferredYtClient != null) {
+        val orderedClients = if (preferredYtClient != null) {
             buildList {
                 add(preferredYtClient)
                 defaultClients.filterTo(this) { it !== preferredYtClient }
@@ -336,6 +384,8 @@ object YTPlayerUtils {
         } else {
             defaultClients
         }
+        val candidateClients = orderedClients.filter { it.clientName !in excludedAudioClients }
+            .ifEmpty { orderedClients }
 
         var format: PlayerResponse.StreamingData.Format? = null
         var streamUrl: String? = null
@@ -343,7 +393,9 @@ object YTPlayerUtils {
         var streamPlayerResponse: PlayerResponse? = null
         var firstPlayerResponse: PlayerResponse? = null
         var resolvedClient: YouTubeClient? = null
+        var resolvedStreamingPot: String? = null
         var preferredFailureReason: String? = null
+        val failureReasons = mutableListOf<String>()
 
         for ((index, client) in candidateClients.withIndex()) {
             format = null
@@ -356,18 +408,31 @@ object YTPlayerUtils {
 
             if (index == 0 && preferredYtClient != null && client.loginRequired && !isLoggedIn) {
                 preferredFailureReason = "Login required"
+                failureReasons += "${client.clientName}: login required"
                 continue
             }
 
             Log.d(TAG, "Trying client: ${client.friendlyName ?: client.clientName} (${client.clientName})")
 
-            val responseResult = YouTube.player(
-                client = client,
-                videoId = videoId,
-                playlistId = playlistId,
-                signatureTimestamp = signatureTimestamp,
-                poToken = webPlayerPot
-            )
+            val sts = if (client.useSignatureTimestamp) ensureSignatureTimestamp() else null
+            val (webPlayerPot, webStreamingPot) = if (client.useWebPoTokens) ensureWebPoTokens() else (null to null)
+
+            val responseResult = withTimeoutOrNull(PLAYER_REQUEST_TIMEOUT_MS) {
+                YouTube.player(
+                    client = client,
+                    videoId = videoId,
+                    playlistId = playlistId,
+                    signatureTimestamp = sts,
+                    poToken = webPlayerPot
+                )
+            }
+            if (responseResult == null) {
+                failureReasons += "${client.clientName}: request timeout"
+                if (index == 0 && preferredYtClient != null) {
+                    preferredFailureReason = "Request timeout"
+                }
+                continue
+            }
             val response = responseResult.getOrNull()
 
             if (firstPlayerResponse == null && response != null) {
@@ -386,6 +451,7 @@ object YTPlayerUtils {
                     connectivityManager,
                 )
                 if (foundFormat == null) {
+                    failureReasons += "${client.clientName}: no audio format"
                     if (index == 0 && preferredYtClient != null) {
                         preferredFailureReason = "No compatible audio format"
                     }
@@ -393,6 +459,7 @@ object YTPlayerUtils {
                 }
                 val foundUrl = findUrlOrNull(foundFormat, videoId)
                 if (foundUrl == null) {
+                    failureReasons += "${client.clientName}: decipher failed"
                     if (index == 0 && preferredYtClient != null) {
                         preferredFailureReason = "Stream URL could not be deciphered"
                     }
@@ -405,13 +472,20 @@ object YTPlayerUtils {
                     candidateUrl += "&pot=$webStreamingPot"
                 }
 
-                if (index == candidateClients.lastIndex || validateStatus(candidateUrl, client)) {
+                if (index == candidateClients.lastIndex || validateStatus(
+                        url = candidateUrl,
+                        client = client,
+                        expectedContentLength = foundFormat.contentLength,
+                    )
+                ) {
                     Log.i(TAG, "[$videoId] [${client.clientName}] found working stream")
                     trackUrlClientHint(candidateUrl, client)
+                    lastResolvedAudioClient[videoId] = client.clientName
                     format = foundFormat
                     streamUrl = candidateUrl
                     streamExpiresInSeconds = expiresIn
                     resolvedClient = client
+                    resolvedStreamingPot = webStreamingPot
                     cachedOkResponses[videoId] = CachedPlayerResponseEntry(
                         client = client,
                         response = streamPlayerResponse,
@@ -421,25 +495,34 @@ object YTPlayerUtils {
                     break
                 } else {
                     Log.w(TAG, "[$videoId] [${client.clientName}] got bad http status code")
+                    failureReasons += "${client.clientName}: HTTP check failed"
                     if (index == 0 && preferredYtClient != null) {
                         preferredFailureReason = "HTTP stream validation failed"
                     }
                 }
-            } else if (index == 0 && preferredYtClient != null) {
+            } else {
                 val reason = streamPlayerResponse?.playabilityStatus?.reason
-                preferredFailureReason = when {
-                    responseResult.isFailure -> responseResult.exceptionOrNull()?.message ?: "Request failed"
+                val shortReason = when {
+                    responseResult.isFailure -> responseResult.exceptionOrNull()?.message ?: "request failed"
                     status != null && !reason.isNullOrBlank() -> "$status: $reason"
-                    status != null -> "Status: $status"
-                    else -> "Empty player response"
+                    status != null -> "status=$status"
+                    else -> "empty response"
+                }
+                failureReasons += "${client.clientName}: $shortReason"
+                if (index == 0 && preferredYtClient != null) {
+                    preferredFailureReason = shortReason
                 }
             }
         }
 
         if (streamPlayerResponse == null) {
-            throw Exception("Bad stream player response")
+            val summary = failureReasons.take(6).joinToString("; ")
+            DebugLogManager.logWarn(TAG, "[$videoId] Audio resolution failed ($summary)")
+            throw Exception("Bad stream player response ($summary)")
         }
         if (streamPlayerResponse.playabilityStatus.status != "OK") {
+            val summary = failureReasons.take(6).joinToString("; ")
+            DebugLogManager.logWarn(TAG, "[$videoId] Audio unplayable ($summary)")
             throw PlaybackException(
                 streamPlayerResponse.playabilityStatus.reason ?: "Unknown playback error",
                 null,
@@ -462,10 +545,11 @@ object YTPlayerUtils {
             preferredFailureReason ?: "Client unavailable"
         } else null
 
+        val skipped = if (failureReasons.isNotEmpty()) " [skipped: ${failureReasons.take(4).joinToString("; ")}]" else ""
         Log.d(TAG, "[$videoId] resolved via ${finalClient.clientName}, stream url: $streamUrl")
         DebugLogManager.logInfo(
             TAG,
-            "[$videoId] Resolved audio (${format.mimeType.substringBefore(';')}, itag=${format.itag}) via ${finalClient.clientName}"
+            "[$videoId] Resolved audio (${format.mimeType.substringBefore(';')}, itag=${format.itag}) via ${finalClient.clientName}$skipped"
         )
 
         val audioConfig = streamPlayerResponse.playerConfig?.audioConfig
@@ -533,12 +617,33 @@ object YTPlayerUtils {
             }
         }
 
-        val signatureTimestamp = getSignatureTimestampOrNull(videoId)
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
-        val (webPlayerPot, webStreamingPot) = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
-            it.playerRequestPoToken to it.streamingDataPoToken
-        } ?: (null to null)
+
+        var signatureTimestampLoaded = false
+        var cachedSignatureTimestamp: Int? = null
+        fun ensureSignatureTimestamp(): Int? {
+            if (!signatureTimestampLoaded) {
+                signatureTimestampLoaded = true
+                cachedSignatureTimestamp = getSignatureTimestampOrNull(videoId)
+            }
+            return cachedSignatureTimestamp
+        }
+
+        var poTokensLoaded = false
+        var cachedWebPlayerPot: String? = null
+        var cachedWebStreamingPot: String? = null
+        fun ensureWebPoTokens(): Pair<String?, String?> {
+            if (!poTokensLoaded) {
+                poTokensLoaded = true
+                val pair = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
+                    it.playerRequestPoToken to it.streamingDataPoToken
+                } ?: (null to null)
+                cachedWebPlayerPot = pair.first
+                cachedWebStreamingPot = pair.second
+            }
+            return cachedWebPlayerPot to cachedWebStreamingPot
+        }
 
         val allOrderedClients = buildList {
             preferredYtClient?.let { add(it) }
@@ -567,13 +672,22 @@ object YTPlayerUtils {
 
         for (client in videoClients) {
             if (client.loginRequired && !isLoggedIn) continue
-            val responseResult = YouTube.player(
-                client = client,
-                videoId = videoId,
-                playlistId = null,
-                signatureTimestamp = signatureTimestamp,
-                poToken = webPlayerPot,
-            )
+            val sts = if (client.useSignatureTimestamp) ensureSignatureTimestamp() else null
+            val (webPlayerPot, webStreamingPot) = if (client.useWebPoTokens) ensureWebPoTokens() else (null to null)
+
+            val responseResult = withTimeoutOrNull(PLAYER_REQUEST_TIMEOUT_MS) {
+                YouTube.player(
+                    client = client,
+                    videoId = videoId,
+                    playlistId = null,
+                    signatureTimestamp = sts,
+                    poToken = webPlayerPot,
+                )
+            }
+            if (responseResult == null) {
+                failureReasons += "${client.clientName}: request timeout"
+                continue
+            }
             val response = responseResult.getOrNull()
             if (response == null) {
                 failureReasons += "${client.clientName}: ${responseResult.exceptionOrNull()?.message ?: "null response"}"
