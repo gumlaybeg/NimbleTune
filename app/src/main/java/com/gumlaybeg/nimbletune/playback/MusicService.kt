@@ -47,6 +47,7 @@ import androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERR
 import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -269,6 +270,11 @@ class MusicService : MediaLibraryService(),
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory())
+            .setLoadControl(
+                DefaultLoadControl.Builder()
+                    .setBufferDurationsMs(15_000, 45_000, 1_500, 3_000)
+                    .build()
+            )
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .setAudioAttributes(
@@ -340,7 +346,10 @@ class MusicService : MediaLibraryService(),
                                 || (hasCachedData && (error.errorCode == 2000 || error.errorCode == 2004))
                                 || error.errorCode == 2004
                                 || error.errorCode == 2000
-                                || (currentMediaItem?.isVideoItem == true && error.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR)
+                                || (currentMediaItem?.isVideoItem == true && (
+                                    error.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR ||
+                                        error.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                                ))
 
                         if (isCacheOrStreamError) {
                             if (mediaId != null) {
@@ -478,6 +487,10 @@ class MusicService : MediaLibraryService(),
                         super.onPlaybackStateChanged(playbackState)
                         if (playbackState == Player.STATE_READY) {
                             consecutivePlaybackErr = 0
+                            val item = player.currentMediaItem
+                            if (item?.isVideoItem == true) {
+                                DebugLogManager.logInfo("MusicService", "[${item.mediaId}] Video player ready")
+                            }
                         }
                     }
 
@@ -487,6 +500,10 @@ class MusicService : MediaLibraryService(),
 
                     override fun onRenderedFirstFrame() {
                         hasRenderedFirstVideoFrame.value = true
+                        val size = this@MusicService.videoSize.value
+                        player.currentMediaItem?.mediaId?.let { id ->
+                            DebugLogManager.logInfo("MusicService", "[$id] First video frame rendered (${size.width}x${size.height})")
+                        }
                     }
 
                     // start playback again on seek
@@ -1172,10 +1189,12 @@ class MusicService : MediaLibraryService(),
 
     private fun createVideoDataSourceFactory(): DataSource.Factory {
         // Video streams intentionally bypass downloadCache to save device storage; only audio is cached.
-        val upstream = DefaultDataSource.Factory(
-            this,
-            OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient())
+        // ChunkedHttpDataSource splits reads into 2 MB HTTP Range requests while preserving true Content-Range size.
+        val chunkedHttpFactory = ChunkedHttpDataSource.Factory(
+            upstreamFactory = OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient()),
+            chunkSize = VIDEO_CHUNK_LENGTH,
         )
+        val upstream = DefaultDataSource.Factory(this, chunkedHttpFactory)
         return ResolvingDataSource.Factory(upstream) { dataSpec ->
             val rawId = dataSpec.uri.toString().removePrefix("video://").ifEmpty {
                 dataSpec.key?.removePrefix("video_") ?: error("No video id")
@@ -1452,5 +1471,6 @@ class MusicService : MediaLibraryService(),
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        const val VIDEO_CHUNK_LENGTH = 2 * 1024 * 1024L
     }
 }

@@ -1,0 +1,693 @@
+=== NimbleTune Debug & Error Logs ===
+Generated: 2026-11-30 19:28:23.604
+App: 0.2.2.3 (7) | universal | release
+Device: vivo vivo V2440 (V2440)
+Android: 16 (SDK 36)
+
+--- RUNTIME LOGS (54 entries, newest first) ---
+[2026-11-30 19:28:17.262] [INFO] [YTPlayerUtils] [kM5ywtImaSs] Resolved 1080p video (video/webm, itag=248) via VISIONOS
+
+[2026-11-30 17:29:21.437] [ERROR] [Exception] timeout
+java.net.SocketTimeoutException: timeout
+	at a7.u.k(SourceFile:11)
+	at a7.o.f(SourceFile:31)
+	at D0.a.o(SourceFile:4)
+	at Y6.a.a(SourceFile:243)
+	at A.N.f(SourceFile:127)
+	at X6.a.a(SourceFile:120)
+	at A.N.f(SourceFile:127)
+	at V6.b.a(SourceFile:1013)
+	at A.N.f(SourceFile:127)
+	at X4.f.a(SourceFile:588)
+	at A.N.f(SourceFile:127)
+	at X4.f.a(SourceFile:152)
+	at A.N.f(SourceFile:127)
+	at X6.i.h(SourceFile:95)
+	at X6.i.f(SourceFile:38)
+	at com.gumlaybeg.nimbletune.utils.l.a(SourceFile:41)
+	at com.gumlaybeg.nimbletune.utils.i.u(SourceFile:9)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:51.171] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@4991118
+
+[2026-11-30 17:26:51.169] [ERROR] [Exception] No lyrics available from Paxsenix
+java.lang.IllegalStateException: No lyrics available from Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:364)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:51.164] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@3f5e87e
+
+[2026-11-30 17:26:51.159] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@138373d
+
+[2026-11-30 17:26:51.156] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:51.154] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@138373d
+
+[2026-11-30 17:26:50.221] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:47.693] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@ad67fc7
+
+[2026-11-30 17:26:47.689] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:47.398] [ERROR] [Exception] Lyrics unavailable
+java.lang.IllegalStateException: Lyrics unavailable
+	at r4.e.b(SourceFile:119)
+	at r4.b.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:47.130] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:35.558] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@32da08f
+
+[2026-11-30 17:26:35.556] [ERROR] [Exception] No lyrics available from Paxsenix
+java.lang.IllegalStateException: No lyrics available from Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:364)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:35.548] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@a4f476d
+
+[2026-11-30 17:26:35.545] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@a024816
+
+[2026-11-30 17:26:35.545] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:35.543] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:35.117] [ERROR] [Exception] Illegal input: Unexpected JSON token at offset 250423: Failed to parse type 'double' for input 'null' at path: $[19].duration JSON input: .....e Collection)","duration":null,"instrumental":false,"hasWord.....
+J5.f: Illegal input: Unexpected JSON token at offset 250423: Failed to parse type 'double' for input 'null' at path: $[19].duration
+JSON input: .....e Collection)","duration":null,"instrumental":false,"hasWord.....
+	at K5.j.a(SourceFile:253)
+	at J5.b.d(SourceFile:176)
+	at A6.i.b(SourceFile:376)
+	at J5.c.b(SourceFile:49)
+	at A6.p.n(SourceFile:73)
+	at m7.g.o(SourceFile:82)
+	at w5.h.b(SourceFile:237)
+	at w5.e.u(SourceFile:176)
+	at w5.e.n(SourceFile:29)
+	at A6.B.u(SourceFile:106)
+	at A6.B.g(SourceFile:26)
+	at Q5.b.f(SourceFile:88)
+	at Q5.b.d(SourceFile:21)
+	at n5.b.u(SourceFile:636)
+	at n5.b.g(SourceFile:152)
+	at Q5.b.f(SourceFile:88)
+	at Q5.b.d(SourceFile:21)
+	at t5.Z.u(SourceFile:256)
+	at t5.Z.g(SourceFile:80)
+	at Q5.b.f(SourceFile:88)
+	at Q5.b.d(SourceFile:21)
+	at Q5.b.a(SourceFile:10)
+	at Q5.d.a(SourceFile:195)
+	at o5.c.a(SourceFile:183)
+	at r4.e.c(SourceFile:144)
+	at r4.c.u(SourceFile:12)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+Caused by: R6.l: Unexpected JSON token at offset 250423: Failed to parse type 'double' for input 'null' at path: $[19].duration
+JSON input: .....e Collection)","duration":null,"instrumental":false,"hasWord.....
+	at R6.r.d(SourceFile:31)
+	at R6.r.e(SourceFile:34)
+	at D2.j.q(SourceFile:60)
+	at D2.j.r(SourceFile:12)
+	at R6.C.D(SourceFile:62)
+	at a.a.v(SourceFile:5)
+	at s4.a.b(SourceFile:68)
+	at R6.C.n(SourceFile:265)
+	at a.a.x(SourceFile:10)
+	at R6.C.x(SourceFile:51)
+	at P6.r.j(SourceFile:7)
+	at P6.a.i(SourceFile:33)
+	at P6.a.b(SourceFile:5)
+	at R6.C.n(SourceFile:265)
+	at Q6.d.a(SourceFile:29)
+	at K5.j.a(SourceFile:194)
+	... 30 more
+
+[2026-11-30 17:26:34.925] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at t5.j.k(SourceFile:12)
+	at t5.A.b(SourceFile:107)
+	at A6.B.u(SourceFile:478)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:08.283] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@e22d4d0
+
+[2026-11-30 17:26:08.282] [ERROR] [Exception] No lyrics available from Paxsenix
+java.lang.IllegalStateException: No lyrics available from Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:364)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:08.256] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@4a767f7
+
+[2026-11-30 17:26:08.252] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:08.251] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@dbe951b
+
+[2026-11-30 17:26:08.249] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:26:07.882] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:24:18.183] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@a04a47
+
+[2026-11-30 17:24:18.181] [ERROR] [Exception] No lyrics available from Paxsenix
+java.lang.IllegalStateException: No lyrics available from Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:364)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:24:18.166] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@7e22049
+
+[2026-11-30 17:24:18.162] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:24:18.163] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@a540c4d
+
+[2026-11-30 17:24:18.161] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:24:17.595] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:58.624] [WARN] [MusicService] [9B_Fbnx6Ewg] Video stream failed, falling back to audio-only
+
+[2026-11-30 17:23:58.623] [ERROR] [MusicService] Playback error [9B_Fbnx6Ewg] isVideo=true code=2000 (ERROR_CODE_IO_UNSPECIFIED): Source error
+n2.m: Source error
+	at n2.D.k(SourceFile:16)
+	at n2.D.handleMessage(SourceFile:325)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: java.io.EOFException
+	at D2.l.o(SourceFile:24)
+	at D2.l.g(SourceFile:26)
+	at X2.k.e(SourceFile:1573)
+	at w2.M.a(SourceFile:237)
+	at z2.i.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-11-30 17:23:58.622] [ERROR] [Exception] Source error
+n2.m: Source error
+	at n2.D.k(SourceFile:16)
+	at n2.D.handleMessage(SourceFile:325)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: java.io.EOFException
+	at D2.l.o(SourceFile:24)
+	at D2.l.g(SourceFile:26)
+	at X2.k.e(SourceFile:1573)
+	at w2.M.a(SourceFile:237)
+	at z2.i.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-11-30 17:23:52.563] [ERROR] [MusicService] Playback error [9B_Fbnx6Ewg] isVideo=true code=3003 (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED): Source error
+n2.m: Source error
+	at n2.D.k(SourceFile:16)
+	at n2.D.handleMessage(SourceFile:363)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: d2.L: Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+	at X2.k.e(SourceFile:2003)
+	at w2.M.a(SourceFile:237)
+	at z2.i.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-11-30 17:23:52.561] [ERROR] [Exception] Source error
+n2.m: Source error
+	at n2.D.k(SourceFile:16)
+	at n2.D.handleMessage(SourceFile:363)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: d2.L: Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+	at X2.k.e(SourceFile:2003)
+	at w2.M.a(SourceFile:237)
+	at z2.i.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-11-30 17:23:49.399] [ERROR] [Exception] Job was cancelled
+x6.j0: Job was cancelled; job=B0{Cancelling}@3b4794b
+
+[2026-11-30 17:23:49.142] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@40383bc
+
+[2026-11-30 17:23:49.140] [ERROR] [Exception] No tracks found on Paxsenix
+java.lang.IllegalStateException: No tracks found on Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:376)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:49.136] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@73f9553
+
+[2026-11-30 17:23:49.135] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:48.765] [ERROR] [Exception] Lyrics unavailable
+java.lang.IllegalStateException: Lyrics unavailable
+	at r4.e.b(SourceFile:119)
+	at r4.b.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:48.591] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:40.204] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@2d6a425
+
+[2026-11-30 17:23:40.193] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:40.195] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@2d58a2
+
+[2026-11-30 17:23:40.193] [ERROR] [Exception] No tracks found on Paxsenix
+java.lang.IllegalStateException: No tracks found on Paxsenix
+	at com.gumlaybeg.nimbletune.lyrics.H.e(SourceFile:376)
+	at com.gumlaybeg.nimbletune.lyrics.E.u(SourceFile:16)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:40.190] [ERROR] [Exception] A0 was cancelled
+x6.j0: A0 was cancelled; job=A0{Cancelling}@9648631
+
+[2026-11-30 17:23:40.187] [ERROR] [Exception] A0 was cancelled
+java.util.concurrent.CancellationException: A0 was cancelled
+	at J4.V0.c(SourceFile:94)
+	at x6.h0.l(SourceFile:12)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.p.l(SourceFile:6)
+	at x6.t0.i0(SourceFile:45)
+	at x6.t0.I(SourceFile:194)
+	at x6.t0.K(SourceFile:0)
+	at x6.t0.f(SourceFile:12)
+	at com.gumlaybeg.nimbletune.lyrics.p.u(SourceFile:452)
+	at c6.a.j(SourceFile:8)
+	at D6.o.F(SourceFile:6)
+	at x6.a.j(SourceFile:22)
+	at c6.a.j(SourceFile:31)
+	at x6.N.run(SourceFile:101)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+
+[2026-11-30 17:23:39.393] [ERROR] [Exception] Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{   "error": {     "code": 400,     "message": "Precondition check failed.",     "errors": [       {         "message": "Precondition check failed.",         "domain": "global",         "reason": "failedPrecondition"       }     ],     "status": "FAILED_PRECONDITION"   } } "
+t5.f: Client request(POST https://music.youtube.com/youtubei/v1/get_transcript?key=AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX3) invalid: 400 . Text: "{
+  "error": {
+    "code": 400,
+    "message": "Precondition check failed.",
+    "errors": [
+      {
+        "message": "Precondition check failed.",
+        "domain": "global",
+        "reason": "failedPrecondition"
+      }
+    ],
+    "status": "FAILED_PRECONDITION"
+  }
+}
+"
+	at t5.j.u(SourceFile:217)
+	at c6.a.j(SourceFile:8)
+	at x6.N.run(SourceFile:109)
+	at g4.t.run(SourceFile:89)
+	at F6.j.run(SourceFile:2)
+	at F6.a.run(SourceFile:93)
+

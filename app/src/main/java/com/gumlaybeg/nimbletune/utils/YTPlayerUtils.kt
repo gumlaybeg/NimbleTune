@@ -44,15 +44,45 @@ import com.music.innertube.models.YouTubeClient.Companion.WEB_MUSIC
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.music.innertube.models.YouTubeClient.Companion.WEB_SAFARI
 import com.music.innertube.models.response.PlayerResponse
+import com.music.innertube.models.IpVersion
+import okhttp3.ConnectionPool
+import okhttp3.Dns
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
+import java.util.concurrent.TimeUnit
 
 object YTPlayerUtils {
 
     private const val TAG = "YTPlayerUtils"
 
+    private val sharedConnectionPool = ConnectionPool(8, 5, TimeUnit.MINUTES)
+
+    private val playbackDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val addresses = Dns.SYSTEM.lookup(hostname)
+            return when (YouTube.ipVersion) {
+                IpVersion.IPV4 -> addresses.filterIsInstance<Inet4Address>().ifEmpty { addresses }
+                IpVersion.IPV6 -> addresses.filterIsInstance<Inet6Address>().ifEmpty { addresses }
+                IpVersion.AUTO -> {
+                    val ipv4 = addresses.filterIsInstance<Inet4Address>()
+                    val ipv6 = addresses.filterIsInstance<Inet6Address>()
+                    ipv4 + ipv6
+                }
+            }
+        }
+    }
+
     private val httpClient = OkHttpClient.Builder()
         .proxy(YouTube.proxy)
+        .dns(playbackDns)
+        .connectionPool(sharedConnectionPool)
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .callTimeout(10, TimeUnit.SECONDS)
+        .retryOnConnectionFailure(true)
         .build()
 
     private data class CachedPlayerResponseEntry(
@@ -124,6 +154,12 @@ object YTPlayerUtils {
     fun createPlaybackOkHttpClient(): OkHttpClient {
         return OkHttpClient.Builder()
             .proxy(YouTube.proxy)
+            .dns(playbackDns)
+            .connectionPool(sharedConnectionPool)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val request = chain.request()
                 val url = request.url
@@ -135,6 +171,7 @@ object YTPlayerUtils {
                     val isNative = hintedClient?.isNativeClient() ?: isNativeAppClientParam(clientParam)
                     val newRequestBuilder = request.newBuilder()
                         .header("User-Agent", userAgent)
+                        .header("Accept-Encoding", "identity")
                     if (!isNative) {
                         val isMusic = clientParam == "WEB_REMIX"
                         val origin = hintedClient?.requestOrigin()
@@ -424,6 +461,10 @@ object YTPlayerUtils {
         } else null
 
         Log.d(TAG, "[$videoId] resolved via ${finalClient.clientName}, stream url: $streamUrl")
+        DebugLogManager.logInfo(
+            TAG,
+            "[$videoId] Resolved audio (${format.mimeType.substringBefore(';')}, itag=${format.itag}) via ${finalClient.clientName}"
+        )
 
         val audioConfig = streamPlayerResponse.playerConfig?.audioConfig
             ?: firstPlayerResponse?.playerConfig?.audioConfig
@@ -451,12 +492,16 @@ object YTPlayerUtils {
     ): Result<VideoStreamData> = runCatching {
         val excludedClientNames = failedVideoClients[videoId]?.toSet().orEmpty()
         val now = System.currentTimeMillis()
+        val preferredYtClient = preferredClient.toYouTubeClient()
         cachedOkResponses[videoId]?.takeIf {
-            now - it.cachedAtMs < 120_000L && it.client.clientName !in excludedClientNames
+            now - it.cachedAtMs < 120_000L &&
+                it.client.clientName !in excludedClientNames &&
+                (preferredYtClient == null || it.client === preferredYtClient)
         }?.let { cached ->
             val adaptive = cached.response.streamingData?.adaptiveFormats
             val videoFmt = if (!adaptive.isNullOrEmpty()) findBestVideoFormat(adaptive) else null
-            if (videoFmt != null && (videoFmt.height ?: 0) >= 1080) {
+            val isPreferredVideoCodec = videoFmt?.mimeType?.contains("avc1", ignoreCase = true) == true
+            if (videoFmt != null && (videoFmt.height ?: 0) >= 1080 && (isPreferredVideoCodec || cached.client !== VISIONOS)) {
                 var url = findUrlOrNull(videoFmt, videoId)
                 if (url != null) {
                     if (cached.client.useWebPoTokens && cached.webStreamingPot != null) {
@@ -488,21 +533,21 @@ object YTPlayerUtils {
         } ?: (null to null)
 
         val allOrderedClients = buildList {
-            preferredClient.toYouTubeClient()?.let { add(it) }
+            preferredYtClient?.let { add(it) }
             listOf(
-                WEB,
-                WEB_REMIX,
-                VISIONOS,
                 ANDROID_CREATOR,
+                ANDROID_VR_1_65_10,
+                ANDROID_VR_1_61_48,
                 IPADOS,
                 IOS,
                 MOBILE,
+                ANDROID_VR_NO_AUTH,
+                WEB_REMIX,
+                VISIONOS,
+                WEB,
                 MWEB,
                 ANDROID_TESTSUITE,
                 TVHTML5_SIMPLY,
-                ANDROID_VR_1_65_10,
-                ANDROID_VR_1_61_48,
-                ANDROID_VR_NO_AUTH,
             ).filterTo(this) { c -> none { it === c } }
         }
         val videoClients = allOrderedClients.filter { it.clientName !in excludedClientNames }
@@ -563,9 +608,10 @@ object YTPlayerUtils {
             )
             if ((videoFormat.height ?: 0) >= 1080) {
                 lastResolvedVideoClient[videoId] = client.clientName
+                val skipped = if (failureReasons.isNotEmpty()) " [skipped: ${failureReasons.take(4).joinToString("; ")}]" else ""
                 DebugLogManager.logInfo(
                     TAG,
-                    "[$videoId] Resolved ${videoFormat.height}p video (${videoFormat.mimeType.substringBefore(';')}, itag=${videoFormat.itag}) via ${client.clientName}",
+                    "[$videoId] Resolved ${videoFormat.height}p video (${videoFormat.mimeType.substringBefore(';')}, itag=${videoFormat.itag}) via ${client.clientName}$skipped",
                 )
                 return@runCatching data
             }
@@ -576,9 +622,10 @@ object YTPlayerUtils {
 
         if (fallbackCandidate != null) {
             lastResolvedVideoClient[videoId] = fallbackCandidate.client.clientName
+            val skipped = if (failureReasons.isNotEmpty()) " [skipped: ${failureReasons.take(4).joinToString("; ")}]" else ""
             DebugLogManager.logInfo(
                 TAG,
-                "[$videoId] Resolved fallback ${fallbackCandidate.format.height}p video (${fallbackCandidate.format.mimeType.substringBefore(';')}, itag=${fallbackCandidate.format.itag}) via ${fallbackCandidate.client.clientName}",
+                "[$videoId] Resolved fallback ${fallbackCandidate.format.height}p video (${fallbackCandidate.format.mimeType.substringBefore(';')}, itag=${fallbackCandidate.format.itag}) via ${fallbackCandidate.client.clientName}$skipped",
             )
             return@runCatching fallbackCandidate
         }
@@ -686,6 +733,7 @@ object YTPlayerUtils {
                 .get()
                 .url(url)
                 .addHeader("Range", "bytes=0-1024")
+                .addHeader("Accept-Encoding", "identity")
                 .addHeader("User-Agent", userAgent)
             if (!isNative) {
                 val origin = client?.requestOrigin()
