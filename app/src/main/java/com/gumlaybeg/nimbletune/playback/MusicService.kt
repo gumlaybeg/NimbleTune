@@ -447,7 +447,7 @@ class MusicService : MediaLibraryService(),
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         super.onMediaItemTransition(mediaItem, reason)
                         hasRenderedFirstVideoFrame.value = false
-                        videoSize.value = VideoSize.UNKNOWN
+                        this@MusicService.videoSize.value = VideoSize.UNKNOWN
 
                         if (player.isPlaying && reason == MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                             mainHandler.post {
