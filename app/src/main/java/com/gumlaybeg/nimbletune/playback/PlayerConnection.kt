@@ -13,6 +13,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.extensions.currentMetadata
@@ -101,6 +102,8 @@ class PlayerConnection(
     val playbackParameters = MutableStateFlow(player.playbackParameters)
     val isLoading = MutableStateFlow(player.isLoading)
     val activeAudioFormat = MutableStateFlow(extractAudioFormat(player.currentTracks))
+    val videoSize: StateFlow<VideoSize> = service.videoSize.asStateFlow()
+    val hasRenderedVideoFrame: StateFlow<Boolean> = service.hasRenderedFirstVideoFrame.asStateFlow()
     val currentPlaybackClient: StateFlow<PlaybackClientInfo?> = combine(
         mediaMetadata,
         service.playbackClients

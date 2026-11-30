@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import android.os.PowerManager
+import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -44,6 +45,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,6 +98,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -128,11 +131,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Player.STATE_READY
+import androidx.media3.common.VideoSize
 import androidx.navigation.NavController
 import coil.ImageLoader
 import coil.compose.AsyncImage
@@ -996,11 +1001,15 @@ fun BottomSheetPlayer(
             }
         }
 
+        val resolvedMetadata = currentSong?.toMediaMetadata()?.copy(
+            isVideo = mediaMetadata?.isVideo == true
+        ) ?: mediaMetadata
+
         if (isLandscape) {
             PlayerV2Landscape(
                 state = state,
                 navController = navController,
-                mediaMetadata = currentSong?.toMediaMetadata() ?: mediaMetadata,
+                mediaMetadata = resolvedMetadata,
                 currentSong = currentSong,
                 currentLyrics = currentLyrics,
                 isPlaying = isPlaying,
@@ -1036,7 +1045,7 @@ fun BottomSheetPlayer(
             PlayerV2Portrait(
                 state = state,
                 navController = navController,
-                mediaMetadata = currentSong?.toMediaMetadata() ?: mediaMetadata,
+                mediaMetadata = resolvedMetadata,
                 currentSong = currentSong,
                 currentLyrics = currentLyrics,
                 isPlaying = isPlaying,
@@ -1133,13 +1142,52 @@ private fun PlayerV2Landscape(
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (currentUiState == PlayerInternalState.COVER) {
-                Box(
+                val isVideoTrack = mediaMetadata?.isVideo == true && !mediaMetadata.isLocal
+                val videoSize by playerConnection.videoSize.collectAsState()
+                val hasRenderedVideoFrame by playerConnection.hasRenderedVideoFrame.collectAsState()
+                val videoAspect = if (videoSize.width > 0 && videoSize.height > 0) {
+                    (videoSize.width.toFloat() / videoSize.height.toFloat()).coerceIn(0.56f, 2.39f)
+                } else {
+                    16f / 9f
+                }
+
+                BoxWithConstraints(
                     modifier = Modifier
                         .weight(0.95f)
                         .fillMaxHeight(),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                    if (isVideoTrack) {
+                        val fitModifier = if (maxWidth / videoAspect <= maxHeight * 0.9f) {
+                            Modifier.fillMaxWidth().aspectRatio(videoAspect)
+                        } else {
+                            Modifier.fillMaxHeight(0.9f).aspectRatio(videoAspect)
+                        }
+                        Box(
+                            modifier = fitModifier
+                                .customSoftShadow(
+                                    elevation = playerThumbnailShadowElevation.dp,
+                                    cornerRadius = coverRadius,
+                                    enabled = showPlayerThumbnailShadow
+                                )
+                                .background(Color.Black, RoundedCornerShape(coverRadius))
+                                .clip(RoundedCornerShape(coverRadius))
+                                .SwipeGesture(
+                                    enabled = true,
+                                    onSwipeLeft = { if (canSkipNext) playerConnection.player.seekToNext() },
+                                    onSwipeRight = { if (canSkipPrevious) playerConnection.player.seekToPrevious() }
+                                )
+                        ) {
+                            PlayerVideoStage(
+                                playerConnection = playerConnection,
+                                mediaMetadata = mediaMetadata,
+                                coverResolution = coverResolution,
+                                isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed,
+                                hasRenderedVideoFrame = hasRenderedVideoFrame,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
+                    } else if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -1799,7 +1847,43 @@ private fun PlayerV2Portrait(
                         ) {
                             Spacer(modifier = Modifier.weight(1f))
 
-                            if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
+                            val isVideoTrack = mediaMetadata?.isVideo == true && !mediaMetadata.isLocal
+                            val videoSize by playerConnection.videoSize.collectAsState()
+                            val hasRenderedVideoFrame by playerConnection.hasRenderedVideoFrame.collectAsState()
+                            val videoAspect = if (videoSize.width > 0 && videoSize.height > 0) {
+                                (videoSize.width.toFloat() / videoSize.height.toFloat()).coerceIn(0.56f, 2.39f)
+                            } else {
+                                16f / 9f
+                            }
+
+                            if (isVideoTrack) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(videoAspect)
+                                        .customSoftShadow(
+                                            elevation = playerThumbnailShadowElevation.dp,
+                                            cornerRadius = coverRadius,
+                                            enabled = showPlayerThumbnailShadow
+                                        )
+                                        .background(Color.Black, RoundedCornerShape(coverRadius))
+                                        .clip(RoundedCornerShape(coverRadius))
+                                        .SwipeGesture(
+                                            enabled = true,
+                                            onSwipeLeft = { if (canSkipNext) playerConnection.player.seekToNext() },
+                                            onSwipeRight = { if (canSkipPrevious) playerConnection.player.seekToPrevious() }
+                                        )
+                                ) {
+                                    PlayerVideoStage(
+                                        playerConnection = playerConnection,
+                                        mediaMetadata = mediaMetadata,
+                                        coverResolution = coverResolution,
+                                        isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed,
+                                        hasRenderedVideoFrame = hasRenderedVideoFrame,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                            } else if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -2322,6 +2406,53 @@ private fun PlayerV2Portrait(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PlayerVideoStage(
+    playerConnection: com.gumlaybeg.nimbletune.playback.PlayerConnection,
+    mediaMetadata: MediaMetadata?,
+    coverResolution: CoverResolution,
+    isSheetExpandedOrVisible: Boolean,
+    hasRenderedVideoFrame: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val textureView = remember { TextureView(context) }
+
+    DisposableEffect(playerConnection.player, isSheetExpandedOrVisible) {
+        if (isSheetExpandedOrVisible) {
+            playerConnection.player.setVideoTextureView(textureView)
+        } else {
+            playerConnection.player.clearVideoTextureView(textureView)
+        }
+        onDispose {
+            playerConnection.player.clearVideoTextureView(textureView)
+        }
+    }
+
+    Box(
+        modifier = modifier.background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        AndroidView(
+            factory = { textureView },
+            modifier = Modifier.fillMaxSize(),
+        )
+        AnimatedVisibility(
+            visible = !hasRenderedVideoFrame,
+            enter = fadeIn(tween(120)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            AsyncImage(
+                model = mediaMetadata?.thumbnailUrl?.resize(coverResolution.size, coverResolution.size),
+                contentDescription = mediaMetadata?.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+            )
         }
     }
 }

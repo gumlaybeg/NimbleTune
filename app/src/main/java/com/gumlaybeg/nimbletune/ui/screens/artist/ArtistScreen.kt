@@ -185,18 +185,8 @@ fun ArtistScreen(
     val thumbnail = artistPage?.artist?.thumbnail ?: libraryArtist?.artist?.thumbnailUrl
     val artistName = artistPage?.artist?.title ?: libraryArtist?.artist?.name ?: stringResource(R.string.unknown)
     val isLocalArtist = libraryArtist?.artist?.isLocalArtist == true
-
-    // Skeleton loading state
-    var isFetching by remember { mutableStateOf(true) }
-    LaunchedEffect(artistPage, isLocalArtist) {
-        if (artistPage != null || isLocalArtist) {
-            isFetching = false
-        }
-    }
-    LaunchedEffect(Unit) {
-        delay(2500)
-        isFetching = false
-    }
+    val isArtistLoading = viewModel.isLoading && artistPage == null && !isLocalArtist
+    val artistError = viewModel.error
 
     // Extract gradient colors from artist image
     LaunchedEffect(thumbnail) {
@@ -362,7 +352,7 @@ fun ArtistScreen(
                 .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 .asPaddingValues(),
         ) {
-            if (isFetching && artistPage == null && libraryArtist == null) {
+            if (isArtistLoading) {
                 item(key = "shimmer") {
                     ShimmerHost {
                         Spacer(
@@ -440,6 +430,45 @@ fun ArtistScreen(
 
                         repeat(6) {
                             ListItemPlaceHolder()
+                        }
+                    }
+                }
+            } else if (artistPage == null && libraryArtist == null && artistError != null) {
+                item(key = "artist_error") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 96.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Person,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(48.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.artist_load_error),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = TextAlign.Center
+                        )
+                        artistError.localizedMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+                            Text(
+                                text = msg,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        androidx.compose.material3.FilledTonalButton(
+                            onClick = { viewModel.fetchArtistsFromYTM() },
+                            modifier = Modifier.height(48.dp)
+                        ) {
+                            Text(text = stringResource(R.string.retry))
                         }
                     }
                 }

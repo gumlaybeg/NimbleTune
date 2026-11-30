@@ -52,17 +52,27 @@ data class YouTubeClient(
 
     fun requestOrigin(): String {
         return when (clientName.uppercase(Locale.US)) {
-            "TVHTML5", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "TVHTML5_SIMPLY" -> ORIGIN_YOUTUBE
-            else -> ORIGIN_YOUTUBE_MUSIC
+            "WEB_REMIX", "ANDROID_MUSIC", "IOS_MUSIC" -> ORIGIN_YOUTUBE_MUSIC
+            else -> ORIGIN_YOUTUBE
         }
     }
 
     fun requestReferer(): String {
         return when (clientName.uppercase(Locale.US)) {
+            "WEB_REMIX", "ANDROID_MUSIC", "IOS_MUSIC" -> REFERER_YOUTUBE_MUSIC
             "TVHTML5", "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "TVHTML5_SIMPLY" -> REFERER_YOUTUBE_TV
-            else -> REFERER_YOUTUBE_MUSIC
+            else -> REFERER_YOUTUBE
         }
     }
+
+    fun requestApiUrl(): String {
+        return when (clientName.uppercase(Locale.US)) {
+            "WEB_REMIX", "ANDROID_MUSIC", "IOS_MUSIC" -> API_URL_YOUTUBE_MUSIC
+            else -> API_URL_YOUTUBE
+        }
+    }
+
+    fun isNativeClient(): Boolean = clientName.uppercase(Locale.US) in NATIVE_CLIENT_NAMES
 
     companion object {
         const val USER_AGENT_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36"
@@ -70,10 +80,23 @@ data class YouTubeClient(
 
         const val ORIGIN_YOUTUBE = "https://www.youtube.com"
         const val REFERER_YOUTUBE = "$ORIGIN_YOUTUBE/"
+        const val API_URL_YOUTUBE = "$ORIGIN_YOUTUBE/youtubei/v1/"
         const val REFERER_YOUTUBE_TV = "$ORIGIN_YOUTUBE/tv"
         const val ORIGIN_YOUTUBE_MUSIC = "https://music.youtube.com"
         const val REFERER_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/"
         const val API_URL_YOUTUBE_MUSIC = "$ORIGIN_YOUTUBE_MUSIC/youtubei/v1/"
+
+        val NATIVE_CLIENT_NAMES = setOf(
+            "IOS",
+            "IOS_MUSIC",
+            "VISIONOS",
+            "ANDROID",
+            "ANDROID_VR",
+            "ANDROID_MUSIC",
+            "ANDROID_CREATOR",
+            "ANDROID_TESTSUITE",
+            "ANDROID_UNPLUGGED",
+        )
 
         val WEB = YouTubeClient(
             clientName = "WEB",

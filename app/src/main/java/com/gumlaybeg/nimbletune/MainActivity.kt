@@ -45,6 +45,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Language
@@ -82,11 +83,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -115,6 +118,21 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.gumlaybeg.nimbletune.constants.AppBarHeight
 import com.gumlaybeg.nimbletune.constants.AutomaticScannerKey
+import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
+import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomSecondaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomSurfaceColorKey
+import com.gumlaybeg.nimbletune.constants.CustomTertiaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeContrastKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeSeedColorKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeStyle
+import com.gumlaybeg.nimbletune.constants.CustomThemeStyleKey
+import com.gumlaybeg.nimbletune.constants.CustomUseBackgroundOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUsePrimaryOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSecondaryOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSurfaceOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSystemDynamicKey
+import com.gumlaybeg.nimbletune.constants.CustomUseTertiaryOverrideKey
 import com.gumlaybeg.nimbletune.constants.DarkModeKey
 import com.gumlaybeg.nimbletune.constants.DefaultOpenTabKey
 import com.gumlaybeg.nimbletune.constants.DefaultOpenTabNewKey
@@ -184,6 +202,7 @@ import com.gumlaybeg.nimbletune.ui.screens.MusicRecognitionScreen
 import com.gumlaybeg.nimbletune.ui.screens.Screens
 import com.gumlaybeg.nimbletune.ui.screens.SetupWizard
 import com.gumlaybeg.nimbletune.ui.screens.StatsScreen
+import com.gumlaybeg.nimbletune.ui.screens.TrendingScreen
 import com.gumlaybeg.nimbletune.ui.screens.YouTubeBrowseScreen
 import com.gumlaybeg.nimbletune.ui.screens.artist.ArtistAlbumsScreen
 import com.gumlaybeg.nimbletune.ui.screens.artist.ArtistItemsScreen
@@ -219,6 +238,7 @@ import com.gumlaybeg.nimbletune.ui.screens.settings.PrivacySettings
 import com.gumlaybeg.nimbletune.ui.screens.settings.SettingsScreen
 import com.gumlaybeg.nimbletune.ui.screens.settings.StorageSettings
 import com.gumlaybeg.nimbletune.ui.theme.ColorSaver
+import com.gumlaybeg.nimbletune.ui.theme.CustomThemeConfig
 import com.gumlaybeg.nimbletune.ui.theme.DefaultThemeColor
 import com.gumlaybeg.nimbletune.ui.theme.NimbleTuneTheme
 import com.gumlaybeg.nimbletune.ui.theme.extractThemeColor
@@ -339,6 +359,20 @@ class MainActivity : ComponentActivity() {
             val haptic = LocalHapticFeedback.current
 
             val enableDynamicTheme by rememberPreference(DynamicThemeKey, defaultValue = true)
+            val customSeedColorInt by rememberPreference(CustomThemeSeedColorKey, defaultValue = DefaultThemeColor.toArgb())
+            val customThemeStyle by rememberEnumPreference(CustomThemeStyleKey, defaultValue = CustomThemeStyle.TONAL_SPOT)
+            val customThemeContrast by rememberPreference(CustomThemeContrastKey, defaultValue = 0f)
+            val customUseSystemDynamic by rememberPreference(CustomUseSystemDynamicKey, defaultValue = false)
+            val customUsePrimaryOverride by rememberPreference(CustomUsePrimaryOverrideKey, defaultValue = false)
+            val customPrimaryColorInt by rememberPreference(CustomPrimaryColorKey, defaultValue = DefaultThemeColor.toArgb())
+            val customUseSecondaryOverride by rememberPreference(CustomUseSecondaryOverrideKey, defaultValue = false)
+            val customSecondaryColorInt by rememberPreference(CustomSecondaryColorKey, defaultValue = DefaultThemeColor.toArgb())
+            val customUseTertiaryOverride by rememberPreference(CustomUseTertiaryOverrideKey, defaultValue = false)
+            val customTertiaryColorInt by rememberPreference(CustomTertiaryColorKey, defaultValue = DefaultThemeColor.toArgb())
+            val customUseBackgroundOverride by rememberPreference(CustomUseBackgroundOverrideKey, defaultValue = false)
+            val customBackgroundColorInt by rememberPreference(CustomBackgroundColorKey, defaultValue = 0xFF121212.toInt())
+            val customUseSurfaceOverride by rememberPreference(CustomUseSurfaceOverrideKey, defaultValue = false)
+            val customSurfaceColorInt by rememberPreference(CustomSurfaceColorKey, defaultValue = 0xFF1E1E1E.toInt())
             val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
             val pureBlack by rememberPreference(PureBlackKey, defaultValue = false)
             val newInterfaceStyle by rememberPreference(NewInterfaceKey, defaultValue = true)
@@ -472,10 +506,43 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            val customThemeConfig = remember(
+                enableDynamicTheme,
+                customSeedColorInt,
+                customThemeStyle,
+                customThemeContrast,
+                customUseSystemDynamic,
+                customUsePrimaryOverride,
+                customPrimaryColorInt,
+                customUseSecondaryOverride,
+                customSecondaryColorInt,
+                customUseTertiaryOverride,
+                customTertiaryColorInt,
+                customUseBackgroundOverride,
+                customBackgroundColorInt,
+                customUseSurfaceOverride,
+                customSurfaceColorInt,
+            ) {
+                if (!enableDynamicTheme) {
+                    CustomThemeConfig(
+                        seedColor = Color(customSeedColorInt),
+                        style = customThemeStyle,
+                        contrastLevel = customThemeContrast.toDouble(),
+                        useSystemDynamic = customUseSystemDynamic,
+                        primaryOverride = if (customUsePrimaryOverride) Color(customPrimaryColorInt) else null,
+                        secondaryOverride = if (customUseSecondaryOverride) Color(customSecondaryColorInt) else null,
+                        tertiaryOverride = if (customUseTertiaryOverride) Color(customTertiaryColorInt) else null,
+                        backgroundOverride = if (customUseBackgroundOverride) Color(customBackgroundColorInt) else null,
+                        surfaceOverride = if (customUseSurfaceOverride) Color(customSurfaceColorInt) else null,
+                    )
+                } else null
+            }
+
             NimbleTuneTheme(
                 darkTheme = useDarkTheme,
                 pureBlack = pureBlack,
-                themeColor = themeColor
+                themeColor = themeColor,
+                customThemeConfig = customThemeConfig,
             ) {
                 val surfaceColor = MaterialTheme.colorScheme.surface
                 val appBackdrop = rememberLayerBackdrop {
@@ -876,6 +943,17 @@ class MainActivity : ComponentActivity() {
                                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                                     IconButton(
                                                         onClick = {
+                                                            navController.navigate("trending")
+                                                        },
+                                                        modifier = Modifier.testTag("trending_nav_button")
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                                            contentDescription = stringResource(R.string.trending)
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = {
                                                             navController.navigate("recognize")
                                                         }
                                                     ) {
@@ -1242,6 +1320,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("recognize") {
                                     MusicRecognitionScreen(navController)
+                                }
+                                composable("trending") {
+                                    TrendingScreen(navController, scrollBehavior)
                                 }
                             }
                         }

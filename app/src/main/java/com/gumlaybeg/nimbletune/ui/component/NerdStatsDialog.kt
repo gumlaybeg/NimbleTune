@@ -138,7 +138,7 @@ fun NerdStatsDialog(
         mediaMetadata.isLocal || playbackClientInfo?.isLocal == true -> localLabel
         playbackClientInfo?.clientName != null -> {
             val info = playbackClientInfo!!
-            val label = buildString {
+            buildString {
                 append(info.friendlyName ?: info.clientName)
                 if (info.friendlyName != null && info.friendlyName != info.clientName) {
                     append(" (")
@@ -155,8 +155,14 @@ fun NerdStatsDialog(
                 if (info.isCached) {
                     append(" · Cached")
                 }
+                if (!info.fallbackReason.isNullOrBlank() && !info.requestedClientName.isNullOrBlank()) {
+                    append(" [Fallback from ")
+                    append(info.requestedClientName)
+                    append(": ")
+                    append(info.fallbackReason)
+                    append("]")
+                }
             }
-            label
         }
         playbackClientInfo?.isCached == true -> cachedLabel
         else -> "${preferredClient.displayName()} (Pending)"
@@ -217,10 +223,16 @@ fun NerdStatsDialog(
     val volumeText = "${(volume * 100).roundToInt()}%"
     val offloadText = if (audioOffload) "Enabled" else "Disabled"
     val normText = if (audioNormalization) "Enabled" else "Disabled"
+    val videoStreamText = if (mediaMetadata.isVideo) {
+        playbackClientInfo?.videoQualityLabel ?: unknownLabel
+    } else {
+        stringResource(R.string.nerd_stats_video_none)
+    }
 
     val statRows = buildList {
         add(stringResource(R.string.nerd_stats_state) to if (isLoading && playbackState == Player.STATE_READY) "$stateText · ${stringResource(R.string.nerd_stats_loading_ahead)}" else stateText)
         add(stringResource(R.string.nerd_stats_client) to clientText)
+        add(stringResource(R.string.nerd_stats_video_quality) to videoStreamText)
         add(stringResource(R.string.nerd_stats_codec) to codecDisplay)
         add(stringResource(R.string.nerd_stats_sample_rate) to sampleRateText)
         add(stringResource(R.string.nerd_stats_channels) to channelsText)

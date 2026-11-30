@@ -251,7 +251,7 @@ class InnerTube {
             append("X-Origin", origin)
             append("Referer", referer)
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
-            val activeCookie = cookie ?: visitorCookie
+            val activeCookie = if (setLogin && client.loginSupported) (cookie ?: visitorCookie) else visitorCookie
             if (activeCookie != null) {
                 append("cookie", activeCookie)
             }
@@ -324,8 +324,8 @@ class InnerTube {
         signatureTimestamp: Int?,
         poToken: String? = null,
     ) = withRetry {
-        httpClient.post("player") {
-            ytClient(client, setLogin = true)
+        httpClient.post("${client.requestApiUrl()}player") {
+            ytClient(client, setLogin = client.loginSupported)
             setBody(
                 PlayerBody(
                     context = client.toContext(locale, visitorData, dataSyncId).let {

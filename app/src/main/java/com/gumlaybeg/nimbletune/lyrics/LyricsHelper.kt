@@ -2,7 +2,11 @@ package com.gumlaybeg.nimbletune.lyrics
 
 import android.content.Context
 import android.util.LruCache
+import com.gumlaybeg.nimbletune.constants.DEFAULT_LYRICS_PROVIDER_PRIORITY
 import com.gumlaybeg.nimbletune.constants.LyricSourcePrefKey
+import com.gumlaybeg.nimbletune.constants.LyricsProviderId
+import com.gumlaybeg.nimbletune.constants.LyricsProviderPriorityKey
+import com.gumlaybeg.nimbletune.constants.decodeLyricsProviderPriority
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
@@ -20,7 +24,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
@@ -34,13 +41,16 @@ import javax.inject.Singleton
 class LyricsHelper @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    private val lyricsProviders = listOf(
-        PaxSenixLyricsProvider,
-        YouLyPlusLyricsProvider,
-        LrcLibLyricsProvider,
-        KuGouLyricsProvider,
+    private val prioritizedProviderMap: Map<LyricsProviderId, LyricsProvider> = mapOf(
+        LyricsProviderId.PAXSENIX to PaxSenixLyricsProvider,
+        LyricsProviderId.YOULYPLUS to YouLyPlusLyricsProvider,
+        LyricsProviderId.LRCLIB to LrcLibLyricsProvider,
+        LyricsProviderId.KUGOU to KuGouLyricsProvider,
+    )
+
+    private val fallbackProviders: List<LyricsProvider> = listOf(
         YouTubeSubtitleLyricsProvider,
-        YouTubeLyricsProvider
+        YouTubeLyricsProvider,
     )
 
     private val cache = LruCache<String, List<LyricsResult>>(MAX_CACHE_SIZE)
@@ -50,6 +60,28 @@ class LyricsHelper @Inject constructor(
 
     private val _lyricsProvidersMap = MutableStateFlow<Map<String, String>>(emptyMap())
     val lyricsProvidersFlow: StateFlow<Map<String, String>> = _lyricsProvidersMap.asStateFlow()
+
+    init {
+        helperScope.launch {
+            context.dataStore.data
+                .map { it[LyricsProviderPriorityKey] }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    cache.evictAll()
+                }
+        }
+    }
+
+    fun clearCache() {
+        cache.evictAll()
+    }
+
+    private fun getOrderedProviders(): List<LyricsProvider> {
+        val raw = context.dataStore[LyricsProviderPriorityKey]
+        val order = if (raw.isNullOrBlank()) DEFAULT_LYRICS_PROVIDER_PRIORITY else decodeLyricsProviderPriority(raw)
+        return order.mapNotNull { prioritizedProviderMap[it] } + fallbackProviders
+    }
 
     suspend fun getLyrics(mediaMetadata: MediaMetadata, database: MusicDatabase? = null): String {
         val prefLocal = context.dataStore.get(LyricSourcePrefKey, true)
@@ -106,12 +138,13 @@ class LyricsHelper @Inject constructor(
 
     private suspend fun getRemoteLyricsWithSyncPriority(mediaMetadata: MediaMetadata): LyricsWithProvider {
         val cacheKey = mediaMetadata.id
+        val orderedProviders = getOrderedProviders()
         val deferred = fetchesMutex.withLock {
             activeFetches.getOrPut(cacheKey) {
                 helperScope.async {
                     val channel = Channel<Triple<Int, String, String>>(Channel.UNLIMITED)
 
-                    val jobs = lyricsProviders.mapIndexedNotNull { index, provider ->
+                    val jobs = orderedProviders.mapIndexedNotNull { index, provider ->
                         if (provider.isEnabled(context)) {
                             launch {
                                 try {
@@ -251,7 +284,7 @@ class LyricsHelper @Inject constructor(
             return
         }
         val allResult = mutableListOf<LyricsResult>()
-        lyricsProviders.forEach { provider ->
+        getOrderedProviders().forEach { provider ->
             if (provider.isEnabled(context)) {
                 runCatching {
                     provider.getAllLyrics(mediaId, songTitle, songArtists, duration, album) { lyrics ->

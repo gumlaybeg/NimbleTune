@@ -27,6 +27,33 @@ val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
 val DefaultOpenTabNewKey = stringPreferencesKey("defaultOpenTabNew")
 val SlimNavBarKey = booleanPreferencesKey("slimNavBar")
 
+enum class CustomThemeStyle {
+    TONAL_SPOT,
+    VIBRANT,
+    EXPRESSIVE,
+    FIDELITY,
+    CONTENT,
+    RAINBOW,
+    FRUIT_SALAD,
+    NEUTRAL,
+    MONOCHROME,
+}
+
+val CustomThemeSeedColorKey = intPreferencesKey("customThemeSeedColor")
+val CustomThemeStyleKey = stringPreferencesKey("customThemeStyle")
+val CustomThemeContrastKey = floatPreferencesKey("customThemeContrast")
+val CustomUseSystemDynamicKey = booleanPreferencesKey("customUseSystemDynamic")
+val CustomUsePrimaryOverrideKey = booleanPreferencesKey("customUsePrimaryOverride")
+val CustomPrimaryColorKey = intPreferencesKey("customPrimaryColor")
+val CustomUseSecondaryOverrideKey = booleanPreferencesKey("customUseSecondaryOverride")
+val CustomSecondaryColorKey = intPreferencesKey("customSecondaryColor")
+val CustomUseTertiaryOverrideKey = booleanPreferencesKey("customUseTertiaryOverride")
+val CustomTertiaryColorKey = intPreferencesKey("customTertiaryColor")
+val CustomUseBackgroundOverrideKey = booleanPreferencesKey("customUseBackgroundOverride")
+val CustomBackgroundColorKey = intPreferencesKey("customBackgroundColor")
+val CustomUseSurfaceOverrideKey = booleanPreferencesKey("customUseSurfaceOverride")
+val CustomSurfaceColorKey = intPreferencesKey("customSurfaceColor")
+
 /**
  * Content
  */
@@ -115,6 +142,37 @@ val LyricsAnimationStyleKey = stringPreferencesKey("lyricsAnimationStyle")
 val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
 val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
+val LyricsProviderPriorityKey = stringPreferencesKey("lyricsProviderPriority")
+
+enum class LyricsProviderId(
+    val id: String,
+    val displayName: String,
+    val description: String,
+) {
+    PAXSENIX("PAXSENIX", "Paxsenix", "Apple Music word-synced lyrics"),
+    YOULYPLUS("YOULYPLUS", "YouLyPlus", "Multi-server syllable-synced lyrics"),
+    LRCLIB("LRCLIB", "LrcLib", "Community synced & plain lyrics"),
+    KUGOU("KUGOU", "Kugou", "Line-synced lyrics"),
+}
+
+val DEFAULT_LYRICS_PROVIDER_PRIORITY: List<LyricsProviderId> = listOf(
+    LyricsProviderId.PAXSENIX,
+    LyricsProviderId.YOULYPLUS,
+    LyricsProviderId.LRCLIB,
+    LyricsProviderId.KUGOU,
+)
+
+fun decodeLyricsProviderPriority(raw: String?): List<LyricsProviderId> {
+    if (raw.isNullOrBlank()) return DEFAULT_LYRICS_PROVIDER_PRIORITY
+    val parsed = raw.split(",")
+        .mapNotNull { token -> LyricsProviderId.entries.find { it.id == token.trim() } }
+        .distinct()
+    val missing = DEFAULT_LYRICS_PROVIDER_PRIORITY.filterNot { it in parsed }
+    return parsed + missing
+}
+
+fun encodeLyricsProviderPriority(order: List<LyricsProviderId>): String =
+    order.distinct().joinToString(",") { it.id }
 
 enum class LyricsAnimationStyle {
     METRO_LYRICS, APPLE, KARAOKE, GLOW, SLIDE, FADE, NONE

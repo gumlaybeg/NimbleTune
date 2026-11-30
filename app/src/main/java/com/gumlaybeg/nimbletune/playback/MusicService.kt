@@ -35,6 +35,7 @@ import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
 import androidx.media3.common.Player.STATE_IDLE
 import androidx.media3.common.Timeline
+import androidx.media3.common.VideoSize
 import androidx.media3.common.audio.SonicAudioProcessor
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultDataSource
@@ -55,7 +56,11 @@ import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioOffloadSupportProvider
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.MergingMediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
@@ -99,6 +104,7 @@ import com.gumlaybeg.nimbletune.extensions.collect
 import com.gumlaybeg.nimbletune.extensions.collectLatest
 import com.gumlaybeg.nimbletune.extensions.currentMetadata
 import com.gumlaybeg.nimbletune.extensions.findNextMediaItemById
+import com.gumlaybeg.nimbletune.extensions.isVideoItem
 import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.extensions.setOffloadEnabled
 import com.gumlaybeg.nimbletune.lyrics.LyricsHelper
@@ -160,6 +166,9 @@ data class PlaybackClientInfo(
     val friendlyName: String? = null,
     val isLocal: Boolean = false,
     val isCached: Boolean = false,
+    val requestedClientName: String? = null,
+    val fallbackReason: String? = null,
+    val videoQualityLabel: String? = null,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -198,6 +207,8 @@ class MusicService : MediaLibraryService(),
 
     val currentMediaMetadata = MutableStateFlow<MediaMetadata?>(null)
     val playbackClients = MutableStateFlow<Map<String, PlaybackClientInfo>>(emptyMap())
+    val videoSize = MutableStateFlow(VideoSize.UNKNOWN)
+    val hasRenderedFirstVideoFrame = MutableStateFlow(false)
 
     private val currentSong = currentMediaMetadata.flatMapLatest { mediaMetadata ->
         database.song(mediaMetadata?.id)
@@ -225,6 +236,7 @@ class MusicService : MediaLibraryService(),
 
     var consecutivePlaybackErr = 0
     private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
+    private val videoUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     override fun onCreate() {
         super.onCreate()
@@ -250,7 +262,7 @@ class MusicService : MediaLibraryService(),
         }
 
         player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(createDataSourceFactory()))
+            .setMediaSourceFactory(createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory())
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -423,9 +435,19 @@ class MusicService : MediaLibraryService(),
                         }
                     }
 
+                    override fun onVideoSizeChanged(videoSize: VideoSize) {
+                        this@MusicService.videoSize.value = videoSize
+                    }
+
+                    override fun onRenderedFirstFrame() {
+                        hasRenderedFirstVideoFrame.value = true
+                    }
+
                     // start playback again on seek
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         super.onMediaItemTransition(mediaItem, reason)
+                        hasRenderedFirstVideoFrame.value = false
+                        videoSize.value = VideoSize.UNKNOWN
 
                         if (player.isPlaying && reason == MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                             mainHandler.post {
@@ -543,6 +565,10 @@ class MusicService : MediaLibraryService(),
             .drop(1)
             .collectLatest(scope) {
                 songUrlCache.clear()
+                videoUrlCache.clear()
+                playbackClients.update { current ->
+                    current.filterValues { info -> info.isLocal || info.isCached }
+                }
             }
 
         combine(
@@ -1051,11 +1077,15 @@ class MusicService : MediaLibraryService(),
             }
             val format = playbackData.format
             val usedClient = playbackData.client
-            playbackClients.update {
-                it + (mediaId to PlaybackClientInfo(
+            playbackClients.update { map ->
+                val prev = map[mediaId]
+                map + (mediaId to PlaybackClientInfo(
                     clientName = usedClient.clientName,
                     clientVersion = usedClient.clientVersion,
                     friendlyName = usedClient.friendlyName,
+                    requestedClientName = playbackData.requestedClient?.let { it.friendlyName ?: it.clientName },
+                    fallbackReason = playbackData.fallbackReason,
+                    videoQualityLabel = prev?.videoQualityLabel,
                 ))
             }
 
@@ -1087,6 +1117,111 @@ class MusicService : MediaLibraryService(),
             Log.d("MusicService", "[$mediaId] Cached stream URL, expires in ${playbackData.streamExpiresInSeconds}s")
 
             dataSpec.withUri(streamUrl.toUri()).subrange(dataSpec.uriPositionOffset, CHUNK_LENGTH)
+        }
+    }
+
+    private fun createVideoDataSourceFactory(): DataSource.Factory {
+        // Video streams intentionally bypass downloadCache to save device storage; only audio is cached.
+        val upstream = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient())
+        )
+        return ResolvingDataSource.Factory(upstream) { dataSpec ->
+            val rawId = dataSpec.uri.toString().removePrefix("video://").ifEmpty {
+                dataSpec.key?.removePrefix("video_") ?: error("No video id")
+            }
+
+            val currentTime = System.currentTimeMillis()
+            val bufferTime = 30000L
+            videoUrlCache[rawId]?.takeIf { it.second > currentTime + bufferTime }?.let { cached ->
+                return@Factory dataSpec.withUri(cached.first.toUri())
+            }
+            videoUrlCache.remove(rawId)
+
+            val videoData = runBlocking(Dispatchers.IO) {
+                YTPlayerUtils.videoStreamForPlayback(
+                    videoId = rawId,
+                    preferredClient = playbackClient,
+                )
+            }.getOrElse { throwable ->
+                when (throwable) {
+                    is PlaybackException -> throw throwable
+                    is ConnectException, is UnknownHostException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_no_internet),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                        )
+                    }
+                    is SocketTimeoutException -> {
+                        throw PlaybackException(
+                            getString(R.string.error_timeout),
+                            throwable,
+                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                        )
+                    }
+                    else -> throw PlaybackException(
+                        getString(R.string.error_unknown),
+                        throwable,
+                        PlaybackException.ERROR_CODE_REMOTE_ERROR
+                    )
+                }
+            }
+
+            val mime = videoData.format.mimeType.lowercase()
+            val codecShort = when {
+                mime.contains("avc1") -> "H.264"
+                mime.contains("vp9") -> "VP9"
+                mime.contains("av01") -> "AV1"
+                else -> "Video"
+            }
+            val qualityLabel = buildString {
+                append("${videoData.format.height ?: 0}p")
+                videoData.format.fps?.let { fps -> if (fps > 30) append(fps) }
+                append(" · $codecShort")
+            }
+            playbackClients.update { map ->
+                val prev = map[rawId] ?: PlaybackClientInfo()
+                map + (rawId to prev.copy(videoQualityLabel = qualityLabel))
+            }
+
+            val expiryTime = System.currentTimeMillis() + (videoData.streamExpiresInSeconds * 1000L)
+            videoUrlCache[rawId] = videoData.streamUrl to expiryTime
+
+            dataSpec.withUri(videoData.streamUrl.toUri())
+        }
+    }
+
+    private fun createMediaSourceFactory(): MediaSource.Factory {
+        val audioFactory = ProgressiveMediaSource.Factory(createDataSourceFactory())
+        val videoFactory = ProgressiveMediaSource.Factory(createVideoDataSourceFactory())
+        return object : MediaSource.Factory {
+            override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory {
+                audioFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
+                videoFactory.setDrmSessionManagerProvider(drmSessionManagerProvider)
+                return this
+            }
+
+            override fun setLoadErrorHandlingPolicy(loadErrorHandlingPolicy: LoadErrorHandlingPolicy): MediaSource.Factory {
+                audioFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                videoFactory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
+                return this
+            }
+
+            override fun getSupportedTypes(): IntArray = intArrayOf(C.CONTENT_TYPE_OTHER)
+
+            override fun createMediaSource(mediaItem: MediaItem): MediaSource {
+                val audioSource = audioFactory.createMediaSource(mediaItem)
+                if (mediaItem.isVideoItem && !mediaItem.mediaId.startsWith("LA")) {
+                    val videoMediaItem = mediaItem.buildUpon()
+                        .setUri("video://${mediaItem.mediaId}")
+                        .setCustomCacheKey(null)
+                        .build()
+                    val videoSource = videoFactory.createMediaSource(videoMediaItem)
+                    return MergingMediaSource(true, true, audioSource, videoSource)
+                }
+                return audioSource
+            }
         }
     }
 

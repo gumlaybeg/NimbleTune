@@ -1,0 +1,213 @@
+package com.gumlaybeg.nimbletune.viewmodels
+
+import android.content.Context
+import android.net.Uri
+import android.widget.Toast
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.navigation.NavController
+import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.ContentCountryKey
+import com.gumlaybeg.nimbletune.constants.SYSTEM_DEFAULT
+import com.gumlaybeg.nimbletune.models.toMediaMetadata
+import com.gumlaybeg.nimbletune.playback.PlayerConnection
+import com.gumlaybeg.nimbletune.playback.queues.ListQueue
+import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
+import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
+import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
+import com.gumlaybeg.nimbletune.utils.AppleTrendingData
+import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
+import com.gumlaybeg.nimbletune.utils.dataStore
+import com.gumlaybeg.nimbletune.utils.get
+import com.gumlaybeg.nimbletune.utils.reportException
+import com.music.innertube.YouTube
+import com.music.innertube.models.ArtistItem
+import com.music.innertube.models.SongItem
+import com.music.innertube.models.WatchEndpoint
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+import javax.inject.Inject
+
+enum class TrendingTab {
+    SONGS,
+    ARTISTS,
+}
+
+@HiltViewModel
+class TrendingViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
+) : ViewModel() {
+
+    private fun resolveInitialCountry(): String {
+        val pref = context.dataStore[ContentCountryKey]
+        val raw = if (pref.isNullOrBlank() || pref == SYSTEM_DEFAULT) {
+            Locale.getDefault().country
+        } else {
+            pref
+        }.lowercase()
+        return if (AppleMusicTrendingService.supportedCountries.any { it.code == raw }) raw else "us"
+    }
+
+    val selectedCountry = MutableStateFlow(resolveInitialCountry())
+    val selectedTab = MutableStateFlow(TrendingTab.SONGS)
+    val trendingData = MutableStateFlow<AppleTrendingData?>(null)
+    val isLoading = MutableStateFlow(true)
+    val isRefreshing = MutableStateFlow(false)
+    val errorMessage = MutableStateFlow<String?>(null)
+    val resolvingItemId = MutableStateFlow<String?>(null)
+    val isResolvingChartQueue = MutableStateFlow(false)
+
+    private val _songMatchCache = mutableMapOf<String, SongItem>()
+    private val _artistMatchCache = mutableMapOf<String, ArtistItem>()
+
+    init {
+        loadTrending(refresh = false)
+    }
+
+    fun selectTab(tab: TrendingTab) {
+        selectedTab.value = tab
+    }
+
+    fun selectCountry(countryCode: String) {
+        if (selectedCountry.value == countryCode) return
+        selectedCountry.value = countryCode
+        loadTrending(refresh = false)
+    }
+
+    fun refresh() {
+        loadTrending(refresh = true)
+    }
+
+    private fun loadTrending(refresh: Boolean) {
+        viewModelScope.launch {
+            if (refresh) {
+                isRefreshing.value = true
+            } else {
+                isLoading.value = true
+            }
+            errorMessage.value = null
+            try {
+                val data = AppleMusicTrendingService.fetchTrending(selectedCountry.value)
+                trendingData.value = data
+            } catch (e: Exception) {
+                reportException(e)
+                errorMessage.value = e.localizedMessage ?: context.getString(R.string.trending_load_error)
+            } finally {
+                isLoading.value = false
+                isRefreshing.value = false
+            }
+        }
+    }
+
+    private suspend fun resolveSongOnYouTube(song: AppleTrendingSong): SongItem? {
+        _songMatchCache[song.id]?.let { return it }
+        val query = "${song.title} ${song.artistName}"
+        val songFiltered = withContext(Dispatchers.IO) {
+            YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
+                ?.filterIsInstance<SongItem>()
+                ?.firstOrNull()
+        }
+        val match = songFiltered ?: withContext(Dispatchers.IO) {
+            YouTube.searchSummary(query).getOrNull()?.summaries
+                ?.flatMap { it.items }
+                ?.filterIsInstance<SongItem>()
+                ?.firstOrNull()
+        }
+        if (match != null) {
+            _songMatchCache[song.id] = match
+        }
+        return match
+    }
+
+    fun playTrendingSong(song: AppleTrendingSong, playerConnection: PlayerConnection) {
+        if (resolvingItemId.value != null) return
+        viewModelScope.launch {
+            resolvingItemId.value = song.id
+            try {
+                val matched = resolveSongOnYouTube(song)
+                if (matched != null) {
+                    playerConnection.playQueue(
+                        YouTubeQueue(
+                            endpoint = matched.endpoint ?: WatchEndpoint(videoId = matched.id),
+                            preloadItem = matched.toMediaMetadata()
+                        ),
+                        title = "${context.getString(R.string.trending)} • Apple Music"
+                    )
+                } else {
+                    Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+            } finally {
+                resolvingItemId.value = null
+            }
+        }
+    }
+
+    fun playTopChartsQueue(playerConnection: PlayerConnection) {
+        val songs = trendingData.value?.songs.orEmpty().take(15)
+        if (songs.isEmpty() || isResolvingChartQueue.value) return
+        viewModelScope.launch {
+            isResolvingChartQueue.value = true
+            try {
+                val resolved = coroutineScope {
+                    songs.map { song ->
+                        async { runCatching { resolveSongOnYouTube(song) }.getOrNull() }
+                    }.awaitAll().filterNotNull()
+                }
+                if (resolved.isNotEmpty()) {
+                    playerConnection.playQueue(
+                        ListQueue(
+                            title = "${context.getString(R.string.trending)} (${selectedCountry.value.uppercase()})",
+                            items = resolved.map { it.toMediaMetadata() },
+                        ),
+                        replace = true,
+                    )
+                } else {
+                    Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+            } finally {
+                isResolvingChartQueue.value = false
+            }
+        }
+    }
+
+    fun openTrendingArtist(artist: AppleTrendingArtist, navController: NavController) {
+        if (resolvingItemId.value != null) return
+        viewModelScope.launch {
+            resolvingItemId.value = "artist_${artist.id}"
+            try {
+                val cached = _artistMatchCache[artist.name.lowercase()]
+                val matched = cached ?: withContext(Dispatchers.IO) {
+                    YouTube.search(artist.name, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items
+                        ?.filterIsInstance<ArtistItem>()
+                        ?.firstOrNull()
+                }
+                if (matched != null) {
+                    _artistMatchCache[artist.name.lowercase()] = matched
+                    navController.navigate("artist/${matched.id}")
+                } else {
+                    navController.navigate("search/${Uri.encode(artist.name)}")
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                navController.navigate("search/${Uri.encode(artist.name)}")
+            } finally {
+                resolvingItemId.value = null
+            }
+        }
+    }
+}

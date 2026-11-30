@@ -25,6 +25,7 @@ data class MediaMetadata(
     val isLocal: Boolean = false,
     val localPath: String? = null,
     val liked: Boolean = false,
+    val isVideo: Boolean = false,
     val composeUidWorkaround: Double = Math.random(),
     var shuffleIndex: Int = -1
 ) : Serializable {
@@ -138,5 +139,6 @@ fun SongItem.toMediaMetadata() = MediaMetadata(
         )
     },
     genre = null,
-    setVideoId = setVideoId
+    setVideoId = setVideoId,
+    isVideo = isVideoSong,
 )

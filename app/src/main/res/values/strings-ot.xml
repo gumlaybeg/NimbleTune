@@ -301,5 +301,43 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="nerd_stats_offload">Audio offload</string>
     <string name="nerd_stats_normalization">Normalization</string>
     <string name="nerd_stats_loading_ahead">Buffering ahead…</string>
+    <string name="nerd_stats_video_quality">Video stream</string>
+    <string name="nerd_stats_video_none">Audio only</string>
+
+<!-- Trending Screen -->
+    <string name="trending">Trending</string>
+    <string name="trending_apple_music_subtitle">Apple Music Charts</string>
+    <string name="trending_songs">Trending Songs</string>
+    <string name="trending_artists">Trending Artists</string>
+    <string name="trending_region">Chart region</string>
+    <string name="trending_load_error">Couldn\'t load Apple Music charts</string>
+    <string name="trending_play_all">Play Top Charts</string>
+    <string name="trending_resolving">Finding playable stream…</string>
+    <string name="trending_not_found">Couldn\'t find a match on YouTube Music</string>
+    <string name="trending_chart_tracks">%1$d charting tracks</string>
+
+<!-- Custom Theme -->
+    <string name="custom_theme">Custom Theme</string>
+    <string name="custom_theme_desc">Customize colors, palette style, and contrast while dynamic song theme is off</string>
+    <string name="custom_theme_follow_system">Follow system wallpaper colors</string>
+    <string name="custom_theme_follow_system_desc">Use Android Material You wallpaper colors instead of custom picks</string>
+    <string name="custom_theme_seed">Seed accent color</string>
+    <string name="custom_theme_style">Palette style</string>
+    <string name="custom_theme_contrast">Contrast level</string>
+    <string name="custom_theme_primary">Primary color</string>
+    <string name="custom_theme_secondary">Secondary color</string>
+    <string name="custom_theme_tertiary">Tertiary color</string>
+    <string name="custom_theme_background">Background color</string>
+    <string name="custom_theme_surface">Surface color</string>
+    <string name="custom_theme_auto_from_seed">Auto from seed</string>
+    <string name="custom_theme_reset_all">Reset custom theme</string>
+
+<!-- Lyrics Provider Priority -->
+    <string name="lyrics_provider_priority">Lyrics provider priority</string>
+    <string name="lyrics_provider_priority_desc">Set preferred order for synced lyrics lookup</string>
+    <string name="lyrics_priority_reset">Reset to default order</string>
+
+<!-- Artist Screen -->
+    <string name="artist_load_error">Couldn\'t load artist details</string>
 
 </resources>

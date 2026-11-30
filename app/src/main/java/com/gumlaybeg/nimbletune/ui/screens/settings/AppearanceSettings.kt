@@ -1,9 +1,14 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
 import android.os.Build
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,12 +17,15 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -27,25 +35,40 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.BlurOff
 import androidx.compose.material.icons.rounded.BlurOn
+import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Reorder
+import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,13 +76,32 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
+import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomSecondaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomSurfaceColorKey
+import com.gumlaybeg.nimbletune.constants.CustomTertiaryColorKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeContrastKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeSeedColorKey
+import com.gumlaybeg.nimbletune.constants.CustomThemeStyle
+import com.gumlaybeg.nimbletune.constants.CustomThemeStyleKey
+import com.gumlaybeg.nimbletune.constants.CustomUseBackgroundOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUsePrimaryOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSecondaryOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSurfaceOverrideKey
+import com.gumlaybeg.nimbletune.constants.CustomUseSystemDynamicKey
+import com.gumlaybeg.nimbletune.constants.CustomUseTertiaryOverrideKey
 import com.gumlaybeg.nimbletune.constants.DarkModeKey
 import com.gumlaybeg.nimbletune.constants.DefaultOpenTabKey
 import com.gumlaybeg.nimbletune.constants.DefaultOpenTabNewKey
@@ -76,6 +118,7 @@ import com.gumlaybeg.nimbletune.constants.ReduceAnimationKey
 import com.gumlaybeg.nimbletune.constants.ReduceDynamicBlurKey
 import com.gumlaybeg.nimbletune.constants.ShowLikedAndDownloadedPlaylist
 import com.gumlaybeg.nimbletune.constants.SlimNavBarKey
+import com.gumlaybeg.nimbletune.constants.SwipeToSkip
 import com.gumlaybeg.nimbletune.constants.SwipeToQueueKey
 import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.extensions.move
@@ -86,6 +129,7 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.theme.DefaultThemeColor
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.decodeTabString
 import com.gumlaybeg.nimbletune.utils.encodeTabString
@@ -93,10 +137,15 @@ import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.roundToInt
 
 const val DEFAULT_ENABLED_TABS = "HSABLF"
 
-@OptIn(ExperimentalMaterial3Api::class)
+private enum class ThemeColorTarget {
+    SEED, PRIMARY, SECONDARY, TERTIARY, BACKGROUND, SURFACE
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppearanceSettings(
     navController: NavController,
@@ -119,6 +168,22 @@ fun AppearanceSettings(
     val (slimNav, onSlimNavChange) = rememberPreference(SlimNavBarKey, defaultValue = false)
     val (flatSubfolders, onFlatSubfoldersChange) = rememberPreference(FlatSubfoldersKey, defaultValue = true)
 
+    val defaultSeedArgb = remember { DefaultThemeColor.toArgb() }
+    val (customUseSystemDynamic, onCustomUseSystemDynamicChange) = rememberPreference(CustomUseSystemDynamicKey, defaultValue = false)
+    val (customSeedColor, onCustomSeedColorChange) = rememberPreference(CustomThemeSeedColorKey, defaultValue = defaultSeedArgb)
+    val (customThemeStyle, onCustomThemeStyleChange) = rememberEnumPreference(CustomThemeStyleKey, defaultValue = CustomThemeStyle.TONAL_SPOT)
+    val (customThemeContrast, onCustomThemeContrastChange) = rememberPreference(CustomThemeContrastKey, defaultValue = 0f)
+    val (usePrimaryOverride, onUsePrimaryOverrideChange) = rememberPreference(CustomUsePrimaryOverrideKey, defaultValue = false)
+    val (customPrimaryColor, onCustomPrimaryColorChange) = rememberPreference(CustomPrimaryColorKey, defaultValue = defaultSeedArgb)
+    val (useSecondaryOverride, onUseSecondaryOverrideChange) = rememberPreference(CustomUseSecondaryOverrideKey, defaultValue = false)
+    val (customSecondaryColor, onCustomSecondaryColorChange) = rememberPreference(CustomSecondaryColorKey, defaultValue = defaultSeedArgb)
+    val (useTertiaryOverride, onUseTertiaryOverrideChange) = rememberPreference(CustomUseTertiaryOverrideKey, defaultValue = false)
+    val (customTertiaryColor, onCustomTertiaryColorChange) = rememberPreference(CustomTertiaryColorKey, defaultValue = 0xFF7D5260.toInt())
+    val (useBackgroundOverride, onUseBackgroundOverrideChange) = rememberPreference(CustomUseBackgroundOverrideKey, defaultValue = false)
+    val (customBackgroundColor, onCustomBackgroundColorChange) = rememberPreference(CustomBackgroundColorKey, defaultValue = 0xFF141218.toInt())
+    val (useSurfaceOverride, onUseSurfaceOverrideChange) = rememberPreference(CustomUseSurfaceOverrideKey, defaultValue = false)
+    val (customSurfaceColor, onCustomSurfaceColorChange) = rememberPreference(CustomSurfaceColorKey, defaultValue = 0xFF1D1B20.toInt())
+
     val availableBackgroundStyles = PlayerBackgroundStyle.entries.filter {
         it != PlayerBackgroundStyle.BLUR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     }
@@ -127,6 +192,9 @@ fun AppearanceSettings(
     var showPlayerBackgroundDialog by rememberSaveable { mutableStateOf(false) }
     var showDefaultOpenTabDialog by rememberSaveable { mutableStateOf(false) }
     var showTabArrangement by rememberSaveable { mutableStateOf(false) }
+    var showThemeStyleDialog by rememberSaveable { mutableStateOf(false) }
+    var showContrastDialog by rememberSaveable { mutableStateOf(false) }
+    var activeColorTarget by remember { mutableStateOf<ThemeColorTarget?>(null) }
 
     val mutableTabs = remember { mutableStateListOf<NavigationTab>() }
     val lazySongsListState = rememberLazyListState()
@@ -172,6 +240,153 @@ fun AppearanceSettings(
                     DarkMode.OFF -> stringResource(R.string.dark_theme_off)
                     DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
                 }
+            }
+        )
+    }
+
+    if (showThemeStyleDialog) {
+        EnumDialog(
+            onDismiss = { showThemeStyleDialog = false },
+            onSelect = {
+                onCustomThemeStyleChange(it)
+                showThemeStyleDialog = false
+            },
+            title = stringResource(R.string.custom_theme_style),
+            current = customThemeStyle,
+            values = CustomThemeStyle.entries.toList(),
+            valueText = {
+                when (it) {
+                    CustomThemeStyle.TONAL_SPOT -> "Tonal Spot (Material 3)"
+                    CustomThemeStyle.VIBRANT -> "Vibrant"
+                    CustomThemeStyle.EXPRESSIVE -> "Expressive"
+                    CustomThemeStyle.FIDELITY -> "Fidelity"
+                    CustomThemeStyle.CONTENT -> "Content"
+                    CustomThemeStyle.RAINBOW -> "Rainbow"
+                    CustomThemeStyle.FRUIT_SALAD -> "Fruit Salad"
+                    CustomThemeStyle.NEUTRAL -> "Neutral"
+                    CustomThemeStyle.MONOCHROME -> "Monochrome"
+                }
+            }
+        )
+    }
+
+    if (showContrastDialog) {
+        var tempContrast by remember(customThemeContrast) { mutableFloatStateOf(customThemeContrast) }
+        AlertDialog(
+            onDismissRequest = { showContrastDialog = false },
+            title = { Text(stringResource(R.string.custom_theme_contrast)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = when {
+                            tempContrast < -0.2f -> "Reduced (${String.format("%.2f", tempContrast)})"
+                            tempContrast > 0.7f -> "High (${String.format("%.2f", tempContrast)})"
+                            tempContrast > 0.2f -> "Medium (${String.format("%.2f", tempContrast)})"
+                            else -> "Standard (${String.format("%.2f", tempContrast)})"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Slider(
+                        value = tempContrast,
+                        onValueChange = { tempContrast = it },
+                        valueRange = -1f..1f
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf("Standard" to 0f, "Medium" to 0.5f, "High" to 1f).forEach { (label, preset) ->
+                            TextButton(
+                                onClick = { tempContrast = preset },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(label)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCustomThemeContrastChange(tempContrast)
+                        showContrastDialog = false
+                    }
+                ) {
+                    Text(stringResource(android.R.string.ok))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showContrastDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
+    activeColorTarget?.let { target ->
+        val initialArgb = when (target) {
+            ThemeColorTarget.SEED -> customSeedColor
+            ThemeColorTarget.PRIMARY -> if (usePrimaryOverride) customPrimaryColor else MaterialTheme.colorScheme.primary.toArgb()
+            ThemeColorTarget.SECONDARY -> if (useSecondaryOverride) customSecondaryColor else MaterialTheme.colorScheme.secondary.toArgb()
+            ThemeColorTarget.TERTIARY -> if (useTertiaryOverride) customTertiaryColor else MaterialTheme.colorScheme.tertiary.toArgb()
+            ThemeColorTarget.BACKGROUND -> if (useBackgroundOverride) customBackgroundColor else MaterialTheme.colorScheme.background.toArgb()
+            ThemeColorTarget.SURFACE -> if (useSurfaceOverride) customSurfaceColor else MaterialTheme.colorScheme.surface.toArgb()
+        }
+        val titleText = when (target) {
+            ThemeColorTarget.SEED -> stringResource(R.string.custom_theme_seed)
+            ThemeColorTarget.PRIMARY -> stringResource(R.string.custom_theme_primary)
+            ThemeColorTarget.SECONDARY -> stringResource(R.string.custom_theme_secondary)
+            ThemeColorTarget.TERTIARY -> stringResource(R.string.custom_theme_tertiary)
+            ThemeColorTarget.BACKGROUND -> stringResource(R.string.custom_theme_background)
+            ThemeColorTarget.SURFACE -> stringResource(R.string.custom_theme_surface)
+        }
+        CustomColorPickerDialog(
+            title = titleText,
+            initialColor = Color(initialArgb),
+            canResetToAuto = target != ThemeColorTarget.SEED,
+            onDismiss = { activeColorTarget = null },
+            onResetToAuto = {
+                when (target) {
+                    ThemeColorTarget.PRIMARY -> onUsePrimaryOverrideChange(false)
+                    ThemeColorTarget.SECONDARY -> onUseSecondaryOverrideChange(false)
+                    ThemeColorTarget.TERTIARY -> onUseTertiaryOverrideChange(false)
+                    ThemeColorTarget.BACKGROUND -> onUseBackgroundOverrideChange(false)
+                    ThemeColorTarget.SURFACE -> onUseSurfaceOverrideChange(false)
+                    ThemeColorTarget.SEED -> onCustomSeedColorChange(defaultSeedArgb)
+                }
+                activeColorTarget = null
+            },
+            onConfirm = { chosen ->
+                val argb = chosen.toArgb()
+                when (target) {
+                    ThemeColorTarget.SEED -> {
+                        onCustomUseSystemDynamicChange(false)
+                        onCustomSeedColorChange(argb)
+                    }
+                    ThemeColorTarget.PRIMARY -> {
+                        onCustomPrimaryColorChange(argb)
+                        onUsePrimaryOverrideChange(true)
+                    }
+                    ThemeColorTarget.SECONDARY -> {
+                        onCustomSecondaryColorChange(argb)
+                        onUseSecondaryOverrideChange(true)
+                    }
+                    ThemeColorTarget.TERTIARY -> {
+                        onCustomTertiaryColorChange(argb)
+                        onUseTertiaryOverrideChange(true)
+                    }
+                    ThemeColorTarget.BACKGROUND -> {
+                        onCustomBackgroundColorChange(argb)
+                        onUseBackgroundOverrideChange(true)
+                    }
+                    ThemeColorTarget.SURFACE -> {
+                        onCustomSurfaceColorChange(argb)
+                        onUseSurfaceOverrideChange(true)
+                    }
+                }
+                activeColorTarget = null
             }
         )
     }
@@ -374,6 +589,231 @@ fun AppearanceSettings(
                 )
             )
         )
+
+        if (!dynamicTheme) {
+            Card(
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("custom_theme_preview_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.custom_theme),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = stringResource(R.string.custom_theme_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primary
+                        ) {
+                            Text(
+                                text = "Preview",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        listOf(
+                            "Primary" to MaterialTheme.colorScheme.primary,
+                            "Secondary" to MaterialTheme.colorScheme.secondary,
+                            "Tertiary" to MaterialTheme.colorScheme.tertiary,
+                            "Surface" to MaterialTheme.colorScheme.surface,
+                            "Bg" to MaterialTheme.colorScheme.background,
+                        ).forEach { (label, swatch) ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(swatch)
+                                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                )
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            ExpressiveSettingGroup(
+                title = stringResource(R.string.custom_theme),
+                items = buildList {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        add(
+                            Material3SettingsItem(
+                                icon = rememberVectorPainter(Icons.Rounded.Wallpaper),
+                                title = { Text(stringResource(R.string.custom_theme_follow_system)) },
+                                description = { Text(stringResource(R.string.custom_theme_follow_system_desc)) },
+                                trailingContent = {
+                                    ModernSwitch(
+                                        checked = customUseSystemDynamic,
+                                        onCheckedChange = onCustomUseSystemDynamicChange
+                                    )
+                                },
+                                onClick = { onCustomUseSystemDynamicChange(!customUseSystemDynamic) }
+                            )
+                        )
+                    }
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.ColorLens),
+                            title = { Text(stringResource(R.string.custom_theme_seed)) },
+                            description = { Text(String.format("#%06X", 0xFFFFFF and customSeedColor)) },
+                            trailingContent = { ColorSwatchDot(Color(customSeedColor)) },
+                            onClick = { activeColorTarget = ThemeColorTarget.SEED },
+                            modifier = Modifier.testTag("custom_theme_seed_setting")
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.Style),
+                            title = { Text(stringResource(R.string.custom_theme_style)) },
+                            description = { Text(customThemeStyle.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) },
+                            onClick = { showThemeStyleDialog = true },
+                            modifier = Modifier.testTag("custom_theme_style_setting")
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.Tune),
+                            title = { Text(stringResource(R.string.custom_theme_contrast)) },
+                            description = { Text(String.format("%.2f", customThemeContrast)) },
+                            onClick = { showContrastDialog = true }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            title = { Text(stringResource(R.string.custom_theme_primary)) },
+                            description = {
+                                Text(
+                                    if (usePrimaryOverride) String.format("#%06X", 0xFFFFFF and customPrimaryColor)
+                                    else stringResource(R.string.custom_theme_auto_from_seed)
+                                )
+                            },
+                            trailingContent = {
+                                ColorSwatchDot(if (usePrimaryOverride) Color(customPrimaryColor) else MaterialTheme.colorScheme.primary)
+                            },
+                            onClick = { activeColorTarget = ThemeColorTarget.PRIMARY }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            title = { Text(stringResource(R.string.custom_theme_secondary)) },
+                            description = {
+                                Text(
+                                    if (useSecondaryOverride) String.format("#%06X", 0xFFFFFF and customSecondaryColor)
+                                    else stringResource(R.string.custom_theme_auto_from_seed)
+                                )
+                            },
+                            trailingContent = {
+                                ColorSwatchDot(if (useSecondaryOverride) Color(customSecondaryColor) else MaterialTheme.colorScheme.secondary)
+                            },
+                            onClick = { activeColorTarget = ThemeColorTarget.SECONDARY }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            title = { Text(stringResource(R.string.custom_theme_tertiary)) },
+                            description = {
+                                Text(
+                                    if (useTertiaryOverride) String.format("#%06X", 0xFFFFFF and customTertiaryColor)
+                                    else stringResource(R.string.custom_theme_auto_from_seed)
+                                )
+                            },
+                            trailingContent = {
+                                ColorSwatchDot(if (useTertiaryOverride) Color(customTertiaryColor) else MaterialTheme.colorScheme.tertiary)
+                            },
+                            onClick = { activeColorTarget = ThemeColorTarget.TERTIARY }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            title = { Text(stringResource(R.string.custom_theme_background)) },
+                            description = {
+                                Text(
+                                    if (useBackgroundOverride) String.format("#%06X", 0xFFFFFF and customBackgroundColor)
+                                    else stringResource(R.string.custom_theme_auto_from_seed)
+                                )
+                            },
+                            trailingContent = {
+                                ColorSwatchDot(if (useBackgroundOverride) Color(customBackgroundColor) else MaterialTheme.colorScheme.background)
+                            },
+                            onClick = { activeColorTarget = ThemeColorTarget.BACKGROUND }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            title = { Text(stringResource(R.string.custom_theme_surface)) },
+                            description = {
+                                Text(
+                                    if (useSurfaceOverride) String.format("#%06X", 0xFFFFFF and customSurfaceColor)
+                                    else stringResource(R.string.custom_theme_auto_from_seed)
+                                )
+                            },
+                            trailingContent = {
+                                ColorSwatchDot(if (useSurfaceOverride) Color(customSurfaceColor) else MaterialTheme.colorScheme.surface)
+                            },
+                            onClick = { activeColorTarget = ThemeColorTarget.SURFACE }
+                        )
+                    )
+                    add(
+                        Material3SettingsItem(
+                            icon = rememberVectorPainter(Icons.Rounded.RestartAlt),
+                            title = { Text(stringResource(R.string.custom_theme_reset_all)) },
+                            onClick = {
+                                onCustomUseSystemDynamicChange(false)
+                                onCustomSeedColorChange(defaultSeedArgb)
+                                onCustomThemeStyleChange(CustomThemeStyle.TONAL_SPOT)
+                                onCustomThemeContrastChange(0f)
+                                onUsePrimaryOverrideChange(false)
+                                onUseSecondaryOverrideChange(false)
+                                onUseTertiaryOverrideChange(false)
+                                onUseBackgroundOverrideChange(false)
+                                onUseSurfaceOverrideChange(false)
+                            }
+                        )
+                    )
+                }
+            )
+        }
 
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_interface),
@@ -583,4 +1023,156 @@ enum class NavigationTabNew {
 
 enum class LyricsPosition {
     LEFT, CENTER, RIGHT
+}
+
+@Composable
+private fun ColorSwatchDot(color: Color) {
+    Box(
+        modifier = Modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CustomColorPickerDialog(
+    title: String,
+    initialColor: Color,
+    canResetToAuto: Boolean,
+    onDismiss: () -> Unit,
+    onResetToAuto: () -> Unit,
+    onConfirm: (Color) -> Unit,
+) {
+    val hsv = remember(initialColor) {
+        FloatArray(3).also { android.graphics.Color.colorToHSV(initialColor.toArgb(), it) }
+    }
+    var hue by remember { mutableFloatStateOf(hsv[0]) }
+    var sat by remember { mutableFloatStateOf(hsv[1]) }
+    var value by remember { mutableFloatStateOf(hsv[2]) }
+    val selectedColor = remember(hue, sat, value) {
+        Color(android.graphics.Color.HSVToColor(floatArrayOf(hue, sat, value)))
+    }
+    var hexInput by remember(selectedColor) {
+        mutableStateOf(String.format("#%06X", 0xFFFFFF and selectedColor.toArgb()))
+    }
+    var hexError by remember { mutableStateOf(false) }
+
+    val presets = remember {
+        listOf(
+            Color(0xFFED5564), Color(0xFFE53935), Color(0xFFFF6D00), Color(0xFFFFB300),
+            Color(0xFF43A047), Color(0xFF00897B), Color(0xFF039BE5), Color(0xFF3949AB),
+            Color(0xFF8E24AA), Color(0xFFD81B60), Color(0xFF141218), Color(0xFFF6F4F9),
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(selectedColor)
+                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                    )
+                    OutlinedTextField(
+                        value = hexInput,
+                        onValueChange = { raw ->
+                            hexInput = raw
+                            val cleaned = raw.trim().removePrefix("#")
+                            if (cleaned.length == 6) {
+                                val parsed = cleaned.toLongOrNull(16)
+                                if (parsed != null) {
+                                    hexError = false
+                                    val newHsv = FloatArray(3)
+                                    android.graphics.Color.colorToHSV((0xFF000000L or parsed).toInt(), newHsv)
+                                    hue = newHsv[0]
+                                    sat = newHsv[1]
+                                    value = newHsv[2]
+                                } else {
+                                    hexError = true
+                                }
+                            } else {
+                                hexError = raw.isNotEmpty()
+                            }
+                        },
+                        label = { Text("Hex (#RRGGBB)") },
+                        singleLine = true,
+                        isError = hexError,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    presets.forEach { preset ->
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(preset)
+                                .border(
+                                    width = if (preset.toArgb() == selectedColor.toArgb()) 2.5.dp else 1.dp,
+                                    color = if (preset.toArgb() == selectedColor.toArgb()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                    shape = CircleShape
+                                )
+                                .clickable {
+                                    val newHsv = FloatArray(3)
+                                    android.graphics.Color.colorToHSV(preset.toArgb(), newHsv)
+                                    hue = newHsv[0]
+                                    sat = newHsv[1]
+                                    value = newHsv[2]
+                                }
+                        )
+                    }
+                }
+
+                Column {
+                    Text("Hue (${hue.roundToInt()}°)", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+                }
+                Column {
+                    Text("Saturation (${(sat * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+                }
+                Column {
+                    Text("Brightness (${(value * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onConfirm(selectedColor) }) {
+                Text(stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (canResetToAuto) {
+                    TextButton(onClick = onResetToAuto) {
+                        Text(stringResource(R.string.custom_theme_auto_from_seed))
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        }
+    )
 }

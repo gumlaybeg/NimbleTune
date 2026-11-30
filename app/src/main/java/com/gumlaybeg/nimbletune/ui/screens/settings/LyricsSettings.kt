@@ -1,51 +1,88 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.FormatAlignLeft
+import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton as M3IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.DEFAULT_LYRICS_PROVIDER_PRIORITY
 import com.gumlaybeg.nimbletune.constants.EnableKugouKey
 import com.gumlaybeg.nimbletune.constants.EnableLrcLibKey
 import com.gumlaybeg.nimbletune.constants.EnablePaxsenixKey
 import com.gumlaybeg.nimbletune.constants.EnableYouLyPlusKey
+import com.gumlaybeg.nimbletune.constants.ListItemHeight
 import com.gumlaybeg.nimbletune.constants.LyricFontSizeKey
 import com.gumlaybeg.nimbletune.constants.LyricSourcePrefKey
 import com.gumlaybeg.nimbletune.constants.LyricTrimKey
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyle
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyleKey
+import com.gumlaybeg.nimbletune.constants.LyricsProviderId
+import com.gumlaybeg.nimbletune.constants.LyricsProviderPriorityKey
 import com.gumlaybeg.nimbletune.constants.LyricsTextPositionKey
 import com.gumlaybeg.nimbletune.constants.MultilineLrcKey
+import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
+import com.gumlaybeg.nimbletune.constants.decodeLyricsProviderPriority
+import com.gumlaybeg.nimbletune.constants.encodeLyricsProviderPriority
+import com.gumlaybeg.nimbletune.extensions.move
+import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
@@ -55,6 +92,8 @@ import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,10 +114,34 @@ fun LyricsSettings(
     val (lyricTrim, onLyricTrimChange) = rememberPreference(LyricTrimKey, defaultValue = false)
     val (lyricFontSize, onLyricFontSizeChange) = rememberPreference(LyricFontSizeKey, defaultValue = 24)
     val (preferLocalLyric, onPreferLocalLyric) = rememberPreference(LyricSourcePrefKey, defaultValue = true)
+    val (priorityRaw, onPriorityRawChange) = rememberPreference(
+        LyricsProviderPriorityKey,
+        defaultValue = encodeLyricsProviderPriority(DEFAULT_LYRICS_PROVIDER_PRIORITY)
+    )
+    val currentPriority = remember(priorityRaw) { decodeLyricsProviderPriority(priorityRaw) }
 
     var showFontSizeDialog by rememberSaveable { mutableStateOf(false) }
     var showPositionDialog by rememberSaveable { mutableStateOf(false) }
     var showAnimationStyleDialog by rememberSaveable { mutableStateOf(false) }
+    var showPriorityDialog by rememberSaveable { mutableStateOf(false) }
+
+    val mutablePriority = remember { mutableStateListOf<LyricsProviderId>() }
+    val priorityListState = rememberLazyListState()
+    val priorityReorderState = rememberReorderableLazyListState(
+        lazyListState = priorityListState,
+        scrollThresholdPadding = WindowInsets.systemBars.add(
+            WindowInsets(top = ListItemHeight, bottom = ListItemHeight)
+        ).asPaddingValues()
+    ) { from, to ->
+        mutablePriority.move(from.index, to.index)
+    }
+
+    LaunchedEffect(showPriorityDialog, currentPriority) {
+        if (showPriorityDialog) {
+            mutablePriority.clear()
+            mutablePriority.addAll(currentPriority)
+        }
+    }
 
     if (showFontSizeDialog) {
         CounterDialog(
@@ -141,6 +204,103 @@ fun LyricsSettings(
         )
     }
 
+    if (showPriorityDialog) {
+        ActionPromptDialog(
+            title = stringResource(R.string.lyrics_provider_priority),
+            onDismiss = { showPriorityDialog = false },
+            onConfirm = {
+                onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
+                showPriorityDialog = false
+            },
+            onReset = {
+                mutablePriority.clear()
+                mutablePriority.addAll(DEFAULT_LYRICS_PROVIDER_PRIORITY)
+            },
+            onCancel = { showPriorityDialog = false }
+        ) {
+            LazyColumn(
+                state = priorityListState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 320.dp)
+                    .padding(vertical = 8.dp)
+                    .border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                        shape = RoundedCornerShape(ThumbnailCornerRadius)
+                    )
+            ) {
+                itemsIndexed(items = mutablePriority, key = { _, item -> item.id }) { index, provider ->
+                    ReorderableItem(state = priorityReorderState, key = provider.id) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                            ) {
+                                Text(
+                                    text = "${index + 1}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = provider.displayName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Text(
+                                    text = provider.description,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            M3IconButton(
+                                onClick = {
+                                    if (index > 0) mutablePriority.move(index, index - 1)
+                                },
+                                enabled = index > 0
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowUpward,
+                                    contentDescription = "Move up"
+                                )
+                            }
+                            M3IconButton(
+                                onClick = {
+                                    if (index < mutablePriority.lastIndex) mutablePriority.move(index, index + 1)
+                                },
+                                enabled = index < mutablePriority.lastIndex
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDownward,
+                                    contentDescription = "Move down"
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Rounded.DragHandle,
+                                contentDescription = "Reorder",
+                                modifier = Modifier
+                                    .padding(start = 4.dp)
+                                    .draggableHandle()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
@@ -158,6 +318,19 @@ fun LyricsSettings(
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_lyrics_source),
             items = listOf(
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.LowPriority),
+                    title = { Text(stringResource(R.string.lyrics_provider_priority)) },
+                    description = {
+                        Text(
+                            currentPriority.mapIndexed { idx, provider ->
+                                "${idx + 1}. ${provider.displayName}"
+                            }.joinToString(" → ")
+                        )
+                    },
+                    onClick = { showPriorityDialog = true },
+                    modifier = Modifier.testTag("lyrics_provider_priority_setting")
+                ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Lyrics),
                     title = { Text("Enable Paxsenix") },

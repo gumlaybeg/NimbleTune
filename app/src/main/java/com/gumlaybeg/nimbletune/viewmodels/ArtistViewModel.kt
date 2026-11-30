@@ -23,6 +23,11 @@ class ArtistViewModel @Inject constructor(
 ) : ViewModel() {
     val artistId = savedStateHandle.get<String>("artistId")!!
     var artistPage by mutableStateOf<ArtistPage?>(null)
+    var isLoading by mutableStateOf(true)
+        private set
+    var error by mutableStateOf<Throwable?>(null)
+        private set
+
     val libraryArtist = database.artist(artistId)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
     val librarySongs = database.artistSongsPreview(artistId)
@@ -36,12 +41,20 @@ class ArtistViewModel @Inject constructor(
 
     fun fetchArtistsFromYTM() {
         viewModelScope.launch {
-            YouTube.artist(artistId)
-                .onSuccess {
-                    artistPage = it
-                }.onFailure {
-                    reportException(it)
-                }
+            isLoading = true
+            error = null
+            try {
+                YouTube.artist(artistId)
+                    .onSuccess {
+                        artistPage = it
+                    }
+                    .onFailure {
+                        error = it
+                        reportException(it)
+                    }
+            } finally {
+                isLoading = false
+            }
         }
     }
 }
