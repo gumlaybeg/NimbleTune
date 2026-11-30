@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.recognition
 
 import com.gumlaybeg.lrclib.LrcLib
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import io.ktor.client.HttpClient
@@ -14,6 +15,7 @@ import io.ktor.client.request.setBody
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -25,8 +27,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.util.Locale
 import java.util.TimeZone
@@ -51,18 +51,25 @@ data class RecognizedTrack(
 )
 
 @Serializable
-private data class ShazamDiscoveryRequest(
-    val timezone: String,
-    val signature: ShazamSignaturePayload,
-    val timestamp: Long,
-    val context: Map<String, String> = emptyMap(),
-    val geolocation: Map<String, String> = emptyMap(),
+private data class ShazamGeolocation(
+    val altitude: Double = 300.0,
+    val latitude: Double = 45.0,
+    val longitude: Double = 2.0,
 )
 
 @Serializable
 private data class ShazamSignaturePayload(
     val uri: String,
     val samplems: Int,
+)
+
+@Serializable
+private data class ShazamDiscoveryRequest(
+    val geolocation: ShazamGeolocation = ShazamGeolocation(),
+    val signature: ShazamSignaturePayload,
+    val timestamp: Long,
+    val timezone: String,
+    val context: Map<String, String> = emptyMap(),
 )
 
 @Singleton
@@ -91,39 +98,93 @@ class MusicRecognitionService @Inject constructor() {
     ): Result<RecognizedTrack?> = withContext(Dispatchers.IO) {
         runCatching {
             val signatureUri = ShazamSignatureGenerator.generateSignatureUri(pcmSamples)
-                ?: return@runCatching null
+            if (signatureUri == null) {
+                DebugLogManager.logWarn("MusicRecognition", "Shazam signature generation returned null (sampleMs=$sampleMs)")
+                return@runCatching null
+            }
 
-            val locale = Locale.getDefault()
-            val lang = locale.language.ifBlank { "en" }
-            val country = locale.country.ifBlank { "US" }
             val uuid1 = UUID.randomUUID().toString().uppercase(Locale.US)
             val uuid2 = UUID.randomUUID().toString().uppercase(Locale.US)
-
-            val url =
-                "https://amp.shazam.com/discovery/v5/$lang/$country/android/-/tag/$uuid1/$uuid2" +
-                    "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hidelb=true&video=v3"
-
             val payload = ShazamDiscoveryRequest(
-                timezone = TimeZone.getDefault().id,
+                geolocation = ShazamGeolocation(altitude = 300.0, latitude = 45.0, longitude = 2.0),
                 signature = ShazamSignaturePayload(
                     uri = signatureUri,
                     samplems = sampleMs,
                 ),
                 timestamp = System.currentTimeMillis(),
+                timezone = TimeZone.getDefault().id.ifBlank { "America/New_York" },
             )
 
-            val responseText = httpClient.post(url) {
-                contentType(ContentType.Application.Json)
-                header(HttpHeaders.AcceptLanguage, "$lang-$country")
-                header(
-                    HttpHeaders.UserAgent,
-                    "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP1A.240305.019.A1)"
-                )
-                setBody(payload)
-            }.body<String>()
+            val endpoints = listOf(
+                ShazamEndpoint(
+                    url = "https://amp.shazam.com/discovery/v5/en-US/US/iphone/-/tag/$uuid1/$uuid2" +
+                        "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3",
+                    platform = "IPHONE",
+                    appVersion = "14.1.0",
+                    userAgent = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+                ),
+                ShazamEndpoint(
+                    url = "https://amp.shazam.com/discovery/v5/en-US/US/android/-/tag/$uuid1/$uuid2" +
+                        "?sync=true&webv3=true&sampling=true&connected=&shazamapiversion=v3&sharehub=true&hubv5minorversion=v5.1&hidelb=true&video=v3",
+                    platform = "ANDROID",
+                    appVersion = "14.23.0",
+                    userAgent = "Dalvik/2.1.0 (Linux; U; Android 14; Pixel 8 Build/AP1A.240305.019.A1)",
+                ),
+            )
 
-            val root = json.parseToJsonElement(responseText).jsonObject
-            val trackObj = root["track"] as? JsonObject ?: return@runCatching null
+            var lastHttpError: String? = null
+            var rootJson: JsonObject? = null
+
+            for (ep in endpoints) {
+                val httpResponse = try {
+                    httpClient.post(ep.url) {
+                        contentType(ContentType.Application.Json)
+                        header(HttpHeaders.Accept, "application/json, text/plain, */*")
+                        header(HttpHeaders.AcceptLanguage, "en-US,en;q=0.5")
+                        header("X-Shazam-Platform", ep.platform)
+                        header("X-Shazam-AppVersion", ep.appVersion)
+                        header(HttpHeaders.UserAgent, ep.userAgent)
+                        setBody(payload)
+                    }
+                } catch (e: Exception) {
+                    lastHttpError = "${ep.platform}: ${e.localizedMessage ?: e.javaClass.simpleName}"
+                    DebugLogManager.logWarn("MusicRecognition", "Shazam ${ep.platform} request error: $lastHttpError")
+                    continue
+                }
+
+                val bodyText = httpResponse.body<String>()
+                if (!httpResponse.status.isSuccess()) {
+                    lastHttpError = "${ep.platform} HTTP ${httpResponse.status.value}: ${bodyText.take(200)}"
+                    DebugLogManager.logWarn("MusicRecognition", "Shazam HTTP failure: $lastHttpError")
+                    continue
+                }
+
+                val parsed = runCatching { json.parseToJsonElement(bodyText) as? JsonObject }.getOrNull()
+                if (parsed == null) {
+                    lastHttpError = "${ep.platform} invalid JSON response"
+                    DebugLogManager.logWarn("MusicRecognition", lastHttpError)
+                    continue
+                }
+
+                rootJson = parsed
+                break
+            }
+
+            if (rootJson == null) {
+                val msg = lastHttpError ?: "Shazam request failed"
+                DebugLogManager.logError("MusicRecognition", msg)
+                throw IllegalStateException(msg)
+            }
+
+            val trackObj = rootJson["track"] as? JsonObject
+            if (trackObj == null) {
+                val matchesArr = rootJson["matches"] as? JsonArray
+                DebugLogManager.logInfo(
+                    "MusicRecognition",
+                    "Shazam response (${sampleMs}ms): no track object (matches=${matchesArr?.size ?: 0}, retryms=${rootJson["retryms"]?.jsonPrimitive?.contentOrNull})"
+                )
+                return@runCatching null
+            }
 
             val title = trackObj["title"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 ?: return@runCatching null
@@ -159,7 +220,8 @@ class MusicRecognitionService @Inject constructor() {
                 }
             }
 
-            val ytmSong = resolveYouTubeSong("$title $artist")
+            DebugLogManager.logInfo("MusicRecognition", "Shazam matched: $title - $artist")
+            val ytmSong = runCatching { resolveYouTubeSong("$title $artist") }.getOrNull()
 
             RecognizedTrack(
                 title = title,
@@ -279,4 +341,11 @@ class MusicRecognitionService @Inject constructor() {
         }.let { if (it >= 0) it else 0 }
         return lines.drop(bestIdx).take(2).joinToString(" / ")
     }
+
+    private data class ShazamEndpoint(
+        val url: String,
+        val platform: String,
+        val appVersion: String,
+        val userAgent: String,
+    )
 }

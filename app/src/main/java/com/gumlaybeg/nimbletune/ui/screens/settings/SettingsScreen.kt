@@ -10,6 +10,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lyrics
@@ -27,8 +28,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -39,6 +43,8 @@ import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.gumlaybeg.nimbletune.utils.DebugLogLevel
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -134,6 +140,20 @@ fun SettingsScreen(
                     title = { Text(stringResource(R.string.experimental_settings_title)) },
                     description = { Text(stringResource(R.string.dev_settings_title)) },
                     onClick = { navController.navigate("settings/experimental") }
+                ),
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.BugReport),
+                    title = { Text(stringResource(R.string.debug_logs_title)) },
+                    description = {
+                        val logs by DebugLogManager.logs.collectAsState()
+                        val errCount = logs.count { it.level == DebugLogLevel.ERROR }
+                        Text(
+                            if (errCount > 0) stringResource(R.string.debug_logs_error_badge, errCount)
+                            else stringResource(R.string.debug_logs_desc)
+                        )
+                    },
+                    onClick = { navController.navigate("settings/debug_logs") },
+                    modifier = Modifier.testTag("settings_debug_logs_item")
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Info),

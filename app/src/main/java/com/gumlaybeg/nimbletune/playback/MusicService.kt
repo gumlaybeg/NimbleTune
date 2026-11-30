@@ -115,6 +115,7 @@ import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.playback.queues.Queue
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.utils.CoilBitmapLoader
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.NetworkConnectivityObserver
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
 import com.gumlaybeg.nimbletune.utils.dataStore
@@ -237,6 +238,7 @@ class MusicService : MediaLibraryService(),
     var consecutivePlaybackErr = 0
     private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
     private val videoUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
+    private val failedVideoTrackIds = ConcurrentHashMap.newKeySet<String>()
 
     override fun onCreate() {
         super.onCreate()
@@ -311,6 +313,11 @@ class MusicService : MediaLibraryService(),
 
                         val currentMediaItem = player.currentMediaItem
                         val mediaId = currentMediaItem?.mediaId
+                        DebugLogManager.logError(
+                            "MusicService",
+                            "Playback error [${mediaId ?: "none"}] isVideo=${currentMediaItem?.isVideoItem} code=${error.errorCode} (${error.errorCodeName}): ${error.message}",
+                            error
+                        )
                         val hasCachedData = mediaId != null && try {
                             !downloadCache.getCachedSpans(mediaId).isNullOrEmpty()
                         } catch (_: Exception) {
@@ -330,10 +337,13 @@ class MusicService : MediaLibraryService(),
                                 || (hasCachedData && (error.errorCode == 2000 || error.errorCode == 2004))
                                 || error.errorCode == 2004
                                 || error.errorCode == 2000
+                                || (currentMediaItem?.isVideoItem == true && error.errorCode == PlaybackException.ERROR_CODE_REMOTE_ERROR)
 
                         if (isCacheOrStreamError) {
                             if (mediaId != null) {
                                 songUrlCache.remove(mediaId)
+                                videoUrlCache.remove(mediaId)
+                                YTPlayerUtils.clearCachedVideoStream(mediaId)
                                 // Purge corrupted or incomplete cache so it will be fetched cleanly from network
                                 if (hasCachedData || isCacheException || isCorruptionOrMalformedError) {
                                     try {
@@ -346,6 +356,33 @@ class MusicService : MediaLibraryService(),
                                         Log.e("MusicService", "[$mediaId] Failed to remove cache", e)
                                     }
                                 }
+                            }
+
+                            // If video stream failed once already (or decoder failed), gracefully fall back to audio-only so video items never become unplayable
+                            if (mediaId != null && currentMediaItem.isVideoItem && !failedVideoTrackIds.contains(mediaId) &&
+                                (consecutivePlaybackErr >= 1 || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED)
+                            ) {
+                                failedVideoTrackIds.add(mediaId)
+                                DebugLogManager.logWarn("MusicService", "[$mediaId] Video stream failed, falling back to audio-only")
+                                playbackClients.update { map ->
+                                    val prev = map[mediaId] ?: PlaybackClientInfo()
+                                    map + (mediaId to prev.copy(videoQualityLabel = "Audio fallback"))
+                                }
+                                val retryIndex = player.currentMediaItemIndex
+                                val currentPosition = player.currentPosition.coerceAtLeast(0L)
+                                val wasPlaying = player.playWhenReady || player.isPlaying
+                                mainHandler.post {
+                                    if (player.isReleased) return@post
+                                    if (retryIndex in 0 until player.mediaItemCount) {
+                                        player.replaceMediaItem(retryIndex, currentMediaItem)
+                                        player.seekTo(retryIndex, currentPosition)
+                                        player.prepare()
+                                        if (wasPlaying) {
+                                            player.play()
+                                        }
+                                    }
+                                }
+                                return
                             }
 
                             if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {
@@ -801,6 +838,7 @@ class MusicService : MediaLibraryService(),
             initQueue()
             queueBoard.initialized = true
         }
+        failedVideoTrackIds.clear()
         queueTitle = title
         queuePlaylistId = queue.playlistId
 
@@ -1134,7 +1172,7 @@ class MusicService : MediaLibraryService(),
             val currentTime = System.currentTimeMillis()
             val bufferTime = 30000L
             videoUrlCache[rawId]?.takeIf { it.second > currentTime + bufferTime }?.let { cached ->
-                return@Factory dataSpec.withUri(cached.first.toUri())
+                return@Factory dataSpec.withUri(cached.first.toUri()).subrange(dataSpec.uriPositionOffset, VIDEO_CHUNK_LENGTH)
             }
             videoUrlCache.remove(rawId)
 
@@ -1144,6 +1182,7 @@ class MusicService : MediaLibraryService(),
                     preferredClient = playbackClient,
                 )
             }.getOrElse { throwable ->
+                DebugLogManager.logError("MusicService", "[$rawId] Video stream resolution failed: ${throwable.message}", throwable)
                 when (throwable) {
                     is PlaybackException -> throw throwable
                     is ConnectException, is UnknownHostException -> {
@@ -1161,7 +1200,7 @@ class MusicService : MediaLibraryService(),
                         )
                     }
                     else -> throw PlaybackException(
-                        getString(R.string.error_unknown),
+                        throwable.message ?: getString(R.string.error_unknown),
                         throwable,
                         PlaybackException.ERROR_CODE_REMOTE_ERROR
                     )
@@ -1188,7 +1227,7 @@ class MusicService : MediaLibraryService(),
             val expiryTime = System.currentTimeMillis() + (videoData.streamExpiresInSeconds * 1000L)
             videoUrlCache[rawId] = videoData.streamUrl to expiryTime
 
-            dataSpec.withUri(videoData.streamUrl.toUri())
+            dataSpec.withUri(videoData.streamUrl.toUri()).subrange(dataSpec.uriPositionOffset, VIDEO_CHUNK_LENGTH)
         }
     }
 
@@ -1212,13 +1251,13 @@ class MusicService : MediaLibraryService(),
 
             override fun createMediaSource(mediaItem: MediaItem): MediaSource {
                 val audioSource = audioFactory.createMediaSource(mediaItem)
-                if (mediaItem.isVideoItem && !mediaItem.mediaId.startsWith("LA")) {
+                if (mediaItem.isVideoItem && !mediaItem.mediaId.startsWith("LA") && !failedVideoTrackIds.contains(mediaItem.mediaId)) {
                     val videoMediaItem = mediaItem.buildUpon()
                         .setUri("video://${mediaItem.mediaId}")
                         .setCustomCacheKey(null)
                         .build()
                     val videoSource = videoFactory.createMediaSource(videoMediaItem)
-                    return MergingMediaSource(true, true, audioSource, videoSource)
+                    return MergingMediaSource(audioSource, videoSource)
                 }
                 return audioSource
             }
@@ -1389,5 +1428,6 @@ class MusicService : MediaLibraryService(),
         const val NOTIFICATION_ID = 888
         const val ERROR_CODE_NO_STREAM = 1000001
         const val CHUNK_LENGTH = 512 * 1024L
+        const val VIDEO_CHUNK_LENGTH = 2 * 1024 * 1024L
     }
 }

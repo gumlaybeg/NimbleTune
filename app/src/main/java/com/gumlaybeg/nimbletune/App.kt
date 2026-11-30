@@ -13,6 +13,7 @@ import coil.request.CachePolicy
 import com.gumlaybeg.nimbletune.constants.*
 import com.gumlaybeg.nimbletune.extensions.*
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
@@ -39,6 +40,7 @@ class App : Application(), ImageLoaderFactory {
         super.onCreate()
         instance = this
         CrashRecorder.install(this)
+        DebugLogManager.init(this)
         Timber.plant(Timber.DebugTree())
 
         val locale = Locale.getDefault()

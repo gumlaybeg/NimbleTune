@@ -132,6 +132,8 @@ fun MetroLyricsLine(
     expressiveAccent: Color,
     bgVisible: Boolean = true,
     romanizeAsMain: Boolean = false,
+    lyricsTextSize: Float = 24f,
+    lyricsLineSpacing: Float = 1.3f,
     modifier: Modifier = Modifier,
 ) {
     val romanizedTextState by entry.romanizedTextFlow.collectAsState()
@@ -171,8 +173,8 @@ fun MetroLyricsLine(
         label = "lineAlpha"
     )
 
-    val lyricsTextSize = 36f
-    val lyricsLineSpacing = 1.3f
+    val metroTextSize = (lyricsTextSize * 1.45f).coerceIn(16f, 56f)
+    val lineSpacingFactor = lyricsLineSpacing.coerceIn(1.0f, 2.0f)
 
     val itemModifier = modifier
         .fillMaxWidth()
@@ -190,8 +192,8 @@ fun MetroLyricsLine(
         .padding(
             start = 24.dp,
             end = 24.dp,
-            top = if (entry.isBackground) 0.dp else (8 * lyricsLineSpacing).dp,
-            bottom = if (entry.isBackground) 2.dp else (8 * lyricsLineSpacing).dp
+            top = if (entry.isBackground) 0.dp else (8 * lineSpacingFactor).dp,
+            bottom = if (entry.isBackground) 2.dp else (8 * lineSpacingFactor).dp
         )
 
     val agentAlignment = when {
@@ -218,12 +220,12 @@ fun MetroLyricsLine(
         }
     }
 
-    val lyricStyle = remember(entry.isBackground, agentTextAlign) {
+    val lyricStyle = remember(entry.isBackground, agentTextAlign, metroTextSize, lineSpacingFactor) {
         TextStyle(
-            fontSize = if (entry.isBackground) (lyricsTextSize * 0.7f).sp else lyricsTextSize.sp,
+            fontSize = if (entry.isBackground) (metroTextSize * 0.7f).sp else metroTextSize.sp,
             fontWeight = FontWeight.Bold,
             fontStyle = if (entry.isBackground) FontStyle.Italic else FontStyle.Normal,
-            lineHeight = if (entry.isBackground) (lyricsTextSize * 0.7f * lyricsLineSpacing).sp else (lyricsTextSize * lyricsLineSpacing).sp,
+            lineHeight = if (entry.isBackground) (metroTextSize * 0.7f * lineSpacingFactor).sp else (metroTextSize * lineSpacingFactor).sp,
             letterSpacing = (-0.5).sp,
             textAlign = agentTextAlign,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
@@ -303,32 +305,34 @@ fun MetroLyricsLine(
             }
 
             if (subText != null) {
+                val subTextSize = (metroTextSize * 0.5f).coerceIn(11f, 26f)
                 Text(
                     text = subText,
-                    fontSize = 18.sp,
+                    fontSize = subTextSize.sp,
                     color = baseLineColor.copy(alpha = 0.6f),
                     textAlign = agentTextAlign,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .padding(top = 2.dp)
                         .fillMaxWidth(),
-                    lineHeight = (18 * lyricsLineSpacing.coerceAtMost(1.3f)).sp
+                    lineHeight = (subTextSize * lineSpacingFactor.coerceAtMost(1.3f)).sp
                 )
             }
 
             if (showTranslated) {
                 val translatedText by entry.translatedTextFlow.collectAsState()
+                val translatedSize = (metroTextSize * 0.45f).coerceIn(11f, 24f)
                 translatedText?.let { translated ->
                     Text(
                         text = translated,
-                        fontSize = 16.sp,
+                        fontSize = translatedSize.sp,
                         color = expressiveAccent.copy(alpha = 0.8f),
                         textAlign = agentTextAlign,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .padding(top = 4.dp)
                             .fillMaxWidth(),
-                        lineHeight = (16 * lyricsLineSpacing.coerceAtMost(1.3f)).sp
+                        lineHeight = (translatedSize * lineSpacingFactor.coerceAtMost(1.3f)).sp
                     )
                 }
             }

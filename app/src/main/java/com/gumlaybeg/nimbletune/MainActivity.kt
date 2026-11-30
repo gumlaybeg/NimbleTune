@@ -227,6 +227,7 @@ import com.gumlaybeg.nimbletune.ui.screens.settings.BackupAndRestore
 import com.gumlaybeg.nimbletune.ui.screens.settings.ContentSettings
 import com.gumlaybeg.nimbletune.ui.screens.settings.DEFAULT_ENABLED_TABS
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
+import com.gumlaybeg.nimbletune.ui.screens.settings.DebugLogsScreen
 import com.gumlaybeg.nimbletune.ui.screens.settings.ExperimentalSettings
 import com.gumlaybeg.nimbletune.ui.screens.settings.LocalPlayerSettings
 import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsSettings
@@ -1302,6 +1303,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("settings/experimental") {
                                     ExperimentalSettings(navController, scrollBehavior)
+                                }
+                                composable("settings/debug_logs") {
+                                    DebugLogsScreen(navController, scrollBehavior)
                                 }
                                 composable("settings/about") {
                                     AboutScreen(navController, scrollBehavior)

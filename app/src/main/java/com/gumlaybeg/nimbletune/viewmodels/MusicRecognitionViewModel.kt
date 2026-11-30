@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import android.speech.SpeechRecognizer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,6 +12,7 @@ import com.gumlaybeg.nimbletune.recognition.MusicRecognitionService
 import com.gumlaybeg.nimbletune.recognition.PitchDetector
 import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
 import com.gumlaybeg.nimbletune.recognition.ShazamSignatureGenerator
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -20,13 +22,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
-import kotlin.math.max
+import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 enum class MusicRecognitionMode {
-    SHAZAM,
-    SING_OR_HUM,
+    MATCH_AUDIO,
+    SING,
+    HUM,
 }
 
 enum class RecognitionPhase {
@@ -39,20 +44,21 @@ enum class RecognitionPhase {
 }
 
 data class MusicRecognitionUiState(
-    val mode: MusicRecognitionMode = MusicRecognitionMode.SHAZAM,
+    val mode: MusicRecognitionMode = MusicRecognitionMode.MATCH_AUDIO,
     val phase: RecognitionPhase = RecognitionPhase.IDLE,
     val audioLevel: Float = 0f,
     val detectedNote: String? = null,
     val detectedFreqHz: Float? = null,
     val noteHistory: List<String> = emptyList(),
+    val humContour: String = "",
     val heardLyrics: String = "",
     val editableLyricsQuery: String = "",
+    val humHintQuery: String = "",
     val elapsedSeconds: Int = 0,
     val primaryMatch: RecognizedTrack? = null,
     val otherMatches: List<RecognizedTrack> = emptyList(),
     val recentDiscoveries: List<RecognizedTrack> = emptyList(),
     val errorMessage: String? = null,
-    val useHumFallbackMonitor: Boolean = false,
 )
 
 @HiltViewModel
@@ -65,6 +71,7 @@ class MusicRecognitionViewModel @Inject constructor(
 
     private var recordingJob: Job? = null
     private var lookupJob: Job? = null
+    private var inFlightAttemptJob: Job? = null
 
     fun selectMode(mode: MusicRecognitionMode) {
         if (_uiState.value.mode == mode) return
@@ -77,10 +84,12 @@ class MusicRecognitionViewModel @Inject constructor(
                 detectedNote = null,
                 detectedFreqHz = null,
                 noteHistory = emptyList(),
+                humContour = "",
                 heardLyrics = "",
                 elapsedSeconds = 0,
+                primaryMatch = null,
+                otherMatches = emptyList(),
                 errorMessage = null,
-                useHumFallbackMonitor = false,
             )
         }
     }
@@ -89,8 +98,50 @@ class MusicRecognitionViewModel @Inject constructor(
         _uiState.update { it.copy(editableLyricsQuery = value) }
     }
 
+    fun onHumHintChange(value: String) {
+        _uiState.update { it.copy(humHintQuery = value) }
+    }
+
     @SuppressLint("MissingPermission")
+    private fun openBestAudioRecorder(sampleRate: Int, bufferBytes: Int): Pair<AudioRecord, Int>? {
+        val sources = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                add(MediaRecorder.AudioSource.UNPROCESSED)
+            }
+            add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            add(MediaRecorder.AudioSource.MIC)
+        }
+        for (source in sources) {
+            try {
+                val rec = AudioRecord(
+                    source,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes,
+                )
+                if (rec.state == AudioRecord.STATE_INITIALIZED) {
+                    DebugLogManager.logInfo("MusicRecognition", "Opened AudioRecord with source=$source (buf=$bufferBytes)")
+                    return rec to source
+                }
+                rec.release()
+            } catch (e: Exception) {
+                DebugLogManager.logWarn("MusicRecognition", "AudioSource $source failed: ${e.message}")
+            }
+        }
+        return null
+    }
+
     fun startAudioCaptureForShazam() {
+        startCapturePipeline(isHumMode = false)
+    }
+
+    fun startHumSession() {
+        startCapturePipeline(isHumMode = true)
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun startCapturePipeline(isHumMode: Boolean) {
         stopListening()
         _uiState.update {
             it.copy(
@@ -99,6 +150,8 @@ class MusicRecognitionViewModel @Inject constructor(
                 detectedNote = null,
                 detectedFreqHz = null,
                 noteHistory = emptyList(),
+                humContour = "",
+                heardLyrics = "",
                 elapsedSeconds = 0,
                 primaryMatch = null,
                 otherMatches = emptyList(),
@@ -114,47 +167,38 @@ class MusicRecognitionViewModel @Inject constructor(
                 AudioFormat.ENCODING_PCM_16BIT,
             ).coerceAtLeast(4096)
 
-            val recorder = try {
-                AudioRecord(
-                    MediaRecorder.AudioSource.MIC,
-                    sampleRate,
-                    AudioFormat.CHANNEL_IN_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT,
-                    minBuffer * 2,
-                )
-            } catch (e: Exception) {
+            val recorderPair = openBestAudioRecorder(sampleRate, minBuffer * 4)
+            if (recorderPair == null) {
+                val msg = "Microphone initialization failed"
+                DebugLogManager.logError("MusicRecognition", msg)
                 _uiState.update {
                     it.copy(
                         phase = RecognitionPhase.ERROR,
                         audioLevel = 0f,
-                        errorMessage = e.localizedMessage ?: "Unable to access microphone",
+                        errorMessage = msg,
                     )
                 }
                 return@launch
             }
-
-            if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-                recorder.release()
-                _uiState.update {
-                    it.copy(
-                        phase = RecognitionPhase.ERROR,
-                        audioLevel = 0f,
-                        errorMessage = "Microphone initialization failed",
-                    )
-                }
-                return@launch
-            }
+            val (recorder, _) = recorderPair
 
             val maxSamples = sampleRate * 12
             val captured = ShortArray(maxSamples)
             val chunk = ShortArray(1024)
             var totalRead = 0
-            val checkpoints = intArrayOf(sampleRate * 4, sampleRate * 8, sampleRate * 12)
+            val checkpoints = if (isHumMode) {
+                intArrayOf(sampleRate * 4, sampleRate * 8)
+            } else {
+                intArrayOf(sampleRate * 3, sampleRate * 6, sampleRate * 9)
+            }
             var nextCheckpoint = 0
+            val matchFound = AtomicBoolean(false)
+            var lastStableMidi: Int? = null
+            val contourBuilder = StringBuilder()
 
             try {
                 recorder.startRecording()
-                while (isActive && totalRead < maxSamples) {
+                while (isActive && totalRead < maxSamples && !matchFound.get()) {
                     val read = recorder.read(chunk, 0, min(chunk.size, maxSamples - totalRead))
                     if (read <= 0) continue
 
@@ -164,9 +208,28 @@ class MusicRecognitionViewModel @Inject constructor(
                     val pitch = PitchDetector.analyze(chunk, 0, read, sampleRate)
                     val noteHist = _uiState.value.noteHistory
                     val updatedNotes = if (pitch.noteName != null && noteHist.lastOrNull() != pitch.noteName) {
-                        (noteHist + pitch.noteName).takeLast(12)
+                        (noteHist + pitch.noteName).takeLast(14)
                     } else {
                         noteHist
+                    }
+
+                    if (isHumMode && pitch.frequencyHz != null) {
+                        val midi = (69.0 + 12.0 * (ln(pitch.frequencyHz / 440.0) / ln(2.0))).roundToInt()
+                        val prevMidi = lastStableMidi
+                        if (prevMidi == null) {
+                            contourBuilder.append('*')
+                            lastStableMidi = midi
+                        } else if (midi != prevMidi) {
+                            val step = when {
+                                midi > prevMidi -> 'U'
+                                midi < prevMidi -> 'D'
+                                else -> 'R'
+                            }
+                            if (contourBuilder.length < 24) {
+                                contourBuilder.append(step)
+                            }
+                            lastStableMidi = midi
+                        }
                     }
 
                     _uiState.update {
@@ -175,46 +238,62 @@ class MusicRecognitionViewModel @Inject constructor(
                             detectedNote = pitch.noteName ?: it.detectedNote,
                             detectedFreqHz = pitch.frequencyHz ?: it.detectedFreqHz,
                             noteHistory = updatedNotes,
+                            humContour = if (isHumMode) contourBuilder.toString() else "",
                             elapsedSeconds = totalRead / sampleRate,
                         )
                     }
 
+                    // Launch Shazam recognition asynchronously on an immutable snapshot so AudioRecord.read()
+                    // NEVER stalls or drops samples while waiting on HTTPS!
                     if (nextCheckpoint < checkpoints.size && totalRead >= checkpoints[nextCheckpoint]) {
-                        val isFinalAttempt = nextCheckpoint == checkpoints.lastIndex
                         nextCheckpoint++
-                        val slice = captured.copyOf(totalRead)
-                        val durationMs = (totalRead * 1000L / sampleRate).toInt()
-
-                        if (isFinalAttempt) {
-                            _uiState.update { it.copy(phase = RecognitionPhase.IDENTIFYING, audioLevel = 0f) }
-                        }
-
-                        val result = recognitionService.recognizeWithShazam(slice, durationMs)
-                        val match = result.getOrNull()
-                        if (match != null) {
-                            recordSuccess(match, emptyList())
-                            break
-                        } else if (isFinalAttempt) {
-                            val err = result.exceptionOrNull()
-                            _uiState.update {
-                                if (err != null) {
-                                    it.copy(
-                                        phase = RecognitionPhase.ERROR,
-                                        audioLevel = 0f,
-                                        errorMessage = err.localizedMessage ?: "Recognition request failed",
-                                    )
-                                } else {
-                                    it.copy(
-                                        phase = RecognitionPhase.NO_MATCH,
-                                        audioLevel = 0f,
-                                    )
+                        if (inFlightAttemptJob?.isActive != true) {
+                            val slice = captured.copyOf(totalRead)
+                            val durationMs = (totalRead * 1000L / sampleRate).toInt()
+                            inFlightAttemptJob = viewModelScope.launch(Dispatchers.IO) {
+                                val result = recognitionService.recognizeWithShazam(slice, durationMs)
+                                val match = result.getOrNull()
+                                if (match != null && matchFound.compareAndSet(false, true)) {
+                                    recordSuccess(match, emptyList())
                                 }
                             }
                         }
                     }
                 }
+
+                // Wait for any in-flight check before final 12s pass
+                inFlightAttemptJob?.join()
+
+                if (!matchFound.get() && isActive && totalRead >= sampleRate * 2) {
+                    _uiState.update { it.copy(phase = RecognitionPhase.IDENTIFYING, audioLevel = 0f) }
+                    val finalSlice = captured.copyOf(totalRead)
+                    val durationMs = (totalRead * 1000L / sampleRate).toInt()
+                    val finalResult = recognitionService.recognizeWithShazam(finalSlice, durationMs)
+                    val match = finalResult.getOrNull()
+                    if (match != null && matchFound.compareAndSet(false, true)) {
+                        recordSuccess(match, emptyList())
+                    } else {
+                        val err = finalResult.exceptionOrNull()
+                        _uiState.update {
+                            if (err != null) {
+                                DebugLogManager.logError("MusicRecognition", "Final Shazam identification error: ${err.message}", err)
+                                it.copy(
+                                    phase = RecognitionPhase.ERROR,
+                                    audioLevel = 0f,
+                                    errorMessage = err.localizedMessage ?: "Recognition request failed",
+                                )
+                            } else {
+                                it.copy(
+                                    phase = RecognitionPhase.NO_MATCH,
+                                    audioLevel = 0f,
+                                )
+                            }
+                        }
+                    }
+                }
             } catch (e: Exception) {
-                if (isActive) {
+                if (isActive && !matchFound.get()) {
+                    DebugLogManager.logError("MusicRecognition", "Capture pipeline error: ${e.message}", e)
                     _uiState.update {
                         it.copy(
                             phase = RecognitionPhase.ERROR,
@@ -235,7 +314,7 @@ class MusicRecognitionViewModel @Inject constructor(
         }
     }
 
-    fun startSingSession(useHumMonitor: Boolean) {
+    fun startSingSession() {
         stopListening()
         _uiState.update {
             it.copy(
@@ -244,16 +323,23 @@ class MusicRecognitionViewModel @Inject constructor(
                 detectedNote = null,
                 detectedFreqHz = null,
                 noteHistory = emptyList(),
+                humContour = "",
                 heardLyrics = "",
                 elapsedSeconds = 0,
                 primaryMatch = null,
                 otherMatches = emptyList(),
                 errorMessage = null,
-                useHumFallbackMonitor = useHumMonitor,
             )
         }
-        if (useHumMonitor) {
-            startAudioCaptureForShazam()
+    }
+
+    fun reportSingUnavailable() {
+        _uiState.update {
+            it.copy(
+                phase = RecognitionPhase.ERROR,
+                audioLevel = 0f,
+                errorMessage = "Voice recognition is unavailable on this device. Type a remembered lyric phrase below, or switch to Hum mode.",
+            )
         }
     }
 
@@ -294,15 +380,20 @@ class MusicRecognitionViewModel @Inject constructor(
             return
         }
         if (errorCode == SpeechRecognizer.ERROR_NO_MATCH || errorCode == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-            // Switch to hum pitch + Shazam fallback automatically when pure humming produces no speech tokens.
-            _uiState.update { it.copy(useHumFallbackMonitor = true) }
-            startAudioCaptureForShazam()
+            _uiState.update {
+                it.copy(
+                    phase = RecognitionPhase.NO_MATCH,
+                    audioLevel = 0f,
+                    errorMessage = null,
+                )
+            }
         } else {
+            DebugLogManager.logWarn("MusicRecognition", "SpeechRecognizer error code=$errorCode")
             _uiState.update {
                 it.copy(
                     phase = RecognitionPhase.ERROR,
                     audioLevel = 0f,
-                    errorMessage = "Voice recognition unavailable right now. Try typing lyrics below or use Match Audio.",
+                    errorMessage = "Voice recognition error ($errorCode). Type lyrics below or switch to Hum / Match Audio.",
                 )
             }
         }
@@ -314,12 +405,14 @@ class MusicRecognitionViewModel @Inject constructor(
 
         lookupJob?.cancel()
         recordingJob?.cancel()
+        inFlightAttemptJob?.cancel()
         _uiState.update {
             it.copy(
                 phase = RecognitionPhase.IDENTIFYING,
                 audioLevel = 0f,
-                heardLyrics = cleaned,
-                editableLyricsQuery = cleaned,
+                heardLyrics = if (it.mode == MusicRecognitionMode.SING) cleaned else it.heardLyrics,
+                editableLyricsQuery = if (it.mode == MusicRecognitionMode.SING) cleaned else it.editableLyricsQuery,
+                humHintQuery = if (it.mode == MusicRecognitionMode.HUM) cleaned else it.humHintQuery,
                 errorMessage = null,
             )
         }
@@ -340,6 +433,7 @@ class MusicRecognitionViewModel @Inject constructor(
                     }
                 }
                 .onFailure { err ->
+                    DebugLogManager.logError("MusicRecognition", "Lyric/YTM search failed: ${err.message}", err)
                     _uiState.update {
                         it.copy(
                             phase = RecognitionPhase.ERROR,
@@ -351,6 +445,8 @@ class MusicRecognitionViewModel @Inject constructor(
     }
 
     fun stopListening() {
+        inFlightAttemptJob?.cancel()
+        inFlightAttemptJob = null
         recordingJob?.cancel()
         recordingJob = null
         lookupJob?.cancel()
@@ -383,6 +479,7 @@ class MusicRecognitionViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
+        inFlightAttemptJob?.cancel()
         recordingJob?.cancel()
         lookupJob?.cancel()
     }

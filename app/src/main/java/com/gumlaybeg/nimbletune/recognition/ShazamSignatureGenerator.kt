@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.recognition
 
 import android.util.Base64
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import java.io.ByteArrayOutputStream
 import java.util.zip.CRC32
 import kotlin.math.PI
@@ -8,6 +9,7 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Pure-Kotlin Shazam acoustic fingerprint (.sig) generator.
@@ -60,6 +62,35 @@ object ShazamSignatureGenerator {
     fun generateSignatureBytes(samples: ShortArray): ByteArray? {
         if (samples.size < FFT_SIZE + HOP_SIZE * 16) return null
 
+        // Remove DC offset and gently normalize quiet ambient recordings so room-level music
+        // lands comfortably in Shazam's log-magnitude peak threshold without clipping loud peaks.
+        var sum = 0.0
+        for (s in samples) {
+            sum += s.toDouble()
+        }
+        val mean = sum / samples.size
+
+        var sumSq = 0.0
+        var maxAbs = 1.0
+        for (s in samples) {
+            val centered = s.toDouble() - mean
+            sumSq += centered * centered
+            val absVal = kotlin.math.abs(centered)
+            if (absVal > maxAbs) maxAbs = absVal
+        }
+        val rms = sqrt(sumSq / samples.size)
+        if (rms < 8.0) {
+            DebugLogManager.logWarn("ShazamSig", "Captured audio too quiet (rms=${"%.1f".format(rms)}, samples=${samples.size})")
+            return null
+        }
+
+        val targetRms = 4200.0
+        val desiredGain = if (rms < targetRms) (targetRms / rms).coerceIn(1.0, 12.0) else 1.0
+        val gain = kotlin.math.min(desiredGain, 32000.0 / maxAbs)
+        val normalized = DoubleArray(samples.size) { idx ->
+            ((samples[idx].toDouble() - mean) * gain).coerceIn(-32767.0, 32767.0)
+        }
+
         val fftRing = Array(RING_SIZE) { DoubleArray(HALF_FFT) }
         val re = DoubleArray(FFT_SIZE)
         val im = DoubleArray(FFT_SIZE)
@@ -71,13 +102,13 @@ object ShazamSignatureGenerator {
             BAND_3500_5500 to ArrayList<FrequencyPeak>(128),
         )
 
-        val totalPasses = (samples.size - FFT_SIZE) / HOP_SIZE + 1
+        val totalPasses = (normalized.size - FFT_SIZE) / HOP_SIZE + 1
         var ringWriteIdx = 0
 
         for (pass in 0 until totalPasses) {
             val offset = pass * HOP_SIZE
             for (i in 0 until FFT_SIZE) {
-                re[i] = samples[offset + i].toDouble() * hanningWindow[i]
+                re[i] = normalized[offset + i] * hanningWindow[i]
                 im[i] = 0.0
             }
 
@@ -156,6 +187,10 @@ object ShazamSignatureGenerator {
         }
 
         val totalPeaks = bandPeaks.values.sumOf { it.size }
+        DebugLogManager.logInfo(
+            "ShazamSig",
+            "Generated sig: samples=${samples.size}, rms=${"%.1f".format(rms)}, gain=${"%.2f".format(gain)}x, peaks=$totalPeaks"
+        )
         if (totalPeaks < 8) return null
 
         val contentsStream = ByteArrayOutputStream(2048)

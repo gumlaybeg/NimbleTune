@@ -645,6 +645,8 @@ fun Lyrics(
                 expressiveAccent = expressiveAccent,
                 textColor = textColor,
                 lyricsTextPosition = lyricsTextPosition,
+                lyricsTextSize = lyricsTextSize,
+                lyricsLineSpacing = lyricsLineSpacing,
                 activeLineIndices = activeLineIndices,
                 isSelectionModeActive = isSelectionModeActive,
                 selectedIndices = selectedIndices,
@@ -1421,6 +1423,8 @@ private fun MetroLyricsContent(
     expressiveAccent: Color,
     textColor: Color,
     lyricsTextPosition: LyricsPosition,
+    lyricsTextSize: Float,
+    lyricsLineSpacing: Float,
     activeLineIndices: Set<Int>,
     isSelectionModeActive: Boolean,
     selectedIndices: SnapshotStateList<Int>,
@@ -1673,7 +1677,7 @@ private fun MetroLyricsContent(
             )
             Text(
                 text = "Lyrics from $currentProvider",
-                fontSize = 12.sp,
+                fontSize = (lyricsTextSize * 0.5f).coerceIn(11f, 18f).sp,
                 color = providerTextColor.copy(alpha = if (isInitialLayout) 0f else 0.6f),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1769,6 +1773,8 @@ private fun MetroLyricsContent(
                                 expressiveAccent = expressiveAccent,
                                 bgVisible = bgVisible,
                                 romanizeAsMain = romanizeAsMain,
+                                lyricsTextSize = lyricsTextSize,
+                                lyricsLineSpacing = lyricsLineSpacing,
                                 onClick = {
                                     if (isSelectionModeActive) {
                                         onToggleSelection(index)

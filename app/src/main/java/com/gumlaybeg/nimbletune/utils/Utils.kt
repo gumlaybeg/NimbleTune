@@ -5,6 +5,11 @@ import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 
 fun reportException(throwable: Throwable) {
     throwable.printStackTrace()
+    DebugLogManager.logError(
+        tag = "Exception",
+        message = throwable.message?.takeIf { it.isNotBlank() } ?: throwable.javaClass.simpleName,
+        throwable = throwable,
+    )
 }
 
 /**

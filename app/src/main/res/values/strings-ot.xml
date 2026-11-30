@@ -240,17 +240,23 @@ while also allowing users to translate our app as well. New, specific strings to
 <!-- Music Recognition -->
     <string name="music_recognition">Music recognition</string>
     <string name="recognition_mode_shazam">Match Audio</string>
-    <string name="recognition_mode_sing">Sing or Hum</string>
-    <string name="recognition_tap_to_listen">Tap to identify a song</string>
-    <string name="recognition_tap_to_sing">Tap to sing lyrics or hum</string>
+    <string name="recognition_mode_sing">Sing</string>
+    <string name="recognition_mode_hum">Hum</string>
+    <string name="recognition_tap_to_listen">Tap to identify playing music</string>
+    <string name="recognition_tap_to_sing">Tap to sing lyrics</string>
+    <string name="recognition_tap_to_hum">Tap to hum a melody</string>
     <string name="recognition_listening">Listening…</string>
     <string name="recognition_identifying">Identifying track…</string>
     <string name="recognition_listening_sing">Sing a few lyrics clearly…</string>
-    <string name="recognition_listening_hum">Humming detected — analyzing pitch &amp; audio…</string>
+    <string name="recognition_listening_hum">Humming — capturing pitch contour…</string>
     <string name="recognition_mic_permission_title">Microphone access needed</string>
-    <string name="recognition_mic_permission_desc">Allow microphone permission so NimbleTune can listen to nearby music or your singing to identify songs.</string>
+    <string name="recognition_mic_permission_desc">Allow microphone permission so NimbleTune can listen to nearby music, your singing, or your humming to identify songs.</string>
     <string name="recognition_grant_permission">Allow Microphone</string>
-    <string name="recognition_no_match">Couldn\'t recognize the song. Try getting closer to the sound or singing a clearer lyric phrase.</string>
+    <string name="recognition_no_match">Couldn\'t recognize the song. Try moving closer to the sound or trying again.</string>
+    <string name="recognition_sing_no_match">Didn\'t catch clear enough lyrics. Try singing a bit louder or typing a lyric phrase below.</string>
+    <string name="recognition_hum_no_match">Melody captured (%1$s), but no exact audio match was found yet. Try humming louder or add a keyword below to pair with your tune.</string>
+    <string name="recognition_hum_contour_label">Captured melody</string>
+    <string name="recognition_hum_hint">Optional: add a word or artist hint…</string>
     <string name="recognition_try_again">Try Again</string>
     <string name="recognition_stop">Stop Listening</string>
     <string name="recognition_play_now">Play Now</string>
@@ -315,6 +321,10 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="trending_resolving">Finding playable stream…</string>
     <string name="trending_not_found">Couldn\'t find a match on YouTube Music</string>
     <string name="trending_chart_tracks">%1$d charting tracks</string>
+    <string name="trending_spotlight_badge">#1 CHARTS SPOTLIGHT</string>
+    <string name="trending_play_number_one">Play #1</string>
+    <string name="trending_open_artist">Open Artist</string>
+    <string name="trending_top_count">%1$d ranked</string>
 
 <!-- Custom Theme -->
     <string name="custom_theme">Custom Theme</string>
@@ -339,5 +349,23 @@ while also allowing users to translate our app as well. New, specific strings to
 
 <!-- Artist Screen -->
     <string name="artist_load_error">Couldn\'t load artist details</string>
+
+<!-- Debug & Error Logs -->
+    <string name="debug_logs_title">Debug &amp; Error Logs</string>
+    <string name="debug_logs_desc">Runtime errors, playback traces, and crash reports</string>
+    <string name="debug_logs_error_badge">%1$d recorded errors · Tap to inspect</string>
+    <string name="debug_logs_summary">%1$d errors · %2$d warnings · %3$d total</string>
+    <string name="debug_logs_copy_all">Copy All</string>
+    <string name="debug_logs_copy">Copy</string>
+    <string name="debug_logs_copied">Logs copied to clipboard</string>
+    <string name="debug_logs_filter_all">All</string>
+    <string name="debug_logs_filter_errors">Errors</string>
+    <string name="debug_logs_filter_warnings">Warnings</string>
+    <string name="debug_logs_last_crash">Last Uncaught Crash</string>
+    <string name="debug_logs_clear_crash">Dismiss Crash</string>
+    <string name="debug_logs_clear_all">Clear All Logs</string>
+    <string name="debug_logs_cleared">Debug logs cleared</string>
+    <string name="debug_logs_empty">No logs recorded yet</string>
+    <string name="debug_logs_empty_desc">Playback errors, stream fallbacks, and recognition traces will appear here.</string>
 
 </resources>
