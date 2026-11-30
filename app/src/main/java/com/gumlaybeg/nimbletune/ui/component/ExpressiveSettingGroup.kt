@@ -40,6 +40,7 @@ data class Material3SettingsItem(
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val enabled: Boolean = true,
+    val modifier: Modifier = Modifier,
     val onClick: (() -> Unit)? = null,
 )
 
@@ -65,7 +66,7 @@ fun ExpressiveSettingGroup(
             val shape = listItemShape(index, items.size)
 
             Surface(
-                modifier = Modifier
+                modifier = item.modifier
                     .fillMaxWidth()
                     .animateContentSize(),
                 shape = shape,

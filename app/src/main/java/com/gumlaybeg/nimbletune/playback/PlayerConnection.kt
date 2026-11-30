@@ -1,7 +1,10 @@
 package com.gumlaybeg.nimbletune.playback
 
+import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM
 import androidx.media3.common.Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM
@@ -9,6 +12,7 @@ import androidx.media3.common.Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Timeline
+import androidx.media3.common.Tracks
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.extensions.currentMetadata
@@ -94,6 +98,20 @@ class PlayerConnection(
 
     val error = MutableStateFlow<PlaybackException?>(null)
 
+    val playbackParameters = MutableStateFlow(player.playbackParameters)
+    val isLoading = MutableStateFlow(player.isLoading)
+    val activeAudioFormat = MutableStateFlow(extractAudioFormat(player.currentTracks))
+    val currentPlaybackClient: StateFlow<PlaybackClientInfo?> = combine(
+        mediaMetadata,
+        service.playbackClients
+    ) { meta, clients ->
+        meta?.id?.let { clients[it] }
+    }.stateIn(
+        scope,
+        SharingStarted.Lazily,
+        player.currentMetadata?.id?.let { service.playbackClients.value[it] }
+    )
+
     init {
         player.addListener(this)
 
@@ -106,6 +124,9 @@ class PlayerConnection(
         currentWindowIndex.value = player.getCurrentQueueIndex()
         currentMediaItemIndex.value = player.currentMediaItemIndex
         repeatMode.value = player.repeatMode
+        playbackParameters.value = player.playbackParameters
+        isLoading.value = player.isLoading
+        activeAudioFormat.value = extractAudioFormat(player.currentTracks)
     }
 
     fun playQueue(queue: Queue, replace: Boolean = true, isRadio: Boolean = false, title: String? = null) {
@@ -157,7 +178,21 @@ class PlayerConnection(
         mediaMetadata.value = mediaItem?.metadata
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
+        playbackParameters.value = player.playbackParameters
+        activeAudioFormat.value = extractAudioFormat(player.currentTracks)
         updateCanSkipPreviousAndNext()
+    }
+
+    override fun onTracksChanged(tracks: Tracks) {
+        activeAudioFormat.value = extractAudioFormat(tracks)
+    }
+
+    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+        this.playbackParameters.value = playbackParameters
+    }
+
+    override fun onIsLoadingChanged(isLoading: Boolean) {
+        this.isLoading.value = isLoading
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -187,6 +222,21 @@ class PlayerConnection(
             reportException(playbackError)
         }
         error.value = playbackError
+    }
+
+    private fun extractAudioFormat(tracks: Tracks): Format? {
+        for (group in tracks.groups) {
+            if (!group.isSelected) continue
+            for (i in 0 until group.length) {
+                if (group.isTrackSelected(i)) {
+                    val format = group.getTrackFormat(i)
+                    if (MimeTypes.isAudio(format.sampleMimeType) || format.sampleRate != Format.NO_VALUE) {
+                        return format
+                    }
+                }
+            }
+        }
+        return null
     }
 
     private fun updateCanSkipPreviousAndNext() {

@@ -15,9 +15,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ClearAll
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.NoCell
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +34,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -48,6 +49,8 @@ import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
+import com.gumlaybeg.nimbletune.constants.PlaybackClient
+import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
@@ -59,6 +62,7 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 
@@ -69,6 +73,7 @@ fun PlayerSettings(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(key = AudioQualityKey, defaultValue = AudioQuality.AUTO)
+    val (playbackClient, onPlaybackClientChange) = rememberEnumPreference(key = PlaybackClientKey, defaultValue = PlaybackClient.AUTO)
     val (persistentQueue, onPersistentQueueChange) = rememberPreference(key = PersistentQueueKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(key = SkipSilenceKey, defaultValue = false)
     val (skipOnErrorKey, onSkipOnErrorChange) = rememberPreference(key = SkipOnErrorKey, defaultValue = true)
@@ -80,6 +85,7 @@ fun PlayerSettings(
     val (keepAlive, onKeepAliveChange) = rememberPreference(key = KeepAliveKey, defaultValue = false)
 
     var showAudioQualityDialog by rememberSaveable { mutableStateOf(false) }
+    var showPlaybackClientDialog by rememberSaveable { mutableStateOf(false) }
     var showMinPlaybackDur by rememberSaveable { mutableStateOf(false) }
 
     if (showAudioQualityDialog) {
@@ -99,6 +105,20 @@ fun PlayerSettings(
                     AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                 }
             }
+        )
+    }
+
+    if (showPlaybackClientDialog) {
+        EnumDialog(
+            onDismiss = { showPlaybackClientDialog = false },
+            onSelect = {
+                onPlaybackClientChange(it)
+                showPlaybackClientDialog = false
+            },
+            title = stringResource(R.string.playback_client),
+            current = playbackClient,
+            values = PlaybackClient.entries.toList(),
+            valueText = { it.displayName() }
         )
     }
 
@@ -149,6 +169,13 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { showAudioQualityDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.Dns),
+                    title = { Text(stringResource(R.string.playback_client)) },
+                    description = { Text(playbackClient.displayName()) },
+                    onClick = { showPlaybackClientDialog = true },
+                    modifier = Modifier.testTag("playback_client_setting")
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.VolumeUp),
@@ -225,11 +252,6 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onAutoLoadMoreChange(!autoLoadMore) }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
-                    title = { Text(stringResource(R.string.lyrics_settings_title)) },
-                    onClick = { navController.navigate("settings/player/lyrics") }
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.Sync),

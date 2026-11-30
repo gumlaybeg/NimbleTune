@@ -12,6 +12,7 @@ import android.net.ConnectivityManager
 import android.util.Log
 import androidx.media3.common.PlaybackException
 import com.gumlaybeg.nimbletune.constants.AudioQuality
+import com.gumlaybeg.nimbletune.constants.PlaybackClient
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.utils.potoken.PoTokenGenerator
 import com.gumlaybeg.nimbletune.utils.potoken.PoTokenResult
@@ -25,6 +26,7 @@ import com.music.innertube.models.YouTubeClient.Companion.ANDROID_TESTSUITE
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_UNPLUGGED
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_43_32
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_61_48
+import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_1_65_10
 import com.music.innertube.models.YouTubeClient.Companion.ANDROID_VR_NO_AUTH
 import com.music.innertube.models.YouTubeClient.Companion.IOS
 import com.music.innertube.models.YouTubeClient.Companion.IOS_MUSIC
@@ -32,8 +34,10 @@ import com.music.innertube.models.YouTubeClient.Companion.IPADOS
 import com.music.innertube.models.YouTubeClient.Companion.MOBILE
 import com.music.innertube.models.YouTubeClient.Companion.MWEB
 import com.music.innertube.models.YouTubeClient.Companion.TVHTML5
+import com.music.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY
 import com.music.innertube.models.YouTubeClient.Companion.TVHTML5_SIMPLY_EMBEDDED_PLAYER
 import com.music.innertube.models.YouTubeClient.Companion.VISIONOS
+import com.music.innertube.models.YouTubeClient.Companion.WEB
 import com.music.innertube.models.YouTubeClient.Companion.WEB_CREATOR
 import com.music.innertube.models.YouTubeClient.Companion.WEB_EMBEDDED
 import com.music.innertube.models.YouTubeClient.Companion.WEB_MUSIC
@@ -65,6 +69,7 @@ object YTPlayerUtils {
         "ANDROID_UNPLUGGED" -> ANDROID_UNPLUGGED.userAgent
         "MWEB" -> MWEB.userAgent
         "TVHTML5" -> TVHTML5.userAgent
+        "TVHTML5_SIMPLY" -> TVHTML5_SIMPLY.userAgent
         "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> TVHTML5_SIMPLY_EMBEDDED_PLAYER.userAgent
         "WEB_EMBEDDED_PLAYER" -> WEB_EMBEDDED.userAgent
         else -> YouTubeClient.USER_AGENT_WEB
@@ -110,6 +115,7 @@ object YTPlayerUtils {
         IPADOS,
         MOBILE,
         ANDROID_VR_NO_AUTH,
+        ANDROID_VR_1_65_10,
         ANDROID_VR_1_61_48,
         ANDROID_VR_1_43_32,
         ANDROID_CREATOR,
@@ -119,11 +125,69 @@ object YTPlayerUtils {
         WEB_MUSIC,
         WEB_REMIX,
         WEB_SAFARI,
+        WEB,
         WEB_EMBEDDED,
         TVHTML5,
         TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+        TVHTML5_SIMPLY,
         WEB_CREATOR,
     )
+
+    fun PlaybackClient.toYouTubeClient(): YouTubeClient? = when (this) {
+        PlaybackClient.AUTO -> null
+        PlaybackClient.VISIONOS -> VISIONOS
+        PlaybackClient.ANDROID_VR_NO_AUTH -> ANDROID_VR_NO_AUTH
+        PlaybackClient.ANDROID_VR_1_65_10 -> ANDROID_VR_1_65_10
+        PlaybackClient.ANDROID_VR_1_61_48 -> ANDROID_VR_1_61_48
+        PlaybackClient.ANDROID_VR_1_43_32 -> ANDROID_VR_1_43_32
+        PlaybackClient.ANDROID_MUSIC -> ANDROID_MUSIC
+        PlaybackClient.IOS_MUSIC -> IOS_MUSIC
+        PlaybackClient.IOS -> IOS
+        PlaybackClient.IPADOS -> IPADOS
+        PlaybackClient.MOBILE -> MOBILE
+        PlaybackClient.ANDROID_NO_SDK -> ANDROID_NO_SDK
+        PlaybackClient.ANDROID_CREATOR -> ANDROID_CREATOR
+        PlaybackClient.ANDROID_UNPLUGGED -> ANDROID_UNPLUGGED
+        PlaybackClient.ANDROID_TESTSUITE -> ANDROID_TESTSUITE
+        PlaybackClient.MWEB -> MWEB
+        PlaybackClient.WEB_MUSIC -> WEB_MUSIC
+        PlaybackClient.WEB_REMIX -> WEB_REMIX
+        PlaybackClient.WEB_SAFARI -> WEB_SAFARI
+        PlaybackClient.WEB -> WEB
+        PlaybackClient.WEB_EMBEDDED -> WEB_EMBEDDED
+        PlaybackClient.WEB_CREATOR -> WEB_CREATOR
+        PlaybackClient.TVHTML5 -> TVHTML5
+        PlaybackClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER -> TVHTML5_SIMPLY_EMBEDDED_PLAYER
+        PlaybackClient.TVHTML5_SIMPLY -> TVHTML5_SIMPLY
+    }
+
+    fun PlaybackClient.displayName(): String = when (this) {
+        PlaybackClient.AUTO -> "Auto (Recommended)"
+        PlaybackClient.VISIONOS -> "visionOS (0.1)"
+        PlaybackClient.ANDROID_VR_NO_AUTH -> "Android VR (1.37 · No Auth)"
+        PlaybackClient.ANDROID_VR_1_65_10 -> "Android VR 1.65 (1.65.10)"
+        PlaybackClient.ANDROID_VR_1_61_48 -> "Android VR 1.61 (1.61.48)"
+        PlaybackClient.ANDROID_VR_1_43_32 -> "Android VR 1.43 (1.43.32)"
+        PlaybackClient.ANDROID_MUSIC -> "Android Music (7.27.52)"
+        PlaybackClient.IOS_MUSIC -> "iOS Music (7.27.0)"
+        PlaybackClient.IOS -> "iOS (19.29.1)"
+        PlaybackClient.IPADOS -> "iPadOS (19.22.3)"
+        PlaybackClient.MOBILE -> "Android Mobile (21.10.38)"
+        PlaybackClient.ANDROID_NO_SDK -> "Android No SDK (21.10.38)"
+        PlaybackClient.ANDROID_CREATOR -> "Android Studio (23.47.101)"
+        PlaybackClient.ANDROID_UNPLUGGED -> "Android TV (8.49.0)"
+        PlaybackClient.ANDROID_TESTSUITE -> "Android TestSuite (1.9)"
+        PlaybackClient.MWEB -> "Mobile Web (MWEB)"
+        PlaybackClient.WEB_MUSIC -> "Web Music (WEB_REMIX)"
+        PlaybackClient.WEB_REMIX -> "YouTube Music Web (1.20260114)"
+        PlaybackClient.WEB_SAFARI -> "Web Safari (macOS)"
+        PlaybackClient.WEB -> "Web (Desktop Chrome)"
+        PlaybackClient.WEB_EMBEDDED -> "Web Embedded Player"
+        PlaybackClient.WEB_CREATOR -> "Web Creator (Login)"
+        PlaybackClient.TVHTML5 -> "TV HTML5 (Login)"
+        PlaybackClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER -> "TV HTML5 Embedded (Login)"
+        PlaybackClient.TVHTML5_SIMPLY -> "TV HTML5 Simply (1.0)"
+    }
 
     data class PlaybackData(
         val audioConfig: PlayerResponse.PlayerConfig.AudioConfig?,
@@ -132,6 +196,7 @@ object YTPlayerUtils {
         val format: PlayerResponse.StreamingData.Format,
         val streamUrl: String,
         val streamExpiresInSeconds: Int,
+        val client: YouTubeClient,
     )
 
     suspend fun playerResponseForPlayback(
@@ -140,8 +205,9 @@ object YTPlayerUtils {
         playedFormat: FormatEntity?,
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
+        preferredClient: PlaybackClient = PlaybackClient.AUTO,
     ): Result<PlaybackData> = runCatching {
-        Log.d(TAG, "Playback info requested: $videoId")
+        Log.d(TAG, "Playback info requested: $videoId (preferredClient=$preferredClient)")
 
         val signatureTimestamp = getSignatureTimestampOrNull(videoId)
 
@@ -160,47 +226,47 @@ object YTPlayerUtils {
             Log.w(TAG, "[$videoId] No po token")
         }
 
-        val mainPlayerResponse =
-            YouTube.player(
-                client = MAIN_CLIENT,
+        val preferredYtClient = preferredClient.toYouTubeClient()
+        val defaultClients = listOf(MAIN_CLIENT) + STREAM_FALLBACK_CLIENTS.toList()
+        val candidateClients = if (preferredYtClient != null) {
+            buildList {
+                add(preferredYtClient)
+                defaultClients.filterTo(this) { it !== preferredYtClient }
+            }
+        } else {
+            defaultClients
+        }
+
+        var format: PlayerResponse.StreamingData.Format? = null
+        var streamUrl: String? = null
+        var streamExpiresInSeconds: Int? = null
+        var streamPlayerResponse: PlayerResponse? = null
+        var firstPlayerResponse: PlayerResponse? = null
+        var resolvedClient: YouTubeClient? = null
+
+        for ((index, client) in candidateClients.withIndex()) {
+            format = null
+            streamUrl = null
+            streamExpiresInSeconds = null
+
+            if (index > 0 && client.loginRequired && !isLoggedIn) {
+                continue
+            }
+
+            Log.d(TAG, "Trying client: ${client.friendlyName ?: client.clientName} (${client.clientName})")
+
+            val response = YouTube.player(
+                client = client,
                 videoId = videoId,
                 playlistId = playlistId,
                 signatureTimestamp = signatureTimestamp,
                 poToken = webPlayerPot
             ).getOrNull()
 
-        var format: PlayerResponse.StreamingData.Format? = null
-        var streamUrl: String? = null
-        var streamExpiresInSeconds: Int? = null
-
-        var streamPlayerResponse: PlayerResponse? = null
-        for (clientIndex in (-1 until STREAM_FALLBACK_CLIENTS.size)) {
-            format = null
-            streamUrl = null
-            streamExpiresInSeconds = null
-
-            val client: YouTubeClient
-            if (clientIndex == -1) {
-                Log.d(TAG, "Trying client: ${MAIN_CLIENT.clientName}")
-                client = MAIN_CLIENT
-                streamPlayerResponse = mainPlayerResponse
-            } else {
-                Log.d(TAG, "Trying fallback client: ${STREAM_FALLBACK_CLIENTS[clientIndex].clientName}")
-                client = STREAM_FALLBACK_CLIENTS[clientIndex]
-
-                if (client.loginRequired && !isLoggedIn) {
-                    continue
-                }
-
-                streamPlayerResponse =
-                    YouTube.player(
-                        client = client,
-                        videoId = videoId,
-                        playlistId = playlistId,
-                        signatureTimestamp = signatureTimestamp,
-                        poToken = webPlayerPot
-                    ).getOrNull()
+            if (firstPlayerResponse == null && response != null) {
+                firstPlayerResponse = response
             }
+            streamPlayerResponse = response
 
             Log.d(TAG, "[$videoId] stream client: ${client.clientName}, playabilityStatus: ${streamPlayerResponse?.playabilityStatus?.status}")
 
@@ -218,11 +284,9 @@ object YTPlayerUtils {
                     streamUrl += "&pot=$webStreamingPot"
                 }
 
-                if (clientIndex == STREAM_FALLBACK_CLIENTS.size - 1) {
-                    break
-                }
-                if (validateStatus(streamUrl)) {
+                if (index == candidateClients.lastIndex || validateStatus(streamUrl)) {
                     Log.i(TAG, "[$videoId] [${client.clientName}] found working stream")
+                    resolvedClient = client
                     break
                 } else {
                     Log.w(TAG, "[$videoId] [${client.clientName}] got bad http status code")
@@ -251,14 +315,15 @@ object YTPlayerUtils {
             throw Exception("Could not find stream url")
         }
 
-        Log.d(TAG, "[$videoId] stream url: $streamUrl")
+        val finalClient = resolvedClient ?: candidateClients.last()
+        Log.d(TAG, "[$videoId] resolved via ${finalClient.clientName}, stream url: $streamUrl")
 
-        val audioConfig = mainPlayerResponse?.playerConfig?.audioConfig
-            ?: streamPlayerResponse.playerConfig?.audioConfig
-        val videoDetails = mainPlayerResponse?.videoDetails
-            ?: streamPlayerResponse.videoDetails
-        val playbackTracking = mainPlayerResponse?.playbackTracking
-            ?: streamPlayerResponse.playbackTracking
+        val audioConfig = streamPlayerResponse.playerConfig?.audioConfig
+            ?: firstPlayerResponse?.playerConfig?.audioConfig
+        val videoDetails = streamPlayerResponse.videoDetails
+            ?: firstPlayerResponse?.videoDetails
+        val playbackTracking = streamPlayerResponse.playbackTracking
+            ?: firstPlayerResponse?.playbackTracking
 
         PlaybackData(
             audioConfig,
@@ -267,6 +332,7 @@ object YTPlayerUtils {
             format,
             streamUrl,
             streamExpiresInSeconds,
+            finalClient,
         )
     }
 

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LibraryAddCheck
 import androidx.compose.material.icons.rounded.MoreTime
+import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material.icons.rounded.Share
@@ -62,6 +63,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -94,6 +96,7 @@ import com.gumlaybeg.nimbletune.ui.component.DownloadGridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
+import com.gumlaybeg.nimbletune.ui.component.NerdStatsDialog
 import com.gumlaybeg.nimbletune.ui.component.SleepTimerGridMenu
 import com.music.innertube.YouTube
 import kotlinx.coroutines.Dispatchers
@@ -386,6 +389,10 @@ fun PlayerMenu(
         mutableStateOf(false)
     }
 
+    var showNerdStatsDialog by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     if (showDetailsDialog) {
         DetailsDialog(
             mediaMetadata = mediaMetadata,
@@ -394,6 +401,16 @@ fun PlayerMenu(
             volume = playerConnection.player.volume,
             clipboardManager = clipboardManager,
             setVisibility = { showDetailsDialog = it }
+        )
+    }
+
+    if (showNerdStatsDialog) {
+        NerdStatsDialog(
+            playerConnection = playerConnection,
+            mediaMetadata = mediaMetadata,
+            currentFormat = currentFormat,
+            clipboardManager = clipboardManager,
+            onDismiss = { showNerdStatsDialog = false }
         )
     }
 
@@ -525,6 +542,13 @@ fun PlayerMenu(
             title = R.string.details
         ) {
             showDetailsDialog = true
+        }
+        GridMenuItem(
+            modifier = Modifier.testTag("player_menu_nerd_stats"),
+            icon = Icons.Rounded.QueryStats,
+            title = R.string.nerd_stats
+        ) {
+            showNerdStatsDialog = true
         }
         SleepTimerGridMenu(
             sleepTimerTimeLeft = sleepTimerTimeLeft,

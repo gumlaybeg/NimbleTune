@@ -18,6 +18,8 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.LikedAutodownloadMode
+import com.gumlaybeg.nimbletune.constants.PlaybackClient
+import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.db.entities.SongEntity
@@ -53,6 +55,7 @@ class DownloadUtil @Inject constructor(
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
+    private val playbackClient by enumPreference(context, PlaybackClientKey, PlaybackClient.AUTO)
     private val songUrlCache = HashMap<String, Pair<String, Long>>()
     private val dataSourceFactory = ResolvingDataSource.Factory(
         OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient())
@@ -73,6 +76,7 @@ class DownloadUtil @Inject constructor(
                 playedFormat = playedFormat,
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
+                preferredClient = playbackClient,
             )
         }.getOrThrow()
         val format = playbackData.format
@@ -83,10 +87,10 @@ class DownloadUtil @Inject constructor(
                     id = mediaId,
                     itag = format.itag,
                     mimeType = format.mimeType.split(";")[0],
-                    codecs = format.mimeType.split("codecs=")[1].removeSurrounding("\""),
+                    codecs = format.mimeType.substringAfter("codecs=", "").removeSurrounding("\"").ifEmpty { format.mimeType },
                     bitrate = format.bitrate,
                     sampleRate = format.audioSampleRate,
-                    contentLength = format.contentLength!!,
+                    contentLength = format.contentLength ?: 0L,
                     loudnessDb = playbackData.audioConfig?.loudnessDb,
                     playbackTrackingUrl = playbackData.playbackTracking?.videostatsPlaybackUrl?.baseUrl
                 )

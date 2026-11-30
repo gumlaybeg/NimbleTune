@@ -273,4 +273,33 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="album_more_options">Album options</string>
     <string name="track_more_options">Track options</string>
 
+<!-- Playback Client & Lyrics Settings -->
+    <string name="playback_client">Playback client</string>
+    <string name="playback_client_description">Choose which YouTube client fetches audio streams (auto-falls back on error)</string>
+    <string name="lyrics_settings_desc">Sources, animation style, formatting</string>
+
+<!-- Nerd Stats -->
+    <string name="nerd_stats">Nerd stats</string>
+    <string name="nerd_stats_subtitle">Live stream &amp; playback telemetry</string>
+    <string name="nerd_stats_copy_all">Copy all</string>
+    <string name="nerd_stats_state">Playback state</string>
+    <string name="nerd_stats_state_ready_playing">Ready (Playing)</string>
+    <string name="nerd_stats_state_ready_paused">Ready (Paused)</string>
+    <string name="nerd_stats_state_loading">Loading (Buffering)</string>
+    <string name="nerd_stats_state_ended">Ended</string>
+    <string name="nerd_stats_state_idle">Idle</string>
+    <string name="nerd_stats_state_error">Error (%1$s)</string>
+    <string name="nerd_stats_client">Playback client</string>
+    <string name="nerd_stats_client_local">Local file</string>
+    <string name="nerd_stats_client_cached">Offline / Cached</string>
+    <string name="nerd_stats_codec">Codec &amp; container</string>
+    <string name="nerd_stats_sample_rate">Sample rate</string>
+    <string name="nerd_stats_channels">Channels</string>
+    <string name="nerd_stats_speed">Playback speed</string>
+    <string name="nerd_stats_pitch">Pitch</string>
+    <string name="nerd_stats_buffer">Buffered</string>
+    <string name="nerd_stats_offload">Audio offload</string>
+    <string name="nerd_stats_normalization">Normalization</string>
+    <string name="nerd_stats_loading_ahead">Buffering ahead…</string>
+
 </resources>

@@ -57,6 +57,34 @@ val AudioQualityKey = stringPreferencesKey("audioQuality")
 enum class AudioQuality {
     AUTO, HIGH, LOW
 }
+val PlaybackClientKey = stringPreferencesKey("playbackClient")
+enum class PlaybackClient {
+    AUTO,
+    VISIONOS,
+    ANDROID_VR_NO_AUTH,
+    ANDROID_VR_1_65_10,
+    ANDROID_VR_1_61_48,
+    ANDROID_VR_1_43_32,
+    ANDROID_MUSIC,
+    IOS_MUSIC,
+    IOS,
+    IPADOS,
+    MOBILE,
+    ANDROID_NO_SDK,
+    ANDROID_CREATOR,
+    ANDROID_UNPLUGGED,
+    ANDROID_TESTSUITE,
+    MWEB,
+    WEB_MUSIC,
+    WEB_REMIX,
+    WEB_SAFARI,
+    WEB,
+    WEB_EMBEDDED,
+    WEB_CREATOR,
+    TVHTML5,
+    TVHTML5_SIMPLY_EMBEDDED_PLAYER,
+    TVHTML5_SIMPLY,
+}
 val AudioOffload = booleanPreferencesKey("enableOffload")
 
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")

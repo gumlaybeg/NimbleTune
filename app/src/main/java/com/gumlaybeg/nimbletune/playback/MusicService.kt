@@ -80,6 +80,8 @@ import com.gumlaybeg.nimbletune.constants.MediaSessionConstants.CommandToggleSta
 import com.gumlaybeg.nimbletune.constants.PauseListenHistoryKey
 import com.gumlaybeg.nimbletune.constants.PauseRemoteListenHistoryKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
+import com.gumlaybeg.nimbletune.constants.PlaybackClient
+import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.constants.PlayerVolumeKey
 import com.gumlaybeg.nimbletune.constants.RepeatModeKey
 import com.gumlaybeg.nimbletune.constants.ShowLyricsKey
@@ -128,11 +130,13 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.runBlocking
@@ -143,11 +147,20 @@ import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.time.LocalDateTime
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.math.min
 import kotlin.math.pow
 
 const val MAX_CONSECUTIVE_ERR = 3
+
+data class PlaybackClientInfo(
+    val clientName: String? = null,
+    val clientVersion: String? = null,
+    val friendlyName: String? = null,
+    val isLocal: Boolean = false,
+    val isCached: Boolean = false,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
 @AndroidEntryPoint
@@ -177,12 +190,14 @@ class MusicService : MediaLibraryService(),
     private val isNetworkConnected = MutableStateFlow(true)
 
     private val audioQuality by enumPreference(this, AudioQualityKey, AudioQuality.AUTO)
+    private val playbackClient by enumPreference(this, PlaybackClientKey, PlaybackClient.AUTO)
 
     var queueTitle: String? = null
     var queuePlaylistId: String? = null
     private var lastMediaItemIndex = -1
 
     val currentMediaMetadata = MutableStateFlow<MediaMetadata?>(null)
+    val playbackClients = MutableStateFlow<Map<String, PlaybackClientInfo>>(emptyMap())
 
     private val currentSong = currentMediaMetadata.flatMapLatest { mediaMetadata ->
         database.song(mediaMetadata?.id)
@@ -209,7 +224,7 @@ class MusicService : MediaLibraryService(),
     private var isAudioEffectSessionOpened = false
 
     var consecutivePlaybackErr = 0
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
 
     override fun onCreate() {
         super.onCreate()
@@ -520,6 +535,14 @@ class MusicService : MediaLibraryService(),
             .distinctUntilChanged()
             .collectLatest(scope) {
                 player.skipSilenceEnabled = it
+            }
+
+        dataStore.data
+            .map { it[PlaybackClientKey] }
+            .distinctUntilChanged()
+            .drop(1)
+            .collectLatest(scope) {
+                songUrlCache.clear()
             }
 
         combine(
@@ -926,6 +949,7 @@ class MusicService : MediaLibraryService(),
                     )
                 }
 
+                playbackClients.update { it + (mediaId to PlaybackClientInfo(isLocal = true)) }
                 return@Factory dataSpec.withUri(Uri.fromFile(File(songPath)))
             }
 
@@ -970,6 +994,10 @@ class MusicService : MediaLibraryService(),
             }
 
             if (isCacheValidAndComplete) {
+                playbackClients.update { map ->
+                    val prev = map[mediaId]
+                    map + (mediaId to (prev?.copy(isCached = true) ?: PlaybackClientInfo(isCached = true)))
+                }
                 scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
                 return@Factory dataSpec
             }
@@ -992,6 +1020,7 @@ class MusicService : MediaLibraryService(),
                     playedFormat = playedFormat,
                     audioQuality = audioQuality,
                     connectivityManager = connectivityManager,
+                    preferredClient = playbackClient,
                 )
             }.getOrElse { throwable ->
                 when (throwable) {
@@ -1021,6 +1050,14 @@ class MusicService : MediaLibraryService(),
                 }
             }
             val format = playbackData.format
+            val usedClient = playbackData.client
+            playbackClients.update {
+                it + (mediaId to PlaybackClientInfo(
+                    clientName = usedClient.clientName,
+                    clientVersion = usedClient.clientVersion,
+                    friendlyName = usedClient.friendlyName,
+                ))
+            }
 
             database.query {
                 upsert(
@@ -1028,10 +1065,10 @@ class MusicService : MediaLibraryService(),
                         id = mediaId,
                         itag = format.itag,
                         mimeType = format.mimeType.split(";")[0],
-                        codecs = format.mimeType.split("codecs=")[1].removeSurrounding("\""),
+                        codecs = format.mimeType.substringAfter("codecs=", "").removeSurrounding("\"").ifEmpty { format.mimeType },
                         bitrate = format.bitrate,
                         sampleRate = format.audioSampleRate,
-                        contentLength = format.contentLength!!,
+                        contentLength = format.contentLength ?: 0L,
                         loudnessDb = playbackData.audioConfig?.loudnessDb,
                         playbackTrackingUrl = playbackData.playbackTracking?.videostatsPlaybackUrl?.baseUrl
                     )

@@ -1207,7 +1207,7 @@ class MainActivity : ComponentActivity() {
                                 composable("settings/player") {
                                     PlayerSettings(navController, scrollBehavior)
                                 }
-                                composable("settings/player/lyrics") {
+                                composable("settings/lyrics") {
                                     LyricsSettings(navController, scrollBehavior)
                                 }
                                 composable("settings/storage") {

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Restore
@@ -79,6 +80,18 @@ fun SettingsScreen(
                     title = { Text(stringResource(R.string.content)) },
                     description = { Text(stringResource(R.string.account)) },
                     onClick = { navController.navigate("settings/content") }
+                )
+            )
+        )
+
+        ExpressiveSettingGroup(
+            title = stringResource(R.string.lyrics_settings_title),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                    title = { Text(stringResource(R.string.lyrics_settings_title)) },
+                    description = { Text(stringResource(R.string.lyrics_settings_desc)) },
+                    onClick = { navController.navigate("settings/lyrics") }
                 )
             )
         )
