@@ -20,7 +20,7 @@ import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable

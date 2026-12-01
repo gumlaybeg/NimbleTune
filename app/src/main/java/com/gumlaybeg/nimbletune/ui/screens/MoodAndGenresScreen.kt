@@ -123,13 +123,25 @@ fun MoodAndGenresButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
+    val shape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape(
+        interactionSource = interactionSource,
+        defaultCorner = 12.dp,
+        pressedCorner = 24.dp
+    )
     Box(
         contentAlignment = Alignment.CenterStart,
         modifier = modifier
             .height(MoodAndGenresButtonHeight)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
-            .clickable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .padding(horizontal = 12.dp)
     ) {
         Text(

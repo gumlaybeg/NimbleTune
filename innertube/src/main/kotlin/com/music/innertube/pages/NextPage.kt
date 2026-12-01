@@ -51,7 +51,7 @@ object NextPage {
                         name = it.text,
                         id = it.navigationEndpoint?.browseEndpoint?.browseId,
                     )
-                } ?: return null,
+                } ?: emptyList(),
             album =
                 longByLineRuns
                     .getOrNull(1)
@@ -59,23 +59,25 @@ object NextPage {
                     ?.takeIf {
                         it.navigationEndpoint?.browseEndpoint != null
                     }?.let {
-                        Album(
-                            name = it.text,
-                            id = it.navigationEndpoint?.browseEndpoint?.browseId!!,
-                        )
+                        it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
+                            Album(
+                                name = it.text,
+                                id = id,
+                            )
+                        }
                     },
             duration =
                 renderer.lengthText
                     ?.runs
                     ?.firstOrNull()
                     ?.text
-                    ?.parseTime() ?: return null,
+                    ?.parseTime(),
             musicVideoType = renderer.navigationEndpoint.musicVideoType,
             thumbnail =
                 (renderer.thumbnail.thumbnails
                     .maxByOrNull { (it.width ?: 0) * (it.height ?: 0) }
                     ?: renderer.thumbnail.thumbnails.lastOrNull())
-                    ?.url ?: return null,
+                    ?.url.orEmpty(),
             explicit =
                 renderer.badges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

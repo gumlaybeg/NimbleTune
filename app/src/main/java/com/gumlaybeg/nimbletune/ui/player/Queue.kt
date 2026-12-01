@@ -58,12 +58,14 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.gumlaybeg.nimbletune.ui.component.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
@@ -73,7 +75,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1225,10 +1227,16 @@ private fun QueueSelectionToolbar(model: QueueUiModel, onAction: (QueueAction) -
                 IconButton(onClick = { onAction(QueueAction.RemoveSelection) }, enabled = !model.guest) {
                     Icon(imageVector = Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error)
                 }
+                val clearFabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 FloatingActionButton(
                     onClick = { onAction(QueueAction.ClearSelection) },
                     modifier = Modifier.size(40.dp),
-                    shape = CircleShape
+                    interactionSource = clearFabInteractionSource,
+                    shape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingPercentageShape(
+                        interactionSource = clearFabInteractionSource,
+                        defaultPercent = 50,
+                        pressedPercent = 24
+                    )
                 ) {
                     Icon(imageVector = Icons.Rounded.Close, null, Modifier.size(20.dp))
                 }
@@ -1341,12 +1349,33 @@ fun Queue(
         }
     }
 
-    BottomSheet(
-        state = state,
-        backgroundColor = Color.Unspecified,
-        modifier = modifier,
-        onCollapsedContentClick = openQueue,
-        collapsedContent = {
+    if (state.isExpandedOrExpanding) {
+        ModalBottomSheet(
+            onDismissRequest = { state.collapseSoft() },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = if (pureBlack && backgroundColor == Color.Black) Color.Black else MaterialTheme.colorScheme.surface,
+            modifier = modifier,
+        ) {
+            Box(Modifier.fillMaxSize()) {
+                QueueScreen(
+                    screenState = screenState,
+                    visible = true,
+                    pureBlack = pureBlack && backgroundColor == Color.Black,
+                    onAction = onAction,
+                )
+                SnackbarHost(
+                    hostState = snackbar,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(
+                            bottom = (if ((model?.selectionCount ?: 0) > 0) 128.dp else 24.dp) +
+                                WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+                        )
+                )
+            }
+        }
+    } else {
+        Box(modifier = modifier) {
             QueueCollapsedContentV4(
                 textBackgroundColor = TextBackgroundColor,
                 onExpandQueue = openQueue,
@@ -1365,25 +1394,6 @@ fun Queue(
                     initialValue = chrome.sleepTimerValue,
                 )
             }
-        },
-    ) {
-        Box(Modifier.fillMaxSize()) {
-            QueueScreen(
-                screenState = screenState,
-                visible = !state.isCollapsed,
-                pureBlack = pureBlack && backgroundColor == Color.Black,
-                onAction = onAction,
-                headerModifier = Modifier.bottomSheetDraggable(state),
-            )
-            SnackbarHost(
-                hostState = snackbar,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(
-                        bottom = (if ((model?.selectionCount ?: 0) > 0) 128.dp else 24.dp) +
-                            WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-                    )
-            )
         }
     }
 }

@@ -45,14 +45,15 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import com.gumlaybeg.nimbletune.ui.component.Button
+import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -379,6 +380,7 @@ fun AlbumScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
+                                val playInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Button(
                                     onClick = {
                                         playerConnection.playQueue(
@@ -389,7 +391,8 @@ fun AlbumScreen(
                                             )
                                         )
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    interactionSource = playInteractionSource,
+                                    shape = rememberMorphingShape(playInteractionSource, defaultCorner = 14.dp, pressedCorner = 24.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         contentColor = MaterialTheme.colorScheme.primary,
@@ -414,6 +417,7 @@ fun AlbumScreen(
                                     )
                                 }
 
+                                val shuffleInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Button(
                                     onClick = {
                                         playerConnection.playQueue(
@@ -424,7 +428,8 @@ fun AlbumScreen(
                                             )
                                         )
                                     },
-                                    shape = RoundedCornerShape(12.dp),
+                                    interactionSource = shuffleInteractionSource,
+                                    shape = rememberMorphingShape(shuffleInteractionSource, defaultCorner = 14.dp, pressedCorner = 24.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                         contentColor = MaterialTheme.colorScheme.primary,
@@ -841,9 +846,12 @@ private fun AppleMusicTopPillButton(
     onClick: () -> Unit,
     icon: @Composable () -> Unit,
 ) {
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val shape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
     Surface(
         onClick = onClick,
-        shape = CircleShape,
+        interactionSource = interactionSource,
+        shape = shape,
         color = backgroundColor,
         modifier = Modifier
             .size(40.dp)

@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -30,6 +32,9 @@ fun BoxScope.HideOnScrollFAB(
     @DrawableRes icon: Int,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -43,7 +48,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -60,6 +67,9 @@ fun BoxScope.HideOnScrollFAB(
     @DrawableRes icon: Int,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -73,7 +83,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -83,7 +95,6 @@ fun BoxScope.HideOnScrollFAB(
     }
 }
 
-
 @Composable
 fun BoxScope.HideOnScrollFAB(
     visible: Boolean = true,
@@ -91,6 +102,9 @@ fun BoxScope.HideOnScrollFAB(
     icon: ImageVector,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -104,7 +118,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 icon,
@@ -121,6 +137,9 @@ fun BoxScope.HideOnScrollFAB(
     @DrawableRes icon: Int,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -134,7 +153,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -151,6 +172,9 @@ fun BoxScope.HideOnScrollFAB(
     icon: ImageVector,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -164,7 +188,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 icon,
@@ -181,6 +207,9 @@ fun BoxScope.HideOnScrollFAB(
     icon: ImageVector,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = rememberMorphingPercentageShape(interactionSource, defaultPercent = 28, pressedPercent = 50)
+
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
         enter = slideInVertically { it },
@@ -194,7 +223,9 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FloatingActionButton(
             modifier = Modifier.padding(16.dp),
-            onClick = onClick
+            onClick = onClick,
+            shape = shape,
+            interactionSource = interactionSource,
         ) {
             Icon(
                 icon,

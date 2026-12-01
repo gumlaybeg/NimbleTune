@@ -239,10 +239,7 @@ data class SearchSummaryPage(
                     val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
                     SongItem(
-                        id = renderer.playlistItemData?.videoId
-                            ?: renderer.navigationEndpoint?.watchEndpoint?.videoId
-                            ?: renderer.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId
-                            ?: return null,
+                        id = renderer.videoId ?: return null,
                         title =
                             renderer.flexColumns
                                 .firstOrNull()
@@ -256,12 +253,14 @@ data class SearchSummaryPage(
                                 name = it.text,
                                 id = it.navigationEndpoint?.browseEndpoint?.browseId
                             )
-                        } ?: return null,
+                        }.orEmpty(),
                         album = listRun.getOrNull(if (implicitArtist != null) 0 else 1)?.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }?.let {
-                            Album(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId!!
-                            )
+                            it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
+                                Album(
+                                    name = it.text,
+                                    id = id
+                                )
+                            }
                         },
                         duration =
                             secondaryLine
@@ -270,7 +269,7 @@ data class SearchSummaryPage(
                                 ?.text
                                 ?.parseTime(),
                         musicVideoType = renderer.musicVideoType,
-                        thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                        thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                         explicit =
                             renderer.badges?.find {
                                 it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

@@ -204,11 +204,11 @@ fun TextFieldDialog(
         icon = icon,
         title = title,
         buttons = {
-            TextButton(onClick = onDismiss) {
+            MorphingTextButton(onClick = onDismiss) {
                 Text(text = stringResource(android.R.string.cancel))
             }
 
-            TextButton(
+            MorphingTextButton(
                 enabled = isInputValid(textFieldValue.text),
                 onClick = {
                     onDismiss()
@@ -304,21 +304,21 @@ fun ActionPromptDialog(
             ) {
                 if (onReset != null)
                     Row(modifier = Modifier.weight(1f)) {
-                        TextButton(
+                        MorphingTextButton(
                             onClick = { onReset() },
                         ) {
                             Text(stringResource(R.string.reset))
                         }
                     }
 
-                TextButton(
+                MorphingTextButton(
                     onClick = { onConfirm() }
                 ) {
                     Text(stringResource(android.R.string.ok))
                 }
 
                 if (onCancel != null)
-                    TextButton(
+                    MorphingTextButton(
                         onClick = { onCancel() }
                     ) {
                         Text(stringResource(android.R.string.cancel))
@@ -436,21 +436,21 @@ fun CounterDialog(
                 ) {
                     if (onReset != null)
                         Row(modifier = Modifier.weight(1f)) {
-                            TextButton(
+                            MorphingTextButton(
                                 onClick = { onReset() },
                             ) {
                                 Text(stringResource(R.string.reset))
                             }
                         }
 
-                    TextButton(
+                    MorphingTextButton(
                         onClick = { onConfirm(tempValue.intValue) }
                     ) {
                         Text(stringResource(android.R.string.ok))
                     }
 
                     if (onCancel != null)
-                        TextButton(
+                        MorphingTextButton(
                             onClick = { onCancel() }
                         ) {
                             Text(stringResource(android.R.string.cancel))
@@ -482,7 +482,7 @@ fun DetailsDialog(
             )
         },
         confirmButton = {
-            TextButton(
+            MorphingTextButton(
                 onClick = { setVisibility(false) }
             ) {
                 Text(stringResource(android.R.string.ok))

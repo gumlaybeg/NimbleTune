@@ -36,13 +36,13 @@ import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.gumlaybeg.nimbletune.ui.component.OutlinedButton
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,6 +96,8 @@ import com.gumlaybeg.nimbletune.ui.component.DownloadGridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
+import com.gumlaybeg.nimbletune.ui.component.MorphingOutlinedButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
 import com.gumlaybeg.nimbletune.ui.component.NerdStatsDialog
 import com.gumlaybeg.nimbletune.ui.component.SleepTimerGridMenu
 import com.music.innertube.YouTube
@@ -261,7 +263,7 @@ fun PlayerMenu(
             icon = { Icon(imageVector = Icons.Rounded.Timer, contentDescription = null) },
             title = { Text(stringResource(R.string.sleep_timer)) },
             confirmButton = {
-                TextButton(
+                MorphingTextButton(
                     onClick = {
                         showSleepTimerDialog = false
                         playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
@@ -271,7 +273,7 @@ fun PlayerMenu(
                 }
             },
             dismissButton = {
-                TextButton(
+                MorphingTextButton(
                     onClick = { showSleepTimerDialog = false }
                 ) {
                     Text(stringResource(android.R.string.cancel))
@@ -372,7 +374,7 @@ fun PlayerMenu(
                         valueRange = 5f..120f
                     )
 
-                    OutlinedButton(
+                    MorphingOutlinedButton(
                         onClick = {
                             showSleepTimerDialog = false
                             playerConnection.service.sleepTimer.start(-1)
@@ -585,7 +587,7 @@ fun PitchTempoDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         onDismissRequest = onDismiss,
         dismissButton = {
-            TextButton(
+            MorphingTextButton(
                 onClick = {
                     tempo = 1f
                     transposeValue = 0
@@ -596,7 +598,7 @@ fun PitchTempoDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            MorphingTextButton(
                 onClick = onDismiss
             ) {
                 Text(stringResource(android.R.string.ok))

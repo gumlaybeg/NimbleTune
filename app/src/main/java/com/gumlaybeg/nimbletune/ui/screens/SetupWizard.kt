@@ -54,7 +54,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -62,7 +62,7 @@ import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -886,10 +886,17 @@ fun SetupWizard(
             }
 
             if (position == 0 || position == MAX_POS) {
+                val fabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 FloatingActionButton(
                     modifier = Modifier
                         .padding(16.dp)
                         .align(Alignment.BottomEnd),
+                    interactionSource = fabInteractionSource,
+                    shape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingPercentageShape(
+                        interactionSource = fabInteractionSource,
+                        defaultPercent = 28,
+                        pressedPercent = 50
+                    ),
                     onClick = {
                         if (position == 0) {
                             position += 1

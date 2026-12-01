@@ -52,7 +52,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -464,7 +464,7 @@ fun ArtistScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        androidx.compose.material3.FilledTonalButton(
+                        com.gumlaybeg.nimbletune.ui.component.FilledTonalButton(
                             onClick = { viewModel.fetchArtistsFromYTM() },
                             modifier = Modifier.height(48.dp)
                         ) {

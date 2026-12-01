@@ -34,6 +34,7 @@ import com.gumlaybeg.nimbletune.ui.component.CreatePlaylistDialog
 import com.gumlaybeg.nimbletune.ui.component.DefaultDialog
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
 import com.gumlaybeg.nimbletune.ui.component.ListItem
+import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
 import com.gumlaybeg.nimbletune.ui.component.PlaylistListItem
 import com.music.innertube.YouTube
 import kotlinx.coroutines.Dispatchers
@@ -148,7 +149,7 @@ fun AddToPlaylistDialog(
         DefaultDialog(
             title = { Text(stringResource(R.string.duplicates)) },
             buttons = {
-                TextButton(
+                MorphingTextButton(
                     onClick = {
                         showDuplicateDialog = false
                         onDismiss()
@@ -165,7 +166,7 @@ fun AddToPlaylistDialog(
                     Text(stringResource(R.string.skip_duplicates))
                 }
 
-                TextButton(
+                MorphingTextButton(
                     onClick = {
                         showDuplicateDialog = false
                         onDismiss()
@@ -177,7 +178,7 @@ fun AddToPlaylistDialog(
                     Text(stringResource(R.string.add_anyway))
                 }
 
-                TextButton(
+                MorphingTextButton(
                     onClick = {
                         showDuplicateDialog = false
                     }

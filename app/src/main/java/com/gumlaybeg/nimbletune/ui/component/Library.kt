@@ -34,7 +34,7 @@ fun LibraryArtistListItem(
     artist = artist,
     trailingContent = {
         val haptic = LocalHapticFeedback.current
-        androidx.compose.material3.IconButton(
+        IconButton(
             onClick = {
                 menuState.show {
                     ArtistMenu(
@@ -102,7 +102,7 @@ fun LibraryAlbumListItem(
     isPlaying = isPlaying,
     trailingContent = {
         val haptic = LocalHapticFeedback.current
-        androidx.compose.material3.IconButton(
+        IconButton(
             onClick = {
                 menuState.show {
                     AlbumMenu(
@@ -172,7 +172,7 @@ fun LibraryPlaylistListItem(
     playlist = playlist,
     trailingContent = {
         val haptic = LocalHapticFeedback.current
-        androidx.compose.material3.IconButton(
+        IconButton(
             onClick = {
                 menuState.show {
                     // TODO: investigate why song count is needed. Remove if not needed

@@ -25,8 +25,18 @@ data class MusicTwoRowItemRenderer(
     val navigationEndpoint: NavigationEndpoint,
     val thumbnailOverlay: MusicResponsiveListItemRenderer.Overlay?,
 ) {
+    val videoId: String?
+        get() = (navigationEndpoint.endpoint as? WatchEndpoint)?.videoId
+            ?: navigationEndpoint.watchEndpoint?.videoId
+            ?: thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content
+                ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId
+            ?: menu?.menuRenderer?.items?.firstNotNullOfOrNull {
+                it.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId
+                    ?: it.menuServiceItemRenderer?.serviceEndpoint?.queueAddEndpoint?.queueTarget?.videoId
+            }
+
     val isSong: Boolean
-        get() = navigationEndpoint.endpoint is WatchEndpoint
+        get() = !isPlaylist && !isAlbum && !isArtist && (navigationEndpoint.endpoint is WatchEndpoint || videoId != null)
     val isPlaylist: Boolean
         get() =
             navigationEndpoint.browseEndpoint

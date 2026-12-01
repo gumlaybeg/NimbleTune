@@ -40,7 +40,9 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.Button
+import com.gumlaybeg.nimbletune.ui.component.Button
+import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,7 +53,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -700,7 +701,6 @@ private fun ExpressiveSongSpotlightCard(
                         Button(
                             onClick = onPlaySpotlight,
                             enabled = !isResolvingSingle,
-                            shape = CircleShape,
                             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                             modifier = Modifier
                                 .weight(1f)
@@ -729,10 +729,12 @@ private fun ExpressiveSongSpotlightCard(
                             )
                         }
 
+                        val playAllInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                         FilledTonalButton(
                             onClick = onPlayAll,
                             enabled = !isResolvingQueue,
-                            shape = CircleShape,
+                            interactionSource = playAllInteractionSource,
+                            shape = rememberMorphingShape(playAllInteractionSource, defaultCorner = 24.dp, pressedCorner = 10.dp),
                             modifier = Modifier
                                 .weight(1.15f)
                                 .defaultMinSize(minHeight = 48.dp)
@@ -903,7 +905,6 @@ private fun ExpressiveArtistSpotlightCard(
                 Button(
                     onClick = onClick,
                     enabled = !isResolving,
-                    shape = CircleShape,
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 48.dp)

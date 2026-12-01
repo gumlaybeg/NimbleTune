@@ -44,6 +44,8 @@ import com.music.innertube.models.YouTubeClient.Companion.WEB_MUSIC
 import com.music.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.music.innertube.models.YouTubeClient.Companion.WEB_SAFARI
 import com.music.innertube.models.response.PlayerResponse
+import com.music.innertube.models.WatchEndpoint
+import com.music.innertube.models.SongItem
 import com.music.innertube.models.IpVersion
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.ConnectionPool
@@ -511,6 +513,51 @@ object YTPlayerUtils {
                 failureReasons += "${client.clientName}: $shortReason"
                 if (index == 0 && preferredYtClient != null) {
                     preferredFailureReason = shortReason
+                }
+            }
+        }
+
+        if (format == null || streamUrl == null) {
+            val songTitle = firstPlayerResponse?.videoDetails?.title ?: streamPlayerResponse?.videoDetails?.title
+            val songAuthor = firstPlayerResponse?.videoDetails?.author ?: streamPlayerResponse?.videoDetails?.author
+            val queryTitle = songTitle ?: runCatching {
+                YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()?.title
+            }.getOrNull()
+            val queryAuthor = songAuthor ?: runCatching {
+                YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()?.artists?.firstOrNull()?.name
+            }.getOrNull()
+
+            if (!queryTitle.isNullOrBlank()) {
+                val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
+                DebugLogManager.logInfo(TAG, "[$videoId] Unplayable or Premium track, attempting fallback search: $searchQuery")
+                val searchResult = runCatching {
+                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()
+                }.getOrNull()
+                val fallbackVideoId = searchResult?.items
+                    ?.firstNotNullOfOrNull { item ->
+                        (item as? SongItem)?.id?.takeIf { it != videoId }
+                    } ?: runCatching {
+                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()
+                        ?.items?.firstNotNullOfOrNull { (it as? SongItem)?.id?.takeIf { id -> id != videoId } }
+                }.getOrNull()
+
+                if (fallbackVideoId != null) {
+                    DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback: $fallbackVideoId")
+                    val fallbackData = playerResponseForPlayback(
+                        videoId = fallbackVideoId,
+                        playlistId = null,
+                        playedFormat = playedFormat,
+                        audioQuality = audioQuality,
+                        connectivityManager = connectivityManager,
+                        preferredClient = preferredClient,
+                    ).getOrNull()
+                    if (fallbackData != null) {
+                        return@runCatching fallbackData.copy(
+                            videoDetails = firstPlayerResponse?.videoDetails ?: fallbackData.videoDetails,
+                            audioConfig = firstPlayerResponse?.playerConfig?.audioConfig ?: fallbackData.audioConfig,
+                            fallbackReason = "Premium fallback ($videoId -> $fallbackVideoId)"
+                        )
+                    }
                 }
             }
         }

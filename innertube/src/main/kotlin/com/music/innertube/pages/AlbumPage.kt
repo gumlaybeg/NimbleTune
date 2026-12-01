@@ -77,10 +77,12 @@ data class AlbumPage(
 
         fun getSongs(response: BrowseResponse, album: AlbumItem): List<SongItem> {
             val tabs = response.contents?.singleColumnBrowseResultsRenderer?.tabs ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs
-            val shelfRenderer = tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer ?:
-                response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer
+            val primaryContents = tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
+            val secondaryContents = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents
+            val items = primaryContents?.firstNotNullOfOrNull { it.musicShelfRenderer?.contents?.getItems() ?: it.musicPlaylistShelfRenderer?.contents?.getItems() }
+                ?: secondaryContents?.firstNotNullOfOrNull { it.musicShelfRenderer?.contents?.getItems() ?: it.musicPlaylistShelfRenderer?.contents?.getItems() }
 
-            val songs = shelfRenderer?.contents?.getItems()?.mapNotNull {
+            val songs = items?.mapNotNull {
                 getSong(it, album)
             }
             return songs ?: emptyList()
@@ -90,18 +92,14 @@ data class AlbumPage(
             // Extract library tokens using the new method that properly handles multiple toggle items
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
+            val title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO").firstOrNull()?.text
+                ?: renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.text
+                ?: return null
+
             return SongItem(
-                id = renderer.playlistItemData?.videoId ?: renderer.navigationEndpoint?.watchEndpoint?.videoId
-                ?: renderer.overlay?.musicItemThumbnailOverlayRenderer
-                    ?.content?.musicPlayButtonRenderer
-                    ?.playNavigationEndpoint?.watchEndpoint?.videoId
-                ?: renderer.flexColumns.firstOrNull()
-                    ?.musicResponsiveListItemFlexColumnRenderer
-                    ?.text?.runs?.firstOrNull()
-                    ?.navigationEndpoint?.watchEndpoint?.videoId
-                ?: return null,
-                title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO").firstOrNull()?.text ?: return null,
-                artists = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ARTIST").map{
+                id = renderer.videoId ?: return null,
+                title = title,
+                artists = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ARTIST").map {
                     Artist(
                         name = it.text,
                         id = it.navigationEndpoint?.browseEndpoint?.browseId
@@ -113,16 +111,18 @@ data class AlbumPage(
                 album = album?.let {
                     Album(it.title, it.browseId)
                 } ?: renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let {
-                    Album(
-                        name = it.text,
-                        id = it.navigationEndpoint?.browseEndpoint?.browseId!!
-                    )
-                }!!,
+                    it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
+                        Album(
+                            name = it.text,
+                            id = id
+                        )
+                    }
+                },
                 duration = renderer.fixedColumns?.firstOrNull()
                     ?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()
-                    ?.text?.parseTime() ?: return null,
+                    ?.text?.parseTime(),
                 musicVideoType = renderer.musicVideoType,
-                thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: album?.thumbnail!!,
+                thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: album?.thumbnail.orEmpty(),
                 explicit = renderer.badges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                 } != null,

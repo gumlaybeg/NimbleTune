@@ -87,7 +87,7 @@ data class LibraryPage(
 
             return when {
                 renderer.isSong -> {
-                    val videoId = renderer.playlistItemData?.videoId
+                    val videoId = renderer.videoId
                     if (videoId == null) {
                         println("[UPLOAD_DEBUG] LibraryPage.parse FAILED: videoId is null")
                         return null

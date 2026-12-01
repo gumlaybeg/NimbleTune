@@ -29,10 +29,17 @@ data class MusicResponsiveListItemRenderer(
     val menu: Menu?,
     val playlistItemData: PlaylistItemData?,
     val overlay: Overlay?,
-    val navigationEndpoint: NavigationEndpoint?,
+    val navigationEndpoint: NavigationEndpoint? = null,
+    val musicItemRendererDisplayPolicy: String? = null,
 ) {
     val isSong: Boolean
-        get() = navigationEndpoint == null || navigationEndpoint.watchEndpoint != null || navigationEndpoint.watchPlaylistEndpoint != null
+        get() = !isPlaylist && !isAlbum && !isArtist && (
+            navigationEndpoint == null ||
+            navigationEndpoint.watchEndpoint != null ||
+            navigationEndpoint.watchPlaylistEndpoint != null ||
+            videoId != null ||
+            flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull() != null
+        )
     val isPlaylist: Boolean
         get() = navigationEndpoint?.browseEndpoint?.browseEndpointContextSupportedConfigs?.browseEndpointContextMusicConfig?.pageType == MUSIC_PAGE_TYPE_PLAYLIST
     val isAlbum: Boolean
@@ -57,6 +64,13 @@ data class MusicResponsiveListItemRenderer(
             ?: navigationEndpoint?.watchEndpoint?.videoId
             ?: overlay?.musicItemThumbnailOverlayRenderer?.content
                 ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.videoId
+            ?: menu?.menuRenderer?.items?.firstNotNullOfOrNull {
+                it.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId
+                    ?: it.menuServiceItemRenderer?.serviceEndpoint?.queueAddEndpoint?.queueTarget?.videoId
+            }
+            ?: flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstNotNullOfOrNull {
+                it.navigationEndpoint?.watchEndpoint?.videoId
+            }
 
     @Serializable
     data class FlexColumn(
@@ -71,8 +85,8 @@ data class MusicResponsiveListItemRenderer(
 
     @Serializable
     data class PlaylistItemData(
-        val playlistSetVideoId: String?,
-        val videoId: String,
+        val playlistSetVideoId: String? = null,
+        val videoId: String? = null,
     )
 
     @Serializable

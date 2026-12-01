@@ -70,8 +70,13 @@ fun NavigationTitle(
         }
 
         if (onPlayAllClick != null) {
+            val interactionSource = androidx.compose.runtime.remember {
+                androidx.compose.foundation.interaction.MutableInteractionSource()
+            }
             FilledTonalIconButton(
-                onClick = onPlayAllClick
+                onClick = onPlayAllClick,
+                interactionSource = interactionSource,
+                shape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,

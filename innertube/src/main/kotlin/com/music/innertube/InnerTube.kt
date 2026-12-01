@@ -388,7 +388,7 @@ class InnerTube {
         continuation: String? = null,
         setLogin: Boolean = false,
     ) = withRetry {
-        httpClient.post("browse") {
+        httpClient.post("${client.requestApiUrl()}browse") {
             ytClient(client, setLogin = setLogin || useLoginForBrowse)
             setBody(
                 BrowseBody(
