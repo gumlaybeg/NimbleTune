@@ -2,22 +2,16 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -41,8 +35,8 @@ class MenuState(
     var content by mutableStateOf(content)
 
     fun show(content: @Composable ColumnScope.() -> Unit) {
-        isVisible = true
         this.content = content
+        isVisible = true
     }
 
     fun dismiss() {
@@ -55,7 +49,7 @@ class MenuState(
 fun BottomSheetMenu(
     modifier: Modifier = Modifier,
     state: MenuState,
-    background: Color = MaterialTheme.colorScheme.surfaceColorAtElevation(NavigationBarDefaults.Elevation),
+    background: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -67,21 +61,23 @@ fun BottomSheetMenu(
             sheetState = sheetState,
             containerColor = background,
             dragHandle = { BottomSheetDefaults.DragHandle() },
-            contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
+            contentWindowInsets = { BottomSheetDefaults.windowInsets },
             modifier = modifier,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-                    .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .padding(bottom = 12.dp)
             ) {
                 state.content(this)
             }
         }
 
-        LaunchedEffect(Unit) {
+        LaunchedEffect(state.isVisible, state.content) {
             focusManager.clearFocus()
+            runCatching { sheetState.expand() }
         }
     }
 }

@@ -15,6 +15,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
+private val RESPONSIVE_THUMB_VIDEO_ID_REGEX = Regex("""/(?:vi|vi_webp)/([A-Za-z0-9_-]{11})/""")
+
 /**
  * Typical list item
  * Used in [MusicCarouselShelfRenderer], [MusicShelfRenderer]
@@ -22,13 +24,13 @@ import kotlinx.serialization.json.JsonNames
  */
 @Serializable
 data class MusicResponsiveListItemRenderer(
-    val badges: List<Badges>?,
-    val fixedColumns: List<FlexColumn>?,
+    val badges: List<Badges>? = null,
+    val fixedColumns: List<FlexColumn>? = null,
     val flexColumns: List<FlexColumn>,
-    val thumbnail: ThumbnailRenderer?,
-    val menu: Menu?,
-    val playlistItemData: PlaylistItemData?,
-    val overlay: Overlay?,
+    val thumbnail: ThumbnailRenderer? = null,
+    val menu: Menu? = null,
+    val playlistItemData: PlaylistItemData? = null,
+    val overlay: Overlay? = null,
     val navigationEndpoint: NavigationEndpoint? = null,
     val musicItemRendererDisplayPolicy: String? = null,
 ) {
@@ -71,6 +73,8 @@ data class MusicResponsiveListItemRenderer(
             ?: flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstNotNullOfOrNull {
                 it.navigationEndpoint?.watchEndpoint?.videoId
             }
+            ?: thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?.let { RESPONSIVE_THUMB_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
 
     @Serializable
     data class FlexColumn(
@@ -79,7 +83,7 @@ data class MusicResponsiveListItemRenderer(
     ) {
         @Serializable
         data class MusicResponsiveListItemFlexColumnRenderer(
-            val text: Runs?,
+            val text: Runs? = null,
         )
     }
 
@@ -103,7 +107,7 @@ data class MusicResponsiveListItemRenderer(
             ) {
                 @Serializable
                 data class MusicPlayButtonRenderer(
-                    val playNavigationEndpoint: NavigationEndpoint?,
+                    val playNavigationEndpoint: NavigationEndpoint? = null,
                 )
             }
         }

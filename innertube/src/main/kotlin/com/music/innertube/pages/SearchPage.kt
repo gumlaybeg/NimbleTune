@@ -113,8 +113,9 @@ object SearchPage {
                 )
             }
             renderer.isAlbum -> {
+                val browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null
                 AlbumItem(
-                    browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
+                    browseId = browseId,
                     playlistId =
                         renderer.overlay
                             ?.musicItemThumbnailOverlayRenderer
@@ -123,7 +124,7 @@ object SearchPage {
                             ?.playNavigationEndpoint
                             ?.anyWatchEndpoint
                             ?.playlistId
-                            ?: return null,
+                            ?: browseId,
                     title =
                         renderer.flexColumns
                             .firstOrNull()
@@ -138,14 +139,14 @@ object SearchPage {
                                 name = it.text,
                                 id = it.navigationEndpoint?.browseEndpoint?.browseId,
                             )
-                        } ?: return null,
+                        }.orEmpty(),
                     year =
                         secondaryLine
                             .getOrNull(2)
                             ?.firstOrNull()
                             ?.text
                             ?.toIntOrNull(),
-                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                     explicit =
                         renderer.badges?.find {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
@@ -188,7 +189,7 @@ object SearchPage {
                             ?.runs
                             ?.lastOrNull()
                             ?.text,
-                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                     playEndpoint =
                         renderer.overlay
                             ?.musicItemThumbnailOverlayRenderer

@@ -12,16 +12,17 @@ import com.music.innertube.models.splitBySeparator
 
 object NewReleaseAlbumPage {
     fun fromMusicTwoRowItemRenderer(renderer: MusicTwoRowItemRenderer): AlbumItem? {
+        val browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null
         return AlbumItem(
-            browseId = renderer.navigationEndpoint.browseEndpoint?.browseId ?: return null,
+            browseId = browseId,
             playlistId =
                 renderer.thumbnailOverlay
                     ?.musicItemThumbnailOverlayRenderer
                     ?.content
                     ?.musicPlayButtonRenderer
                     ?.playNavigationEndpoint
-                    ?.watchPlaylistEndpoint
-                    ?.playlistId ?: return null,
+                    ?.anyWatchEndpoint
+                    ?.playlistId ?: browseId,
             title =
                 renderer.title.runs
                     ?.firstOrNull()
@@ -32,13 +33,13 @@ object NewReleaseAlbumPage {
                         name = it.text,
                         id = it.navigationEndpoint?.browseEndpoint?.browseId,
                     )
-                } ?: return null,
+                }.orEmpty(),
             year =
-                renderer.subtitle.runs
-                    .lastOrNull()
+                renderer.subtitle?.runs
+                    ?.lastOrNull()
                     ?.text
                     ?.toIntOrNull(),
-            thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+            thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
             explicit =
                 renderer.subtitleBadges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

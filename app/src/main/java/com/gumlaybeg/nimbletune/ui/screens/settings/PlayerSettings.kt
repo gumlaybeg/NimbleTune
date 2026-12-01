@@ -2,7 +2,11 @@ package com.gumlaybeg.nimbletune.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -12,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ClearAll
@@ -20,18 +25,27 @@ import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.NoCell
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
@@ -47,6 +61,8 @@ import com.gumlaybeg.nimbletune.constants.AudioOffload
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeDurationKey
+import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
 import com.gumlaybeg.nimbletune.constants.PlaybackClient
@@ -61,12 +77,15 @@ import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.component.MorphingButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun PlayerSettings(
     navController: NavController,
@@ -78,6 +97,8 @@ fun PlayerSettings(
     val (skipSilence, onSkipSilenceChange) = rememberPreference(key = SkipSilenceKey, defaultValue = false)
     val (skipOnErrorKey, onSkipOnErrorChange) = rememberPreference(key = SkipOnErrorKey, defaultValue = true)
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(key = AudioNormalizationKey, defaultValue = true)
+    val (gaplessPlayback, onGaplessPlaybackChange) = rememberPreference(key = GaplessPlaybackKey, defaultValue = true)
+    val (crossfadeDuration, onCrossfadeDurationChange) = rememberPreference(key = CrossfadeDurationKey, defaultValue = 0)
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(AutoLoadMoreKey, defaultValue = true)
     val (stopMusicOnTaskClear, onStopMusicOnTaskClearChange) = rememberPreference(key = StopMusicOnTaskClearKey, defaultValue = false)
     val (minPlaybackDur, onMinPlaybackDurChange) = rememberPreference(minPlaybackDurKey, defaultValue = 30)
@@ -87,6 +108,7 @@ fun PlayerSettings(
     var showAudioQualityDialog by rememberSaveable { mutableStateOf(false) }
     var showPlaybackClientDialog by rememberSaveable { mutableStateOf(false) }
     var showMinPlaybackDur by rememberSaveable { mutableStateOf(false) }
+    var showCrossfadeSheet by rememberSaveable { mutableStateOf(false) }
 
     if (showAudioQualityDialog) {
         EnumDialog(
@@ -137,6 +159,109 @@ fun PlayerSettings(
             },
             onCancel = { showMinPlaybackDur = false }
         )
+    }
+
+    if (showCrossfadeSheet) {
+        var sliderValue by remember(crossfadeDuration) { mutableFloatStateOf(crossfadeDuration.toFloat()) }
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val presets = remember { listOf(0, 2, 4, 6, 8, 12) }
+        ModalBottomSheet(
+            onDismissRequest = { showCrossfadeSheet = false },
+            sheetState = sheetState,
+            contentWindowInsets = { BottomSheetDefaults.windowInsets },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.testTag("crossfade_sheet")
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.crossfade),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = stringResource(R.string.crossfade_desc),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Surface(
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val selectedSeconds = sliderValue.roundToInt()
+                    Text(
+                        text = if (selectedSeconds <= 0) {
+                            stringResource(R.string.crossfade_off)
+                        } else {
+                            stringResource(R.string.crossfade_seconds, selectedSeconds)
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
+                    )
+                }
+                Slider(
+                    value = sliderValue,
+                    onValueChange = { sliderValue = it.roundToInt().toFloat() },
+                    valueRange = 0f..12f,
+                    steps = 11,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("crossfade_slider")
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    presets.forEach { preset ->
+                        FilterChip(
+                            selected = sliderValue.roundToInt() == preset,
+                            onClick = { sliderValue = preset.toFloat() },
+                            label = {
+                                Text(
+                                    text = if (preset == 0) {
+                                        stringResource(R.string.crossfade_off)
+                                    } else {
+                                        "${preset}s"
+                                    }
+                                )
+                            },
+                            modifier = Modifier.testTag("crossfade_chip_$preset")
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MorphingTextButton(
+                        onClick = { showCrossfadeSheet = false },
+                        modifier = Modifier.testTag("crossfade_cancel_button")
+                    ) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    MorphingButton(
+                        onClick = {
+                            onCrossfadeDurationChange(sliderValue.roundToInt())
+                            showCrossfadeSheet = false
+                        },
+                        modifier = Modifier.testTag("crossfade_apply_button")
+                    ) {
+                        Text(stringResource(android.R.string.ok))
+                    }
+                }
+            }
+        }
     }
 
     Column(
@@ -198,6 +323,34 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { onSkipSilenceChange(!skipSilence) }
+                ),
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.AllInclusive),
+                    title = { Text(stringResource(R.string.gapless_playback)) },
+                    description = { Text(stringResource(R.string.gapless_playback_desc)) },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = gaplessPlayback,
+                            onCheckedChange = onGaplessPlaybackChange
+                        )
+                    },
+                    onClick = { onGaplessPlaybackChange(!gaplessPlayback) },
+                    modifier = Modifier.testTag("gapless_playback_setting")
+                ),
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.Waves),
+                    title = { Text(stringResource(R.string.crossfade)) },
+                    description = {
+                        Text(
+                            if (crossfadeDuration <= 0) {
+                                stringResource(R.string.crossfade_off)
+                            } else {
+                                stringResource(R.string.crossfade_seconds, crossfadeDuration)
+                            }
+                        )
+                    },
+                    onClick = { showCrossfadeSheet = true },
+                    modifier = Modifier.testTag("crossfade_setting")
                 ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.FastForward),

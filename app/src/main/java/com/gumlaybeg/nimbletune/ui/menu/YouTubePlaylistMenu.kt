@@ -290,7 +290,7 @@ fun YouTubePlaylistMenu(
             start = 8.dp,
             top = 8.dp,
             end = 8.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            bottom = 16.dp
         )
     ) {
         playlist.playEndpoint?.let {

@@ -29,7 +29,7 @@ object SearchSuggestionPage {
                         ?.splitBySeparator()
                         ?.clean()
                 SongItem(
-                    id = renderer.playlistItemData?.videoId ?: return null,
+                    id = renderer.videoId ?: return null,
                     title =
                         renderer.flexColumns
                             .firstOrNull()
@@ -47,7 +47,7 @@ object SearchSuggestionPage {
                                     name = it.text,
                                     id = it.navigationEndpoint?.browseEndpoint?.browseId,
                                 )
-                            } ?: return null,
+                            }.orEmpty(),
                     album =
                         renderer.flexColumns
                             .getOrNull(
@@ -56,15 +56,17 @@ object SearchSuggestionPage {
                             ?.text
                             ?.runs
                             ?.firstOrNull()
-                            ?.let {
-                                Album(
-                                    name = it.text,
-                                    id = it.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
-                                )
+                            ?.let { run ->
+                                run.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
+                                    Album(
+                                        name = run.text,
+                                        id = id,
+                                    )
+                                }
                             },
                     duration = null,
                     musicVideoType = renderer.musicVideoType,
-                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                     explicit =
                         renderer.badges?.find {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
@@ -91,7 +93,7 @@ object SearchSuggestionPage {
                             ?.firstOrNull()
                             ?.text
                             ?: return null,
-                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                     shuffleEndpoint =
                         renderer.menu
                             ?.menuRenderer
@@ -118,9 +120,10 @@ object SearchSuggestionPage {
                         ?.musicResponsiveListItemFlexColumnRenderer
                         ?.text
                         ?.runs
-                        ?.splitBySeparator() ?: return null
+                        ?.splitBySeparator()
+                val browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null
                 AlbumItem(
-                    browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
+                    browseId = browseId,
                     playlistId =
                         renderer.menu
                             ?.menuRenderer
@@ -130,7 +133,7 @@ object SearchSuggestionPage {
                             }?.menuNavigationItemRenderer
                             ?.navigationEndpoint
                             ?.watchPlaylistEndpoint
-                            ?.playlistId ?: return null,
+                            ?.playlistId ?: browseId,
                     title =
                         renderer.flexColumns
                             .firstOrNull()
@@ -140,19 +143,19 @@ object SearchSuggestionPage {
                             ?.firstOrNull()
                             ?.text ?: return null,
                     artists =
-                        secondaryLine.getOrNull(1)?.oddElements()?.map {
+                        secondaryLine?.getOrNull(1)?.oddElements()?.map {
                             Artist(
                                 name = it.text,
                                 id = it.navigationEndpoint?.browseEndpoint?.browseId,
                             )
-                        } ?: return null,
+                        }.orEmpty(),
                     year =
                         secondaryLine
-                            .lastOrNull()
+                            ?.lastOrNull()
                             ?.firstOrNull()
                             ?.text
                             ?.toIntOrNull(),
-                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
+                    thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl().orEmpty(),
                     explicit =
                         renderer.badges?.find {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"

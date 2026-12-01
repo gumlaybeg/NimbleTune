@@ -5,12 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,6 +18,7 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LibraryAddCheck
@@ -46,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
@@ -76,6 +75,7 @@ import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
 import com.gumlaybeg.nimbletune.ui.component.DetailsDialog
 import com.gumlaybeg.nimbletune.ui.component.DownloadGridMenu
+import com.gumlaybeg.nimbletune.ui.component.ExportAudioBottomSheet
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
@@ -222,6 +222,10 @@ fun SongMenu(
         mutableStateOf(false)
     }
 
+    var showExportSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
     if (showDetailsDialog) {
         DetailsDialog(
             mediaMetadata = song.toMediaMetadata(),
@@ -230,6 +234,13 @@ fun SongMenu(
             volume = playerConnection.player.volume,
             clipboardManager = clipboardManager,
             setVisibility = {showDetailsDialog = it }
+        )
+    }
+
+    if (showExportSheet) {
+        ExportAudioBottomSheet(
+            mediaMetadata = song.toMediaMetadata(),
+            onDismiss = { showExportSheet = false }
         )
     }
 
@@ -279,7 +290,7 @@ fun SongMenu(
             start = 8.dp,
             top = 8.dp,
             end = 8.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            bottom = 16.dp
         )
     ) {
         if (!song.song.isLocal)
@@ -339,7 +350,7 @@ fun SongMenu(
             }
         }
 
-        if (!song.song.isLocal)
+        if (!song.song.isLocal) {
             DownloadGridMenu(
                 state = download?.state,
                 onDownload = {
@@ -354,6 +365,14 @@ fun SongMenu(
                     )
                 }
             )
+            GridMenuItem(
+                modifier = Modifier.testTag("song_menu_export_audio"),
+                icon = Icons.Rounded.FileDownload,
+                title = R.string.export_audio
+            ) {
+                showExportSheet = true
+            }
+        }
 
 
         GridMenuItem(

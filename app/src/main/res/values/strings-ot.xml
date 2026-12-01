@@ -368,4 +368,38 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="debug_logs_empty">No logs recorded yet</string>
     <string name="debug_logs_empty_desc">Playback errors, stream fallbacks, and recognition traces will appear here.</string>
 
+<!-- Lyrics Priority Sheet -->
+    <string name="disabled">Off</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="reorder">Reorder</string>
+
+<!-- Gapless & Crossfade -->
+    <string name="gapless_playback">Gapless playback</string>
+    <string name="gapless_playback_desc">Pre-buffer the next track so transitions play seamlessly without silence</string>
+    <string name="crossfade">Crossfade</string>
+    <string name="crossfade_desc">Smoothly blend outgoing tracks into the next track</string>
+    <string name="crossfade_off">Off</string>
+    <string name="crossfade_seconds">%1$d seconds</string>
+
+<!-- Audio Export -->
+    <string name="export_audio">Export audio</string>
+    <string name="export_audio_desc">Save audio file to Music/NimbleTune in background</string>
+    <string name="export_quality">Audio quality</string>
+    <string name="export_quality_original">Original / Best</string>
+    <string name="export_quality_original_desc">Highest available bitrate &amp; fidelity</string>
+    <string name="export_quality_high">High</string>
+    <string name="export_quality_high_desc">High bitrate (~256 kbps)</string>
+    <string name="export_quality_medium">Medium</string>
+    <string name="export_quality_medium_desc">Balanced size &amp; quality (~128 kbps)</string>
+    <string name="export_quality_low">Compact</string>
+    <string name="export_quality_low_desc">Smallest file size (~64 kbps)</string>
+    <string name="export_start">Export to device</string>
+    <string name="export_started">Exporting %1$s in background…</string>
+    <string name="export_completed">Exported %1$s to Music/NimbleTune</string>
+    <string name="export_failed">Failed to export %1$s</string>
+    <string name="export_channel_name">Audio exports</string>
+    <string name="export_notification_cancel">Cancel</string>
+    <string name="export_destination_hint">Downloads fast in the background directly to Music/NimbleTune</string>
+
 </resources>

@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -65,6 +66,9 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.gumlaybeg.nimbletune.ui.component.MorphingButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingOutlinedButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
 import com.gumlaybeg.nimbletune.ui.component.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -716,50 +720,77 @@ fun SleepTimerDialog(
     initialValue: Float = 30f,
 ) {
     var sleepTimerValue by remember { mutableFloatStateOf(initialValue) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    ActionPromptDialog(
-        titleBar = {
-            Row(
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentWindowInsets = { BottomSheetDefaults.windowInsets },
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 20.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.sleep_timer),
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = MaterialTheme.typography.headlineSmall,
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Text(
+                text = pluralStringResource(
+                    R.plurals.minute,
+                    sleepTimerValue.roundToInt(),
+                    sleepTimerValue.roundToInt()
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            Slider(
+                value = sleepTimerValue,
+                onValueChange = { sleepTimerValue = it },
+                valueRange = 5f..120f,
+                steps = (120 - 5) / 5 - 1,
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.sleep_timer),
-                    overflow = TextOverflow.Ellipsis,
-                    maxLines = 1,
-                    style = MaterialTheme.typography.headlineSmall,
-                )
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            MorphingOutlinedButton(onClick = onEndOfSong) {
+                Text(stringResource(R.string.end_of_song))
             }
-        },
-        onDismiss = onDismiss,
-        onConfirm = { onConfirm(sleepTimerValue.roundToInt()) },
-        onCancel = onDismiss,
-        onReset = { sleepTimerValue = 30f },
-        content = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = pluralStringResource(R.plurals.minute, sleepTimerValue.roundToInt(), sleepTimerValue.roundToInt()),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
 
-                Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
 
-                Slider(
-                    value = sleepTimerValue,
-                    onValueChange = { sleepTimerValue = it },
-                    valueRange = 5f..120f,
-                    steps = (120 - 5) / 5 - 1,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
-                Spacer(Modifier.height(8.dp))
-
-                OutlinedButton(onClick = onEndOfSong) {
-                    Text(stringResource(R.string.end_of_song))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                MorphingOutlinedButton(onClick = { sleepTimerValue = 30f }) {
+                    Text(stringResource(R.string.reset))
+                }
+                Spacer(Modifier.weight(1f))
+                MorphingTextButton(onClick = onDismiss) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+                MorphingButton(onClick = { onConfirm(sleepTimerValue.roundToInt()) }) {
+                    Text(stringResource(android.R.string.ok))
                 }
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable
@@ -1354,6 +1385,7 @@ fun Queue(
             onDismissRequest = { state.collapseSoft() },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = if (pureBlack && backgroundColor == Color.Black) Color.Black else MaterialTheme.colorScheme.surface,
+            contentWindowInsets = { BottomSheetDefaults.windowInsets },
             modifier = modifier,
         ) {
             Box(Modifier.fillMaxSize()) {

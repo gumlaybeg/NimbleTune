@@ -298,15 +298,16 @@ class InnerTube {
         query: String? = null,
         params: String? = null,
         continuation: String? = null,
+        setLogin: Boolean = useLoginForBrowse,
     ) = withRetry {
         httpClient.post("search") {
-            ytClient(client, setLogin = useLoginForBrowse)
+            ytClient(client, setLogin = setLogin)
             setBody(
                 SearchBody(
                     context = client.toContext(
                         locale,
                         visitorData,
-                        if (useLoginForBrowse) dataSyncId else null
+                        if (setLogin) dataSyncId else null
                     ),
                     query = query,
                     params = params
@@ -386,16 +387,16 @@ class InnerTube {
         browseId: String? = null,
         params: String? = null,
         continuation: String? = null,
-        setLogin: Boolean = false,
+        setLogin: Boolean = useLoginForBrowse,
     ) = withRetry {
         httpClient.post("${client.requestApiUrl()}browse") {
-            ytClient(client, setLogin = setLogin || useLoginForBrowse)
+            ytClient(client, setLogin = setLogin)
             setBody(
                 BrowseBody(
                     context = client.toContext(
                         locale,
                         visitorData,
-                        if (setLogin || useLoginForBrowse) dataSyncId else null
+                        if (setLogin) dataSyncId else null
                     ),
                     browseId = browseId,
                     params = params,

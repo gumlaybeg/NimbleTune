@@ -5,12 +5,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -18,6 +15,7 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
@@ -40,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,6 +62,7 @@ import com.gumlaybeg.nimbletune.playback.ExoDownloadService
 import com.gumlaybeg.nimbletune.playback.PlayerConnection.Companion.queueBoard
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.ui.component.DownloadGridMenu
+import com.gumlaybeg.nimbletune.ui.component.ExportAudioBottomSheet
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
@@ -185,6 +185,17 @@ fun YouTubeSongMenu(
         }
     }
 
+    var showExportSheet by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showExportSheet) {
+        ExportAudioBottomSheet(
+            mediaMetadata = song.toMediaMetadata(),
+            onDismiss = { showExportSheet = false }
+        )
+    }
+
     ListItem(
         title = song.title,
         subtitle = joinByBullet(
@@ -230,7 +241,7 @@ fun YouTubeSongMenu(
             start = 8.dp,
             top = 8.dp,
             end = 8.dp,
-            bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding()
+            bottom = 16.dp
         )
     ) {
         GridMenuItem(
@@ -276,6 +287,13 @@ fun YouTubeSongMenu(
                 )
             }
         )
+        GridMenuItem(
+            modifier = Modifier.testTag("youtube_song_menu_export_audio"),
+            icon = Icons.Rounded.FileDownload,
+            title = R.string.export_audio
+        ) {
+            showExportSheet = true
+        }
         if (artists.isNotEmpty()) {
             GridMenuItem(
                 icon = Icons.Rounded.Person,

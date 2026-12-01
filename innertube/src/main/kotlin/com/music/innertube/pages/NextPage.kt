@@ -72,11 +72,11 @@ object NextPage {
                     ?.firstOrNull()
                     ?.text
                     ?.parseTime(),
-            musicVideoType = renderer.navigationEndpoint.musicVideoType,
+            musicVideoType = renderer.navigationEndpoint?.musicVideoType,
             thumbnail =
-                (renderer.thumbnail.thumbnails
-                    .maxByOrNull { (it.width ?: 0) * (it.height ?: 0) }
-                    ?: renderer.thumbnail.thumbnails.lastOrNull())
+                (renderer.thumbnail?.thumbnails
+                    ?.maxByOrNull { (it.width ?: 0) * (it.height ?: 0) }
+                    ?: renderer.thumbnail?.thumbnails?.lastOrNull())
                     ?.url.orEmpty(),
             explicit =
                 renderer.badges?.find {

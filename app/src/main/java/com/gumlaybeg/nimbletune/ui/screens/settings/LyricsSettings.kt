@@ -37,13 +37,17 @@ import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton as M3IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,11 +58,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
@@ -82,13 +88,15 @@ import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.constants.decodeLyricsProviderPriority
 import com.gumlaybeg.nimbletune.constants.encodeLyricsProviderPriority
 import com.gumlaybeg.nimbletune.extensions.move
-import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.component.MorphingButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingOutlinedButton
+import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -205,96 +213,228 @@ fun LyricsSettings(
     }
 
     if (showPriorityDialog) {
-        ActionPromptDialog(
-            title = stringResource(R.string.lyrics_provider_priority),
-            onDismiss = { showPriorityDialog = false },
-            onConfirm = {
-                onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
-                showPriorityDialog = false
-            },
-            onReset = {
-                mutablePriority.clear()
-                mutablePriority.addAll(DEFAULT_LYRICS_PROVIDER_PRIORITY)
-            },
-            onCancel = { showPriorityDialog = false }
+        val prioritySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showPriorityDialog = false },
+            sheetState = prioritySheetState,
+            dragHandle = { BottomSheetDefaults.DragHandle() },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            contentWindowInsets = { BottomSheetDefaults.windowInsets },
+            modifier = Modifier.testTag("lyrics_priority_sheet")
         ) {
-            LazyColumn(
-                state = priorityListState,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 320.dp)
-                    .padding(vertical = 8.dp)
-                    .border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                        shape = RoundedCornerShape(ThumbnailCornerRadius)
-                    )
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp)
             ) {
-                itemsIndexed(items = mutablePriority, key = { _, item -> item.id }) { index, provider ->
-                    ReorderableItem(state = priorityReorderState, key = provider.id) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.primaryContainer)
-                            ) {
-                                Text(
-                                    text = "${index + 1}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = provider.displayName,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = provider.description,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            M3IconButton(
-                                onClick = {
-                                    if (index > 0) mutablePriority.move(index, index - 1)
-                                },
-                                enabled = index > 0
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowUpward,
-                                    contentDescription = "Move up"
-                                )
-                            }
-                            M3IconButton(
-                                onClick = {
-                                    if (index < mutablePriority.lastIndex) mutablePriority.move(index, index + 1)
-                                },
-                                enabled = index < mutablePriority.lastIndex
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.ArrowDownward,
-                                    contentDescription = "Move down"
-                                )
-                            }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.size(44.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
                             Icon(
-                                imageVector = Icons.Rounded.DragHandle,
-                                contentDescription = "Reorder",
-                                modifier = Modifier
-                                    .padding(start = 4.dp)
-                                    .draggableHandle()
+                                imageVector = Icons.Rounded.LowPriority,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.lyrics_provider_priority),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(R.string.lyrics_provider_priority_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                LazyColumn(
+                    state = priorityListState,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 180.dp, max = 380.dp)
+                ) {
+                    itemsIndexed(items = mutablePriority, key = { _, item -> item.id }) { index, provider ->
+                        val isEnabled = when (provider) {
+                            LyricsProviderId.PAXSENIX -> enablePaxsenix
+                            LyricsProviderId.YOULYPLUS -> enableYouLyPlus
+                            LyricsProviderId.LRCLIB -> enableLrcLib
+                            LyricsProviderId.KUGOU -> enableKugou
+                        }
+                        ReorderableItem(state = priorityReorderState, key = provider.id) { isDragging ->
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = when {
+                                    isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
+                                    index == 0 -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                                },
+                                tonalElevation = if (isDragging) 6.dp else 0.dp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .alpha(if (isEnabled) 1f else 0.55f)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (index == 0) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.secondaryContainer
+                                        },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text(
+                                                text = "${index + 1}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (index == 0) {
+                                                    MaterialTheme.colorScheme.onPrimary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                                }
+                                            )
+                                        }
+                                    }
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = provider.displayName,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            if (!isEnabled) {
+                                                Surface(
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                                ) {
+                                                    Text(
+                                                        text = stringResource(R.string.disabled),
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(2.dp))
+                                        Text(
+                                            text = provider.description,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                    Spacer(Modifier.width(4.dp))
+                                    M3IconButton(
+                                        onClick = {
+                                            if (index > 0) mutablePriority.move(index, index - 1)
+                                        },
+                                        enabled = index > 0,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowUpward,
+                                            contentDescription = stringResource(R.string.move_up),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    M3IconButton(
+                                        onClick = {
+                                            if (index < mutablePriority.lastIndex) mutablePriority.move(index, index + 1)
+                                        },
+                                        enabled = index < mutablePriority.lastIndex,
+                                        modifier = Modifier.size(38.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.ArrowDownward,
+                                            contentDescription = stringResource(R.string.move_down),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .draggableHandle()
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.DragHandle,
+                                            contentDescription = stringResource(R.string.reorder),
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    MorphingOutlinedButton(
+                        onClick = {
+                            mutablePriority.clear()
+                            mutablePriority.addAll(DEFAULT_LYRICS_PROVIDER_PRIORITY)
+                        },
+                        modifier = Modifier.testTag("lyrics_priority_reset_button")
+                    ) {
+                        Text(stringResource(R.string.reset))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    MorphingTextButton(
+                        onClick = { showPriorityDialog = false },
+                        modifier = Modifier.testTag("lyrics_priority_cancel_button")
+                    ) {
+                        Text(stringResource(android.R.string.cancel))
+                    }
+                    MorphingButton(
+                        onClick = {
+                            onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
+                            showPriorityDialog = false
+                        },
+                        modifier = Modifier.testTag("lyrics_priority_confirm_button")
+                    ) {
+                        Text(stringResource(android.R.string.ok))
                     }
                 }
             }

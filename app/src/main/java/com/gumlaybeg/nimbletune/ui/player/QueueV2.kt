@@ -429,44 +429,17 @@ fun QueueV2(
     }
 
     if (showSleepTimerDialog) {
-        ActionPromptDialog(
-            title = stringResource(R.string.sleep_timer),
+        SleepTimerDialog(
             onDismiss = { showSleepTimerDialog = false },
-            onConfirm = {
+            onConfirm = { minutes ->
                 showSleepTimerDialog = false
-                playerConnection.service.sleepTimer.start(sleepTimerValue.roundToInt())
+                playerConnection.service.sleepTimer.start(minutes)
             },
-            onCancel = { showSleepTimerDialog = false },
-            onReset = { sleepTimerValue = 30f },
-            content = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.minute,
-                            sleepTimerValue.roundToInt(),
-                            sleepTimerValue.roundToInt()
-                        ),
-                        style = MaterialTheme.typography.bodyLarge
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Slider(
-                        value = sleepTimerValue,
-                        onValueChange = { sleepTimerValue = it },
-                        valueRange = 5f..120f,
-                        steps = (120 - 5) / 5 - 1,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    MorphingOutlinedButton(
-                        onClick = {
-                            showSleepTimerDialog = false
-                            playerConnection.service.sleepTimer.start(-1)
-                        }
-                    ) {
-                        Text(stringResource(R.string.end_of_song))
-                    }
-                }
-            }
+            onEndOfSong = {
+                showSleepTimerDialog = false
+                playerConnection.service.sleepTimer.start(-1)
+            },
+            initialValue = sleepTimerValue,
         )
     }
 }

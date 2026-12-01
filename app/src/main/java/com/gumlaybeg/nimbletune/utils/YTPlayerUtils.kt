@@ -330,6 +330,21 @@ object YTPlayerUtils {
         val client: YouTubeClient,
     )
 
+    enum class ExportQuality {
+        ORIGINAL,
+        HIGH,
+        MEDIUM,
+        LOW,
+    }
+
+    data class ExportStreamData(
+        val format: PlayerResponse.StreamingData.Format,
+        val streamUrl: String,
+        val extension: String,
+        val mimeType: String,
+        val client: YouTubeClient,
+    )
+
     suspend fun playerResponseForPlayback(
         videoId: String,
         playlistId: String? = null,
@@ -337,6 +352,7 @@ object YTPlayerUtils {
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
         preferredClient: PlaybackClient = PlaybackClient.AUTO,
+        allowFallback: Boolean = true,
     ): Result<PlaybackData> = runCatching {
         Log.d(TAG, "Playback info requested: $videoId (preferredClient=$preferredClient)")
 
@@ -517,41 +533,48 @@ object YTPlayerUtils {
             }
         }
 
-        if (format == null || streamUrl == null) {
+        if (allowFallback && (format == null || streamUrl == null)) {
             val songTitle = firstPlayerResponse?.videoDetails?.title ?: streamPlayerResponse?.videoDetails?.title
             val songAuthor = firstPlayerResponse?.videoDetails?.author ?: streamPlayerResponse?.videoDetails?.author
-            val queryTitle = songTitle ?: runCatching {
-                YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()?.title
-            }.getOrNull()
-            val queryAuthor = songAuthor ?: runCatching {
-                YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()?.artists?.firstOrNull()?.name
-            }.getOrNull()
+            val nextMeta = if (songTitle.isNullOrBlank() || songAuthor.isNullOrBlank()) {
+                runCatching {
+                    YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()
+                }.getOrNull()
+            } else null
+            val queryTitle = songTitle?.takeIf { it.isNotBlank() } ?: nextMeta?.title
+            val queryAuthor = songAuthor?.takeIf { it.isNotBlank() } ?: nextMeta?.artists?.firstOrNull()?.name
 
             if (!queryTitle.isNullOrBlank()) {
                 val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
                 DebugLogManager.logInfo(TAG, "[$videoId] Unplayable or Premium track, attempting fallback search: $searchQuery")
-                val searchResult = runCatching {
-                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()
-                }.getOrNull()
-                val fallbackVideoId = searchResult?.items
-                    ?.firstNotNullOfOrNull { item ->
-                        (item as? SongItem)?.id?.takeIf { it != videoId }
-                    } ?: runCatching {
-                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()
-                        ?.items?.firstNotNullOfOrNull { (it as? SongItem)?.id?.takeIf { id -> id != videoId } }
-                }.getOrNull()
+                val songHits = runCatching {
+                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
+                }.getOrNull().orEmpty()
+                val videoHits = if (songHits.none { it is SongItem && it.id != videoId }) {
+                    runCatching {
+                        YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items
+                    }.getOrNull().orEmpty()
+                } else emptyList()
 
-                if (fallbackVideoId != null) {
-                    DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback: $fallbackVideoId")
+                val fallbackCandidates = (songHits + videoHits)
+                    .filterIsInstance<SongItem>()
+                    .map { it.id }
+                    .filter { it != videoId }
+                    .distinct()
+                    .take(4)
+
+                for (fallbackVideoId in fallbackCandidates) {
                     val fallbackData = playerResponseForPlayback(
                         videoId = fallbackVideoId,
                         playlistId = null,
-                        playedFormat = playedFormat,
+                        playedFormat = null,
                         audioQuality = audioQuality,
                         connectivityManager = connectivityManager,
                         preferredClient = preferredClient,
+                        allowFallback = false,
                     ).getOrNull()
                     if (fallbackData != null) {
+                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
                             videoDetails = firstPlayerResponse?.videoDetails ?: fallbackData.videoDetails,
                             audioConfig = firstPlayerResponse?.playerConfig?.audioConfig ?: fallbackData.audioConfig,
@@ -851,6 +874,203 @@ object YTPlayerUtils {
                     AudioQuality.LOW -> -1
                 } + (if (it.mimeType.startsWith("audio/webm")) 10240 else 0)
             }
+
+    private fun findBestAudioFormatForExport(
+        adaptiveFormats: List<PlayerResponse.StreamingData.Format>,
+        exportQuality: ExportQuality,
+    ): PlayerResponse.StreamingData.Format? {
+        val audioFormats = adaptiveFormats.filter { it.isAudio }
+        if (audioFormats.isEmpty()) return null
+        return when (exportQuality) {
+            ExportQuality.ORIGINAL -> audioFormats.maxByOrNull {
+                it.bitrate + (if (it.mimeType.startsWith("audio/webm", ignoreCase = true)) 1 else 0)
+            }
+            ExportQuality.HIGH -> audioFormats.maxByOrNull {
+                it.bitrate + (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 20_000 else 0)
+            }
+            ExportQuality.MEDIUM -> audioFormats.minByOrNull {
+                kotlin.math.abs(it.bitrate - 128_000) -
+                    (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 4_000 else 0)
+            }
+            ExportQuality.LOW -> audioFormats.minByOrNull {
+                kotlin.math.abs(it.bitrate - 64_000) -
+                    (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 2_000 else 0)
+            }
+        }
+    }
+
+    private fun resolveExtensionAndMime(format: PlayerResponse.StreamingData.Format): Pair<String, String> {
+        val cleanMime = format.mimeType.substringBefore(';').trim().lowercase()
+        return when {
+            cleanMime.contains("mp4") -> "m4a" to "audio/mp4"
+            cleanMime.contains("webm") -> "webm" to "audio/webm"
+            cleanMime.contains("ogg") || cleanMime.contains("opus") -> "ogg" to "audio/ogg"
+            else -> "m4a" to "audio/mp4"
+        }
+    }
+
+    suspend fun playerResponseForExport(
+        videoId: String,
+        exportQuality: ExportQuality,
+        preferredClient: PlaybackClient = PlaybackClient.AUTO,
+        allowFallback: Boolean = true,
+    ): Result<ExportStreamData> = runCatching {
+        val now = System.currentTimeMillis()
+        val preferredYtClient = preferredClient.toYouTubeClient()
+        cachedOkResponses[videoId]?.takeIf {
+            now - it.cachedAtMs < 120_000L && (preferredYtClient == null || it.client === preferredYtClient)
+        }?.let { cached ->
+            val formats = cached.response.streamingData?.adaptiveFormats
+            val fmt = if (!formats.isNullOrEmpty()) findBestAudioFormatForExport(formats, exportQuality) else null
+            if (fmt != null) {
+                var url = findUrlOrNull(fmt, videoId)
+                if (url != null) {
+                    if (cached.client.useWebPoTokens && cached.webStreamingPot != null) {
+                        url += "&pot=${cached.webStreamingPot}"
+                    }
+                    if (validateStatus(url = url, client = cached.client, expectedContentLength = fmt.contentLength)) {
+                        trackUrlClientHint(url, cached.client)
+                        val (ext, mime) = resolveExtensionAndMime(fmt)
+                        return@runCatching ExportStreamData(
+                            format = fmt,
+                            streamUrl = url,
+                            extension = ext,
+                            mimeType = mime,
+                            client = cached.client,
+                        )
+                    }
+                }
+            }
+        }
+
+        val isLoggedIn = YouTube.cookie != null
+        val sessionId = if (isLoggedIn) YouTube.dataSyncId else YouTube.visitorData
+        var cachedSignatureTimestamp: Int? = null
+        var stsLoaded = false
+        var cachedWebPlayerPot: String? = null
+        var cachedWebStreamingPot: String? = null
+        var potLoaded = false
+
+        val defaultClients = listOf(MAIN_CLIENT) + STREAM_FALLBACK_CLIENTS.toList()
+        val clients = if (preferredYtClient != null) {
+            listOf(preferredYtClient) + defaultClients.filter { it !== preferredYtClient }
+        } else {
+            defaultClients
+        }
+
+        var firstResponse: PlayerResponse? = null
+        val failureReasons = mutableListOf<String>()
+        for ((index, client) in clients.withIndex()) {
+            if (client.loginRequired && !isLoggedIn) continue
+            val sts = if (client.useSignatureTimestamp) {
+                if (!stsLoaded) {
+                    stsLoaded = true
+                    cachedSignatureTimestamp = getSignatureTimestampOrNull(videoId)
+                }
+                cachedSignatureTimestamp
+            } else null
+            val (webPlayerPot, webStreamingPot) = if (client.useWebPoTokens) {
+                if (!potLoaded) {
+                    potLoaded = true
+                    val pair = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
+                        it.playerRequestPoToken to it.streamingDataPoToken
+                    } ?: (null to null)
+                    cachedWebPlayerPot = pair.first
+                    cachedWebStreamingPot = pair.second
+                }
+                cachedWebPlayerPot to cachedWebStreamingPot
+            } else (null to null)
+
+            val response = withTimeoutOrNull(PLAYER_REQUEST_TIMEOUT_MS) {
+                YouTube.player(
+                    client = client,
+                    videoId = videoId,
+                    playlistId = null,
+                    signatureTimestamp = sts,
+                    poToken = webPlayerPot,
+                )
+            }?.getOrNull() ?: continue
+
+            if (firstResponse == null) {
+                firstResponse = response
+            }
+
+            if (response.playabilityStatus.status != "OK") {
+                failureReasons += "${client.clientName}: ${response.playabilityStatus.status}"
+                continue
+            }
+            val adaptiveFormats = response.streamingData?.adaptiveFormats ?: continue
+            val fmt = findBestAudioFormatForExport(adaptiveFormats, exportQuality) ?: continue
+            var url = findUrlOrNull(fmt, videoId) ?: continue
+            if (client.useWebPoTokens && webStreamingPot != null) {
+                url += "&pot=$webStreamingPot"
+            }
+            if (index == clients.lastIndex || validateStatus(
+                    url = url,
+                    client = client,
+                    expectedContentLength = fmt.contentLength,
+                )
+            ) {
+                trackUrlClientHint(url, client)
+                cachedOkResponses[videoId] = CachedPlayerResponseEntry(
+                    client = client,
+                    response = response,
+                    webStreamingPot = webStreamingPot,
+                    cachedAtMs = System.currentTimeMillis(),
+                )
+                val (ext, mime) = resolveExtensionAndMime(fmt)
+                return@runCatching ExportStreamData(
+                    format = fmt,
+                    streamUrl = url,
+                    extension = ext,
+                    mimeType = mime,
+                    client = client,
+                )
+            }
+        }
+
+        if (allowFallback) {
+            val songTitle = firstResponse?.videoDetails?.title
+            val songAuthor = firstResponse?.videoDetails?.author
+            val nextMeta = if (songTitle.isNullOrBlank() || songAuthor.isNullOrBlank()) {
+                runCatching {
+                    YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()
+                }.getOrNull()
+            } else null
+            val queryTitle = songTitle?.takeIf { it.isNotBlank() } ?: nextMeta?.title
+            val queryAuthor = songAuthor?.takeIf { it.isNotBlank() } ?: nextMeta?.artists?.firstOrNull()?.name
+            if (!queryTitle.isNullOrBlank()) {
+                val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
+                val songHits = runCatching {
+                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
+                }.getOrNull().orEmpty()
+                val videoHits = if (songHits.none { it is SongItem && it.id != videoId }) {
+                    runCatching {
+                        YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items
+                    }.getOrNull().orEmpty()
+                } else emptyList()
+                val candidates = (songHits + videoHits)
+                    .filterIsInstance<SongItem>()
+                    .map { it.id }
+                    .filter { it != videoId }
+                    .distinct()
+                    .take(4)
+                for (candidateId in candidates) {
+                    val resolved = playerResponseForExport(
+                        videoId = candidateId,
+                        exportQuality = exportQuality,
+                        preferredClient = preferredClient,
+                        allowFallback = false,
+                    ).getOrNull()
+                    if (resolved != null) {
+                        return@runCatching resolved
+                    }
+                }
+            }
+        }
+
+        throw Exception("Unable to resolve exportable audio stream ($videoId): ${failureReasons.take(4).joinToString("; ")}")
+    }
 
     private fun findBestVideoFormat(
         adaptiveFormats: List<PlayerResponse.StreamingData.Format>,
