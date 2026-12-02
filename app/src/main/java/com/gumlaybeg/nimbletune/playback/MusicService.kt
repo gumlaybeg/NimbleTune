@@ -113,6 +113,7 @@ import com.gumlaybeg.nimbletune.extensions.findNextMediaItemById
 import com.gumlaybeg.nimbletune.extensions.isVideoItem
 import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.extensions.setOffloadEnabled
+import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.lyrics.LyricsHelper
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
@@ -1314,6 +1315,42 @@ class MusicService : MediaLibraryService(),
                 songUrlCache[nextId] = playbackData.streamUrl to expiryTime
                 Timber.tag("MusicService").d("[$nextId] Prefetched next track stream URL")
             }
+        }
+    }
+
+    fun setCurrentTrackVideoEnabled(enabled: Boolean) {
+        if (player.isReleased) return
+        val index = player.currentMediaItemIndex
+        if (index !in 0 until player.mediaItemCount) return
+        val currentItem = player.getMediaItemAt(index)
+        val currentMeta = currentItem.metadata ?: currentMediaMetadata.value ?: return
+        if (currentMeta.isLocal || currentMeta.id.startsWith("LA")) return
+        if (currentMeta.isVideo == enabled) return
+
+        val mediaId = currentMeta.id
+        if (enabled) {
+            failedVideoTrackIds.remove(mediaId)
+        } else {
+            hasRenderedFirstVideoFrame.value = false
+            videoSize.value = VideoSize.UNKNOWN
+            playbackClients.update { map ->
+                val prev = map[mediaId] ?: return@update map
+                map + (mediaId to prev.copy(videoQualityLabel = null))
+            }
+        }
+
+        val updatedMeta = currentMeta.copy(isVideo = enabled)
+        val updatedItem = updatedMeta.toMediaItem()
+        val currentPos = player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = player.playWhenReady || player.isPlaying
+
+        cancelCrossfade()
+        currentMediaMetadata.value = updatedMeta
+        player.replaceMediaItem(index, updatedItem)
+        player.seekTo(index, currentPos)
+        player.prepare()
+        if (wasPlaying) {
+            player.play()
         }
     }
 

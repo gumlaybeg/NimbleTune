@@ -194,6 +194,7 @@ import com.gumlaybeg.nimbletune.ui.component.rememberBottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.player.BottomSheetPlayer
+import com.gumlaybeg.nimbletune.ui.player.FullscreenVideoScreen
 import com.gumlaybeg.nimbletune.ui.screens.AccountScreen
 import com.gumlaybeg.nimbletune.ui.screens.AlbumScreen
 import com.gumlaybeg.nimbletune.ui.screens.BrowseScreen
@@ -724,6 +725,17 @@ class MainActivity : ComponentActivity() {
                         },
                         expandedBound = maxHeight,
                     )
+
+                    var isFullscreenVideo by rememberSaveable { mutableStateOf(false) }
+                    val activeConnection = playerConnection
+                    val activeFullscreenMeta by remember(activeConnection) {
+                        activeConnection?.mediaMetadata ?: flowOf(null)
+                    }.collectAsState(initial = null)
+                    LaunchedEffect(isFullscreenVideo, activeConnection, activeFullscreenMeta, playerBottomSheetState.isDismissed) {
+                        if (isFullscreenVideo && activeConnection != null && (activeFullscreenMeta == null || playerBottomSheetState.isDismissed)) {
+                            isFullscreenVideo = false
+                        }
+                    }
 
                     val playerAwareWindowInsets =
                         remember(bottomInset, shouldShowNavigationBar, playerBottomSheetState.isDismissed) {
@@ -1334,9 +1346,10 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
-                        LaunchedEffect(playerBottomSheetState.isExpanded, playerBackground, useDarkTheme) {
+                        LaunchedEffect(playerBottomSheetState.isExpanded, playerBackground, useDarkTheme, isFullscreenVideo) {
                             setSystemBarAppearance(
-                                (playerBottomSheetState.isExpanded
+                                isFullscreenVideo ||
+                                    (playerBottomSheetState.isExpanded
                                         && playerBackground != PlayerBackgroundStyle.DEFAULT) || useDarkTheme
                             )
                         }
@@ -1474,6 +1487,8 @@ class MainActivity : ComponentActivity() {
                                     state = playerBottomSheetState,
                                     navController = navController,
                                     showCollapsedContent = !shouldShowNavigationBar,
+                                    isFullscreenVideo = isFullscreenVideo,
+                                    onEnterFullscreenVideo = { isFullscreenVideo = true },
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )
                             }
@@ -1482,6 +1497,8 @@ class MainActivity : ComponentActivity() {
                                 BottomSheetPlayer(
                                     state = playerBottomSheetState,
                                     navController = navController,
+                                    isFullscreenVideo = isFullscreenVideo,
+                                    onEnterFullscreenVideo = { isFullscreenVideo = true },
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                 )
                             }
@@ -1553,6 +1570,22 @@ class MainActivity : ComponentActivity() {
                                         }
                                     )
                                 }
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = isFullscreenVideo && playerConnection != null,
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(200)),
+                        ) {
+                            playerConnection?.let { conn ->
+                                FullscreenVideoScreen(
+                                    playerConnection = conn,
+                                    navController = navController,
+                                    playerBottomSheetState = playerBottomSheetState,
+                                    onExit = { isFullscreenVideo = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
                             }
                         }
 

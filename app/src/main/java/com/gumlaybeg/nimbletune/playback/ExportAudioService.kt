@@ -10,6 +10,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.MediaScannerConnection
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -127,10 +130,11 @@ class ExportAudioService : Service() {
                         exportStates.update {
                             it + (songId to ExportJobState.Completed(songId, title, displayPath))
                         }
-                        showTerminalToast(getString(R.string.export_completed, title))
+                        val completedMsg = getString(R.string.export_completed_path, title, displayPath)
+                        showTerminalToast(completedMsg)
                         postTerminalNotification(
                             title = title,
-                            text = getString(R.string.export_completed, title),
+                            text = completedMsg,
                             isError = false,
                         )
                     } catch (e: CancellationException) {
@@ -260,6 +264,13 @@ class ExportAudioService : Service() {
             else -> return null
         }
 
+        val cleanMime = formatEntity?.mimeType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+        // Playback caches audio/webm by default; when online, skip cached webm so export fetches
+        // a universally supported .m4a (audio/mp4) into Music/NimbleTune.
+        if (cleanMime.contains("webm") && hasActiveInternetConnection()) {
+            return null
+        }
+
         val cachedBytes = downloadCache.getCachedBytes(songId, 0L, expectedLength)
         if (cachedBytes < expectedLength || !downloadCache.isCached(songId, 0L, expectedLength)) {
             return null
@@ -294,13 +305,19 @@ class ExportAudioService : Service() {
             runCatching { cacheDataSource.close() }
         }
 
-        val cleanMime = formatEntity?.mimeType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
         val (ext, mime) = when {
             cleanMime.contains("webm") -> "webm" to "audio/webm"
             cleanMime.contains("ogg") || cleanMime.contains("opus") -> "ogg" to "audio/ogg"
             else -> "m4a" to "audio/mp4"
         }
         return ext to mime
+    }
+
+    private fun hasActiveInternetConnection(): Boolean {
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
     private suspend fun downloadFastToTempFile(
@@ -452,20 +469,65 @@ class ExportAudioService : Service() {
     ): String = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = contentResolver
-            val relativeDir = "${Environment.DIRECTORY_MUSIC}/$EXPORT_SUBFOLDER"
-            val values = ContentValues().apply {
-                put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
-                put(MediaStore.Audio.Media.TITLE, title)
-                if (artist.isNotBlank()) {
-                    put(MediaStore.Audio.Media.ARTIST, artist)
+            val musicRelDir = "${Environment.DIRECTORY_MUSIC}/$EXPORT_SUBFOLDER"
+            val downloadsRelDir = "${Environment.DIRECTORY_DOWNLOADS}/$EXPORT_SUBFOLDER"
+
+            var insertedUri: Uri? = null
+            var savedRelDir = musicRelDir
+
+            // Android's MediaStore.Audio.Media rejects audio/webm (and some OEM providers reject
+            // audio/ogg/opus). Try MediaStore.Audio first for compatible types, and fall back to
+            // MediaStore.Downloads which accepts any MIME type without throwing IllegalArgumentException.
+            if (!mimeType.equals("audio/webm", ignoreCase = true)) {
+                val audioValues = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, mimeType)
+                    put(MediaStore.Audio.Media.TITLE, title)
+                    if (artist.isNotBlank()) {
+                        put(MediaStore.Audio.Media.ARTIST, artist)
+                    }
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, musicRelDir)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
                 }
-                put(MediaStore.Audio.Media.RELATIVE_PATH, relativeDir)
-                put(MediaStore.Audio.Media.IS_PENDING, 1)
+                val audioCollection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                insertedUri = try {
+                    resolver.insert(audioCollection, audioValues)
+                } catch (e: IllegalArgumentException) {
+                    Log.w(TAG, "MediaStore.Audio rejected MIME type $mimeType, falling back to Downloads", e)
+                    null
+                }
             }
-            val collection = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            val uri = resolver.insert(collection, values)
-                ?: throw IOException("Failed to create MediaStore entry")
+
+            if (insertedUri == null) {
+                savedRelDir = downloadsRelDir
+                val downloadsCollection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                val candidateMimes = buildList {
+                    add(mimeType)
+                    if (mimeType.contains("webm", ignoreCase = true)) {
+                        add("video/webm")
+                    }
+                    add("application/octet-stream")
+                }.distinct()
+
+                for (candidateMime in candidateMimes) {
+                    val downloadValues = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, candidateMime)
+                        put(MediaStore.Downloads.TITLE, title)
+                        put(MediaStore.Downloads.RELATIVE_PATH, downloadsRelDir)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    insertedUri = try {
+                        resolver.insert(downloadsCollection, downloadValues)
+                    } catch (e: IllegalArgumentException) {
+                        Log.w(TAG, "MediaStore.Downloads rejected MIME type $candidateMime", e)
+                        null
+                    }
+                    if (insertedUri != null) break
+                }
+            }
+
+            val uri = insertedUri ?: throw IOException("Failed to create MediaStore entry for $mimeType")
 
             try {
                 resolver.openOutputStream(uri)?.use { out ->
@@ -475,10 +537,10 @@ class ExportAudioService : Service() {
                 } ?: throw IOException("Failed to open output stream")
 
                 val doneValues = ContentValues().apply {
-                    put(MediaStore.Audio.Media.IS_PENDING, 0)
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
                 resolver.update(uri, doneValues, null, null)
-                "$relativeDir/$fileName"
+                "$savedRelDir/$fileName"
             } catch (e: Exception) {
                 runCatching { resolver.delete(uri, null, null) }
                 throw e

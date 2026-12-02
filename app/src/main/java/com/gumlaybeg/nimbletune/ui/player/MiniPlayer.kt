@@ -51,6 +51,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Explicit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
@@ -479,6 +480,16 @@ fun ModernMiniPlayerContent(
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (metadata.isVideo && !metadata.isLocal) {
+                            Icon(
+                                imageVector = Icons.Rounded.OndemandVideo,
+                                contentDescription = stringResource(R.string.video_watch),
+                                tint = onSurfaceColor.copy(alpha = 0.78f),
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .size(14.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit,
                             mediaId = metadata.id,
@@ -687,6 +698,16 @@ fun AppleMiniPlayerContent(
                         horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        if (metadata.isVideo && !metadata.isLocal) {
+                            Icon(
+                                imageVector = Icons.Rounded.OndemandVideo,
+                                contentDescription = stringResource(R.string.video_watch),
+                                tint = onSurfaceColor.copy(alpha = 0.78f),
+                                modifier = Modifier
+                                    .padding(end = 4.dp)
+                                    .size(14.dp)
+                            )
+                        }
                         MiniPlayerExplicitIcon(
                             isExplicit = isExplicit,
                             mediaId = metadata.id,
@@ -935,6 +956,16 @@ fun RowScope.MiniPlayerInfo(
             horizontalArrangement = Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (mediaMetadata.isVideo && !mediaMetadata.isLocal) {
+                Icon(
+                    imageVector = Icons.Rounded.OndemandVideo,
+                    contentDescription = stringResource(R.string.video_watch),
+                    tint = secondaryTextColor,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .size(14.dp)
+                )
+            }
             MiniPlayerExplicitIcon(
                 isExplicit = isExplicit,
                 mediaId = mediaMetadata.id,

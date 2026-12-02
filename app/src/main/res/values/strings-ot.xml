@@ -397,9 +397,32 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="export_start">Export to device</string>
     <string name="export_started">Exporting %1$s in background…</string>
     <string name="export_completed">Exported %1$s to Music/NimbleTune</string>
+    <string name="export_completed_path">Exported %1$s to %2$s</string>
     <string name="export_failed">Failed to export %1$s</string>
+    <string name="export_retry">Retry</string>
     <string name="export_channel_name">Audio exports</string>
     <string name="export_notification_cancel">Cancel</string>
     <string name="export_destination_hint">Downloads fast in the background directly to Music/NimbleTune</string>
+
+<!-- Fullscreen Video Playback -->
+    <string name="video_fullscreen">Fullscreen video</string>
+    <string name="video_exit_fullscreen">Exit fullscreen</string>
+    <string name="video_watch">Watch video</string>
+    <string name="video_audio_only">Audio only</string>
+    <string name="video_fit_screen">Fit</string>
+    <string name="video_fill_screen">Fill</string>
+    <string name="video_zoom_crop">Zoom</string>
+    <string name="video_lock_controls">Lock screen</string>
+    <string name="video_unlock_controls">Tap to unlock</string>
+    <string name="video_captions">Captions</string>
+    <string name="video_rotate">Rotate</string>
+    <string name="video_seek_back_10">-10s</string>
+    <string name="video_seek_forward_10">+10s</string>
+    <string name="video_speed">Speed</string>
+    <string name="video_previous">Previous</string>
+    <string name="video_next">Next</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_like">Favorite</string>
+    <string name="video_more_options">More options</string>
 
 </resources>

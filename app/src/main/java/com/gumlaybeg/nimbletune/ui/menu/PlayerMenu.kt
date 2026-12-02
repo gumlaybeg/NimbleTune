@@ -20,9 +20,12 @@ import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LibraryAddCheck
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
@@ -104,6 +107,8 @@ fun PlayerMenu(
     navController: NavController,
     playerBottomSheetState: BottomSheetState,
     onDismiss: () -> Unit,
+    onOpenFullscreenVideo: (() -> Unit)? = null,
+    onSwitchToAudioOnly: (() -> Unit)? = null,
 ) {
     mediaMetadata ?: return
     val context = LocalContext.current
@@ -318,6 +323,39 @@ fun PlayerMenu(
             bottom = 16.dp
         )
     ) {
+        if (!mediaMetadata.isLocal) {
+            if (mediaMetadata.isVideo) {
+                if (onOpenFullscreenVideo != null) {
+                    GridMenuItem(
+                        modifier = Modifier.testTag("player_menu_fullscreen_video"),
+                        icon = Icons.Rounded.Fullscreen,
+                        title = R.string.video_fullscreen
+                    ) {
+                        onDismiss()
+                        onOpenFullscreenVideo()
+                    }
+                }
+                GridMenuItem(
+                    modifier = Modifier.testTag("player_menu_audio_only"),
+                    icon = Icons.Rounded.MusicNote,
+                    title = R.string.video_audio_only
+                ) {
+                    playerConnection.setVideoEnabled(false)
+                    onSwitchToAudioOnly?.invoke()
+                    onDismiss()
+                }
+            } else {
+                GridMenuItem(
+                    modifier = Modifier.testTag("player_menu_watch_video"),
+                    icon = Icons.Rounded.OndemandVideo,
+                    title = R.string.video_watch
+                ) {
+                    playerConnection.setVideoEnabled(true)
+                    onDismiss()
+                    onOpenFullscreenVideo?.invoke()
+                }
+            }
+        }
         if (!mediaMetadata.isLocal)
             GridMenuItem(
                 icon = Icons.Rounded.Radio,

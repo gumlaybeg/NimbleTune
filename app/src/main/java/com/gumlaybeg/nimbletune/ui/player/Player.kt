@@ -74,9 +74,12 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
@@ -85,6 +88,7 @@ import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -96,6 +100,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -126,6 +131,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -135,6 +141,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player.REPEAT_MODE_OFF
 import androidx.media3.common.Player.REPEAT_MODE_ONE
+import androidx.media3.common.Player.STATE_BUFFERING
 import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Player.STATE_READY
 import androidx.media3.common.VideoSize
@@ -799,6 +806,8 @@ fun BottomSheetPlayer(
     navController: NavController,
     modifier: Modifier = Modifier,
     showCollapsedContent: Boolean = true,
+    isFullscreenVideo: Boolean = false,
+    onEnterFullscreenVideo: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -1039,6 +1048,8 @@ fun BottomSheetPlayer(
                 adaptivePrimary = adaptivePrimary,
                 adaptiveSecondary = adaptiveSecondary,
                 adaptiveSurface = adaptiveSurface,
+                isFullscreenVideo = isFullscreenVideo,
+                onEnterFullscreenVideo = onEnterFullscreenVideo,
                 modifier = Modifier.fillMaxSize()
             )
         } else {
@@ -1077,6 +1088,8 @@ fun BottomSheetPlayer(
                 adaptivePrimary = adaptivePrimary,
                 adaptiveSecondary = adaptiveSecondary,
                 adaptiveSurface = adaptiveSurface,
+                isFullscreenVideo = isFullscreenVideo,
+                onEnterFullscreenVideo = onEnterFullscreenVideo,
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -1113,6 +1126,8 @@ private fun PlayerV2Landscape(
     adaptivePrimary: Color,
     adaptiveSecondary: Color,
     adaptiveSurface: Color,
+    isFullscreenVideo: Boolean = false,
+    onEnterFullscreenVideo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -1182,8 +1197,9 @@ private fun PlayerV2Landscape(
                                 playerConnection = playerConnection,
                                 mediaMetadata = mediaMetadata,
                                 coverResolution = coverResolution,
-                                isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed,
+                                isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
                                 hasRenderedVideoFrame = hasRenderedVideoFrame,
+                                onEnterFullscreenVideo = onEnterFullscreenVideo,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -1282,7 +1298,13 @@ private fun PlayerV2Landscape(
                                             mediaMetadata = mediaMetadata,
                                             navController = navController,
                                             playerBottomSheetState = state,
-                                            onDismiss = menuState::dismiss
+                                            onDismiss = menuState::dismiss,
+                                            onOpenFullscreenVideo = {
+                                                if (mediaMetadata?.isVideo != true) {
+                                                    playerConnection.setVideoEnabled(true)
+                                                }
+                                                onEnterFullscreenVideo()
+                                            }
                                         )
                                     }
                                 },
@@ -1541,6 +1563,30 @@ private fun PlayerV2Landscape(
                                 modifier = Modifier.size(24.dp)
                             )
                         }
+
+                        if (mediaMetadata != null && !mediaMetadata.isLocal) {
+                            IconButton(
+                                onClick = {
+                                    if (!mediaMetadata.isVideo) {
+                                        playerConnection.setVideoEnabled(true)
+                                    }
+                                    onEnterFullscreenVideo()
+                                },
+                                modifier = Modifier.testTag(
+                                    if (mediaMetadata.isVideo) "player_landscape_fullscreen_video_button"
+                                    else "player_landscape_watch_video_button"
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (mediaMetadata.isVideo) Icons.Rounded.Fullscreen else Icons.Rounded.OndemandVideo,
+                                    contentDescription = stringResource(
+                                        if (mediaMetadata.isVideo) R.string.video_fullscreen else R.string.video_watch
+                                    ),
+                                    tint = if (mediaMetadata.isVideo) adaptivePrimary else adaptiveSecondary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
                     }
                 }
             } else {
@@ -1789,6 +1835,8 @@ private fun PlayerV2Portrait(
     adaptivePrimary: Color,
     adaptiveSecondary: Color,
     adaptiveSurface: Color,
+    isFullscreenVideo: Boolean = false,
+    onEnterFullscreenVideo: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -1878,8 +1926,9 @@ private fun PlayerV2Portrait(
                                         playerConnection = playerConnection,
                                         mediaMetadata = mediaMetadata,
                                         coverResolution = coverResolution,
-                                        isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed,
+                                        isSheetExpandedOrVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
                                         hasRenderedVideoFrame = hasRenderedVideoFrame,
+                                        onEnterFullscreenVideo = onEnterFullscreenVideo,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }
@@ -2000,7 +2049,13 @@ private fun PlayerV2Portrait(
                                                         mediaMetadata = mediaMetadata,
                                                         navController = navController,
                                                         playerBottomSheetState = state,
-                                                        onDismiss = menuState::dismiss
+                                                        onDismiss = menuState::dismiss,
+                                                        onOpenFullscreenVideo = {
+                                                            if (mediaMetadata?.isVideo != true) {
+                                                                playerConnection.setVideoEnabled(true)
+                                                            }
+                                                            onEnterFullscreenVideo()
+                                                        }
                                                     )
                                                 }
                                             }
@@ -2090,7 +2145,13 @@ private fun PlayerV2Portrait(
                                                         mediaMetadata = mediaMetadata,
                                                         navController = navController,
                                                         playerBottomSheetState = state,
-                                                        onDismiss = menuState::dismiss
+                                                        onDismiss = menuState::dismiss,
+                                                        onOpenFullscreenVideo = {
+                                                            if (mediaMetadata?.isVideo != true) {
+                                                                playerConnection.setVideoEnabled(true)
+                                                            }
+                                                            onEnterFullscreenVideo()
+                                                        }
                                                     )
                                                 }
                                             } else {
@@ -2390,6 +2451,30 @@ private fun PlayerV2Portrait(
                             )
                         }
 
+                        if (mediaMetadata != null && !mediaMetadata.isLocal) {
+                            IconButton(
+                                onClick = {
+                                    if (!mediaMetadata.isVideo) {
+                                        playerConnection.setVideoEnabled(true)
+                                    }
+                                    onEnterFullscreenVideo()
+                                },
+                                modifier = Modifier.testTag(
+                                    if (mediaMetadata.isVideo) "player_fullscreen_video_button"
+                                    else "player_watch_video_button"
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = if (mediaMetadata.isVideo) Icons.Rounded.Fullscreen else Icons.Rounded.OndemandVideo,
+                                    contentDescription = stringResource(
+                                        if (mediaMetadata.isVideo) R.string.video_fullscreen else R.string.video_watch
+                                    ),
+                                    tint = if (mediaMetadata.isVideo) adaptivePrimary else adaptiveSecondary,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = { playerConnection.player.toggleRepeatMode() }
                         ) {
@@ -2417,10 +2502,22 @@ private fun PlayerVideoStage(
     coverResolution: CoverResolution,
     isSheetExpandedOrVisible: Boolean,
     hasRenderedVideoFrame: Boolean,
+    onEnterFullscreenVideo: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val textureView = remember { TextureView(context) }
+    val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playbackState by playerConnection.playbackState.collectAsState()
+    var overlayVisible by remember { mutableStateOf(true) }
+
+    LaunchedEffect(overlayVisible, isPlaying) {
+        if (overlayVisible && isPlaying) {
+            delay(3200L)
+            overlayVisible = false
+        }
+    }
 
     DisposableEffect(playerConnection.player, isSheetExpandedOrVisible) {
         if (isSheetExpandedOrVisible) {
@@ -2434,7 +2531,13 @@ private fun PlayerVideoStage(
     }
 
     Box(
-        modifier = modifier.background(Color.Black),
+        modifier = modifier
+            .background(Color.Black)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { overlayVisible = !overlayVisible }
+            ),
         contentAlignment = Alignment.Center,
     ) {
         AndroidView(
@@ -2453,6 +2556,130 @@ private fun PlayerVideoStage(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
+        }
+
+        if (playbackState == STATE_BUFFERING && !hasRenderedVideoFrame) {
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(34.dp),
+            )
+        }
+
+        AnimatedVisibility(
+            visible = overlayVisible,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(200)),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.25f))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    playbackClient?.videoQualityLabel?.let { quality ->
+                        Surface(
+                            color = Color.Black.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(6.dp),
+                        ) {
+                            Text(
+                                text = quality,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    } ?: Spacer(modifier = Modifier.width(1.dp))
+
+                    Surface(
+                        onClick = { playerConnection.setVideoEnabled(false) },
+                        color = Color.Black.copy(alpha = 0.65f),
+                        shape = CircleShape,
+                        modifier = Modifier.testTag("video_stage_audio_only_button"),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.MusicNote,
+                                contentDescription = stringResource(R.string.video_audio_only),
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.video_audio_only),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    onClick = {
+                        if (playbackState == STATE_ENDED) {
+                            playerConnection.player.seekTo(0, 0)
+                            playerConnection.player.playWhenReady = true
+                        } else {
+                            playerConnection.player.togglePlayPause()
+                        }
+                    },
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.62f),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(52.dp)
+                        .testTag("video_stage_play_pause_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                        Icon(
+                            imageVector = when {
+                                playbackState == STATE_ENDED -> Icons.Rounded.Replay
+                                isPlaying -> Icons.Rounded.Pause
+                                else -> Icons.Rounded.PlayArrow
+                            },
+                            contentDescription = if (isPlaying) stringResource(R.string.video_pause) else stringResource(R.string.play),
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            onClick = onEnterFullscreenVideo,
+            shape = CircleShape,
+            color = Color.Black.copy(alpha = 0.62f),
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(8.dp)
+                .minimumInteractiveComponentSize()
+                .testTag("video_fullscreen_button"),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Fullscreen,
+                    contentDescription = stringResource(R.string.video_fullscreen),
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
         }
     }
 }

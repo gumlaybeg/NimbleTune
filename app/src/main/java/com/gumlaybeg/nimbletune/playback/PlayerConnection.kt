@@ -167,6 +167,11 @@ class PlayerConnection(
         service.toggleLibrary()
     }
 
+    fun setVideoEnabled(enabled: Boolean) {
+        service.setCurrentTrackVideoEnabled(enabled)
+        mediaMetadata.value = player.currentMetadata
+    }
+
     override fun onPlaybackStateChanged(state: Int) {
         playbackState.value = state
         error.value = player.playerError

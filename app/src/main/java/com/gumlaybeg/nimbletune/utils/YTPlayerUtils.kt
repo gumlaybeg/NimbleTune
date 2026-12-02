@@ -881,21 +881,15 @@ object YTPlayerUtils {
     ): PlayerResponse.StreamingData.Format? {
         val audioFormats = adaptiveFormats.filter { it.isAudio }
         if (audioFormats.isEmpty()) return null
+        // Android MediaStore.Audio.Media rejects audio/webm on many devices (e.g., Android 11-12+);
+        // prefer universally compatible audio/mp4 (.m4a) whenever available.
+        val mp4Formats = audioFormats.filter { it.mimeType.startsWith("audio/mp4", ignoreCase = true) }
+        val pool = mp4Formats.ifEmpty { audioFormats }
         return when (exportQuality) {
-            ExportQuality.ORIGINAL -> audioFormats.maxByOrNull {
-                it.bitrate + (if (it.mimeType.startsWith("audio/webm", ignoreCase = true)) 1 else 0)
-            }
-            ExportQuality.HIGH -> audioFormats.maxByOrNull {
-                it.bitrate + (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 20_000 else 0)
-            }
-            ExportQuality.MEDIUM -> audioFormats.minByOrNull {
-                kotlin.math.abs(it.bitrate - 128_000) -
-                    (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 4_000 else 0)
-            }
-            ExportQuality.LOW -> audioFormats.minByOrNull {
-                kotlin.math.abs(it.bitrate - 64_000) -
-                    (if (it.mimeType.startsWith("audio/mp4", ignoreCase = true)) 2_000 else 0)
-            }
+            ExportQuality.ORIGINAL -> pool.maxByOrNull { it.bitrate }
+            ExportQuality.HIGH -> pool.maxByOrNull { it.bitrate }
+            ExportQuality.MEDIUM -> pool.minByOrNull { kotlin.math.abs(it.bitrate - 128_000) }
+            ExportQuality.LOW -> pool.minByOrNull { kotlin.math.abs(it.bitrate - 64_000) }
         }
     }
 
