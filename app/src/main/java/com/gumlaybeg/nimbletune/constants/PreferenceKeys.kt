@@ -21,6 +21,7 @@ val LiquidGlassKey = booleanPreferencesKey("liquidGlass")
 val GlassPerformanceKey = booleanPreferencesKey("glassPerformance")
 val ReduceAnimationKey = booleanPreferencesKey("reduceAnimation")
 val ReduceDynamicBlurKey = booleanPreferencesKey("reduceDynamicBlur")
+val StudioPlayerDesignKey = booleanPreferencesKey("studioPlayerDesign")
 
 val EnabledTabsKey = stringPreferencesKey("enabledTabs")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")

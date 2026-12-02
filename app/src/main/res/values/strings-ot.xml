@@ -425,4 +425,32 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="video_like">Favorite</string>
     <string name="video_more_options">More options</string>
 
+<!-- Studio Player Design -->
+    <string name="studio_player_design">Studio player design</string>
+    <string name="studio_player_design_desc">Use the immersive studio Now Playing layout with capsule controls, inline lyrics, and audio output switcher</string>
+    <string name="playing_from">Playing from %1$s</string>
+    <string name="audio_output">Audio output</string>
+    <string name="audio_output_playing">Playing now</string>
+    <string name="studio_audio_device_system_volume">Media volume</string>
+    <string name="this_phone">This phone</string>
+    <string name="wired_headphones">Wired headphones</string>
+    <string name="usb_audio">USB audio</string>
+    <string name="hdmi_output">HDMI output</string>
+    <string name="up_next">Up next</string>
+    <string name="studio_now_playing">Now playing</string>
+    <string name="studio_clear_queue">Clear</string>
+    <string name="studio_remove_from_queue">Remove from queue</string>
+    <string name="studio_reorder">Reorder</string>
+    <string name="studio_lyrics_label">Lyrics</string>
+    <string name="studio_lyrics_menu">Lyrics options</string>
+    <string name="studio_lyrics_unavailable">No lyrics available for this track</string>
+    <string name="studio_lyrics_hide_controls">Hide controls</string>
+    <string name="studio_lyrics_show_controls">Show controls</string>
+    <string name="studio_repeat_all">Repeat all</string>
+    <string name="studio_repeat_one">Repeat one</string>
+    <string name="studio_repeat_off">Repeat off</string>
+    <string name="studio_replay">Replay</string>
+    <string name="studio_remove_like">Remove from favorites</string>
+    <string name="studio_minimize_player">Minimize player</string>
+
 </resources>

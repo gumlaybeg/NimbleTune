@@ -153,6 +153,7 @@ import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.DarkModeKey
 import com.gumlaybeg.nimbletune.constants.PlayerBackgroundStyleKey
+import com.gumlaybeg.nimbletune.constants.StudioPlayerDesignKey
 import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.Song
@@ -176,6 +177,7 @@ import com.gumlaybeg.nimbletune.ui.utils.imageCache
 import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
+import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -843,6 +845,7 @@ fun BottomSheetPlayer(
     var sliderPosition by remember { mutableStateOf<Long?>(null) }
 
     val playerBackground by rememberEnumPreference(PlayerBackgroundStyleKey, defaultValue = PlayerBackgroundStyle.LIVE_MESH)
+    val studioPlayerDesign by rememberPreference(StudioPlayerDesignKey, defaultValue = false)
     val thumbnailCornerRadius = ThumbnailCornerRadius.value
     val coverResolution = CoverResolution.RES_1080
     val sliderStyle = SliderStyle.EXPANDING
@@ -1014,7 +1017,41 @@ fun BottomSheetPlayer(
             isVideo = mediaMetadata?.isVideo == true
         ) ?: mediaMetadata
 
-        if (isLandscape) {
+        if (studioPlayerDesign) {
+            StudioNowPlayingScreen(
+                state = state,
+                navController = navController,
+                mediaMetadata = resolvedMetadata,
+                currentSong = currentSong,
+                currentLyrics = currentLyrics,
+                isPlaying = isPlaying,
+                playbackState = playbackState,
+                position = position,
+                duration = duration,
+                sliderPosition = sliderPosition,
+                onSliderPositionChange = { sliderPosition = it },
+                onSeekTo = { pos ->
+                    playerConnection.player.seekTo(pos)
+                    position = pos
+                    sliderPosition = null
+                },
+                playerState = playerState,
+                onPlayerStateChange = { playerState = it },
+                controlsVisible = controlsVisible,
+                onToggleControlsVisible = { controlsVisible = !controlsVisible },
+                canSkipPrevious = canSkipPrevious,
+                canSkipNext = canSkipNext,
+                playerVolume = playerVolume,
+                repeatMode = repeatMode,
+                shuffleModeEnabled = shuffleModeEnabled,
+                playerBackground = playerBackground,
+                useDarkTheme = useDarkTheme,
+                coverResolution = coverResolution,
+                isFullscreenVideo = isFullscreenVideo,
+                onEnterFullscreenVideo = onEnterFullscreenVideo,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else if (isLandscape) {
             PlayerV2Landscape(
                 state = state,
                 navController = navController,
@@ -2496,7 +2533,7 @@ private fun PlayerV2Portrait(
 }
 
 @Composable
-private fun PlayerVideoStage(
+internal fun PlayerVideoStage(
     playerConnection: com.gumlaybeg.nimbletune.playback.PlayerConnection,
     mediaMetadata: MediaMetadata?,
     coverResolution: CoverResolution,

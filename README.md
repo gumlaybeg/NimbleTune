@@ -1,115 +1,187 @@
-# NimbleTune
+<div align="center">
 
-<img src="./assets/NimbleTune.webp" height="72">
+  <img src="./assets/NimbleTune.png" width="160" height="160" alt="NimbleTune Logo" style="border-radius: 22%">
 
-![pv](https://pageview.vercel.app/?github_user=Simple-Tube)
+  <h1>NimbleTune</h1>
 
-![GitHub Downloads (all assets, all releases)](https://img.shields.io/github/downloads/samyak2403/Simple-Tube/total) 
+  <p align="center">
+    <strong>Redefining the YouTube Music &amp; Local Audio Experience on Android.</strong>
+    <br />
+    <em>High-performance, privacy-focused, and crafted with Material 3, adaptive studio controls, and rich audio precision.</em>
+  </p>
 
+  <p align="center">
+    <a href="#features"><b>Features</b></a> •
+    <a href="#screenshots"><b>Showcase</b></a> •
+    <a href="#download-now"><b>Download</b></a> •
+    <a href="#building"><b>Build</b></a> •
+    <a href="#faq"><b>FAQ</b></a> •
+    <a href="https://github.com/gumlaybeg/NimbleTune/issues/new/choose"><b>Support</b></a>
+  </p>
 
+  <div align="center">
+    <img src="https://img.shields.io/github/v/release/gumlaybeg/NimbleTune?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Latest Version" />
+    <img src="https://img.shields.io/github/downloads/gumlaybeg/NimbleTune/total?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Downloads" />
+    <img src="https://img.shields.io/github/stars/gumlaybeg/NimbleTune?style=for-the-badge&color=6366f1&labelColor=1e1e2e&logo=github" alt="Stars" />
+    <img src="https://img.shields.io/github/license/gumlaybeg/NimbleTune?style=for-the-badge&color=6366f1&labelColor=1e1e2e" alt="License" />
+    <img src="https://img.shields.io/badge/Architecture-MVVM-6366f1?style=for-the-badge&labelColor=1e1e2e&logo=kotlin" alt="MVVM Architecture" />
+    <img src="https://img.shields.io/badge/Language-Kotlin-7f52ff?style=for-the-badge&logo=kotlin&color=6366f1&labelColor=1e1e2e" alt="Kotlin Language" />
+    <img src="https://img.shields.io/badge/Toolkit-Jetpack_Compose-4285f4?style=for-the-badge&logo=jetpack-compose&color=6366f1&labelColor=1e1e2e" alt="Jetpack Compose Toolkit" />
+    <img src="https://img.shields.io/badge/Design-Material_3-000000?style=for-the-badge&logo=material-design&color=6366f1&labelColor=1e1e2e" alt="Material Design 3" />
+  </div>
 
+</div>
 
+<hr />
 
-A Material 3 YouTube Music client & local music player for Android
+**NimbleTune** isn’t just another generic YouTube Music wrapper. It’s a fast, custom-engineered Material 3 music and video player built with Kotlin and Jetpack Compose—uniting ad-free YouTube Music streaming, fullscreen video playback, local lossless audio scanning, word-synced live lyrics, and a clean, distraction-free interface.
 
+---
 
+> [!IMPORTANT]  
+> **Geographic Availability:** If YouTube Music is not supported in your region, a VPN or proxy set to a supported region is required for initial data fetching.
 
+---
 
+<a id="screenshots"></a>
+## 📸 Showcase
 
-[<img src="https://github.com/machiav3lli/oandbackupx/blob/034b226cea5c1b30eb4f6a6f313e4dadcbb0ece4/badge_github.png" alt="Get it on GitHub" height="80">](https://github.com/samyak2403/Simple-Tube/releases/latest)
-[<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png" height="80">]()
-[<img src="https://github.com/samyak2403/Simple-Tube/blob/main/assets/openapk-badge.png" height="80">](https://www.openapk.net/simple-tube/com.simple.tube/)
-[<img src="https://github.com/samyak2403/Simple-Tube/blob/main/assets/androidfreeware-badge.png" height="80">](https://www.androidfreeware.net/download-simple-tube-apk.html)
+<div align="center">
 
+<img src="./assets/1.png" alt="Home &amp; Discovery" width="30%" />
+<img src="./assets/2.png" alt="Now Playing" width="30%" />
+<img src="./assets/3.png" alt="Live Synced Lyrics" width="30%" />
+<img src="./assets/4.png" alt="Library &amp; Queues" width="30%" />
+<img src="./assets/5.png" alt="Artist View" width="30%" />
+<img src="./assets/6.png" alt="Album View" width="30%" />
+<img src="./assets/7.png" alt="Appearance &amp; Theme Studio" width="30%" />
+<img src="./assets/8.png" alt="Audio Settings" width="30%" />
+<img src="./assets/9.png" alt="Music Recognition" width="30%" />
+<img src="./assets/10.png" alt="Trending Charts" width="30%" />
 
+</div>
 
+---
 
+<a id="features"></a>
+## ✨ Features
 
-## Features
-
-NimbleTune is a supercharged fork of [InnerTune](https://github.com/z-huang/InnerTune), with advanced account synchronization, local media playback, multiple queues, and a new take on UI design.
-
-- Play, search, and save all your songs, videos, albums, and playlists from YouTube Music
-    - Song downloading for offline playback
-    - Background playback & AD free
-- New integrated library screen design & Multiple queues
-- Advanced account synchronization
-    - YouTube Music account login support
-    - Fully fledged syncing of songs, subscriptions, playlists and albums — both to and from your account
-- Local audio file playback
-    - Play local and Youtube Music songs at the same time
-    - We don't use MediaStore's broken metadata extractor! (e.g tags delimited with `\\` now show up properly)
-- Synchronized lyrics (LRC format, also includes multi-line support)
-- Audio normalization, tempo/pitch adjustment, and various other audio effects
-- Android Auto support
-
-## Screenshots
-
-<table style="width: 100%; text-align: center; border-collapse: collapse;">
+<table>
   <tr>
-    <td><img src="assets/1.png" width="250px" /></td>
-    <td><img src="assets/2.png" width="250px" /></td>
+    <td width="50%" valign="top">
+      <h3>🎵 Streaming &amp; Video Playback</h3>
+      <ul>
+        <li><b>YouTube Music Without Ads:</b> Stream songs, albums, mixes, playlists, and music videos in the background.</li>
+        <li><b>Fullscreen Video Mode:</b> Seamlessly toggle between audio-only and video streams with landscape, fit/fill/zoom scaling, lock mode, speed controls, and gesture seeking.</li>
+        <li><b>Multi-Client Engine:</b> Configurable YouTube playback clients with automatic fallback and live Nerd Stats telemetry.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎛️ Studio Player &amp; Adaptive UI</h3>
+      <ul>
+        <li><b>Studio Player Design:</b> Toggle between NimbleTune's classic player and a full-bleed Studio layout with expanding capsule scrubbers, inline lyrics &amp; reorderable queues, and a live audio output switcher.</li>
+        <li><b>Material 3 &amp; Custom Theme Studio:</b> Dynamic album-art mesh backgrounds, custom seed/palette overrides, Liquid Glass navigation bar, and AMOLED pure-black mode.</li>
+        <li><b>Landscape &amp; Tablet Ready:</b> Dedicated two-column landscape player layout.</li>
+      </ul>
+    </td>
   </tr>
   <tr>
-    <td><img src="assets/3.png" width="250px" /></td>
-    <td><img src="assets/4.png" width="250px" /></td>
+    <td width="50%" valign="top">
+      <h3>🎤 Live Word-Synced Lyrics</h3>
+      <ul>
+        <li><b>Multi-Provider Priority:</b> Fetch synchronized lyrics from Paxsenix (word-synced), YouLyPlus (syllable-synced), LrcLib, and Kugou with customizable provider priority.</li>
+        <li><b>Expressive Animations:</b> Apple-style word progress, karaoke glow, romanization display, and tap-to-seek timing.</li>
+        <li><b>Local LRC Support:</b> Read embedded or local <code>.lrc</code> files alongside online lyrics.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🎧 Audiophile Playback &amp; Export</h3>
+      <ul>
+        <li><b>Gapless &amp; Crossfade:</b> Seamless pre-buffered transitions and configurable crossfade durations.</li>
+        <li><b>Audio Fine-Tuning:</b> Loudness normalization, skip silence, tempo &amp; pitch shifting, and hardware audio offload.</li>
+        <li><b>Background Audio Export:</b> Export songs directly to <code>Music/NimbleTune</code> as MP4/M4A/AAC/Opus at your chosen quality, plus offline caching.</li>
+      </ul>
+    </td>
   </tr>
   <tr>
-    <td><img src="assets/5.png" width="250px" /></td>
-    <td><img src="assets/6.png" width="250px" /></td>
-  </tr>
-  <tr>
-    <td><img src="assets/7.png" width="250px" /></td>
-    <td><img src="assets/8.png" width="250px" /></td>
-  </tr>
-  <tr>
-    <td><img src="assets/9.png" width="250px" /></td>
-    <td><img src="assets/10.png" width="250px" /></td>
+    <td width="50%" valign="top">
+      <h3>📂 Local Library &amp; Account Sync</h3>
+      <ul>
+        <li><b>TagLib Local Scanner:</b> Fast, accurate metadata extraction with folder whitelists/exclusions and unified queues mixing local + streamed tracks.</li>
+        <li><b>YouTube Music Sync:</b> Sign in securely to sync liked songs, albums, playlists, subscriptions, and history.</li>
+        <li><b>Multiple Persistent Queues:</b> Switch between saved queues cleanly across restarts.</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🔎 Discovery &amp; Utilities</h3>
+      <ul>
+        <li><b>Music Recognition:</b> Identify nearby tracks, sung lyrics, or hummed melodies right from the app.</li>
+        <li><b>Trending Charts:</b> Browse regional Apple Music top charting songs &amp; artists and resolve instant playback.</li>
+        <li><b>Android Auto &amp; Diagnostics:</b> Full Android Auto media browsing and built-in runtime debug &amp; crash logs viewer.</li>
+      </ul>
+    </td>
   </tr>
 </table>
 
+---
 
-> [!WARNING]
->
->If you're in a region where YouTube Music is not supported, you won't be able to use this app
-***unless*** you have a proxy or VPN to connect to a YTM supported region.
+<a id="download-now"></a>
+## 📥 Download Now
 
-## FAQ
+Get the latest signed builds (`arm64`, `armeabi-v7a`, `x86_64`, or `universal`) directly from GitHub Releases:
 
-### Q: How to scrobble music to LastFM, LibreFM, ListenBrainz or GNU FM?
+<div align="center">
+  <a href="https://github.com/gumlaybeg/NimbleTune/releases/latest">
+    <img src="./assets/badge_github.png" alt="Get it on GitHub" height="72" />
+  </a>
+</div>
 
-Use other music scrobbler apps. I
-recommend [Pano Scrobbler](https://play.google.com/store/apps/details?id=com.arn.scrobble).
+- Browse version history and changelogs in [RELEASE_NOTES.md](./RELEASE_NOTES.md) or on the [Releases page](https://github.com/gumlaybeg/NimbleTune/releases).
 
-### Q: Why NimbleTune isn't showing in Android Auto?
+---
 
-1. Go to Android Auto's settings and tap multiple times on the version in the bottom to enable
-   developer settings
-2. In the three dots menu at the top-right of the screen, click "Developer settings"
-3. Enable "Unknown sources"
+<a id="building"></a>
+## 🛠️ Building from Source
 
-## Building & Contributing
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/gumlaybeg/NimbleTune.git
+   cd NimbleTune
+   ```
+2. Open the project in Android Studio (JDK 17+ / Android SDK 35) or build via Gradle:
+   ```bash
+   ./gradlew assembleRelease
+   ```
+3. To support FFMpeg local metadata extraction, optional external codecs/extractors can be configured under **Settings → Local media**.
 
-We are looking for contributors, translators, and maintainers! If you would like to help out, or just wish to build the app yourself, please see the [building and contribution notes](./CONTRIBUTING.md).
+---
 
+<a id="faq"></a>
+## ❓ FAQ
 
+### Q: How do I scrobble music to Last.fm, LibreFM, or ListenBrainz?
+NimbleTune works with system media session scrobblers. [Pano Scrobbler](https://play.google.com/store/apps/details?id=com.arn.scrobble) is recommended.
 
+### Q: Why isn't NimbleTune showing up in Android Auto?
+1. Open **Android Auto** settings on your phone and tap the version number at the bottom multiple times to unlock developer mode.
+2. Open the top-right overflow menu (`⋮`) → **Developer settings**.
+3. Enable **Unknown sources**.
 
+### Q: Where do exported audio files go?
+Exported tracks are saved directly via MediaStore to `Music/NimbleTune` on your device with proper artist, album, and container metadata.
 
-## Attribution
+---
 
-[z-huang/InnerTune](https://github.com/z-huang/InnerTune) for providing
-an awesome base for this fork, none of this would have been possible without it.
+## 🙏 Attribution
 
-[Musicolet](https://play.google.com/store/apps/details?id=in.krosbits.musicolet) for inspiration of a local music player experience done right.
+- **[z-huang/InnerTune](https://github.com/z-huang/InnerTune)** — For providing the foundational open-source codebase.
+- **[OuterTune](https://github.com/OuterTune/OuterTune)** — For architectural inspiration on local media scanning, multi-queues, and Material 3 design.
+- **[Musicolet](https://play.google.com/store/apps/details?id=in.krosbits.musicolet)** — For inspiration on getting local playback right.
 
+---
 
-## Disclaimer
+## ⚖️ Disclaimer &amp; License
 
-This project and its contents are not affiliated with, funded, authorized, endorsed by, or in any
-way associated with YouTube, Google LLC or any of its affiliates and subsidiaries.
+This project and its contents are not affiliated with, funded, authorized, endorsed by, or in any way associated with YouTube, Google LLC, Apple Inc., or any of their affiliates and subsidiaries. All trademarks and copyrights belong to their respective owners.
 
-Any trademark, service mark, trade name, or other intellectual property rights used in this project
-are owned by the respective owners.
-
-
+Licensed under the [GPL-3.0 License](./LICENSE).
