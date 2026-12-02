@@ -131,6 +131,7 @@ fun MetroLyricsLine(
     isAutoScrollActive: Boolean,
     expressiveAccent: Color,
     bgVisible: Boolean = true,
+    isLightBackground: Boolean = false,
     romanizeAsMain: Boolean = false,
     lyricsTextSize: Float = 24f,
     lyricsLineSpacing: Float = 1.3f,
@@ -149,22 +150,38 @@ fun MetroLyricsLine(
         if (entry.isBackground) subTextRaw?.removePrefix("(")?.removeSuffix(")") else subTextRaw
     }
 
-    val focusedAlpha = if (entry.isBackground) 0.5f else 0.3f
+    val focusedAlpha = if (entry.isBackground) {
+        0.55f
+    } else if (isLightBackground) {
+        0.52f
+    } else {
+        0.40f
+    }
     val activeAlpha = 1f
 
     val targetAlpha = when {
         !isSynced || (isSelectionModeActive && isSelected) -> 1f
         entry.isBackground || isActive -> activeAlpha
         isAutoScrollActive && distanceFromCurrent >= 0 -> {
-            when (distanceFromCurrent) {
-                0 -> focusedAlpha
-                1, 2 -> 0.2f
-                3 -> 0.15f
-                4 -> 0.1f
-                else -> 0.08f
+            if (isLightBackground) {
+                when (distanceFromCurrent) {
+                    0 -> focusedAlpha
+                    1, 2 -> 0.42f
+                    3 -> 0.34f
+                    4 -> 0.28f
+                    else -> 0.22f
+                }
+            } else {
+                when (distanceFromCurrent) {
+                    0 -> focusedAlpha
+                    1, 2 -> 0.28f
+                    3 -> 0.20f
+                    4 -> 0.15f
+                    else -> 0.11f
+                }
             }
         }
-        else -> 0.2f
+        else -> if (isLightBackground) 0.45f else 0.32f
     }
 
     val animatedAlpha by animateFloatAsState(

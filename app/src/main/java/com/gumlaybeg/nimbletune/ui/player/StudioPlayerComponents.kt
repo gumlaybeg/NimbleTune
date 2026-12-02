@@ -38,6 +38,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -267,6 +268,9 @@ internal fun ThinSlider(
         label = "thinSliderFillFactor",
     )
 
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -274,24 +278,39 @@ internal fun ThinSlider(
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    dragging = true
-                    onValueChange((down.position.x / size.width).coerceIn(0f, 1f))
+                    val width = size.width.toFloat()
+                    if (width <= 0f) return@awaitEachGesture
 
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val pointer = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!pointer.pressed) {
-                            pointer.consume()
-                            break
+                    dragging = true
+                    var completedNormally = false
+                    try {
+                        latestOnValueChange((down.position.x / width).coerceIn(0f, 1f))
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val pointer = event.changes.firstOrNull { it.id == down.id }
+                            if (pointer == null) {
+                                completedNormally = true
+                                break
+                            }
+                            if (!pointer.pressed) {
+                                latestOnValueChange((pointer.position.x / width).coerceIn(0f, 1f))
+                                pointer.consume()
+                                completedNormally = true
+                                break
+                            }
+                            if (pointer.positionChanged()) {
+                                latestOnValueChange((pointer.position.x / width).coerceIn(0f, 1f))
+                                pointer.consume()
+                            }
                         }
-                        if (pointer.positionChanged()) {
-                            onValueChange((pointer.position.x / size.width).coerceIn(0f, 1f))
-                            pointer.consume()
-                        }
+                    } finally {
+                        dragging = false
                     }
 
-                    dragging = false
-                    onValueChangeFinished?.invoke()
+                    if (completedNormally) {
+                        latestOnValueChangeFinished?.invoke()
+                    }
                 }
             },
         contentAlignment = Alignment.Center,

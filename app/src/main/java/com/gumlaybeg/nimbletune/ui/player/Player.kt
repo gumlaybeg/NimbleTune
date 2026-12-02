@@ -880,23 +880,26 @@ fun BottomSheetPlayer(
         }
     }
 
-    LaunchedEffect(playbackState) {
-        if (playbackState == STATE_READY) {
+    LaunchedEffect(playbackState, mediaMetadata?.id) {
+        if (playbackState == STATE_READY || playbackState == STATE_BUFFERING) {
             while (isActive) {
                 delay(200)
+                val rawDuration = playerConnection.player.duration
+                val fallbackDuration = (mediaMetadata?.duration?.takeIf { it > 0 }?.times(1000L)) ?: 0L
+                duration = if (rawDuration == C.TIME_UNSET || rawDuration <= 0L) fallbackDuration else rawDuration
                 if (sliderPosition == null) {
-                    val rawDuration = playerConnection.player.duration
                     position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-                    duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
                 }
             }
         }
     }
 
     LaunchedEffect(mediaMetadata?.id) {
+        sliderPosition = null
         val rawDuration = playerConnection.player.duration
+        val fallbackDuration = (mediaMetadata?.duration?.takeIf { it > 0 }?.times(1000L)) ?: 0L
         position = playerConnection.player.currentPosition.coerceAtLeast(0L)
-        duration = if (rawDuration == C.TIME_UNSET || rawDuration < 0) 0L else rawDuration
+        duration = if (rawDuration == C.TIME_UNSET || rawDuration <= 0L) fallbackDuration else rawDuration
     }
 
     val adaptivePrimary by animateColorAsState(

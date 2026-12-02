@@ -35,23 +35,27 @@ data class RelatedPage(
                 ?.runs
                 ?.splitBySeparator()
 
+            val title =
+                renderer.flexColumns
+                    .firstOrNull()
+                    ?.musicResponsiveListItemFlexColumnRenderer
+                    ?.text
+                    ?.runs
+                    ?.firstOrNull()
+                    ?.text ?: return null
+            val artists =
+                secondaryLineRuns?.firstOrNull()?.oddElements()?.map {
+                    Artist(
+                        name = it.text,
+                        id = it.navigationEndpoint?.browseEndpoint?.browseId,
+                    )
+                }.orEmpty()
+            val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+
             return SongItem(
-                id = renderer.videoId ?: return null,
-                title =
-                    renderer.flexColumns
-                        .firstOrNull()
-                        ?.musicResponsiveListItemFlexColumnRenderer
-                        ?.text
-                        ?.runs
-                        ?.firstOrNull()
-                        ?.text ?: return null,
-                artists =
-                    secondaryLineRuns?.firstOrNull()?.oddElements()?.map {
-                        Artist(
-                            name = it.text,
-                            id = it.navigationEndpoint?.browseEndpoint?.browseId,
-                        )
-                    }.orEmpty(),
+                id = songId,
+                title = title,
+                artists = artists,
                 album =
                     renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let {
                         Album(
@@ -70,24 +74,29 @@ data class RelatedPage(
                     ?: renderer.overlay?.musicItemThumbnailOverlayRenderer?.content
                         ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
                 libraryAddToken = libraryTokens.addToken,
-                libraryRemoveToken = libraryTokens.removeToken
+                libraryRemoveToken = libraryTokens.removeToken,
+                isPremiumOnly = renderer.isPremiumOnly,
             )
         }
 
         fun fromMusicTwoRowItemRenderer(renderer: MusicTwoRowItemRenderer): YTItem? {
             return when {
                 renderer.isSong -> {
+                    val title = renderer.title.runs?.firstOrNull()?.text ?: return null
+                    val artists = renderer.subtitle?.runs?.oddElements()?.filter {
+                        it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPREb_") != true
+                    }?.map {
+                        Artist(
+                            name = it.text,
+                            id = it.navigationEndpoint?.browseEndpoint?.browseId
+                        )
+                    }.orEmpty()
+                    val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+
                     SongItem(
-                        id = renderer.videoId ?: return null,
-                        title = renderer.title.runs?.firstOrNull()?.text ?: return null,
-                        artists = renderer.subtitle?.runs?.oddElements()?.filter {
-                            it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPREb_") != true
-                        }?.map {
-                            Artist(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId
-                            )
-                        }.orEmpty(),
+                        id = songId,
+                        title = title,
+                        artists = artists,
                         album = null,
                         duration = null,
                         musicVideoType = renderer.musicVideoType,
@@ -98,6 +107,7 @@ data class RelatedPage(
                         endpoint = renderer.navigationEndpoint?.watchEndpoint
                             ?: renderer.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content
                                 ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
+                        isPremiumOnly = renderer.isPremiumOnly,
                     )
                 }
                 renderer.isAlbum -> {

@@ -103,6 +103,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -167,8 +168,8 @@ const val animateScrollDuration = 300L
 private const val LYRICS_ANCHOR_RATIO = 0.35f
 private val LYRICS_ITEM_FALLBACK_HEIGHT_DP = 68.dp
 private val LYRICS_ITEM_GAP_DP = 16.dp
-private val LYRICS_FADE_TOP_DP = 130.dp
-private val LYRICS_FADE_BOTTOM_DP = 160.dp
+private val LYRICS_FADE_TOP_DP = 72.dp
+private val LYRICS_FADE_BOTTOM_DP = 84.dp
 private const val LYRICS_STAGGER_DELAY_PER_DISTANCE = 20
 private const val LYRICS_STAGGER_DELAY_MAX_MS = 200
 val LyricsPreviewTime = 2.seconds
@@ -192,6 +193,7 @@ fun Lyrics(
     modifier: Modifier = Modifier,
     showLyrics: Boolean = true,
     onClose: (() -> Unit)? = null,
+    showBottomActions: Boolean = true,
     bottomEndReservedPadding: Dp = 0.dp,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -233,8 +235,11 @@ fun Lyrics(
         !lyrics.isNullOrEmpty() && lyrics.startsWith("[")
     }
 
-    val expressiveAccent = when (playerBackground) {
-        PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.primary
+    val isLightBackground = playerBackground == PlayerBackgroundStyle.DEFAULT &&
+        MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val expressiveAccent = when {
+        isLightBackground -> MaterialTheme.colorScheme.onSurface
+        playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.primary
         else -> Color.White
     }
     val textColor = expressiveAccent
@@ -246,6 +251,8 @@ fun Lyrics(
 
     var currentLineIndex by remember { mutableIntStateOf(-1) }
     val currentPlaybackPositionState = remember { mutableLongStateOf(0L) }
+    var optimisticSeekPos by remember { mutableStateOf<Long?>(null) }
+    var optimisticSeekSetAtMs by remember { mutableLongStateOf(0L) }
     var deferredCurrentLineIndex by rememberSaveable { mutableIntStateOf(0) }
     var previousLineIndex by rememberSaveable { mutableIntStateOf(0) }
     var lastPreviewTime by rememberSaveable { mutableLongStateOf(0L) }
@@ -365,6 +372,7 @@ fun Lyrics(
         selectedIndices.clear()
         previousScrollActiveIndices = emptySet()
         lastMainMaxSeen = -1
+        optimisticSeekPos = null
     }
 
     LaunchedEffect(lyrics, lines, lyricsAnimationStyle, showLyrics) {
@@ -384,20 +392,41 @@ fun Lyrics(
                 withFrameNanos { }
                 val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
-                val seekingNow = sliderPosition != null
-                if (isSeeking != seekingNow) isSeeking = seekingNow
-
-                val position = if (seekingNow) {
-                    sliderPosition!!
-                } else {
-                    val playerPos = playerConnection.player.currentPosition
-                    val isPlaying = playerConnection.player.isPlaying
-                    if (playerPos != lastPlayerPos || !isPlaying) {
+                val optPos = optimisticSeekPos
+                val playerPos = playerConnection.player.currentPosition
+                val activeOptPos = if (optPos != null) {
+                    val timedOut = now - optimisticSeekSetAtMs > 1200L
+                    val caughtUp = kotlin.math.abs(playerPos - optPos) < 1200L
+                    if (timedOut || caughtUp) {
+                        optimisticSeekPos = null
                         lastPlayerPos = playerPos
                         lastUpdateTime = now
+                        null
+                    } else {
+                        optPos
                     }
-                    val elapsed = now - lastUpdateTime
-                    lastPlayerPos + (if (isPlaying) elapsed else 0L)
+                } else {
+                    null
+                }
+
+                val seekingNow = sliderPosition != null || activeOptPos != null
+                if (isSeeking != seekingNow) isSeeking = seekingNow
+
+                val position = when {
+                    sliderPosition != null -> sliderPosition
+                    activeOptPos != null -> {
+                        val elapsedSinceTap = (now - optimisticSeekSetAtMs).coerceAtLeast(0L)
+                        activeOptPos + (if (playerConnection.player.isPlaying) elapsedSinceTap else 0L)
+                    }
+                    else -> {
+                        val isPlaying = playerConnection.player.isPlaying
+                        if (playerPos != lastPlayerPos || !isPlaying) {
+                            lastPlayerPos = playerPos
+                            lastUpdateTime = now
+                        }
+                        val elapsed = now - lastUpdateTime
+                        lastPlayerPos + (if (isPlaying) elapsed else 0L)
+                    }
                 }
 
                 if (currentPlaybackPositionState.longValue != position) {
@@ -501,9 +530,22 @@ fun Lyrics(
         } else {
             while (isActive) {
                 delay(8)
+                val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
-                isSeeking = sliderPosition != null
-                val position = sliderPosition ?: playerConnection.player.currentPosition
+                val optPos = optimisticSeekPos
+                val playerPos = playerConnection.player.currentPosition
+                val activeOptPos = if (optPos != null) {
+                    if (now - optimisticSeekSetAtMs > 1200L || kotlin.math.abs(playerPos - optPos) < 1200L) {
+                        optimisticSeekPos = null
+                        null
+                    } else {
+                        optPos
+                    }
+                } else {
+                    null
+                }
+                isSeeking = sliderPosition != null || activeOptPos != null
+                val position = sliderPosition ?: activeOptPos ?: playerPos
                 currentPlaybackPositionState.longValue = position
                 currentLineIndex = findCurrentLineIndex(lines, position)
             }
@@ -642,6 +684,7 @@ fun Lyrics(
                 providerTextColor = providerTextColor,
                 expressiveAccent = expressiveAccent,
                 textColor = textColor,
+                isLightBackground = isLightBackground,
                 lyricsTextPosition = lyricsTextPosition,
                 lyricsTextSize = lyricsTextSize,
                 lyricsLineSpacing = lyricsLineSpacing,
@@ -664,8 +707,14 @@ fun Lyrics(
                     }
                 },
                 onLineClick = { index, time ->
-                    playerConnection.player.seekTo(time.coerceAtLeast(0))
+                    val targetTime = time.coerceAtLeast(0L)
+                    optimisticSeekPos = targetTime
+                    optimisticSeekSetAtMs = System.currentTimeMillis()
+                    currentPlaybackPositionState.longValue = targetTime
+                    playerConnection.player.seekTo(targetTime)
                     scrollTargetIndex = index
+                    deferredCurrentLineIndex = index
+                    lastMainMaxSeen = index
                     isAutoScrollEnabled = true
                     lastPreviewTime = 0L
                 },
@@ -747,7 +796,13 @@ fun Lyrics(
                                         else showMaxSelectionToast = true
                                     }
                                 } else if (isSynced) {
-                                    playerConnection.player.seekTo(item.time.coerceAtLeast(0))
+                                    val targetTime = item.time.coerceAtLeast(0L)
+                                    optimisticSeekPos = targetTime
+                                    optimisticSeekSetAtMs = System.currentTimeMillis()
+                                    currentPlaybackPositionState.longValue = targetTime
+                                    playerConnection.player.seekTo(targetTime)
+                                    deferredCurrentLineIndex = index
+                                    isAutoScrollEnabled = true
                                     scope.launch {
                                         performSmoothPageScroll(index, 700)
                                     }
@@ -1266,40 +1321,42 @@ fun Lyrics(
             }
         }
 
-        // NimbleTune bottom-end Close & More buttons
-        mediaMetadata?.let { meta ->
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp + bottomEndReservedPadding, bottom = 12.dp)
-            ) {
-                IconButton(
-                    onClick = {
-                        if (onClose != null) onClose() else showLyricsPref = false
-                    }
+        if (showBottomActions) {
+            // NimbleTune bottom-end Close & More buttons
+            mediaMetadata?.let { meta ->
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 16.dp + bottomEndReservedPadding, bottom = 12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = null,
-                        tint = providerTextColor
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        menuState.show {
-                            LyricsMenu(
-                                lyricsProvider = { lyricsEntity },
-                                mediaMetadataProvider = { meta },
-                                onDismiss = menuState::dismiss
-                            )
+                    IconButton(
+                        onClick = {
+                            if (onClose != null) onClose() else showLyricsPref = false
                         }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = null,
+                            tint = providerTextColor
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreHoriz,
-                        contentDescription = null,
-                        tint = providerTextColor
-                    )
+                    IconButton(
+                        onClick = {
+                            menuState.show {
+                                LyricsMenu(
+                                    lyricsProvider = { lyricsEntity },
+                                    mediaMetadataProvider = { meta },
+                                    onDismiss = menuState::dismiss
+                                )
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = null,
+                            tint = providerTextColor
+                        )
+                    }
                 }
             }
         }
@@ -1420,6 +1477,7 @@ private fun MetroLyricsContent(
     providerTextColor: Color,
     expressiveAccent: Color,
     textColor: Color,
+    isLightBackground: Boolean,
     lyricsTextPosition: LyricsPosition,
     lyricsTextSize: Float,
     lyricsLineSpacing: Float,
@@ -1595,9 +1653,24 @@ private fun MetroLyricsContent(
                         velocityTracker.resetTracking()
                         velocityTracker.addPosition(down.uptimeMillis, down.position)
 
+                        var passedSlop = false
+                        var accumDragY = 0f
+                        val touchSlop = viewConfiguration.touchSlop
+
                         verticalDrag(down.id) { change ->
-                            val dragAmount = change.positionChange().y
+                            val rawDelta = change.positionChange().y
                             velocityTracker.addPosition(change.uptimeMillis, change.position)
+
+                            val dragAmount = if (!passedSlop) {
+                                accumDragY += rawDelta
+                                if (kotlin.math.abs(accumDragY) <= touchSlop) {
+                                    return@verticalDrag
+                                }
+                                passedSlop = true
+                                accumDragY - kotlin.math.sign(accumDragY) * touchSlop
+                            } else {
+                                rawDelta
+                            }
 
                             val clampMin = latestScrollClampMin
                             val clampMax = latestScrollClampMax
@@ -1617,7 +1690,7 @@ private fun MetroLyricsContent(
                             latestOnDisableAutoScroll()
                         }
 
-                        if (latestIsAutoScrollEnabled) return@awaitEachGesture
+                        if (!passedSlop || latestIsAutoScrollEnabled) return@awaitEachGesture
 
                         val clampMin = latestScrollClampMin
                         val clampMax = latestScrollClampMax
@@ -1770,6 +1843,7 @@ private fun MetroLyricsContent(
                                 isSelected = isSelected,
                                 expressiveAccent = expressiveAccent,
                                 bgVisible = bgVisible,
+                                isLightBackground = isLightBackground,
                                 romanizeAsMain = romanizeAsMain,
                                 lyricsTextSize = lyricsTextSize,
                                 lyricsLineSpacing = lyricsLineSpacing,

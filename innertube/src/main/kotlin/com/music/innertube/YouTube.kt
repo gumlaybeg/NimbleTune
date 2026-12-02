@@ -176,15 +176,31 @@ object YouTube {
         if (guest.isEmpty()) return primary
         if (primary.isEmpty()) return guest
         val primaryById = primary.associateBy { it.id }
+        val primaryByTitleArtist = primary.associateBy {
+            "${it.title.trim().lowercase()}:${it.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
+        }
         val seen = HashSet<String>(primary.size + guest.size)
         val merged = ArrayList<SongItem>(primary.size + guest.size)
         for (guestItem in guest) {
-            if (seen.add(guestItem.id)) {
-                merged.add(primaryById[guestItem.id] ?: guestItem)
+            val titleKey = "${guestItem.title.trim().lowercase()}:${guestItem.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
+            val matchedPrimary = primaryById[guestItem.id] ?: primaryByTitleArtist[titleKey]
+            val chosen = when {
+                matchedPrimary == null -> guestItem
+                guestItem.id.startsWith("ytp_") && !matchedPrimary.id.startsWith("ytp_") -> matchedPrimary.copy(
+                    isPremiumOnly = guestItem.isPremiumOnly || matchedPrimary.isPremiumOnly
+                )
+                !guestItem.id.startsWith("ytp_") && matchedPrimary.id.startsWith("ytp_") -> guestItem.copy(
+                    isPremiumOnly = matchedPrimary.isPremiumOnly || guestItem.isPremiumOnly
+                )
+                else -> matchedPrimary
+            }
+            if (seen.add(chosen.id) && seen.add(titleKey)) {
+                merged.add(chosen)
             }
         }
         for (primaryItem in primary) {
-            if (seen.add(primaryItem.id)) {
+            val titleKey = "${primaryItem.title.trim().lowercase()}:${primaryItem.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
+            if (seen.add(primaryItem.id) && seen.add(titleKey)) {
                 merged.add(primaryItem)
             }
         }

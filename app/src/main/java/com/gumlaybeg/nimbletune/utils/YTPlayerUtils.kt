@@ -353,8 +353,52 @@ object YTPlayerUtils {
         connectivityManager: ConnectivityManager,
         preferredClient: PlaybackClient = PlaybackClient.AUTO,
         allowFallback: Boolean = true,
+        fallbackTitle: String? = null,
+        fallbackAuthor: String? = null,
     ): Result<PlaybackData> = runCatching {
         Log.d(TAG, "Playback info requested: $videoId (preferredClient=$preferredClient)")
+
+        if (videoId.startsWith("ytp_") && allowFallback) {
+            val queryTitle = fallbackTitle?.takeIf { it.isNotBlank() }
+            val queryAuthor = fallbackAuthor?.takeIf { it.isNotBlank() }
+            if (!queryTitle.isNullOrBlank()) {
+                val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
+                DebugLogManager.logInfo(TAG, "[$videoId] Synthetic Premium track, executing direct fallback search: $searchQuery")
+                val songHits = runCatching {
+                    YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
+                }.getOrNull().orEmpty()
+                val videoHits = if (songHits.none { it is SongItem && !it.id.startsWith("ytp_") }) {
+                    runCatching {
+                        YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items
+                    }.getOrNull().orEmpty()
+                } else emptyList()
+
+                val fallbackCandidates = (songHits + videoHits)
+                    .filterIsInstance<SongItem>()
+                    .map { it.id }
+                    .filter { !it.startsWith("ytp_") }
+                    .distinct()
+                    .take(4)
+
+                for (fallbackVideoId in fallbackCandidates) {
+                    val fallbackData = playerResponseForPlayback(
+                        videoId = fallbackVideoId,
+                        playlistId = null,
+                        playedFormat = null,
+                        audioQuality = audioQuality,
+                        connectivityManager = connectivityManager,
+                        preferredClient = preferredClient,
+                        allowFallback = false,
+                    ).getOrNull()
+                    if (fallbackData != null) {
+                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback for synthetic track: $fallbackVideoId")
+                        return@runCatching fallbackData.copy(
+                            fallbackReason = "Premium playback fallback ($videoId -> $fallbackVideoId)"
+                        )
+                    }
+                }
+            }
+        }
 
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) {
@@ -541,8 +585,8 @@ object YTPlayerUtils {
                     YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()
                 }.getOrNull()
             } else null
-            val queryTitle = songTitle?.takeIf { it.isNotBlank() } ?: nextMeta?.title
-            val queryAuthor = songAuthor?.takeIf { it.isNotBlank() } ?: nextMeta?.artists?.firstOrNull()?.name
+            val queryTitle = songTitle?.takeIf { it.isNotBlank() } ?: fallbackTitle?.takeIf { it.isNotBlank() } ?: nextMeta?.title
+            val queryAuthor = songAuthor?.takeIf { it.isNotBlank() } ?: fallbackAuthor?.takeIf { it.isNotBlank() } ?: nextMeta?.artists?.firstOrNull()?.name
 
             if (!queryTitle.isNullOrBlank()) {
                 val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle

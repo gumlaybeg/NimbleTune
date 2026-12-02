@@ -1,0 +1,42 @@
+{
+  "version": "0.9.0",
+  "description": "Initial release of NimbleTune (v0.9.0). High-performance, private YouTube Music experience on Android with custom player and lyrics engine.",
+  "warning": "",
+  "image": "",
+  "changelog": [
+    {
+      "title": "Player & Scrubber Polish",
+      "items": [
+        "Fixed progress bar scrubber snap-back and position freezing on rapid seek",
+        "Added optimistic seeking for instantaneous playback and remaining time calculation",
+        "Cleaned up player controls to eliminate overlapping button controls in fullscreen mode",
+        "Improved time formatting to prevent negative zero duration on track skip"
+      ]
+    },
+    {
+      "title": "Lyrics Experience",
+      "items": [
+        "Fixed lyrics touch-slop sensitivity so subtle gestures and taps don't disable auto-scroll",
+        "Optimistic line highlight sync on lyric tap without jump or rubberband delay",
+        "Refined top/bottom fade gradients for improved readability of upcoming lyrics",
+        "High-contrast inactive lyrics styling for light and dark dynamic themes"
+      ]
+    },
+    {
+      "title": "YouTube Premium Track Visibility",
+      "items": [
+        "Unlocked visibility for YouTube Premium exclusive songs across albums, artists, search, and library",
+        "Added Material 3 Premium badge indicator for subscriber-exclusive tracks",
+        "Implemented seamless fallback audio resolution when streaming Premium-exclusive releases"
+      ]
+    },
+    {
+      "title": "Export & Audio Engine",
+      "items": [
+        "Fixed audio export failures for unsupported WebM/Opus MIME types via container remuxing",
+        "Multi-client stream fallback across YouTube clients for reliable uninterrupted playback",
+        "Enhanced offline cache handling and high-efficiency prefetching"
+      ]
+    }
+  ]
+}

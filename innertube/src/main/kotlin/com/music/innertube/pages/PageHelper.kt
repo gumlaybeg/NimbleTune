@@ -94,7 +94,7 @@ object PageHelper {
 
         for (item in menuItems) {
             val toggleRenderer = item.toggleMenuServiceItemRenderer ?: continue
-            val iconType = toggleRenderer.defaultIcon.iconType
+            val iconType = toggleRenderer.defaultIcon?.iconType.orEmpty()
 
             // Skip KEEP/KEEP_OFF icons (Pin to Listen Again) - these are NOT library actions
             if (iconType == "KEEP" || iconType == "KEEP_OFF") continue
@@ -102,7 +102,7 @@ object PageHelper {
             // Only process library-related icons
             if (!isLibraryIcon(iconType)) continue
 
-            val defaultToken = toggleRenderer.defaultServiceEndpoint.feedbackEndpoint?.feedbackToken
+            val defaultToken = toggleRenderer.defaultServiceEndpoint?.feedbackEndpoint?.feedbackToken
             val toggledToken = toggleRenderer.toggledServiceEndpoint?.feedbackEndpoint?.feedbackToken
 
             // Determine which token is which based on icon type
@@ -136,9 +136,9 @@ object PageHelper {
      */
     fun extractFeedbackToken(menu: Menu.MenuRenderer.Item.ToggleMenuServiceRenderer?, type: String): String? {
         if (menu == null) return null
-        val defaultToken = menu.defaultServiceEndpoint.feedbackEndpoint?.feedbackToken
+        val defaultToken = menu.defaultServiceEndpoint?.feedbackEndpoint?.feedbackToken
         val toggledToken = menu.toggledServiceEndpoint?.feedbackEndpoint?.feedbackToken
-        val iconType = menu.defaultIcon.iconType
+        val iconType = menu.defaultIcon?.iconType.orEmpty()
 
         // Determine if the current icon indicates song is NOT in library
         // BOOKMARK_BORDER or LIBRARY_ADD = song is NOT in library (default action is ADD)

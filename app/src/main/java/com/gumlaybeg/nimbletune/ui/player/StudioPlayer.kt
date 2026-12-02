@@ -274,6 +274,29 @@ internal fun StudioNowPlayingScreen(
         }
     }
 
+    val latestDuration by rememberUpdatedState(duration)
+    val latestSliderPosition by rememberUpdatedState(sliderPosition)
+    val latestOnSliderPositionChange by rememberUpdatedState(onSliderPositionChange)
+    val latestOnSeekTo by rememberUpdatedState(onSeekTo)
+    var pendingScrubPos by remember(mediaMetadata?.id) { mutableStateOf<Long?>(null) }
+
+    val handleScrubFraction: (Float) -> Unit = { fraction ->
+        val d = latestDuration
+        if (d > 0L) {
+            val target = (fraction.coerceIn(0f, 1f) * d).toLong()
+            pendingScrubPos = target
+            latestOnSliderPositionChange(target)
+        }
+    }
+    val handleScrubFinished: () -> Unit = {
+        val target = pendingScrubPos ?: latestSliderPosition
+        pendingScrubPos = null
+        if (target != null) {
+            latestOnSeekTo(target)
+            latestOnSliderPositionChange(target)
+        }
+    }
+
     CompositionLocalProvider(
         LocalStudioLightInk provides useLightInk,
         LocalPlayerChrome provides useChrome,
@@ -294,12 +317,8 @@ internal fun StudioNowPlayingScreen(
                     currentPos = currentPos,
                     duration = duration,
                     sliderPosition = sliderPosition,
-                    onScrubFraction = { fraction ->
-                        if (duration > 0L) onSliderPositionChange((fraction * duration).toLong())
-                    },
-                    onScrubFinished = {
-                        sliderPosition?.let(onSeekTo)
-                    },
+                    onScrubFraction = handleScrubFraction,
+                    onScrubFinished = handleScrubFinished,
                     playerState = playerState,
                     onPlayerStateChange = onPlayerStateChange,
                     canSkipPrevious = canSkipPrevious,
@@ -343,12 +362,8 @@ internal fun StudioNowPlayingScreen(
                     currentPos = currentPos,
                     duration = duration,
                     sliderPosition = sliderPosition,
-                    onScrubFraction = { fraction ->
-                        if (duration > 0L) onSliderPositionChange((fraction * duration).toLong())
-                    },
-                    onScrubFinished = {
-                        sliderPosition?.let(onSeekTo)
-                    },
+                    onScrubFraction = handleScrubFraction,
+                    onScrubFinished = handleScrubFinished,
                     playerState = playerState,
                     onPlayerStateChange = onPlayerStateChange,
                     controlsVisible = controlsVisible,
@@ -650,7 +665,8 @@ private fun StudioPortraitPlayer(
                                         Lyrics(
                                             sliderPositionProvider = { sliderPosition },
                                             onClose = { onPlayerStateChange(PlayerInternalState.COVER) },
-                                            bottomEndReservedPadding = 58.dp,
+                                            showBottomActions = false,
+                                            bottomEndReservedPadding = 0.dp,
                                             modifier = Modifier.fillMaxSize(),
                                         )
 
@@ -1081,7 +1097,8 @@ private fun StudioLandscapePlayer(
                                     Lyrics(
                                         sliderPositionProvider = { sliderPosition },
                                         onClose = { onPlayerStateChange(PlayerInternalState.COVER) },
-                                        bottomEndReservedPadding = 52.dp,
+                                        showBottomActions = false,
+                                        bottomEndReservedPadding = 0.dp,
                                         modifier = Modifier.fillMaxSize(),
                                     )
                                 }

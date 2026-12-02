@@ -87,19 +87,22 @@ data class SearchSummaryPage(
             val subtitle = renderer.subtitle.runs?.splitBySeparator()
             return when {
                 renderer.onTap.watchEndpoint != null -> {
+                    val title =
+                        renderer.title.runs
+                            ?.firstOrNull()
+                            ?.text ?: return null
+                    val artists =
+                        subtitle?.getOrNull(1)?.oddElements()?.map {
+                            Artist(
+                                name = it.text,
+                                id = it.navigationEndpoint?.browseEndpoint?.browseId,
+                            )
+                        }.orEmpty()
+                    val songId = renderer.onTap.watchEndpoint.videoId ?: MusicResponsiveListItemRenderer.generateSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
                     SongItem(
-                        id = renderer.onTap.watchEndpoint.videoId ?: return null,
-                        title =
-                            renderer.title.runs
-                                ?.firstOrNull()
-                                ?.text ?: return null,
-                        artists =
-                            subtitle?.getOrNull(1)?.oddElements()?.map {
-                                Artist(
-                                    name = it.text,
-                                    id = it.navigationEndpoint?.browseEndpoint?.browseId,
-                                )
-                            }.orEmpty(),
+                        id = songId,
+                        title = title,
+                        artists = artists,
                         album =
                             subtitle?.getOrNull(2)?.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }?.let {
                                 Album(
@@ -236,23 +239,26 @@ data class SearchSummaryPage(
                 renderer.isSong -> {
                     // Extract library tokens using the new method that properly handles multiple toggle items
                     val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+                    val title =
+                        renderer.flexColumns
+                            .firstOrNull()
+                            ?.musicResponsiveListItemFlexColumnRenderer
+                            ?.text
+                            ?.runs
+                            ?.firstOrNull()
+                            ?.text ?: return null
+                    val artists = if (implicitArtist != null) listOf(implicitArtist) else listRun.getOrNull(0)?.oddElements()?.map {
+                        Artist(
+                            name = it.text,
+                            id = it.navigationEndpoint?.browseEndpoint?.browseId
+                        )
+                    }.orEmpty()
+                    val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
 
                     SongItem(
-                        id = renderer.videoId ?: return null,
-                        title =
-                            renderer.flexColumns
-                                .firstOrNull()
-                                ?.musicResponsiveListItemFlexColumnRenderer
-                                ?.text
-                                ?.runs
-                                ?.firstOrNull()
-                                ?.text ?: return null,
-                        artists = if (implicitArtist != null) listOf(implicitArtist) else listRun.getOrNull(0)?.oddElements()?.map {
-                            Artist(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId
-                            )
-                        }.orEmpty(),
+                        id = songId,
+                        title = title,
+                        artists = artists,
                         album = listRun.getOrNull(if (implicitArtist != null) 0 else 1)?.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }?.let {
                             it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
                                 Album(
@@ -277,7 +283,8 @@ data class SearchSummaryPage(
                             ?: renderer.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
                         libraryAddToken = libraryTokens.addToken,
                         libraryRemoveToken = libraryTokens.removeToken,
-                        viewCountText = (secondaryLine + thirdLine).findViewCountText()
+                        viewCountText = (secondaryLine + thirdLine).findViewCountText(),
+                        isPremiumOnly = renderer.isPremiumOnly,
                     )
                 }
 

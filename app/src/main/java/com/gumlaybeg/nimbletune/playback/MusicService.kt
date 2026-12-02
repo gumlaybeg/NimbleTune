@@ -222,6 +222,7 @@ class MusicService : MediaLibraryService(),
     val playbackClients = MutableStateFlow<Map<String, PlaybackClientInfo>>(emptyMap())
     val videoSize = MutableStateFlow(VideoSize.UNKNOWN)
     val hasRenderedFirstVideoFrame = MutableStateFlow(false)
+    val trackTitleArtistCache = java.util.concurrent.ConcurrentHashMap<String, Pair<String, String>>()
 
     private val currentSong = currentMediaMetadata.flatMapLatest { mediaMetadata ->
         database.song(mediaMetadata?.id)
@@ -562,6 +563,13 @@ class MusicService : MediaLibraryService(),
                             crossfadeInitiatedForIndex = -1
                         }
                         val newMediaId = mediaItem?.mediaId
+                        if (newMediaId != null && mediaItem != null) {
+                            val title = mediaItem.mediaMetadata.title?.toString()
+                            val artist = mediaItem.mediaMetadata.artist?.toString()
+                            if (!title.isNullOrBlank()) {
+                                trackTitleArtistCache[newMediaId] = (title to artist.orEmpty())
+                            }
+                        }
                         if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                             consecutivePlaybackErr = 0
                         }
@@ -974,6 +982,9 @@ class MusicService : MediaLibraryService(),
             } else {
                 items.addAll(initialStatus.items)
             }
+            items.forEach { meta ->
+                trackTitleArtistCache[meta.id] = (meta.title to meta.artists.joinToString { it.name })
+            }
             queueBoard.addQueue(
                 queueTitle ?: "Queue",
                 items,
@@ -1275,6 +1286,9 @@ class MusicService : MediaLibraryService(),
             }
             if (isAlreadyCached) return@launch
 
+            val nextItem = player.findNextMediaItemById(nextId)
+            val fallbackTitle = nextItem?.mediaMetadata?.title?.toString() ?: trackTitleArtistCache[nextId]?.first
+            val fallbackAuthor = nextItem?.mediaMetadata?.artist?.toString() ?: trackTitleArtistCache[nextId]?.second
             val playedFormat = database.format(nextId).firstOrNull()
             YTPlayerUtils.playerResponseForPlayback(
                 videoId = nextId,
@@ -1282,6 +1296,8 @@ class MusicService : MediaLibraryService(),
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
                 preferredClient = playbackClient,
+                fallbackTitle = fallbackTitle,
+                fallbackAuthor = fallbackAuthor,
             ).onSuccess { playbackData ->
                 val format = playbackData.format
                 val usedClient = playbackData.client
@@ -1483,6 +1499,10 @@ class MusicService : MediaLibraryService(),
             // Clear expired or soon-to-expire cache entry to force fresh fetch
             songUrlCache.remove(mediaId)
 
+            val currentItem = player.currentMediaItem?.takeIf { it.mediaId == mediaId } ?: player.findNextMediaItemById(mediaId)
+            val fallbackTitle = currentItem?.mediaMetadata?.title?.toString() ?: trackTitleArtistCache[mediaId]?.first
+            val fallbackAuthor = currentItem?.mediaMetadata?.artist?.toString() ?: trackTitleArtistCache[mediaId]?.second
+
             val playedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
             val playbackData = runBlocking(Dispatchers.IO) {
                 YTPlayerUtils.playerResponseForPlayback(
@@ -1491,6 +1511,8 @@ class MusicService : MediaLibraryService(),
                     audioQuality = audioQuality,
                     connectivityManager = connectivityManager,
                     preferredClient = playbackClient,
+                    fallbackTitle = fallbackTitle,
+                    fallbackAuthor = fallbackAuthor,
                 )
             }.getOrElse { throwable ->
                 when (throwable) {

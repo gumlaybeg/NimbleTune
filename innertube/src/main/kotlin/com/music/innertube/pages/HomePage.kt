@@ -67,23 +67,27 @@ data class HomePage(
                 return when {
                     renderer.isSong -> {
                         val subtitleRuns = renderer.subtitle?.runs?.oddElements().orEmpty()
+                        val title = renderer.title.runs?.firstOrNull()?.text ?: return null
+                        val artists = subtitleRuns.filter { run ->
+                            run.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("UC") == true ||
+                            (run.navigationEndpoint?.browseEndpoint != null && 
+                             run.navigationEndpoint.browseEndpoint.browseId.startsWith("MPREb_") != true)
+                        }.map { run ->
+                            Artist(
+                                name = run.text,
+                                id = run.navigationEndpoint?.browseEndpoint?.browseId
+                            )
+                        }.ifEmpty {
+                            subtitleRuns.firstOrNull()?.let { run -> 
+                                listOf(Artist(name = run.text, id = null)) 
+                            } ?: emptyList()
+                        }
+                        val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+
                         SongItem(
-                            id = renderer.videoId ?: return null,
-                            title = renderer.title.runs?.firstOrNull()?.text ?: return null,
-                            artists = subtitleRuns.filter { run ->
-                                run.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("UC") == true ||
-                                (run.navigationEndpoint?.browseEndpoint != null && 
-                                 run.navigationEndpoint.browseEndpoint.browseId.startsWith("MPREb_") != true)
-                            }.map { run ->
-                                Artist(
-                                    name = run.text,
-                                    id = run.navigationEndpoint?.browseEndpoint?.browseId
-                                )
-                            }.ifEmpty {
-                                subtitleRuns.firstOrNull()?.let { run -> 
-                                    listOf(Artist(name = run.text, id = null)) 
-                                } ?: emptyList()
-                            },
+                            id = songId,
+                            title = title,
+                            artists = artists,
                             album = subtitleRuns.firstOrNull { 
                                 it.navigationEndpoint?.browseEndpoint?.browseId?.startsWith("MPREb_") == true 
                             }?.let {
@@ -101,6 +105,7 @@ data class HomePage(
                             endpoint = renderer.navigationEndpoint?.watchEndpoint
                                 ?: renderer.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content
                                     ?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
+                            isPremiumOnly = renderer.isPremiumOnly,
                         )
                     }
                     renderer.isAlbum -> {

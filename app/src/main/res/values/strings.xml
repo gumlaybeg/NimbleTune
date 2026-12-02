@@ -339,4 +339,6 @@ We recycle translations from upstream, they are pulled periodically. -->
     <string name="err_sign_in_required">Sign-in required for playback. Please confirm your account settings.</string>
     <string name="err_network_timeout">Network connection timeout. Please try again.</string>
     <string name="err_playback_failed">Playback failed. Please try again.</string>
+    <string name="premium_only">Premium</string>
+    <string name="premium_badge_desc">YouTube Premium</string>
 </resources>

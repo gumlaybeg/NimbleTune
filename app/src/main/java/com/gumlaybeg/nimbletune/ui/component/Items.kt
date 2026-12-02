@@ -54,6 +54,7 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
@@ -1145,6 +1146,9 @@ fun YouTubeListItem(
         val song by database.song(item.id).collectAsState(initial = null)
         val album by database.album(item.id).collectAsState(initial = null)
 
+        if (item is SongItem && (item.isPremiumOnly || item.id.startsWith("ytp_"))) {
+            Icon.Premium()
+        }
         if (item.explicit) {
             Icon.Explicit()
         }
@@ -1211,6 +1215,9 @@ fun YouTubeGridItem(
         val song by database.song(item.id).collectAsState(initial = null)
         val album by database.album(item.id).collectAsState(initial = null)
 
+        if (item is SongItem && (item.isPremiumOnly || item.id.startsWith("ytp_"))) {
+            Icon.Premium()
+        }
         if (item.explicit) {
             Icon.Explicit()
         }
@@ -1620,5 +1627,23 @@ private object Icon {
                 .padding(start = 4.dp)
                 .size(16.dp)
         )
+    }
+
+    @Composable
+    fun Premium() {
+        Surface(
+            color = MaterialTheme.colorScheme.tertiaryContainer,
+            shape = RoundedCornerShape(4.dp),
+            modifier = Modifier
+                .padding(end = 4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.premium_only),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onTertiaryContainer,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+            )
+        }
     }
 }

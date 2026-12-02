@@ -16,6 +16,19 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonNames
 
 private val RESPONSIVE_THUMB_VIDEO_ID_REGEX = Regex("""/(?:vi|vi_webp)/([A-Za-z0-9_-]{11})/""")
+private val URL_VIDEO_ID_REGEX = Regex("""[?&]v=([A-Za-z0-9_-]{11})""")
+private val SHARE_ENTITY_REGEX = Regex("""[A-Za-z0-9_-]{11}""")
+
+private fun extractVideoIdFromSerialized(serialized: String?): String? {
+    if (serialized.isNullOrBlank()) return null
+    return try {
+        val decoded = android.util.Base64.decode(serialized, android.util.Base64.DEFAULT)
+        val text = String(decoded, Charsets.ISO_8859_1)
+        SHARE_ENTITY_REGEX.findAll(text).map { it.value }.firstOrNull { it.length == 11 }
+    } catch (_: Exception) {
+        null
+    }
+}
 
 /**
  * Typical list item
@@ -34,6 +47,15 @@ data class MusicResponsiveListItemRenderer(
     val navigationEndpoint: NavigationEndpoint? = null,
     val musicItemRendererDisplayPolicy: String? = null,
 ) {
+    val isPremiumOnly: Boolean
+        get() = musicItemRendererDisplayPolicy?.contains("GREY_OUT", ignoreCase = true) == true ||
+            musicItemRendererDisplayPolicy?.contains("UNPLAYABLE", ignoreCase = true) == true ||
+            badges?.any { badge ->
+                val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
+                icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION")
+            } == true ||
+            (isSong && videoId == null)
+
     val isSong: Boolean
         get() = !isPlaylist && !isAlbum && !isArtist && (
             navigationEndpoint == null ||
@@ -69,12 +91,40 @@ data class MusicResponsiveListItemRenderer(
             ?: menu?.menuRenderer?.items?.firstNotNullOfOrNull {
                 it.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId
                     ?: it.menuServiceItemRenderer?.serviceEndpoint?.queueAddEndpoint?.queueTarget?.videoId
+                    ?: it.menuNavigationItemRenderer?.navigationEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+                    ?: it.menuServiceItemRenderer?.serviceEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+                    ?: it.menuNavigationItemRenderer?.navigationEndpoint?.urlEndpoint?.url?.let { u -> URL_VIDEO_ID_REGEX.find(u)?.groupValues?.getOrNull(1) }
             }
-            ?: flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstNotNullOfOrNull {
-                it.navigationEndpoint?.watchEndpoint?.videoId
+            ?: navigationEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+            ?: navigationEndpoint?.urlEndpoint?.url?.let { URL_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
+            ?: flexColumns.firstNotNullOfOrNull { col ->
+                col.musicResponsiveListItemFlexColumnRenderer.text?.runs?.firstNotNullOfOrNull { run ->
+                    run.navigationEndpoint?.watchEndpoint?.videoId
+                        ?: run.navigationEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+                        ?: run.navigationEndpoint?.urlEndpoint?.url?.let { u -> URL_VIDEO_ID_REGEX.find(u)?.groupValues?.getOrNull(1) }
+                }
             }
             ?: thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
                 ?.let { RESPONSIVE_THUMB_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
+
+    fun resolvedOrSyntheticId(title: String, artistHint: String = ""): String {
+        val vid = videoId
+        if (!vid.isNullOrBlank()) return vid
+        return generateSyntheticId(title, artistHint)
+    }
+
+    companion object {
+        fun generateSyntheticId(title: String, artistHint: String = ""): String {
+            val clean = "$title|$artistHint".trim().lowercase()
+            val hash = try {
+                val md = java.security.MessageDigest.getInstance("SHA-1")
+                md.digest(clean.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(11)
+            } catch (_: Exception) {
+                clean.hashCode().toString().replace("-", "").padEnd(11, '0').take(11)
+            }
+            return "ytp_$hash"
+        }
+    }
 
     @Serializable
     data class FlexColumn(
@@ -95,15 +145,15 @@ data class MusicResponsiveListItemRenderer(
 
     @Serializable
     data class Overlay(
-        val musicItemThumbnailOverlayRenderer: MusicItemThumbnailOverlayRenderer,
+        val musicItemThumbnailOverlayRenderer: MusicItemThumbnailOverlayRenderer? = null,
     ) {
         @Serializable
         data class MusicItemThumbnailOverlayRenderer(
-            val content: Content,
+            val content: Content? = null,
         ) {
             @Serializable
             data class Content(
-                val musicPlayButtonRenderer: MusicPlayButtonRenderer,
+                val musicPlayButtonRenderer: MusicPlayButtonRenderer? = null,
             ) {
                 @Serializable
                 data class MusicPlayButtonRenderer(

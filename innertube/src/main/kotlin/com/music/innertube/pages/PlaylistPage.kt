@@ -35,17 +35,21 @@ data class PlaylistPage(
                 ?.runs
                 ?.splitBySeparator()
 
+            val title = renderer.flexColumns.firstOrNull()
+                ?.musicResponsiveListItemFlexColumnRenderer?.text
+                ?.runs?.firstOrNull()?.text ?: return null
+            val artists = secondaryLineRuns?.firstOrNull()?.oddElements()?.map {
+                Artist(
+                    name = it.text,
+                    id = it.navigationEndpoint?.browseEndpoint?.browseId,
+                )
+            }.orEmpty()
+            val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+
             return SongItem(
-                id = renderer.videoId ?: return null,
-                title = renderer.flexColumns.firstOrNull()
-                    ?.musicResponsiveListItemFlexColumnRenderer?.text
-                    ?.runs?.firstOrNull()?.text ?: return null,
-                artists = secondaryLineRuns?.firstOrNull()?.oddElements()?.map {
-                    Artist(
-                        name = it.text,
-                        id = it.navigationEndpoint?.browseEndpoint?.browseId,
-                    )
-                }.orEmpty(),
+                id = songId,
+                title = title,
+                artists = artists,
                 album = renderer.flexColumns.getOrNull(2)?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.let {
                     Album(
                         name = it.text,
@@ -69,7 +73,8 @@ data class PlaylistPage(
                     ?.navigationEndpoint?.watchEndpoint?.playlistSetVideoId,
                 // ^ setVideoId is null for Liked Songs — that is fine; it's only needed for playlist mutations
                 libraryAddToken = libraryTokens.addToken,
-                libraryRemoveToken = libraryTokens.removeToken
+                libraryRemoveToken = libraryTokens.removeToken,
+                isPremiumOnly = renderer.isPremiumOnly,
             )
         }
     }

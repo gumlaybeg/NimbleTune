@@ -11,10 +11,23 @@ import com.music.innertube.models.BrowseEndpoint.BrowseEndpointContextSupportedC
 import kotlinx.serialization.Serializable
 
 private val YT_THUMB_VIDEO_ID_REGEX = Regex("""/(?:vi|vi_webp)/([A-Za-z0-9_-]{11})/""")
+private val URL_VIDEO_ID_REGEX = Regex("""[?&]v=([A-Za-z0-9_-]{11})""")
+private val SHARE_ENTITY_REGEX = Regex("""[A-Za-z0-9_-]{11}""")
+
+private fun extractVideoIdFromSerialized(serialized: String?): String? {
+    if (serialized.isNullOrBlank()) return null
+    return try {
+        val decoded = android.util.Base64.decode(serialized, android.util.Base64.DEFAULT)
+        val text = String(decoded, Charsets.ISO_8859_1)
+        SHARE_ENTITY_REGEX.findAll(text).map { it.value }.firstOrNull { it.length == 11 }
+    } catch (_: Exception) {
+        null
+    }
+}
 
 /**
  * Two row: a big thumbnail, a title, and a subtitle
- * Used in [GridRenderer] and [MusicCarouselShelfRenderer]
+ * Used in [GridRenderer] and [MusicCarouselRenderer]
  * Item type: song, video, album, playlist, artist
  */
 @Serializable
@@ -27,6 +40,12 @@ data class MusicTwoRowItemRenderer(
     val navigationEndpoint: NavigationEndpoint? = null,
     val thumbnailOverlay: MusicResponsiveListItemRenderer.Overlay? = null,
 ) {
+    val isPremiumOnly: Boolean
+        get() = subtitleBadges?.any { badge ->
+            val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
+            icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION")
+        } == true || (isSong && videoId == null)
+
     val videoId: String?
         get() = (navigationEndpoint?.endpoint as? WatchEndpoint)?.videoId
             ?: navigationEndpoint?.watchEndpoint?.videoId
@@ -35,12 +54,34 @@ data class MusicTwoRowItemRenderer(
             ?: menu?.menuRenderer?.items?.firstNotNullOfOrNull {
                 it.menuNavigationItemRenderer?.navigationEndpoint?.watchEndpoint?.videoId
                     ?: it.menuServiceItemRenderer?.serviceEndpoint?.queueAddEndpoint?.queueTarget?.videoId
+                    ?: it.menuNavigationItemRenderer?.navigationEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+                    ?: it.menuServiceItemRenderer?.serviceEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+                    ?: it.menuNavigationItemRenderer?.navigationEndpoint?.urlEndpoint?.url?.let { u -> URL_VIDEO_ID_REGEX.find(u)?.groupValues?.getOrNull(1) }
             }
+            ?: navigationEndpoint?.shareEntityEndpoint?.serializedShareEntity?.let(::extractVideoIdFromSerialized)
+            ?: navigationEndpoint?.urlEndpoint?.url?.let { URL_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
             ?: thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl()
                 ?.let { YT_THUMB_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
 
+    fun resolvedOrSyntheticId(title: String, artistHint: String = ""): String {
+        val vid = videoId
+        if (!vid.isNullOrBlank()) return vid
+        val clean = "$title|$artistHint".trim().lowercase()
+        val hash = try {
+            val md = java.security.MessageDigest.getInstance("SHA-1")
+            md.digest(clean.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(11)
+        } catch (_: Exception) {
+            clean.hashCode().toString().replace("-", "").padEnd(11, '0').take(11)
+        }
+        return "ytp_$hash"
+    }
+
     val isSong: Boolean
-        get() = !isPlaylist && !isAlbum && !isArtist && (navigationEndpoint?.endpoint is WatchEndpoint || videoId != null)
+        get() = !isPlaylist && !isAlbum && !isArtist && (
+            navigationEndpoint?.endpoint is WatchEndpoint ||
+            videoId != null ||
+            (title.runs?.firstOrNull()?.text != null && subtitle?.runs != null)
+        )
     val isPlaylist: Boolean
         get() =
             navigationEndpoint?.browseEndpoint

@@ -1,24 +1,30 @@
-# NimbleTune v0.2.2.2
+# NimbleTune v0.9.0
 
 ## What's Changed
 
-### 🔍 Search Fixes & Enhancements
-* **Complete Search Results Restored**: Fixed an issue where searches (like `"mama.cha.gavala jau.ya"`) would only show a single top card result instead of the complete list of matching songs, albums, and artists.
-* **YouTube `itemSectionRenderer` Support**: Added parsing support for YouTube Music's individual item section renderers, ensuring all 20+ search result items are extracted and displayed.
-* **Search Query Spaces (`+` Bug)**: Fixed the bug where multi-word search queries had spaces converted to `+` symbols causing endless loading.
-* **Search Deserialization Safety**: Fixed "No network connection" errors caused by `kotlinx.serialization.MissingFieldException` when YouTube omits optional header, thumbnail, or navigation fields.
-* **Retry & Error States**: Added user-friendly retry buttons and loading indicators for search summaries.
+### 🎛️ Studio Player & Scrubber Enhancements
+* **Scrubber & Progress Fixes**: Fixed progress bar slider snap-back, freezing during drags, and stale duration calculations (`1:32 / -2:45` and `-0:00`).
+* **Optimistic Seeking**: Instant slider and position updates without waiting for network buffer roundtrips.
+* **Streamlined UI**: Removed redundant and overlapping action buttons in expanded player mode.
 
-### 🎵 Playback & Audio Focus Stability
-* **Audio Focus Crash Resolved**: Fixed app crashes occurring when another app took audio focus (e.g. phone calls, notifications, or other media players).
-* **Safe Foreground Service Lifecycle**: Wrapped foreground service stops in safe detachment calls (`STOP_FOREGROUND_DETACH` / `STOP_FOREGROUND_REMOVE`).
-* **Foreground Service Exception Guards**: Added protection against `ForegroundServiceStartNotAllowedException` on newer Android OS versions.
-* **Broadcast Intent Safety**: Protected audio session broadcast intents from security exceptions.
-* **Timeline Bounds Checks**: Added checks to prevent IndexOutOfBounds exceptions during media transitions.
+### 🎤 Synchronized Lyrics Overhaul
+* **Auto-Scroll Jitter Fix**: Configured touch-slop thresholds so taps and subtle interactions no longer inadvertently disable auto-scroll or trigger unnecessary sync alerts.
+* **Instant Seek on Tap**: Tapping a lyric line immediately transitions playback position and target line highlight smoothly.
+* **Readable Inactive Lines**: Enhanced typography opacity curves on dynamic light and dark backgrounds for high legibility.
+* **Expanded Viewport**: Trimmed oversized fade masks to keep more active and upcoming lyric lines visible.
+
+### 💎 YouTube Premium Songs Visibility & Fallback Playback
+* **Full Premium Visibility**: YouTube Premium-only tracks are now fully visible across album tracklists, artist pages, search summaries, and user libraries instead of being silently omitted.
+* **Premium Pill Badge**: Clear Material 3 badge indicators identifying subscriber-exclusive tracks.
+* **Automatic Audio Fallback**: Intelligent fallback resolver searches alternative playable audio and video releases automatically so playback never halts.
+
+### 💾 Audio Export Fix
+* **WebM / Opus Remuxing**: Resolved `IllegalArgumentException: Unsupported MIME type audio/webm` during audio exports by standardizing container formats and metadata tagging.
 
 ---
 
 ## Downloads
-* **Universal Release APK**: `NimbleTune-0.2.2.2-universal-release.apk`
-* **Version Code**: `6`
-* **Version Name**: `0.2.2.2`
+* **Universal Release APK**: `NimbleTune-0.9.0-universal-release.apk`
+* **Version Code**: `8`
+* **Version Name**: `0.9.0`
+

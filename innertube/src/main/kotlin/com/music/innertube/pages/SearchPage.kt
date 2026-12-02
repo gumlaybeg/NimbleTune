@@ -31,29 +31,32 @@ object SearchPage {
                 ?.text
                 ?.runs
                 ?.splitBySeparator()
-                ?: return null
+                ?: emptyList()
         return when {
             renderer.isSong -> {
                 // Extract library tokens using the new method that properly handles multiple toggle items
                 val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
+                val title =
+                    renderer.flexColumns
+                        .firstOrNull()
+                        ?.musicResponsiveListItemFlexColumnRenderer
+                        ?.text
+                        ?.runs
+                        ?.firstOrNull()
+                        ?.text ?: return null
+                val artists =
+                    secondaryLine.firstOrNull()?.oddElements()?.map {
+                        Artist(
+                            name = it.text,
+                            id = it.navigationEndpoint?.browseEndpoint?.browseId,
+                        )
+                    } ?: emptyList()
+                val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
 
                 SongItem(
-                    id = renderer.videoId ?: return null,
-                    title =
-                        renderer.flexColumns
-                            .firstOrNull()
-                            ?.musicResponsiveListItemFlexColumnRenderer
-                            ?.text
-                            ?.runs
-                            ?.firstOrNull()
-                            ?.text ?: return null,
-                    artists =
-                        secondaryLine.firstOrNull()?.oddElements()?.map {
-                            Artist(
-                                name = it.text,
-                                id = it.navigationEndpoint?.browseEndpoint?.browseId,
-                            )
-                        } ?: emptyList(),
+                    id = songId,
+                    title = title,
+                    artists = artists,
                     album =
                         secondaryLine.getOrNull(1)?.firstOrNull()?.takeIf { it.navigationEndpoint?.browseEndpoint != null }?.let {
                             it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
@@ -79,7 +82,8 @@ object SearchPage {
                         ?: renderer.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint,
                     libraryAddToken = libraryTokens.addToken,
                     libraryRemoveToken = libraryTokens.removeToken,
-                    viewCountText = secondaryLine.findViewCountText()
+                    viewCountText = secondaryLine.findViewCountText(),
+                    isPremiumOnly = renderer.isPremiumOnly,
                 )
             }
             renderer.isArtist -> {

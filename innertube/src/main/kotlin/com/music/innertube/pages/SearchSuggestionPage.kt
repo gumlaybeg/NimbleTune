@@ -28,26 +28,30 @@ object SearchSuggestionPage {
                         ?.runs
                         ?.splitBySeparator()
                         ?.clean()
+                val title =
+                    renderer.flexColumns
+                        .firstOrNull()
+                        ?.musicResponsiveListItemFlexColumnRenderer
+                        ?.text
+                        ?.runs
+                        ?.firstOrNull()
+                        ?.text ?: return null
+                val artists =
+                    secondaryLine
+                        ?.firstOrNull()
+                        ?.oddElements()
+                        ?.map {
+                            Artist(
+                                name = it.text,
+                                id = it.navigationEndpoint?.browseEndpoint?.browseId,
+                            )
+                        }.orEmpty()
+                val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+
                 SongItem(
-                    id = renderer.videoId ?: return null,
-                    title =
-                        renderer.flexColumns
-                            .firstOrNull()
-                            ?.musicResponsiveListItemFlexColumnRenderer
-                            ?.text
-                            ?.runs
-                            ?.firstOrNull()
-                            ?.text ?: return null,
-                    artists =
-                        secondaryLine
-                            ?.firstOrNull()
-                            ?.oddElements()
-                            ?.map {
-                                Artist(
-                                    name = it.text,
-                                    id = it.navigationEndpoint?.browseEndpoint?.browseId,
-                                )
-                            }.orEmpty(),
+                    id = songId,
+                    title = title,
+                    artists = artists,
                     album =
                         renderer.flexColumns
                             .getOrNull(
@@ -71,7 +75,8 @@ object SearchSuggestionPage {
                         renderer.badges?.find {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                         } != null,
-                    viewCountText = secondaryLine?.findViewCountText()
+                    viewCountText = secondaryLine?.findViewCountText(),
+                    isPremiumOnly = renderer.isPremiumOnly,
                 )
             }
             renderer.isArtist -> {
