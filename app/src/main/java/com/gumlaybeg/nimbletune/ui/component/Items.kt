@@ -67,6 +67,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -412,6 +413,7 @@ fun SongListItem(
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
     val isActive = song.id == mediaMetadata?.id
+    val isPremiumTrack = song.id.startsWith("ytp_")
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -423,6 +425,9 @@ fun SongListItem(
                 makeTimeString(song.song.duration * 1000L)
             ),
             badges = {
+                if (isPremiumTrack) {
+                    Icon.Premium()
+                }
                 if (showLikedIcon && song.song.liked) {
                     Icon.Favorite()
                 }
@@ -449,7 +454,9 @@ fun SongListItem(
                 )
             },
             trailingContent = {
-                if (inSelectMode == true) {
+                if (isPremiumTrack) {
+                    // Unplayable YouTube Music Premium exclusive track
+                } else if (inSelectMode == true) {
                     Checkbox(
                         checked = isSelected,
                         onCheckedChange = onSelectedChange
@@ -480,7 +487,7 @@ fun SongListItem(
                     }
                 }
 
-                if (showDragHandle && dragHandleModifier != null) {
+                if (!isPremiumTrack && showDragHandle && dragHandleModifier != null) {
                     IconButton(
                         onClick = { },
                         modifier = dragHandleModifier
@@ -494,31 +501,34 @@ fun SongListItem(
             },
             isSelected = inSelectMode == true && isSelected,
             isActive = isActive,
-            modifier = modifier.combinedClickable(
-                onClick = {
-                    if (inSelectMode == true) {
-                        onSelectedChange(!isSelected)
-                    } else if (song.id == mediaMetadata?.id) {
-                        playerConnection.player.togglePlayPause()
-                    } else {
-                        onPlay()
-                    }
-                },
-                onLongClick = {
-                    if (inSelectMode == null) {
-                        menuState.show {
-                            SongMenu(
-                                originalSong = song,
-                                navController = navController,
-                                onDismiss = menuState::dismiss
-                            )
+            modifier = modifier
+                .alpha(if (isPremiumTrack) 0.42f else 1f)
+                .combinedClickable(
+                    enabled = !isPremiumTrack,
+                    onClick = {
+                        if (inSelectMode == true) {
+                            onSelectedChange(!isSelected)
+                        } else if (song.id == mediaMetadata?.id) {
+                            playerConnection.player.togglePlayPause()
+                        } else {
+                            onPlay()
                         }
-                    } else if (!inSelectMode) {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        onSelectedChange(true)
+                    },
+                    onLongClick = {
+                        if (inSelectMode == null) {
+                            menuState.show {
+                                SongMenu(
+                                    originalSong = song,
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss
+                                )
+                            }
+                        } else if (!inSelectMode) {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onSelectedChange(true)
+                        }
                     }
-                }
-            )
+                )
         )
     }
 
@@ -526,7 +536,7 @@ fun SongListItem(
         item = song.toMediaItem(),
         content = { listItem() },
         snackbarHostState = snackbarHostState,
-        enabled = enableSwipeToQueue
+        enabled = enableSwipeToQueue && !isPremiumTrack
     )
 }
 
@@ -1146,7 +1156,7 @@ fun YouTubeListItem(
         val song by database.song(item.id).collectAsState(initial = null)
         val album by database.album(item.id).collectAsState(initial = null)
 
-        if (item is SongItem && (item.isPremiumOnly || item.id.startsWith("ytp_"))) {
+        if (item.isPremiumLocked) {
             Icon.Premium()
         }
         if (item.explicit) {
@@ -1169,6 +1179,7 @@ fun YouTubeListItem(
     isPlaying: Boolean = false,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) {
+    val isPremiumLocked = item.isPremiumLocked
     ListItem(
         title = item.title,
         subtitle = when (item) {
@@ -1198,8 +1209,12 @@ fun YouTubeListItem(
                 modifier = Modifier.size(ListThumbnailSize)
             )
         },
-        trailingContent = trailingContent,
-        modifier = modifier,
+        trailingContent = {
+            if (!isPremiumLocked) {
+                trailingContent()
+            }
+        },
+        modifier = modifier.alpha(if (isPremiumLocked) 0.42f else 1f),
         isSelected = isSelected,
         isActive = isActive,
     )
@@ -1215,7 +1230,7 @@ fun YouTubeGridItem(
         val song by database.song(item.id).collectAsState(initial = null)
         val album by database.album(item.id).collectAsState(initial = null)
 
-        if (item is SongItem && (item.isPremiumOnly || item.id.startsWith("ytp_"))) {
+        if (item.isPremiumLocked) {
             Icon.Premium()
         }
         if (item.explicit) {
@@ -1284,7 +1299,7 @@ fun YouTubeGridItem(
     },
     thumbnailRatio = thumbnailRatio,
     fillMaxWidth = fillMaxWidth,
-    modifier = modifier
+    modifier = modifier.alpha(if (item.isPremiumLocked) 0.42f else 1f)
 )
 
 @Composable

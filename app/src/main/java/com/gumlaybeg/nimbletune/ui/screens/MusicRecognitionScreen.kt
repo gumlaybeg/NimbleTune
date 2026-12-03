@@ -35,7 +35,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -50,27 +50,23 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
-import com.gumlaybeg.nimbletune.ui.component.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import com.gumlaybeg.nimbletune.ui.component.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -83,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -105,13 +102,17 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.recognition.RecognitionSource
 import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
+import com.gumlaybeg.nimbletune.ui.component.Button
+import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
+import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionMode
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
 import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
 import com.music.innertube.models.WatchEndpoint
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MusicRecognitionScreen(
     navController: NavController,
@@ -212,7 +213,7 @@ fun MusicRecognitionScreen(
     }
 
     fun playTrack(track: RecognizedTrack) {
-        val song = track.youtubeSong
+        val song = track.youtubeSong?.takeUnless { it.isPremiumLocked }
         if (song != null && playerConnection != null) {
             playerConnection.playQueue(
                 YouTubeQueue(
@@ -229,9 +230,15 @@ fun MusicRecognitionScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.music_recognition)) },
+                title = {
+                    Text(
+                        text = stringResource(R.string.music_recognition),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 navigationIcon = {
                     IconButton(
                         onClick = {
@@ -246,7 +253,11 @@ fun MusicRecognitionScreen(
                             contentDescription = stringResource(R.string.action_back)
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                )
             )
         }
     ) { innerPadding ->
@@ -266,81 +277,87 @@ fun MusicRecognitionScreen(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item {
-                SingleChoiceSegmentedButtonRow(
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
                 ) {
-                    SegmentedButton(
-                        selected = uiState.mode == MusicRecognitionMode.MATCH_AUDIO,
-                        onClick = {
+                    ToggleButton(
+                        checked = uiState.mode == MusicRecognitionMode.MATCH_AUDIO,
+                        onCheckedChange = {
                             speechRecognizer?.cancel()
                             viewModel.selectMode(MusicRecognitionMode.MATCH_AUDIO)
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 3),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
+                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
                         modifier = Modifier
+                            .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("mode_match_audio_button")
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.GraphicEq,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.recognition_mode_shazam),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (uiState.mode == MusicRecognitionMode.MATCH_AUDIO) FontWeight.Bold else FontWeight.Medium
                         )
                     }
-                    SegmentedButton(
-                        selected = uiState.mode == MusicRecognitionMode.SING,
-                        onClick = {
+
+                    ToggleButton(
+                        checked = uiState.mode == MusicRecognitionMode.SING,
+                        onCheckedChange = {
                             speechRecognizer?.cancel()
                             viewModel.selectMode(MusicRecognitionMode.SING)
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 3),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
+                        shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
                         modifier = Modifier
+                            .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("mode_sing_button")
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Mic,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.recognition_mode_sing),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (uiState.mode == MusicRecognitionMode.SING) FontWeight.Bold else FontWeight.Medium
                         )
                     }
-                    SegmentedButton(
-                        selected = uiState.mode == MusicRecognitionMode.HUM,
-                        onClick = {
+
+                    ToggleButton(
+                        checked = uiState.mode == MusicRecognitionMode.HUM,
+                        onCheckedChange = {
                             speechRecognizer?.cancel()
                             viewModel.selectMode(MusicRecognitionMode.HUM)
                         },
-                        shape = SegmentedButtonDefaults.itemShape(index = 2, count = 3),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
+                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                         modifier = Modifier
+                            .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                             .testTag("mode_hum_button")
                     ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.recognition_mode_hum),
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (uiState.mode == MusicRecognitionMode.HUM) FontWeight.Bold else FontWeight.Medium
                         )
                     }
                 }
@@ -348,27 +365,36 @@ fun MusicRecognitionScreen(
 
             item {
                 if (!hasMicPermission) {
-                    ElevatedCard(
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 520.dp),
-                        shape = RoundedCornerShape(24.dp),
+                            .widthIn(max = 520.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Mic,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(44.dp)
-                            )
+                            Surface(
+                                shape = MaterialShapes.Cookie9Sided.toShape(),
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(64.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Mic,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(32.dp)
+                                    )
+                                }
+                            }
                             Text(
                                 text = stringResource(R.string.recognition_mic_permission_title),
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
@@ -384,7 +410,10 @@ fun MusicRecognitionScreen(
                                     .defaultMinSize(minHeight = 48.dp)
                                     .testTag("grant_mic_permission_button")
                             ) {
-                                Text(stringResource(R.string.recognition_grant_permission))
+                                Text(
+                                    text = stringResource(R.string.recognition_grant_permission),
+                                    fontWeight = FontWeight.Bold
+                                )
                             }
                         }
                     }
@@ -562,15 +591,16 @@ fun MusicRecognitionScreen(
                     Text(
                         text = stringResource(R.string.recognition_other_matches),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
                     )
                 }
-                items(uiState.otherMatches) { track ->
+                itemsIndexed(uiState.otherMatches) { index, track ->
                     MatchListRow(
                         track = track,
+                        shape = listItemShape(index = index, total = uiState.otherMatches.size),
                         onClick = { playTrack(track) }
                     )
                 }
@@ -581,15 +611,16 @@ fun MusicRecognitionScreen(
                     Text(
                         text = stringResource(R.string.recognition_recent),
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
                     )
                 }
-                items(uiState.recentDiscoveries) { track ->
+                itemsIndexed(uiState.recentDiscoveries) { index, track ->
                     MatchListRow(
                         track = track,
+                        shape = listItemShape(index = index, total = uiState.recentDiscoveries.size),
                         onClick = { playTrack(track) }
                     )
                 }
@@ -598,6 +629,7 @@ fun MusicRecognitionScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RecognitionOrbHero(
     mode: MusicRecognitionMode,
@@ -628,87 +660,90 @@ private fun RecognitionOrbHero(
         label = "micLevel"
     )
 
-    Column(
+    val auraShape = MaterialShapes.Cookie9Sided.toShape()
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.size(210.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            if (isListening) {
-                Box(
-                    modifier = Modifier
-                        .size(200.dp)
-                        .scale(0.88f + smoothLevel * 0.24f)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                )
-                Box(
-                    modifier = Modifier
-                        .size(164.dp)
-                        .scale(pulse * (0.94f + smoothLevel * 0.14f))
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.22f))
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(164.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
-                )
-            }
-
-            Surface(
-                onClick = onToggleListen,
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                tonalElevation = 6.dp,
-                shadowElevation = 10.dp,
-                modifier = Modifier
-                    .size(128.dp)
-                    .testTag("recognition_listen_button")
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier.size(210.dp)
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.background(
-                        Brush.linearGradient(
-                            colors = listOf(
-                                MaterialTheme.colorScheme.primary,
-                                MaterialTheme.colorScheme.tertiary,
+                if (isListening) {
+                    Box(
+                        modifier = Modifier
+                            .size(204.dp)
+                            .scale(0.88f + smoothLevel * 0.24f)
+                            .clip(auraShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(168.dp)
+                            .scale(pulse * (0.94f + smoothLevel * 0.14f))
+                            .clip(auraShape)
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(168.dp)
+                            .clip(auraShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                    )
+                }
+
+                Surface(
+                    onClick = onToggleListen,
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    tonalElevation = 6.dp,
+                    shadowElevation = 10.dp,
+                    modifier = Modifier
+                        .size(128.dp)
+                        .testTag("recognition_listen_button")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.background(
+                            Brush.linearGradient(
+                                colors = listOf(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.tertiary,
+                                )
                             )
                         )
-                    )
-                ) {
-                    if (phase == RecognitionPhase.IDENTIFYING) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(44.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = when {
-                                isListening -> Icons.Rounded.Stop
-                                mode == MusicRecognitionMode.MATCH_AUDIO -> Icons.Rounded.GraphicEq
-                                mode == MusicRecognitionMode.SING -> Icons.Rounded.Mic
-                                else -> Icons.Rounded.MusicNote
-                            },
-                            contentDescription = stringResource(
-                                if (isListening) R.string.recognition_stop else R.string.music_recognition
-                            ),
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(48.dp)
-                        )
+                    ) {
+                        if (phase == RecognitionPhase.IDENTIFYING) {
+                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                        } else {
+                            Icon(
+                                imageVector = when {
+                                    isListening -> Icons.Rounded.Stop
+                                    mode == MusicRecognitionMode.MATCH_AUDIO -> Icons.Rounded.GraphicEq
+                                    mode == MusicRecognitionMode.SING -> Icons.Rounded.Mic
+                                    else -> Icons.Rounded.MusicNote
+                                },
+                                contentDescription = stringResource(
+                                    if (isListening) R.string.recognition_stop else R.string.music_recognition
+                                ),
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(48.dp)
+                            )
+                        }
                     }
                 }
             }
-        }
 
         Text(
             text = when (phase) {
@@ -802,9 +837,11 @@ private fun RecognitionOrbHero(
                 )
             }
         }
+        }
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrimaryMatchCard(
     track: RecognizedTrack,
@@ -812,11 +849,9 @@ private fun PrimaryMatchCard(
     onPlayNext: () -> Unit,
     onSearchTrack: () -> Unit,
 ) {
-    ElevatedCard(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.elevatedCardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
@@ -892,10 +927,16 @@ private fun PrimaryMatchCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
                 Button(
                     onClick = onPlayNow,
+                    shape = RoundedCornerShape(
+                        topStart = 24.dp,
+                        bottomStart = 24.dp,
+                        topEnd = 8.dp,
+                        bottomEnd = 8.dp
+                    ),
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                     modifier = Modifier
                         .weight(1f)
@@ -904,11 +945,17 @@ private fun PrimaryMatchCard(
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.recognition_play_now))
+                    Text(stringResource(R.string.recognition_play_now), fontWeight = FontWeight.Bold)
                 }
-                if (track.youtubeSong != null) {
-                    OutlinedButton(
+                if (track.youtubeSong?.isPremiumLocked == false) {
+                    FilledTonalButton(
                         onClick = onPlayNext,
+                        shape = RoundedCornerShape(
+                            topStart = 8.dp,
+                            bottomStart = 8.dp,
+                            topEnd = 24.dp,
+                            bottomEnd = 24.dp
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
@@ -920,18 +967,24 @@ private fun PrimaryMatchCard(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.recognition_play_next))
+                        Text(stringResource(R.string.recognition_play_next), fontWeight = FontWeight.Bold)
                     }
                 } else {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = onSearchTrack,
+                        shape = RoundedCornerShape(
+                            topStart = 8.dp,
+                            bottomStart = 8.dp,
+                            topEnd = 24.dp,
+                            bottomEnd = 24.dp
+                        ),
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
                     ) {
                         Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.search))
+                        Text(stringResource(R.string.search), fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -942,20 +995,23 @@ private fun PrimaryMatchCard(
 @Composable
 private fun MatchListRow(
     track: RecognizedTrack,
+    shape: Shape,
     onClick: () -> Unit,
 ) {
-    Column(
+    Surface(
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(shape)
             .clickable(onClick = onClick)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .defaultMinSize(minHeight = 56.dp)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -965,14 +1021,14 @@ private fun MatchListRow(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(52.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
             )
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = track.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -993,16 +1049,20 @@ private fun MatchListRow(
                     )
                 }
             }
-            Icon(
-                imageVector = Icons.Rounded.PlayArrow,
-                contentDescription = stringResource(R.string.recognition_play_now),
-                tint = MaterialTheme.colorScheme.primary
-            )
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = stringResource(R.string.recognition_play_now),
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 72.dp),
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-        )
     }
 }

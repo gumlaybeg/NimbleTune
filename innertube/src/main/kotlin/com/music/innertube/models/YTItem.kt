@@ -12,6 +12,10 @@ sealed class YTItem {
     abstract val thumbnail: String?
     abstract val explicit: Boolean
     abstract val shareLink: String
+    open val isPremiumOnly: Boolean
+        get() = false
+    val isPremiumLocked: Boolean
+        get() = isPremiumOnly || (this is SongItem && id.startsWith("ytp_"))
 }
 
 data class Artist(
@@ -41,7 +45,7 @@ data class SongItem(
     val libraryRemoveToken: String? = null,
     val historyRemoveToken: String? = null,
     val viewCountText: String? = null,
-    val isPremiumOnly: Boolean = false,
+    override val isPremiumOnly: Boolean = false,
 ) : YTItem() {
     val isVideoSong: Boolean
         get() = musicVideoType != null && musicVideoType != MUSIC_VIDEO_TYPE_ATV
@@ -60,6 +64,7 @@ data class AlbumItem(
     override val thumbnail: String,
     override val explicit: Boolean = false,
     val description: String? = null,
+    override val isPremiumOnly: Boolean = false,
 ) : YTItem() {
     override val shareLink: String
         get() = "https://music.youtube.com/playlist?list=$playlistId"

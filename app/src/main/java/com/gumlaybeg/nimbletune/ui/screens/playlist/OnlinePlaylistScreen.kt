@@ -7,10 +7,12 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -28,20 +31,25 @@ import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import com.gumlaybeg.nimbletune.ui.component.Button
+import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import com.gumlaybeg.nimbletune.ui.component.OutlinedButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +66,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -102,10 +114,7 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ButtonPlaceholder
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ListItemPlaceHolder
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
-import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
@@ -114,7 +123,11 @@ import com.music.innertube.models.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun OnlinePlaylistScreen(
     navController: NavController,
@@ -173,12 +186,13 @@ fun OnlinePlaylistScreen(
             clear()
             addAll(songs)
         }
-        if (songs.isEmpty()) return@LaunchedEffect
+        val playable = songs.filterNot { it.isPremiumLocked }
+        if (playable.isEmpty()) return@LaunchedEffect
         downloadUtil.downloads.collect { downloads ->
             downloadState =
-                if (songs.all { downloads[it.id]?.state == Download.STATE_COMPLETED })
+                if (playable.all { downloads[it.id]?.state == Download.STATE_COMPLETED })
                     Download.STATE_COMPLETED
-                else if (songs.all {
+                else if (playable.all {
                         downloads[it.id]?.state == Download.STATE_QUEUED
                                 || downloads[it.id]?.state == Download.STATE_DOWNLOADING
                                 || downloads[it.id]?.state == Download.STATE_COMPLETED
@@ -242,309 +256,249 @@ fun OnlinePlaylistScreen(
         ) {
             playlist.let { playlist ->
                 if (playlist != null) {
-                    item {
-                        Column(
-                            modifier = Modifier.padding(12.dp)
+                    val playableSongs = songs.filterNot { it.isPremiumLocked }
+                    item(key = "online_playlist_hero") {
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            tonalElevation = 2.dp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f),
+                                                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.34f),
+                                                MaterialTheme.colorScheme.surfaceContainerHigh,
+                                            )
+                                        )
+                                    )
                             ) {
                                 AsyncImage(
                                     model = playlist.thumbnail,
                                     contentDescription = null,
+                                    contentScale = ContentScale.Crop,
                                     modifier = Modifier
-                                        .size(AlbumThumbnailSize)
-                                        .clip(RoundedCornerShape(ThumbnailCornerRadius))
+                                        .matchParentSize()
+                                        .alpha(0.12f)
                                 )
-
-                                Spacer(Modifier.width(16.dp))
-
                                 Column(
-                                    verticalArrangement = Arrangement.Center,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(18.dp),
+                                    verticalArrangement = Arrangement.spacedBy(16.dp)
                                 ) {
-                                    AutoResizeText(
-                                        text = playlist.title,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        fontSizeRange = FontSizeRange(16.sp, 22.sp)
-                                    )
-
-                                    playlist.author?.let { artist ->
-                                        val annotatedString = buildAnnotatedString {
-                                            withStyle(
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontWeight = FontWeight.Normal,
-                                                    color = MaterialTheme.colorScheme.onBackground
-                                                ).toSpanStyle()
-                                            ) {
-                                                if (artist.id != null) {
-                                                    withLink(
-                                                        LinkAnnotation.Clickable(artist.id!!) {
-                                                            println("artist id: ${artist.id}")
-                                                            navController.navigate("artist/${artist.id}")
-                                                        }
-                                                    ) { append(artist.name) }
-                                                } else append(artist.name)
-                                            }
-                                        }
-
-                                        Text(annotatedString)
-                                    }
-
-                                    playlist.songCountText?.let { songCountText ->
-                                        Text(
-                                            text = songCountText,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Normal
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    ) {
+                                        AsyncImage(
+                                            model = playlist.thumbnail,
+                                            contentDescription = playlist.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .size(116.dp)
+                                                .clip(RoundedCornerShape(24.dp))
+                                                .background(MaterialTheme.colorScheme.surfaceContainerHighest)
                                         )
-                                    }
 
-                                    Row {
-                                        if (playlist.id != "LM") {
-                                            IconButton(
-                                                onClick = {
-                                                    if (dbPlaylist?.playlist == null) {
-                                                        database.transaction {
-                                                            val playlistEntity = PlaylistEntity(
-                                                                name = playlist.title,
-                                                                browseId = playlist.id,
-                                                                isEditable = playlist.isEditable,
-                                                                playEndpointParams = playlist.playEndpoint?.params,
-                                                                shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                                                radioEndpointParams = playlist.radioEndpoint?.params
-                                                            ).toggleLike()
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                text = playlist.title,
+                                                style = MaterialTheme.typography.headlineSmall,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
 
-                                                            insert(playlistEntity)
-                                                            songs.map(SongItem::toMediaMetadata)
-                                                                .onEach(::insert)
-                                                                .mapIndexed { index, song ->
-                                                                    PlaylistSongMap(
-                                                                        songId = song.id,
-                                                                        playlistId = playlistEntity.id,
-                                                                        position = index
-                                                                    )
+                                            playlist.author?.let { artist ->
+                                                val annotatedString = buildAnnotatedString {
+                                                    withStyle(
+                                                        style = MaterialTheme.typography.titleSmall.copy(
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = MaterialTheme.colorScheme.primary
+                                                        ).toSpanStyle()
+                                                    ) {
+                                                        if (artist.id != null) {
+                                                            withLink(
+                                                                LinkAnnotation.Clickable(artist.id!!) {
+                                                                    navController.navigate("artist/${artist.id}")
                                                                 }
-                                                                .forEach(::insert)
-                                                        }
-                                                    } else {
-                                                        database.transaction {
-                                                            update(dbPlaylist!!.playlist.toggleLike())
-                                                        }
+                                                            ) { append(artist.name) }
+                                                        } else append(artist.name)
                                                     }
                                                 }
+                                                Text(annotatedString)
+                                            }
+
+                                            playlist.songCountText?.let { songCountText ->
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f),
+                                                ) {
+                                                    Text(
+                                                        text = songCountText,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (playlist.id != "LM") {
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
                                             ) {
-                                                Icon(
-                                                    painter = painterResource(
-                                                        if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border
-                                                    ),
-                                                    contentDescription = null,
-                                                    tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current
-                                                )
+                                                IconButton(
+                                                    onClick = {
+                                                        if (dbPlaylist?.playlist == null) {
+                                                            database.transaction {
+                                                                val playlistEntity = PlaylistEntity(
+                                                                    name = playlist.title,
+                                                                    browseId = playlist.id,
+                                                                    isEditable = playlist.isEditable,
+                                                                    playEndpointParams = playlist.playEndpoint?.params,
+                                                                    shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                                                    radioEndpointParams = playlist.radioEndpoint?.params
+                                                                ).toggleLike()
+
+                                                                insert(playlistEntity)
+                                                                playableSongs.map(SongItem::toMediaMetadata)
+                                                                    .onEach(::insert)
+                                                                    .mapIndexed { index, song ->
+                                                                        PlaylistSongMap(
+                                                                            songId = song.id,
+                                                                            playlistId = playlistEntity.id,
+                                                                            position = index
+                                                                        )
+                                                                    }
+                                                                    .forEach(::insert)
+                                                            }
+                                                        } else {
+                                                            database.transaction {
+                                                                update(dbPlaylist!!.playlist.toggleLike())
+                                                            }
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        painter = painterResource(
+                                                            if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border
+                                                        ),
+                                                        contentDescription = null,
+                                                        tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current
+                                                    )
+                                                }
                                             }
                                         }
 
                                         if (dbPlaylist != null) {
-                                            when (downloadState) {
-                                                Download.STATE_COMPLETED -> {
-                                                    IconButton(
-                                                        onClick = {
-                                                            showRemoveDownloadDialog = true
-                                                        }
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Rounded.OfflinePin,
-                                                            contentDescription = null
-                                                        )
-                                                    }
-                                                }
-
-                                                Download.STATE_DOWNLOADING -> {
-                                                    IconButton(
-                                                        onClick = {
-                                                            songs.forEach { song ->
-                                                                DownloadService.sendRemoveDownload(
-                                                                    context,
-                                                                    ExoDownloadService::class.java,
-                                                                    song.id,
-                                                                    false
-                                                                )
+                                            Surface(
+                                                shape = CircleShape,
+                                                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                            ) {
+                                                when (downloadState) {
+                                                    Download.STATE_COMPLETED -> {
+                                                        IconButton(
+                                                            onClick = {
+                                                                showRemoveDownloadDialog = true
                                                             }
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Rounded.OfflinePin,
+                                                                contentDescription = null
+                                                            )
                                                         }
-                                                    ) {
-                                                        CircularProgressIndicator(
-                                                            strokeWidth = 2.dp,
-                                                            modifier = Modifier.size(24.dp)
-                                                        )
                                                     }
-                                                }
 
-                                                else -> {
-                                                    IconButton(
-                                                        onClick = {
-                                                            viewModel.viewModelScope.launch(Dispatchers.IO) {
-                                                                syncUtils.syncPlaylist(playlist.id, dbPlaylist!!.id)
+                                                    Download.STATE_DOWNLOADING -> {
+                                                        IconButton(
+                                                            onClick = {
+                                                                playableSongs.forEach { song ->
+                                                                    DownloadService.sendRemoveDownload(
+                                                                        context,
+                                                                        ExoDownloadService::class.java,
+                                                                        song.id,
+                                                                        false
+                                                                    )
+                                                                }
                                                             }
-                                                            val _songs = songs.map{ it.toMediaMetadata() }
-                                                            downloadUtil.download(_songs)
+                                                        ) {
+                                                            CircularProgressIndicator(
+                                                                strokeWidth = 2.dp,
+                                                                modifier = Modifier.size(24.dp)
+                                                            )
                                                         }
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Rounded.Download,
-                                                            contentDescription = null
-                                                        )
+                                                    }
+
+                                                    else -> {
+                                                        IconButton(
+                                                            onClick = {
+                                                                viewModel.viewModelScope.launch(Dispatchers.IO) {
+                                                                    syncUtils.syncPlaylist(playlist.id, dbPlaylist!!.id)
+                                                                }
+                                                                val _songs = playableSongs.map { it.toMediaMetadata() }
+                                                                if (_songs.isNotEmpty()) {
+                                                                    downloadUtil.download(_songs)
+                                                                }
+                                                            }
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Rounded.Download,
+                                                                contentDescription = null
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
 
-                                        IconButton(
-                                            onClick = {
-                                                playerConnection.enqueueEnd(
-                                                    items = songs.map { it.toMediaItem() }
-                                                )
-                                            }
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
                                         ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.queue_music),
-                                                contentDescription = null
-                                            )
-                                        }
-
-                                        IconButton(
-                                            onClick = {
-                                                menuState.show {
-                                                    YouTubePlaylistMenu(
-                                                        playlist = playlist,
-                                                        songs = songs,
-                                                        coroutineScope = coroutineScope,
-                                                        onDismiss = menuState::dismiss
+                                            IconButton(
+                                                enabled = playableSongs.isNotEmpty(),
+                                                onClick = {
+                                                    playerConnection.enqueueEnd(
+                                                        items = playableSongs.map { it.toMediaItem() }
                                                     )
                                                 }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.queue_music),
+                                                    contentDescription = null
+                                                )
                                             }
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.MoreVert,
-                                                contentDescription = null
-                                            )
                                         }
-                                    }
-                                }
-                            }
 
-                            Spacer(Modifier.height(12.dp))
-
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                playlist.playEndpoint?.let { playEndpoint ->
-                                    Button(
-                                        onClick = {
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    playlistId = playlist.playEndpoint!!.playlistId,
-                                                    title = playlist.title,
-                                                    items = songs.map { it.toMediaMetadata() },
-                                                )
-                                            )
-                                        },
-                                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.PlayArrow,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize)
-                                        )
-                                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                                        Text(stringResource(R.string.play))
-                                    }
-                                }
-
-                                playlist.shuffleEndpoint?.let {
-                                    OutlinedButton(
-                                        onClick = {
-                                            playerConnection.playQueue(
-                                                ListQueue(
-                                                    playlistId = playlist.playEndpoint!!.playlistId,
-                                                    title = playlist.title,
-                                                    items = songs.map { it.toMediaMetadata() },
-                                                    startShuffled = true,
-                                                )
-                                            )
-                                        },
-                                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Shuffle,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(ButtonDefaults.IconSize)
-                                        )
-                                        Spacer(Modifier.size(ButtonDefaults.IconSpacing))
-                                        Text(stringResource(R.string.shuffle))
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER
-                    ) {
-                        if (inSelectMode) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            ) {
-                                SelectHeader(
-                                    selectedItems = selection.map {
-                                            songs[it]
-                                        }.map { it.toMediaMetadata() },
-                                    totalItemCount = songs.size,
-                                    onSelectAll = {
-                                        selection.clear()
-                                        selection.addAll(songs.indices)
-                                    },
-                                    onDeselectAll = { selection.clear() },
-                                    menuState = menuState,
-                                    onDismiss = onExitSelectionMode
-                                )
-                            }
-                        }
-                    }
-
-                    itemsIndexed(
-                        items = songs
-                    ) { index, song ->
-                        val onCheckedChange: (Boolean) -> Unit = {
-                            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-                            if (it) {
-                                selection.add(index)
-                            } else {
-                                selection.remove(index)
-                            }
-                        }
-
-                        SwipeToQueueBox(
-                            item = song.toMediaItem(),
-                            content = {
-                                YouTubeListItem(
-                                    item = song,
-                                    isActive = mediaMetadata?.id == song.id,
-                                    isPlaying = isPlaying,
-                                    trailingContent = {
-                                        if (inSelectMode) {
-                                            Checkbox(
-                                                checked = index in selection,
-                                                onCheckedChange = onCheckedChange
-                                            )
-                                        } else {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                        ) {
                                             IconButton(
                                                 onClick = {
                                                     menuState.show {
-                                                        YouTubeSongMenu(
-                                                            song = song,
-                                                            navController = navController,
+                                                        YouTubePlaylistMenu(
+                                                            playlist = playlist,
+                                                            songs = playableSongs,
+                                                            coroutineScope = coroutineScope,
                                                             onDismiss = menuState::dismiss
                                                         )
                                                     }
@@ -556,76 +510,240 @@ fun OnlinePlaylistScreen(
                                                 )
                                             }
                                         }
-                                    },
-                                    isSelected = inSelectMode && index in selection,
-                                    modifier = Modifier
-                                        .combinedClickable(
-                                            onClick = {
-                                                if (inSelectMode) {
-                                                    onCheckedChange(index !in selection)
-                                                } else if (song.id == mediaMetadata?.id) {
-                                                    playerConnection.player.togglePlayPause()
-                                                } else {
+                                    }
+
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        playlist.playEndpoint?.let { playEndpoint ->
+                                            Button(
+                                                enabled = playableSongs.isNotEmpty(),
+                                                onClick = {
                                                     playerConnection.playQueue(
                                                         ListQueue(
-                                                            playlistId = playlist.id,
+                                                            playlistId = playEndpoint.playlistId,
                                                             title = playlist.title,
-                                                            items = songs.map { it.toMediaMetadata() },
-                                                            startIndex = index
+                                                            items = playableSongs.map { it.toMediaMetadata() },
                                                         )
                                                     )
-                                                }
-                                            },
-                                            onLongClick = {
-                                                if (!inSelectMode) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                                    inSelectMode = true
-                                                    onCheckedChange(true)
+                                                },
+                                                shape = RoundedCornerShape(
+                                                    topStart = 24.dp,
+                                                    bottomStart = 24.dp,
+                                                    topEnd = 8.dp,
+                                                    bottomEnd = 8.dp
+                                                ),
+                                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.PlayArrow,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                                                )
+                                                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                                Text(
+                                                    text = stringResource(R.string.play),
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+
+                                        playlist.shuffleEndpoint?.let {
+                                            FilledTonalButton(
+                                                enabled = playableSongs.isNotEmpty(),
+                                                onClick = {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            playlistId = playlist.playEndpoint?.playlistId,
+                                                            title = playlist.title,
+                                                            items = playableSongs.map { it.toMediaMetadata() },
+                                                            startShuffled = true,
+                                                        )
+                                                    )
+                                                },
+                                                shape = RoundedCornerShape(
+                                                    topStart = 8.dp,
+                                                    bottomStart = 8.dp,
+                                                    topEnd = 24.dp,
+                                                    bottomEnd = 24.dp
+                                                ),
+                                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(48.dp)
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Shuffle,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(ButtonDefaults.IconSize)
+                                                )
+                                                Spacer(Modifier.size(ButtonDefaults.IconSpacing))
+                                                Text(
+                                                    text = stringResource(R.string.shuffle),
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item(
+                        key = "header",
+                        contentType = CONTENT_TYPE_HEADER
+                    ) {
+                        if (inSelectMode) {
+                            val playableIndices = songs.indices.filter { !songs[it].isPremiumLocked }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                            ) {
+                                SelectHeader(
+                                    selectedItems = selection.mapNotNull { idx ->
+                                        songs.getOrNull(idx)?.takeUnless { it.isPremiumLocked }
+                                    }.map { it.toMediaMetadata() },
+                                    totalItemCount = playableIndices.size,
+                                    onSelectAll = {
+                                        selection.clear()
+                                        selection.addAll(playableIndices)
+                                    },
+                                    onDeselectAll = { selection.clear() },
+                                    menuState = menuState,
+                                    onDismiss = onExitSelectionMode
+                                )
+                            }
+                        }
+                    }
+
+                    itemsIndexed(
+                        items = songs,
+                        key = { idx, song -> "${idx}_${song.id}" }
+                    ) { index, song ->
+                        val isPremium = song.isPremiumLocked
+                        val onCheckedChange: (Boolean) -> Unit = {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+                            if (it) {
+                                selection.add(index)
+                            } else {
+                                selection.remove(index)
+                            }
+                        }
+                        val itemShape = listItemShape(
+                            index = index,
+                            total = songs.size,
+                            cornerRadius = 24.dp,
+                            innerRadius = 6.dp
+                        )
+
+                        SwipeToQueueBox(
+                            item = song.toMediaItem(),
+                            enabled = !isPremium,
+                            modifier = Modifier.animateItem(),
+                            content = {
+                                Surface(
+                                    shape = itemShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                                ) {
+                                    YouTubeListItem(
+                                        item = song,
+                                        isActive = mediaMetadata?.id == song.id,
+                                        isPlaying = isPlaying,
+                                        trailingContent = {
+                                            if (!isPremium) {
+                                                if (inSelectMode) {
+                                                    Checkbox(
+                                                        checked = index in selection,
+                                                        onCheckedChange = onCheckedChange
+                                                    )
+                                                } else {
+                                                    IconButton(
+                                                        onClick = {
+                                                            menuState.show {
+                                                                YouTubeSongMenu(
+                                                                    song = song,
+                                                                    navController = navController,
+                                                                    onDismiss = menuState::dismiss
+                                                                )
+                                                            }
+                                                        }
+                                                    ) {
+                                                        Icon(
+                                                            Icons.Rounded.MoreVert,
+                                                            contentDescription = null
+                                                        )
+                                                    }
                                                 }
                                             }
-                                        )
-                                        .animateItem()
-                                )
+                                        },
+                                        isSelected = inSelectMode && index in selection,
+                                        modifier = Modifier
+                                            .combinedClickable(
+                                                enabled = !isPremium,
+                                                onClick = {
+                                                    if (inSelectMode) {
+                                                        onCheckedChange(index !in selection)
+                                                    } else if (song.id == mediaMetadata?.id) {
+                                                        playerConnection.player.togglePlayPause()
+                                                    } else if (playableSongs.isNotEmpty()) {
+                                                        val startIdx = playableSongs
+                                                            .indexOfFirst { it.id == song.id }
+                                                            .coerceAtLeast(0)
+                                                        playerConnection.playQueue(
+                                                            ListQueue(
+                                                                playlistId = playlist.id,
+                                                                title = playlist.title,
+                                                                items = playableSongs.map { it.toMediaMetadata() },
+                                                                startIndex = startIdx
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    if (!inSelectMode) {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        inSelectMode = true
+                                                        onCheckedChange(true)
+                                                    }
+                                                }
+                                            )
+                                    )
+                                }
                             },
                             snackbarHostState = snackbarHostState
                         )
                     }
                 } else {
-                    item {
-                        ShimmerHost {
-                            Column(Modifier.padding(12.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Spacer(
-                                        modifier = Modifier
-                                            .size(AlbumThumbnailSize)
-                                            .clip(RoundedCornerShape(ThumbnailCornerRadius))
-                                            .background(MaterialTheme.colorScheme.onSurface)
-                                    )
-
-                                    Spacer(Modifier.width(16.dp))
-
-                                    Column(
-                                        verticalArrangement = Arrangement.Center,
-                                    ) {
-                                        TextPlaceholder()
-                                        TextPlaceholder()
-                                        TextPlaceholder()
-                                    }
-                                }
-
-                                Spacer(Modifier.padding(8.dp))
-
-                                Row {
-                                    ButtonPlaceholder(Modifier.weight(1f))
-
-                                    Spacer(Modifier.width(12.dp))
-
-                                    ButtonPlaceholder(Modifier.weight(1f))
-                                }
-                            }
-
-                            repeat(6) {
-                                ListItemPlaceHolder()
+                    item(key = "online_playlist_loading") {
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 24.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 72.dp, horizontal = 24.dp)
+                            ) {
+                                ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                                Text(
+                                    text = stringResource(R.string.please_wait),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                         }
                     }
@@ -646,6 +764,10 @@ fun OnlinePlaylistScreen(
                     )
                 }
             },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+            ),
             scrollBehavior = scrollBehavior
         )
 

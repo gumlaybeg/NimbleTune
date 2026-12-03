@@ -44,6 +44,7 @@ object NewReleaseAlbumPage {
                 renderer.subtitleBadges?.find {
                     it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                 } != null,
+            isPremiumOnly = renderer.isPremiumOnly,
         )
     }
 }

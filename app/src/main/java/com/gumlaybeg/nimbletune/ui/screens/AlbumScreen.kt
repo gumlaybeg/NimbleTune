@@ -46,13 +46,16 @@ import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import com.gumlaybeg.nimbletune.ui.component.Button
+import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -78,10 +81,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -127,10 +132,7 @@ import com.gumlaybeg.nimbletune.ui.component.PlayingIndicator
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ButtonPlaceholder
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ListItemPlaceHolder
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
-import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
@@ -142,7 +144,11 @@ import com.gumlaybeg.nimbletune.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun AlbumScreen(
     navController: NavController,
@@ -186,7 +192,7 @@ fun AlbumScreen(
     val downloadsMap by downloadUtil.downloads.collectAsState(initial = emptyMap())
 
     LaunchedEffect(albumWithSongs, downloadsMap) {
-        val songIds = albumWithSongs?.songs?.map { it.id }
+        val songIds = albumWithSongs?.songs?.filterNot { it.song.id.startsWith("ytp_") }?.map { it.id }
         if (songIds.isNullOrEmpty()) return@LaunchedEffect
         downloadState = when {
             songIds.all { downloadsMap[it]?.state == Download.STATE_COMPLETED } -> Download.STATE_COMPLETED
@@ -265,6 +271,7 @@ fun AlbumScreen(
             val albumData = albumWithSongs
             if (albumData != null && albumData.songs.isNotEmpty()) {
                 val albumArtistIds = albumData.artists.map { it.id }.toSet()
+                val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
 
                 item(key = "apple_music_hero") {
                     Box(
@@ -272,8 +279,8 @@ fun AlbumScreen(
                             .fillMaxWidth()
                             .background(
                                 Brush.verticalGradient(
-                                    0.0f to heroTintPrimary.copy(alpha = 0.42f),
-                                    0.55f to heroTintSecondary.copy(alpha = 0.16f),
+                                    0.0f to heroTintPrimary.copy(alpha = 0.44f),
+                                    0.58f to heroTintSecondary.copy(alpha = 0.16f),
                                     1.0f to Color.Transparent,
                                 )
                             )
@@ -299,11 +306,11 @@ fun AlbumScreen(
                                     .size(244.dp)
                                     .shadow(
                                         elevation = 24.dp,
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(28.dp),
                                         ambientColor = heroTintPrimary.copy(alpha = 0.55f),
                                         spotColor = heroTintPrimary.copy(alpha = 0.55f),
                                     )
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(28.dp))
                                     .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                             )
 
@@ -312,7 +319,7 @@ fun AlbumScreen(
                             Text(
                                 text = albumData.album.title,
                                 style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.ExtraBold,
                                 color = MaterialTheme.colorScheme.onBackground,
                                 textAlign = TextAlign.Center,
                                 maxLines = 2,
@@ -326,8 +333,8 @@ fun AlbumScreen(
                                     buildAnnotatedString {
                                         withStyle(
                                             style = SpanStyle(
-                                                fontSize = 19.sp,
-                                                fontWeight = FontWeight.Medium,
+                                                fontSize = 18.sp,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = artistLinkColor,
                                             )
                                         ) {
@@ -354,7 +361,7 @@ fun AlbumScreen(
                                 )
                             }
 
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(8.dp))
 
                             val metadataLine = remember(albumData.album.year) {
                                 buildString {
@@ -365,43 +372,51 @@ fun AlbumScreen(
                                     }
                                 }
                             }
-                            Text(
-                                text = metadataLine,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 0.9.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f),
+                            ) {
+                                Text(
+                                    text = metadataLine,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.9.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
 
                             Spacer(Modifier.height(20.dp))
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 val playInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                                 Button(
                                     onClick = {
+                                        if (playableSongs.isEmpty()) return@Button
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = albumData.album.title,
-                                                items = albumData.songs.map { it.toMediaMetadata() },
+                                                items = playableSongs.map { it.toMediaMetadata() },
                                                 playlistId = albumData.album.playlistId
                                             )
                                         )
                                     },
+                                    enabled = playableSongs.isNotEmpty(),
                                     interactionSource = playInteractionSource,
-                                    shape = rememberMorphingShape(playInteractionSource, defaultCorner = 14.dp, pressedCorner = 24.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(
+                                        topStart = 24.dp,
+                                        bottomStart = 24.dp,
+                                        topEnd = 8.dp,
+                                        bottomEnd = 8.dp
                                     ),
-                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                                     contentPadding = PaddingValues(vertical = 13.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(50.dp)
                                         .testTag("album_play_button")
                                 ) {
                                     Icon(
@@ -413,32 +428,34 @@ fun AlbumScreen(
                                     Text(
                                         text = stringResource(R.string.play),
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
 
                                 val shuffleInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                Button(
+                                FilledTonalButton(
                                     onClick = {
+                                        if (playableSongs.isEmpty()) return@FilledTonalButton
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = albumData.album.title,
-                                                items = albumData.songs.map { it.toMediaMetadata() }.shuffled(),
+                                                items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
                                                 playlistId = albumData.album.playlistId
                                             )
                                         )
                                     },
+                                    enabled = playableSongs.isNotEmpty(),
                                     interactionSource = shuffleInteractionSource,
-                                    shape = rememberMorphingShape(shuffleInteractionSource, defaultCorner = 14.dp, pressedCorner = 24.dp),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(
+                                        topStart = 8.dp,
+                                        bottomStart = 8.dp,
+                                        topEnd = 24.dp,
+                                        bottomEnd = 24.dp
                                     ),
-                                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
                                     contentPadding = PaddingValues(vertical = 13.dp),
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(48.dp)
+                                        .height(50.dp)
                                         .testTag("album_shuffle_button")
                                 ) {
                                     Icon(
@@ -450,7 +467,7 @@ fun AlbumScreen(
                                     Text(
                                         text = stringResource(R.string.shuffle),
                                         style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                 }
                             }
@@ -473,12 +490,12 @@ fun AlbumScreen(
                             ) {
                                 SelectHeader(
                                     selectedItems = selection.mapNotNull { id ->
-                                        albumData.songs.find { it.song.id == id }
+                                        playableSongs.find { it.song.id == id }
                                     }.map { it.toMediaMetadata() },
-                                    totalItemCount = albumData.songs.size,
+                                    totalItemCount = playableSongs.size,
                                     onSelectAll = {
                                         selection.clear()
-                                        selection.addAll(albumData.songs.map { it.id })
+                                        selection.addAll(playableSongs.map { it.id })
                                     },
                                     onDeselectAll = { selection.clear() },
                                     menuState = menuState,
@@ -493,9 +510,16 @@ fun AlbumScreen(
                     items = albumData.songs,
                     key = { _, song -> song.id }
                 ) { index, song ->
+                    val isPremiumTrack = song.song.id.startsWith("ytp_")
                     val isActiveTrack = mediaMetadata?.id == song.id
                     val isSelected = selection.contains(song.id)
                     val trackDownloadState = downloadsMap[song.id]?.state
+                    val itemShape = listItemShape(
+                        index = index,
+                        total = albumData.songs.size,
+                        cornerRadius = 24.dp,
+                        innerRadius = 6.dp
+                    )
 
                     AppleMusicTrackRow(
                         trackNumber = index + 1,
@@ -503,27 +527,32 @@ fun AlbumScreen(
                         albumArtistIds = albumArtistIds,
                         isActive = isActiveTrack,
                         isPlaying = isPlaying,
+                        isPremiumTrack = isPremiumTrack,
                         inSelectMode = inSelectMode,
                         isSelected = isSelected,
                         downloadState = trackDownloadState,
+                        shape = itemShape,
                         snackbarHostState = snackbarHostState,
                         onPlay = {
+                            if (isPremiumTrack) return@AppleMusicTrackRow
                             if (inSelectMode) {
                                 if (isSelected) selection.remove(song.id) else selection.add(song.id)
                             } else if (isActiveTrack) {
                                 playerConnection.player.togglePlayPause()
                             } else {
+                                val startIdx = playableSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
                                 playerConnection.playQueue(
                                     ListQueue(
                                         title = albumData.album.title,
-                                        items = albumData.songs.map { it.toMediaMetadata() },
-                                        startIndex = index,
+                                        items = playableSongs.map { it.toMediaMetadata() },
+                                        startIndex = startIdx,
                                         playlistId = albumData.album.playlistId
                                     )
                                 )
                             }
                         },
                         onLongClick = {
+                            if (isPremiumTrack) return@AppleMusicTrackRow
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             if (!inSelectMode) {
                                 inSelectMode = true
@@ -535,6 +564,7 @@ fun AlbumScreen(
                             }
                         },
                         onSelectedChange = { checked ->
+                            if (isPremiumTrack) return@AppleMusicTrackRow
                             inSelectMode = true
                             if (checked) {
                                 if (!selection.contains(song.id)) selection.add(song.id)
@@ -543,6 +573,7 @@ fun AlbumScreen(
                             }
                         },
                         onOpenMenu = {
+                            if (isPremiumTrack) return@AppleMusicTrackRow
                             haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                             menuState.show {
                                 SongMenu(
@@ -552,9 +583,9 @@ fun AlbumScreen(
                                 )
                             }
                         },
-                        showBottomDivider = index < albumData.songs.lastIndex,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 1.5.dp)
                             .animateItem()
                     )
                 }
@@ -564,25 +595,33 @@ fun AlbumScreen(
                         val summed = albumData.songs.sumOf { it.song.duration.coerceAtLeast(0) }
                         (if (summed > 0) summed else albumData.album.duration.coerceAtLeast(0)) * 1000L
                     }
-                    Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 20.dp)
+                            .padding(horizontal = 16.dp, vertical = 16.dp)
                     ) {
-                        val songsLabel = getNSongsString(albumData.album.songCount, albumData.downloadCount)
-                        val durationText = if (totalDurationMs > 0L) " · ${makeTimeString(totalDurationMs)}" else ""
-                        Text(
-                            text = songsLabel + durationText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        albumData.album.year?.let { year ->
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 14.dp)
+                        ) {
+                            val songsLabel = getNSongsString(albumData.album.songCount, albumData.downloadCount)
+                            val durationText = if (totalDurationMs > 0L) " · ${makeTimeString(totalDurationMs)}" else ""
                             Text(
-                                text = stringResource(R.string.album_released, year.toString()),
+                                text = songsLabel + durationText,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            albumData.album.year?.let { year ->
+                                Text(
+                                    text = stringResource(R.string.album_released, year.toString()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -601,6 +640,7 @@ fun AlbumScreen(
                                 items = otherVersions,
                                 key = { it.id },
                             ) { item ->
+                                val isPremiumItem = item.isPremiumLocked
                                 YouTubeGridItem(
                                     item = item,
                                     isActive = mediaMetadata?.album?.id == item.id,
@@ -608,6 +648,7 @@ fun AlbumScreen(
                                     coroutineScope = scope,
                                     modifier = Modifier
                                         .combinedClickable(
+                                            enabled = !isPremiumItem,
                                             onClick = { navController.navigate("album/${item.id}") },
                                             onLongClick = {
                                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -627,40 +668,33 @@ fun AlbumScreen(
                     }
                 }
             } else {
-                item(key = "album_loading_shimmer") {
-                    ShimmerHost {
+                item(key = "album_loading_expressive") {
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                top = statusBarTop + 84.dp,
+                                start = 16.dp,
+                                end = 16.dp,
+                                bottom = 20.dp
+                            )
+                    ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(
-                                    top = statusBarTop + 68.dp,
-                                    start = 24.dp,
-                                    end = 24.dp,
-                                    bottom = 20.dp
-                                )
+                                .padding(vertical = 72.dp, horizontal = 24.dp)
                         ) {
-                            Spacer(
-                                modifier = Modifier
-                                    .size(244.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(MaterialTheme.colorScheme.onSurface)
+                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            Text(
+                                text = stringResource(R.string.please_wait),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.height(22.dp))
-                            TextPlaceholder()
-                            Spacer(Modifier.height(6.dp))
-                            TextPlaceholder()
-                            Spacer(Modifier.height(20.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                ButtonPlaceholder(Modifier.weight(1f))
-                                ButtonPlaceholder(Modifier.weight(1f))
-                            }
-                        }
-                        repeat(7) {
-                            ListItemPlaceHolder()
                         }
                     }
                 }
@@ -759,10 +793,11 @@ fun AlbumScreen(
                                 else R.string.album_download
                             ),
                             onClick = {
+                                val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
                                 if (downloadState == Download.STATE_COMPLETED ||
                                     downloadState == Download.STATE_DOWNLOADING
                                 ) {
-                                    albumData.songs.forEach { song ->
+                                    playableSongs.forEach { song ->
                                         DownloadService.sendRemoveDownload(
                                             context,
                                             ExoDownloadService::class.java,
@@ -770,8 +805,8 @@ fun AlbumScreen(
                                             false
                                         )
                                     }
-                                } else {
-                                    downloadUtil.download(albumData.songs.map { it.toMediaMetadata() })
+                                } else if (playableSongs.isNotEmpty()) {
+                                    downloadUtil.download(playableSongs.map { it.toMediaMetadata() })
                                 }
                             },
                             testTag = "album_download_button"
@@ -875,21 +910,22 @@ private fun AppleMusicTrackRow(
     albumArtistIds: Set<String>,
     isActive: Boolean,
     isPlaying: Boolean,
+    isPremiumTrack: Boolean,
     inSelectMode: Boolean,
     isSelected: Boolean,
     downloadState: Int?,
+    shape: Shape,
     snackbarHostState: SnackbarHostState,
     onPlay: () -> Unit,
     onLongClick: () -> Unit,
     onSelectedChange: (Boolean) -> Unit,
     onOpenMenu: () -> Unit,
-    showBottomDivider: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val rowBackground = when {
-        inSelectMode && isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-        isActive -> MaterialTheme.colorScheme.surfaceContainerLow
-        else -> Color.Transparent
+        inSelectMode && isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+        isActive -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.surfaceContainerLow
     }
 
     val showArtistSubtitle = remember(song.artists, albumArtistIds) {
@@ -899,152 +935,154 @@ private fun AppleMusicTrackRow(
     SwipeToQueueBox(
         item = song.toMediaItem(),
         snackbarHostState = snackbarHostState,
+        enabled = !isPremiumTrack,
         modifier = modifier,
         content = {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(rowBackground)
-                .combinedClickable(
-                    onClick = onPlay,
-                    onLongClick = onLongClick
-                )
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                shape = shape,
+                color = rowBackground,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 16.dp, end = 6.dp, top = 11.dp, bottom = 11.dp)
+                    .alpha(if (isPremiumTrack) 0.42f else 1f)
+                    .clip(shape)
+                    .combinedClickable(
+                        enabled = !isPremiumTrack,
+                        onClick = onPlay,
+                        onLongClick = onLongClick
+                    )
             ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.width(34.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp)
                 ) {
-                    if (inSelectMode) {
-                        Checkbox(
-                            checked = isSelected,
-                            onCheckedChange = onSelectedChange
-                        )
-                    } else if (isActive) {
-                        PlayingIndicator(
-                            color = MaterialTheme.colorScheme.primary,
-                            bars = 3,
-                            barWidth = 3.dp,
-                            isPlaying = isPlaying,
-                            modifier = Modifier.height(16.dp)
-                        )
-                    } else {
-                        Text(
-                            text = trackNumber.toString(),
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontWeight = FontWeight.Medium
-                        )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier.width(34.dp)
+                    ) {
+                        if (inSelectMode && !isPremiumTrack) {
+                            Checkbox(
+                                checked = isSelected,
+                                onCheckedChange = onSelectedChange
+                            )
+                        } else if (isActive) {
+                            PlayingIndicator(
+                                color = MaterialTheme.colorScheme.primary,
+                                bars = 3,
+                                barWidth = 3.dp,
+                                isPlaying = isPlaying,
+                                modifier = Modifier.height(16.dp)
+                            )
+                        } else {
+                            Text(
+                                text = trackNumber.toString(),
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                     }
-                }
 
-                Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(8.dp))
 
-                Column(
-                    verticalArrangement = Arrangement.Center,
-                    modifier = Modifier.weight(1f)
-                ) {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = song.song.title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (isPremiumTrack) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                                    shape = RoundedCornerShape(6.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.premium_only),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (showArtistSubtitle) {
+                            Text(
+                                text = song.artists.joinToString(", ") { it.name },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text(
-                            text = song.song.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (song.song.id.startsWith("ytp_")) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.tertiaryContainer,
-                                shape = RoundedCornerShape(4.dp),
+                        if (song.song.liked) {
+                            Icon(
+                                imageVector = Icons.Rounded.Favorite,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        if (downloadState == Download.STATE_COMPLETED) {
+                            Icon(
+                                imageVector = Icons.Rounded.OfflinePin,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        } else if (downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED) {
+                            CircularProgressIndicator(
+                                strokeWidth = 1.5.dp,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        if (song.song.duration > 0) {
+                            Text(
+                                text = makeTimeString(song.song.duration * 1000L),
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (!isPremiumTrack) {
+                            IconButton(
+                                onClick = onOpenMenu,
+                                modifier = Modifier.testTag("track_more_button_$trackNumber")
                             ) {
-                                Text(
-                                    text = stringResource(R.string.premium_only),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                Icon(
+                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    contentDescription = stringResource(R.string.track_more_options),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
                                 )
                             }
+                        } else {
+                            Spacer(Modifier.width(10.dp))
                         }
                     }
-                    if (showArtistSubtitle) {
-                        Text(
-                            text = song.artists.joinToString(", ") { it.name },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (song.song.liked) {
-                        Icon(
-                            imageVector = Icons.Rounded.Favorite,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    if (downloadState == Download.STATE_COMPLETED) {
-                        Icon(
-                            imageVector = Icons.Rounded.OfflinePin,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    } else if (downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED) {
-                        CircularProgressIndicator(
-                            strokeWidth = 1.5.dp,
-                            modifier = Modifier.size(14.dp)
-                        )
-                    }
-                    if (song.song.duration > 0) {
-                        Text(
-                            text = makeTimeString(song.song.duration * 1000L),
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFeatureSettings = "tnum"
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    IconButton(
-                        onClick = onOpenMenu,
-                        modifier = Modifier.testTag("track_more_button_$trackNumber")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
-                            contentDescription = stringResource(R.string.track_more_options),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            if (showBottomDivider) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
-                    modifier = Modifier.padding(start = 58.dp, end = 16.dp)
-                )
             }
         }
-    })
+    )
 }

@@ -122,7 +122,11 @@ data class SearchSummaryPage(
                             renderer.subtitleBadges?.find {
                                 it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                             } != null,
-                        viewCountText = subtitle?.findViewCountText()
+                        viewCountText = subtitle?.findViewCountText(),
+                        isPremiumOnly = renderer.subtitleBadges?.any { badge ->
+                            val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
+                            icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION") || icon.contains("MUSIC_PLUS")
+                        } == true,
                     )
                 }
 
@@ -178,6 +182,10 @@ data class SearchSummaryPage(
                             renderer.subtitleBadges?.find {
                                 it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                             } != null,
+                        isPremiumOnly = renderer.subtitleBadges?.any { badge ->
+                            val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
+                            icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION") || icon.contains("MUSIC_PLUS")
+                        } == true,
                     )
                 }
 
@@ -360,6 +368,7 @@ data class SearchSummaryPage(
                             renderer.badges?.find {
                                 it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                             } != null,
+                        isPremiumOnly = renderer.isPremiumOnly,
                     )
                 }
 

@@ -793,6 +793,9 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
             player.player.setMediaItems(ArrayList())
             return null
         }
+        mediaItems.forEach { meta ->
+            player.trackTitleArtistCache[meta.id] = (meta.title to meta.artists.joinToString { it.name })
+        }
 
         val queuePos = item.getQueuePosShuffled().coerceIn(0, mediaItems.lastIndex)
         val realQueuePos = item.queuePos

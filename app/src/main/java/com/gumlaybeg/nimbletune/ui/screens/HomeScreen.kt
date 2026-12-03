@@ -505,6 +505,7 @@ fun HomeScreen(
             thumbnailRatio = 1f,
             modifier = Modifier
                 .combinedClickable(
+                    enabled = !item.isPremiumLocked,
                     onClick = {
                         when (item) {
                             is SongItem -> playerConnection.playQueue(
@@ -1160,6 +1161,7 @@ fun HomeScreen(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .combinedClickable(
+                                                            enabled = !song.isPremiumLocked,
                                                             onClick = {
                                                                 if (song.id == mediaMetadata?.id) {
                                                                     playerConnection.player.togglePlayPause()
@@ -1576,6 +1578,7 @@ fun HomeScreen(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .combinedClickable(
+                                                                enabled = !song.isPremiumLocked,
                                                                 onClick = {
                                                                     if (song.id == mediaMetadata?.id) {
                                                                         playerConnection.player.togglePlayPause()
@@ -1620,6 +1623,7 @@ fun HomeScreen(
                                                         modifier = Modifier
                                                             .width(240.dp)
                                                             .combinedClickable(
+                                                                enabled = !item.isPremiumLocked,
                                                                 onClick = {
                                                                     if (item.id == mediaMetadata?.id) {
                                                                         playerConnection.player.togglePlayPause()

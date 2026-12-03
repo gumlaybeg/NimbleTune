@@ -113,6 +113,7 @@ class PlayerConnection(
         SharingStarted.Lazily,
         player.currentMetadata?.id?.let { service.playbackClients.value[it] }
     )
+    val equalizerState: StateFlow<EqualizerState> = service.equalizerManager.state
 
     init {
         player.addListener(this)
@@ -171,6 +172,13 @@ class PlayerConnection(
         service.setCurrentTrackVideoEnabled(enabled)
         mediaMetadata.value = player.currentMetadata
     }
+
+    fun setEqEnabled(enabled: Boolean) = service.equalizerManager.setEnabled(enabled)
+    fun selectEqPreset(presetIndex: Int) = service.equalizerManager.selectPreset(presetIndex)
+    fun setEqBandLevel(bandIndex: Int, levelMb: Short) = service.equalizerManager.setBandLevel(bandIndex, levelMb)
+    fun setBassBoost(strength: Int) = service.equalizerManager.setBassBoost(strength)
+    fun setVirtualizer(strength: Int) = service.equalizerManager.setVirtualizer(strength)
+    fun resetEqualizer() = service.equalizerManager.reset()
 
     override fun onPlaybackStateChanged(state: Int) {
         playbackState.value = state

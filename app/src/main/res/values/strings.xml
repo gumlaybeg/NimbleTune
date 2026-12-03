@@ -341,4 +341,17 @@ We recycle translations from upstream, they are pulled periodically. -->
     <string name="err_playback_failed">Playback failed. Please try again.</string>
     <string name="premium_only">Premium</string>
     <string name="premium_badge_desc">YouTube Premium</string>
+
+    <!-- Equalizer -->
+    <string name="equalizer_desc">Customize sound balance, presets, bass boost, and surround</string>
+    <string name="equalizer_presets">Presets</string>
+    <string name="equalizer_custom">Custom</string>
+    <string name="equalizer_bands">Frequency Bands</string>
+    <string name="equalizer_bass_boost">Bass Boost</string>
+    <string name="equalizer_virtualizer">Virtualizer</string>
+    <string name="equalizer_session_active">Audio engine active</string>
+    <string name="equalizer_session_pending">Saved · Applies on playback</string>
+    <string name="equalizer_unsupported">Hardware equalizer unavailable on this device</string>
+    <string name="please_wait">Please wait…</string>
+    <string name="more_options">More options</string>
 </resources>

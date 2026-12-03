@@ -1,28 +1,49 @@
 package com.gumlaybeg.nimbletune.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
@@ -33,17 +54,21 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.AlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.ArtistGridItem
-import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.ArtistMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.StatsViewModel
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun StatsScreen(
     navController: NavController,
@@ -58,151 +83,227 @@ fun StatsScreen(
     val mostPlayedSongs by viewModel.mostPlayedSongs.collectAsState()
     val mostPlayedArtists by viewModel.mostPlayedArtists.collectAsState()
     val mostPlayedAlbums by viewModel.mostPlayedAlbums.collectAsState()
+    val playableMostPlayedSongs = remember(mostPlayedSongs) {
+        mostPlayedSongs.filterNot { it.id.startsWith("ytp_") }
+    }
 
     val coroutineScope = rememberCoroutineScope()
-
     val mostPlayedSongTitle = stringResource(R.string.most_played_songs)
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
-    LazyColumn(
-        contentPadding = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom).asPaddingValues(),
-        modifier = Modifier.windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Top))
+    val periods = listOf(
+        StatPeriod.`1_WEEK` to pluralStringResource(R.plurals.n_week, 1, 1),
+        StatPeriod.`1_MONTH` to pluralStringResource(R.plurals.n_month, 1, 1),
+        StatPeriod.`3_MONTH` to pluralStringResource(R.plurals.n_month, 3, 3),
+        StatPeriod.`6_MONTH` to pluralStringResource(R.plurals.n_month, 6, 6),
+        StatPeriod.`1_YEAR` to pluralStringResource(R.plurals.n_year, 1, 1),
+        StatPeriod.ALL to stringResource(R.string.filter_all)
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        item {
-            ChipsRow(
-                chips = listOf(
-                    StatPeriod.`1_WEEK` to pluralStringResource(R.plurals.n_week, 1, 1),
-                    StatPeriod.`1_MONTH` to pluralStringResource(R.plurals.n_month, 1, 1),
-                    StatPeriod.`3_MONTH` to pluralStringResource(R.plurals.n_month, 3, 3),
-                    StatPeriod.`6_MONTH` to pluralStringResource(R.plurals.n_month, 6, 6),
-                    StatPeriod.`1_YEAR` to pluralStringResource(R.plurals.n_year, 1, 1),
-                    StatPeriod.ALL to stringResource(R.string.filter_all)
-                ),
-                currentValue = statPeriod,
-                onValueUpdate = { viewModel.statPeriod.value = it }
-            )
-        }
-
-        item(key = "mostPlayedSongs") {
-            NavigationTitle(
-                title = stringResource(R.string.most_played_songs),
-                modifier = Modifier.animateItem()
-            )
-        }
-
-        items(
-            items = mostPlayedSongs,
-            key = { it.id }
-        ) { song ->
-            SongListItem(
-                song = song,
-                onPlay = {
-                    playerConnection.playQueue(
-                        ListQueue(
-                            title = mostPlayedSongTitle,
-                            items = mostPlayedSongs.map { it.toMediaMetadata() }
-                        )
-                    )
-                },
-                onSelectedChange = {},
-                inSelectMode = false,
-                isSelected = false,
-                navController = navController,
-                modifier = Modifier.fillMaxWidth().animateItem()
-            )
-        }
-
-        item(key = "mostPlayedArtists") {
-            NavigationTitle(
-                title = stringResource(R.string.most_played_artists),
-                modifier = Modifier.animateItem()
-            )
-
-            LazyRow(
-                modifier = Modifier.animateItem()
-            ) {
-                items(
-                    items = mostPlayedArtists,
-                    key = { it.id }
-                ) { artist ->
-                    ArtistGridItem(
-                        artist = artist,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .combinedClickable(
-                                onClick = {
-                                    navController.navigate("artist/${artist.id}")
-                                },
-                                onLongClick = {
-                                    menuState.show {
-                                        ArtistMenu(
-                                            originalArtist = artist,
-                                            coroutineScope = coroutineScope,
-                                            onDismiss = menuState::dismiss
-                                        )
-                                    }
-                                }
+        LazyColumn(
+            contentPadding = PaddingValues(
+                top = awareInsets.calculateTopPadding() + 8.dp,
+                bottom = awareInsets.calculateBottomPadding() + 24.dp,
+            ),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item(key = "period_selector") {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                ) {
+                    periods.forEachIndexed { index, (period, label) ->
+                        val shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            periods.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
+                        ToggleButton(
+                            checked = statPeriod == period,
+                            onCheckedChange = { viewModel.statPeriod.value = period },
+                            shapes = shapes,
+                            modifier = Modifier.testTag("stat_period_${period.name.lowercase()}")
+                        ) {
+                            Text(
+                                text = label,
+                                maxLines = 1,
+                                fontWeight = if (statPeriod == period) FontWeight.Bold else FontWeight.Medium
                             )
-                            .animateItem()
+                        }
+                    }
+                }
+            }
+
+            item(key = "mostPlayedSongs") {
+                NavigationTitle(
+                    title = stringResource(R.string.most_played_songs),
+                    modifier = Modifier.animateItem()
+                )
+            }
+
+            itemsIndexed(
+                items = mostPlayedSongs,
+                key = { _, song -> song.id }
+            ) { index, song ->
+                val isPremiumTrack = song.id.startsWith("ytp_")
+                val cardShape = listItemShape(index = index, total = mostPlayedSongs.size)
+                Surface(
+                    shape = cardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                        .animateItem()
+                ) {
+                    SongListItem(
+                        song = song,
+                        onPlay = {
+                            if (isPremiumTrack || playableMostPlayedSongs.isEmpty()) return@SongListItem
+                            val startIdx = playableMostPlayedSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                            playerConnection.playQueue(
+                                ListQueue(
+                                    title = mostPlayedSongTitle,
+                                    items = playableMostPlayedSongs.map { it.toMediaMetadata() },
+                                    startIndex = startIdx
+                                )
+                            )
+                        },
+                        onSelectedChange = {},
+                        inSelectMode = false,
+                        isSelected = false,
+                        navController = navController,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
-        }
 
-        if (mostPlayedAlbums.isNotEmpty()) {
-            item(key = "mostPlayedAlbums") {
+            item(key = "mostPlayedArtists") {
                 NavigationTitle(
-                    title = stringResource(R.string.most_played_albums),
+                    title = stringResource(R.string.most_played_artists),
                     modifier = Modifier.animateItem()
                 )
 
                 LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.animateItem()
                 ) {
                     items(
-                        items = mostPlayedAlbums,
+                        items = mostPlayedArtists,
                         key = { it.id }
-                    ) { album ->
-                        AlbumGridItem(
-                            album = album,
-                            isActive = album.id == mediaMetadata?.album?.id,
-                            isPlaying = isPlaying,
-                            coroutineScope = coroutineScope,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .combinedClickable(
-                                    onClick = {
-                                        navController.navigate("album/${album.id}")
-                                    },
-                                    onLongClick = {
-                                        menuState.show {
-                                            AlbumMenu(
-                                                originalAlbum = album,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss
-                                            )
+                    ) { artist ->
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier.animateItem()
+                        ) {
+                            ArtistGridItem(
+                                artist = artist,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .combinedClickable(
+                                        onClick = {
+                                            navController.navigate("artist/${artist.id}")
+                                        },
+                                        onLongClick = {
+                                            menuState.show {
+                                                ArtistMenu(
+                                                    originalArtist = artist,
+                                                    coroutineScope = coroutineScope,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                            }
                                         }
-                                    }
+                                    )
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (mostPlayedAlbums.isNotEmpty()) {
+                item(key = "mostPlayedAlbums") {
+                    NavigationTitle(
+                        title = stringResource(R.string.most_played_albums),
+                        modifier = Modifier.animateItem()
+                    )
+
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.animateItem()
+                    ) {
+                        items(
+                            items = mostPlayedAlbums,
+                            key = { it.id }
+                        ) { album ->
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.animateItem()
+                            ) {
+                                AlbumGridItem(
+                                    album = album,
+                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    coroutineScope = coroutineScope,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                navController.navigate("album/${album.id}")
+                                            },
+                                            onLongClick = {
+                                                menuState.show {
+                                                    AlbumMenu(
+                                                        originalAlbum = album,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss
+                                                    )
+                                                }
+                                            }
+                                        )
                                 )
-                                .animateItem()
-                        )
+                            }
+                        }
                     }
                 }
             }
         }
-    }
 
-    TopAppBar(
-        title = { Text(stringResource(R.string.stats)) },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.stats),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold
                 )
-            }
-        }
-    )
+            },
+            navigationIcon = {
+                IconButton(
+                    onClick = navController::navigateUp,
+                    onLongClick = navController::backToMain,
+                    modifier = Modifier.testTag("stats_back")
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back)
+                    )
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            )
+        )
+    }
 }

@@ -947,6 +947,7 @@ fun ArtistScreen(
 
                     if (section === topSongsSection) {
                         val distinctSongs = section.items.distinctBy { it.id }.filterIsInstance<SongItem>()
+                        val playableTopSongs = distinctSongs.filterNot { it.isPremiumLocked }
                         items(
                             items = distinctSongs,
                             key = { "youtube_song_${it.id}" },
@@ -954,6 +955,7 @@ fun ArtistScreen(
                             SwipeToQueueBox(
                                 item = song.toMediaItem(),
                                 snackbarHostState = snackbarHostState,
+                                enabled = !song.isPremiumLocked,
                                 content = {
                                     YouTubeListItem(
                                         item = song,
@@ -979,15 +981,16 @@ fun ArtistScreen(
                                         },
                                         modifier = Modifier
                                             .combinedClickable(
+                                                enabled = !song.isPremiumLocked,
                                                 onClick = {
                                                     if (song.id == mediaMetadata?.id) {
                                                         playerConnection.player.togglePlayPause()
-                                                    } else {
+                                                    } else if (playableTopSongs.isNotEmpty()) {
                                                         playerConnection.playQueue(
                                                             ListQueue(
                                                                 title = "${artistPage.artist.title}: ${section.title}",
-                                                                items = distinctSongs.map { it.toMediaMetadata() },
-                                                                startIndex = distinctSongs.indexOf(song).coerceAtLeast(0)
+                                                                items = playableTopSongs.map { it.toMediaMetadata() },
+                                                                startIndex = playableTopSongs.indexOf(song).coerceAtLeast(0)
                                                             ),
                                                         )
                                                     }
@@ -1039,6 +1042,7 @@ fun ArtistScreen(
                                         coroutineScope = coroutineScope,
                                         modifier = Modifier
                                             .combinedClickable(
+                                                enabled = !item.isPremiumLocked,
                                                 onClick = {
                                                     when (item) {
                                                         is SongItem ->

@@ -1,26 +1,33 @@
 package com.gumlaybeg.nimbletune.ui.screens.library
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -53,10 +61,12 @@ import com.gumlaybeg.nimbletune.constants.LibraryViewTypeKey
 import com.gumlaybeg.nimbletune.extensions.isSyncEnabled
 import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LibraryArtistGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryArtistListItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LibraryArtistsViewModel
@@ -103,86 +113,128 @@ fun LibraryArtistsScreen(
     }
 
     val filterContent = @Composable {
-        Row {
-            ChipsRow(
-                chips = listOf(
-                    ArtistFilter.LIKED to stringResource(R.string.filter_liked),
-                    ArtistFilter.LIBRARY to stringResource(R.string.filter_library),
-                    ArtistFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
-                ),
-                currentValue = filter,
-                onValueUpdate = {
-                    filter = it
-                    if (context.isSyncEnabled()) {
-                        if ((it == ArtistFilter.LIBRARY || it == ArtistFilter.LIKED)
-                            && !isSyncingRemoteArtists) viewModel.syncArtists()
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                isLoading = {
-                    (it == ArtistFilter.LIBRARY || it == ArtistFilter.LIKED)
-                            && isSyncingRemoteArtists
-                }
-            )
-
-            IconButton(
-                onClick = {
-                    artistViewType = artistViewType.toggle()
-                },
-                modifier = Modifier.padding(end = 6.dp)
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
             ) {
-                Icon(
-                    imageVector =
-                    when (artistViewType) {
-                        LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                        LibraryViewType.GRID -> Icons.Rounded.GridView
+                ChipsRow(
+                    chips = listOf(
+                        ArtistFilter.LIKED to stringResource(R.string.filter_liked),
+                        ArtistFilter.LIBRARY to stringResource(R.string.filter_library),
+                        ArtistFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
+                    ),
+                    currentValue = filter,
+                    onValueUpdate = {
+                        filter = it
+                        if (context.isSyncEnabled()) {
+                            if ((it == ArtistFilter.LIBRARY || it == ArtistFilter.LIKED)
+                                && !isSyncingRemoteArtists
+                            ) viewModel.syncArtists()
+                        }
                     },
-                    contentDescription = null
+                    modifier = Modifier.weight(1f),
+                    isLoading = { itemFilter ->
+                        (itemFilter == ArtistFilter.LIBRARY || itemFilter == ArtistFilter.LIKED) && isSyncingRemoteArtists
+                    }
                 )
+
+                Spacer(Modifier.width(4.dp))
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    IconButton(
+                        onClick = {
+                            artistViewType = artistViewType.toggle()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = when (artistViewType) {
+                                LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
+                                LibraryViewType.GRID -> Icons.Rounded.GridView
+                            },
+                            contentDescription = stringResource(R.string.artists)
+                        )
+                    }
+                }
             }
         }
     }
 
     val headerContent = @Composable {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 16.dp)
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
         ) {
-            SortHeader(
-                sortType = sortType,
-                sortDescending = sortDescending,
-                onSortTypeChange = onSortTypeChange,
-                onSortDescendingChange = onSortDescendingChange,
-                sortTypeText = { sortType ->
-                    when (sortType) {
-                        ArtistSortType.CREATE_DATE -> R.string.sort_by_create_date
-                        ArtistSortType.NAME -> R.string.sort_by_name
-                        ArtistSortType.SONG_COUNT -> R.string.sort_by_song_count
-                        ArtistSortType.PLAY_TIME -> R.string.sort_by_play_time
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            ) {
+                SortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = { type ->
+                        when (type) {
+                            ArtistSortType.CREATE_DATE -> R.string.sort_by_create_date
+                            ArtistSortType.NAME -> R.string.sort_by_name
+                            ArtistSortType.SONG_COUNT -> R.string.sort_by_song_count
+                            ArtistSortType.PLAY_TIME -> R.string.sort_by_play_time
+                        }
+                    }
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                artists?.let { list ->
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.secondaryContainer
+                    ) {
+                        Text(
+                            text = pluralStringResource(R.plurals.n_artist, list.size, list.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                        )
                     }
                 }
-            )
-
-            Spacer(Modifier.weight(1f))
-
-            artists?.let { artists ->
-                Text(
-                    text = pluralStringResource(R.plurals.n_artist, artists.size, artists.size),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary
-                )
             }
         }
     }
 
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
         when (viewType) {
             LibraryViewType.LIST ->
                 LazyColumn(
                     state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = awareInsets.calculateTopPadding() + 4.dp,
+                        bottom = awareInsets.calculateBottomPadding() + 24.dp,
+                    ),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     item(
                         key = "filter",
@@ -198,29 +250,45 @@ fun LibraryArtistsScreen(
                         headerContent()
                     }
 
-                    artists?.let { artists ->
-                        if (artists.isEmpty()) {
+                    artists?.let { list ->
+                        if (list.isEmpty()) {
                             item {
-                                EmptyPlaceholder(
-                                    icon = R.drawable.artist,
-                                    text = stringResource(R.string.library_artist_empty),
-                                    modifier = Modifier.animateItem()
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp)
+                                        .animateItem()
+                                ) {
+                                    EmptyPlaceholder(
+                                        icon = R.drawable.artist,
+                                        text = stringResource(R.string.library_artist_empty),
+                                    )
+                                }
                             }
                         }
 
-                        items(
-                            items = artists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_ARTIST }
-                        ) { artist ->
-                            LibraryArtistListItem(
-                                navController = navController,
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                modifier = Modifier.animateItem(),
-                                artist = artist
-                            )
+                        itemsIndexed(
+                            items = list,
+                            key = { _, it -> it.id },
+                            contentType = { _, _ -> CONTENT_TYPE_ARTIST }
+                        ) { index, artist ->
+                            Surface(
+                                shape = listItemShape(index = index, total = list.size),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 1.5.dp)
+                                    .animateItem()
+                            ) {
+                                LibraryArtistListItem(
+                                    navController = navController,
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    artist = artist
+                                )
+                            }
                         }
                     }
                 }
@@ -229,7 +297,15 @@ fun LibraryArtistsScreen(
                 LazyVerticalGrid(
                     state = lazyGridState,
                     columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = awareInsets.calculateTopPadding() + 4.dp,
+                        bottom = awareInsets.calculateBottomPadding() + 24.dp,
+                    ),
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     item(
                         key = "filter",
@@ -247,31 +323,45 @@ fun LibraryArtistsScreen(
                         headerContent()
                     }
 
-                    artists?.let { artists ->
-                        if (artists.isEmpty()) {
+                    artists?.let { list ->
+                        if (list.isEmpty()) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                EmptyPlaceholder(
-                                    icon = R.drawable.artist,
-                                    text = stringResource(R.string.library_artist_empty),
-                                    modifier = Modifier.animateItem()
-                                )
+                                Surface(
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 12.dp)
+                                        .animateItem()
+                                ) {
+                                    EmptyPlaceholder(
+                                        icon = R.drawable.artist,
+                                        text = stringResource(R.string.library_artist_empty),
+                                    )
+                                }
                             }
                         }
                         items(
-                            items = artists,
+                            items = list,
                             key = { it.id },
                             contentType = { CONTENT_TYPE_ARTIST }
                         ) { artist ->
-                            LibraryArtistGridItem(
-                                navController = navController,
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                modifier = Modifier.animateItem(),
-                                artist = artist
-                            )
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                modifier = Modifier.animateItem()
+                            ) {
+                                LibraryArtistGridItem(
+                                    navController = navController,
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    artist = artist
+                                )
+                            }
                         }
                     }
                 }
         }
     }
 }
+

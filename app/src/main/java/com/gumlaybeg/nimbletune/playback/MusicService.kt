@@ -236,6 +236,7 @@ class MusicService : MediaLibraryService(),
     val playerVolume = MutableStateFlow(dataStore.get(PlayerVolumeKey, 1f).coerceIn(0f, 1f))
 
     lateinit var sleepTimer: SleepTimer
+    lateinit var equalizerManager: EqualizerManager
 
     @Inject
     @DownloadCache
@@ -276,6 +277,7 @@ class MusicService : MediaLibraryService(),
             // lol
         }
         connectivityObserver = NetworkConnectivityObserver(this)
+        equalizerManager = EqualizerManager(this, scope)
 
         scope.launch {
             connectivityObserver.networkStatus.collect { isConnected ->
@@ -632,6 +634,7 @@ class MusicService : MediaLibraryService(),
                 addListener(sleepTimer)
                 addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
             }
+        equalizerManager.attachToAudioSession(player.audioSessionId)
 
         mediaLibrarySessionCallback.apply {
             toggleLike = ::toggleLike
@@ -982,15 +985,22 @@ class MusicService : MediaLibraryService(),
             } else {
                 items.addAll(initialStatus.items)
             }
-            items.forEach { meta ->
+            val targetId = items.getOrNull(initialStatus.mediaItemIndex)?.id
+            val playableItems = items.filterNot { it.id.startsWith("ytp_") }
+            if (playableItems.isEmpty()) return@launch
+            val adjustedStartIndex = targetId?.let { id ->
+                playableItems.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            } ?: 0
+
+            playableItems.forEach { meta ->
                 trackTitleArtistCache[meta.id] = (meta.title to meta.artists.joinToString { it.name })
             }
             queueBoard.addQueue(
                 queueTitle ?: "Queue",
-                items,
+                playableItems,
                 player = this@MusicService,
                 shuffled = queue.startShuffled,
-                startIndex = if (initialStatus.mediaItemIndex > 0) initialStatus.mediaItemIndex else 0,
+                startIndex = adjustedStartIndex,
                 replace = replace,
                 isRadio = isRadio
             )
@@ -1002,26 +1012,28 @@ class MusicService : MediaLibraryService(),
     }
 
     fun enqueueNext(items: List<MediaItem>) {
+        val playable = items.filterNot { it.mediaId.startsWith("ytp_") }
+        if (playable.isEmpty()) return
         if (!queueBoard.initialized) {
-            if (items.isNotEmpty()) {
-                CoroutineScope(Dispatchers.Main).launch {
-                    playQueue(
-                        ListQueue(
-                            title = items.first().mediaMetadata.title.toString(),
-                            items = items.mapNotNull { it.metadata }
-                        )
+            CoroutineScope(Dispatchers.Main).launch {
+                playQueue(
+                    ListQueue(
+                        title = playable.first().mediaMetadata.title.toString(),
+                        items = playable.mapNotNull { it.metadata }
                     )
-                }
+                )
             }
         } else {
             queueBoard.getCurrentQueue()?.let {
-                queueBoard.addSongsToQueue(it, player.currentMediaItemIndex + 1, items.mapNotNull { it.metadata }, this)
+                queueBoard.addSongsToQueue(it, player.currentMediaItemIndex + 1, playable.mapNotNull { it.metadata }, this)
             }
         }
     }
 
     fun enqueueEnd(items: List<MediaItem>) {
-        queueBoard.enqueueEnd(items.mapNotNull { it.metadata }, this)
+        val playable = items.filterNot { it.mediaId.startsWith("ytp_") }
+        if (playable.isEmpty()) return
+        queueBoard.enqueueEnd(playable.mapNotNull { it.metadata }, this)
     }
 
     fun toggleLibrary() {
@@ -1269,6 +1281,9 @@ class MusicService : MediaLibraryService(),
         if (cachedUrl != null && cachedUrl.second > now + 60_000L) return
         if (prefetchedMediaId == nextId && prefetchJob?.isActive == true) return
 
+        val fallbackTitle = nextItem.mediaMetadata.title?.toString() ?: trackTitleArtistCache[nextId]?.first
+        val fallbackAuthor = nextItem.mediaMetadata.artist?.toString() ?: trackTitleArtistCache[nextId]?.second
+
         prefetchJob?.cancel()
         prefetchedMediaId = nextId
         prefetchJob = scope.launch(Dispatchers.IO) {
@@ -1286,9 +1301,6 @@ class MusicService : MediaLibraryService(),
             }
             if (isAlreadyCached) return@launch
 
-            val nextItem = player.findNextMediaItemById(nextId)
-            val fallbackTitle = nextItem?.mediaMetadata?.title?.toString() ?: trackTitleArtistCache[nextId]?.first
-            val fallbackAuthor = nextItem?.mediaMetadata?.artist?.toString() ?: trackTitleArtistCache[nextId]?.second
             val playedFormat = database.format(nextId).firstOrNull()
             YTPlayerUtils.playerResponseForPlayback(
                 videoId = nextId,
@@ -1392,6 +1404,10 @@ class MusicService : MediaLibraryService(),
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
             currentMediaMetadata.value = player.currentMetadata
         }
+    }
+
+    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+        equalizerManager.attachToAudioSession(audioSessionId)
     }
 
     override fun onRepeatModeChanged(repeatMode: Int) {
@@ -1499,9 +1515,9 @@ class MusicService : MediaLibraryService(),
             // Clear expired or soon-to-expire cache entry to force fresh fetch
             songUrlCache.remove(mediaId)
 
-            val currentItem = player.currentMediaItem?.takeIf { it.mediaId == mediaId } ?: player.findNextMediaItemById(mediaId)
-            val fallbackTitle = currentItem?.mediaMetadata?.title?.toString() ?: trackTitleArtistCache[mediaId]?.first
-            val fallbackAuthor = currentItem?.mediaMetadata?.artist?.toString() ?: trackTitleArtistCache[mediaId]?.second
+            val cachedMeta = trackTitleArtistCache[mediaId]
+            val fallbackTitle = cachedMeta?.first
+            val fallbackAuthor = cachedMeta?.second
 
             val playedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
             val playbackData = runBlocking(Dispatchers.IO) {
@@ -1845,6 +1861,7 @@ class MusicService : MediaLibraryService(),
         }
 
         playerNotificationManager.setPlayer(null)
+        equalizerManager.release()
         mediaSession.release()
         player.removeListener(this)
         player.removeListener(sleepTimer)

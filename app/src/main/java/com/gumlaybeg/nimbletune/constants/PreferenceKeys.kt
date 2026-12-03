@@ -131,6 +131,12 @@ val LastPosKey = longPreferencesKey("lastPosKey")
 val LockQueueKey = booleanPreferencesKey("lockQueue")
 val minPlaybackDurKey = intPreferencesKey("minPlaybackDur")
 
+val EqEnabledKey = booleanPreferencesKey("eqEnabled")
+val EqPresetKey = intPreferencesKey("eqPreset")
+val EqBandLevelsKey = stringPreferencesKey("eqBandLevels")
+val EqBassBoostKey = intPreferencesKey("eqBassBoost")
+val EqVirtualizerKey = intPreferencesKey("eqVirtualizer")
+
 
 /**
  * Lyrics

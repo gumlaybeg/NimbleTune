@@ -1,16 +1,22 @@
 package com.gumlaybeg.nimbletune.ui.screens.search
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowOutward
 import androidx.compose.material.icons.rounded.Close
@@ -18,22 +24,16 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,7 +46,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,10 +63,12 @@ import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SearchBarIconOffsetX
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -76,6 +80,7 @@ import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import kotlinx.coroutines.flow.drop
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun OnlineSearchScreen(
     query: String,
@@ -112,216 +117,266 @@ fun OnlineSearchScreen(
         viewModel.query.value = query
     }
 
-    LazyColumn(
-        state = lazyListState
+    val totalSuggestionCount = viewState.history.size + viewState.suggestions.size
+    val cookieShape = MaterialShapes.Cookie9Sided.toShape()
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        if (query.isBlank()) {
-            item(key = "music_recognition_banner") {
-                Surface(
-                    onClick = {
-                        onDismiss()
-                        navController.navigate("recognize")
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (query.isBlank()) {
+                item(key = "music_recognition_banner") {
+                    Surface(
+                        onClick = {
+                            onDismiss()
+                            navController.navigate("recognize")
+                        },
+                        shape = RoundedCornerShape(28.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = stringResource(R.string.music_recognition),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.size(26.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.music_recognition),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer
-                            )
-                            Text(
-                                text = stringResource(R.string.recognition_tap_to_sing),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                            )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = cookieShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.GraphicEq,
+                                        contentDescription = stringResource(R.string.music_recognition),
+                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.music_recognition),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                                )
+                                Text(
+                                    text = stringResource(R.string.recognition_tap_to_sing),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        items(
-            items = viewState.history,
-            key = { it.query }
-        ) { history ->
-            SuggestionItem(
-                query = history.query,
-                online = false,
-                onClick = {
-                    onSearch(history.query)
-                    onDismiss()
-                },
-                onDelete = {
-                    database.query {
-                        delete(history)
-                    }
-                },
-                onFillTextField = {
-                    onQueryChange(
-                        TextFieldValue(
-                            text = history.query,
-                            selection = TextRange(history.query.length)
-                        )
-                    )
-                },
-                modifier = Modifier.animateItem()
-            )
-        }
-
-        items(
-            items = viewState.suggestions,
-            key = { it }
-        ) { query ->
-            SuggestionItem(
-                query = query,
-                online = true,
-                onClick = {
-                    onSearch(query)
-                    onDismiss()
-                },
-                onFillTextField = {
-                    onQueryChange(
-                        TextFieldValue(
-                            text = query,
-                            selection = TextRange(query.length)
-                        )
-                    )
-                },
-                modifier = Modifier.animateItem()
-            )
-        }
-
-        if (viewState.items.isNotEmpty() && viewState.history.size + viewState.suggestions.size > 0) {
-            item {
-                HorizontalDivider()
-            }
-        }
-
-        items(
-            items = viewState.items,
-            key = { it.id }
-        ) { item ->
-            val content: @Composable () -> Unit = {
-                YouTubeListItem(
-                    item = item,
-                    isActive = when (item) {
-                        is SongItem -> mediaMetadata?.id == item.id
-                        is AlbumItem -> mediaMetadata?.album?.id == item.id
-                        else -> false
-                    },
-                    isPlaying = isPlaying,
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                menuState.show {
-                                    when (item) {
-                                        is SongItem ->
-                                            YouTubeSongMenu(
-                                                song = item,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss,
-                                            )
-
-                                        is AlbumItem ->
-                                            YouTubeAlbumMenu(
-                                                albumItem = item,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss,
-                                            )
-
-                                        is ArtistItem ->
-                                            YouTubeArtistMenu(
-                                                artist = item,
-                                                onDismiss = menuState::dismiss,
-                                            )
-
-                                        is PlaylistItem ->
-                                            YouTubePlaylistMenu(
-                                                playlist = item,
-                                                coroutineScope = scope,
-                                                onDismiss = menuState::dismiss,
-                                            )
-                                    }
-                                }
+            itemsIndexed(
+                items = viewState.history,
+                key = { _, it -> it.query }
+            ) { index, history ->
+                Surface(
+                    shape = listItemShape(index = index, total = totalSuggestionCount),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 1.dp)
+                        .animateItem()
+                ) {
+                    SuggestionItem(
+                        query = history.query,
+                        online = false,
+                        onClick = {
+                            onSearch(history.query)
+                            onDismiss()
+                        },
+                        onDelete = {
+                            database.query {
+                                delete(history)
                             }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = null
+                        },
+                        onFillTextField = {
+                            onQueryChange(
+                                TextFieldValue(
+                                    text = history.query,
+                                    selection = TextRange(history.query.length)
+                                )
                             )
                         }
-                    },
+                    )
+                }
+            }
+
+            itemsIndexed(
+                items = viewState.suggestions,
+                key = { _, it -> it }
+            ) { index, suggestion ->
+                Surface(
+                    shape = listItemShape(index = viewState.history.size + index, total = totalSuggestionCount),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
-                        .clickable {
-                            when (item) {
-                                is SongItem -> {
-                                    if (item.id == mediaMetadata?.id) {
-                                        playerConnection.player.togglePlayPause()
-                                    } else {
-                                        val songSuggestions = viewState.items.filter { it is SongItem }
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = "${context.getString(R.string.queue_searched_songs_ot)} $query",
-                                                items = songSuggestions.map { (it as SongItem).toMediaMetadata() },
-                                                startIndex = songSuggestions.indexOf(item)
-                                            ),
-                                            replace = true,
+                        .fillMaxWidth()
+                        .padding(vertical = 1.dp)
+                        .animateItem()
+                ) {
+                    SuggestionItem(
+                        query = suggestion,
+                        online = true,
+                        onClick = {
+                            onSearch(suggestion)
+                            onDismiss()
+                        },
+                        onFillTextField = {
+                            onQueryChange(
+                                TextFieldValue(
+                                    text = suggestion,
+                                    selection = TextRange(suggestion.length)
+                                )
+                            )
+                        }
+                    )
+                }
+            }
+
+            if (viewState.items.isNotEmpty() && totalSuggestionCount > 0) {
+                item {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.padding(vertical = 10.dp)
+                    )
+                }
+            }
+
+            itemsIndexed(
+                items = viewState.items,
+                key = { _, it -> it.id }
+            ) { index, item ->
+                val content: @Composable () -> Unit = {
+                    Surface(
+                        shape = listItemShape(index = index, total = viewState.items.size),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 1.5.dp)
+                            .animateItem()
+                    ) {
+                        YouTubeListItem(
+                            item = item,
+                            isActive = when (item) {
+                                is SongItem -> mediaMetadata?.id == item.id
+                                is AlbumItem -> mediaMetadata?.album?.id == item.id
+                                else -> false
+                            },
+                            isPlaying = isPlaying,
+                            trailingContent = {
+                                if (!item.isPremiumLocked) {
+                                    IconButton(
+                                        onClick = {
+                                            menuState.show {
+                                                when (item) {
+                                                    is SongItem ->
+                                                        YouTubeSongMenu(
+                                                            song = item,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss,
+                                                        )
+
+                                                    is AlbumItem ->
+                                                        YouTubeAlbumMenu(
+                                                            albumItem = item,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss,
+                                                        )
+
+                                                    is ArtistItem ->
+                                                        YouTubeArtistMenu(
+                                                            artist = item,
+                                                            onDismiss = menuState::dismiss,
+                                                        )
+
+                                                    is PlaylistItem ->
+                                                        YouTubePlaylistMenu(
+                                                            playlist = item,
+                                                            coroutineScope = scope,
+                                                            onDismiss = menuState::dismiss,
+                                                        )
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.MoreVert,
+                                            contentDescription = stringResource(R.string.more_options)
                                         )
+                                    }
+                                }
+                            },
+                            modifier = Modifier.clickable(enabled = !item.isPremiumLocked) {
+                                if (item.isPremiumLocked) return@clickable
+                                when (item) {
+                                    is SongItem -> {
+                                        if (item.id == mediaMetadata?.id) {
+                                            playerConnection.player.togglePlayPause()
+                                        } else {
+                                            val songSuggestions = viewState.items
+                                                .filterIsInstance<SongItem>()
+                                                .filterNot { it.isPremiumLocked }
+                                            if (songSuggestions.isNotEmpty()) {
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = "${context.getString(R.string.queue_searched_songs_ot)} $query",
+                                                        items = songSuggestions.map { it.toMediaMetadata() },
+                                                        startIndex = songSuggestions.indexOf(item).coerceAtLeast(0)
+                                                    ),
+                                                    replace = true,
+                                                )
+                                                onDismiss()
+                                            }
+                                        }
+                                    }
+
+                                    is AlbumItem -> {
+                                        navController.navigate("album/${item.id}")
+                                        onDismiss()
+                                    }
+
+                                    is ArtistItem -> {
+                                        navController.navigate("artist/${item.id}")
+                                        onDismiss()
+                                    }
+
+                                    is PlaylistItem -> {
+                                        navController.navigate("online_playlist/${item.id}")
                                         onDismiss()
                                     }
                                 }
-
-                                is AlbumItem -> {
-                                    navController.navigate("album/${item.id}")
-                                    onDismiss()
-                                }
-
-                                is ArtistItem -> {
-                                    navController.navigate("artist/${item.id}")
-                                    onDismiss()
-                                }
-
-                                is PlaylistItem -> {
-                                    navController.navigate("online_playlist/${item.id}")
-                                    onDismiss()
-                                }
                             }
-                        }
-                        .animateItem()
-                )
-            }
+                        )
+                    }
+                }
 
-            if (item !is SongItem) content()
-            else {
-                SwipeToQueueBox(
-                    item = item.toMediaItem(),
-                    content = { content() },
-                    snackbarHostState = snackbarHostState
-                )
+                if (item !is SongItem) {
+                    content()
+                } else {
+                    SwipeToQueueBox(
+                        item = item.toMediaItem(),
+                        content = { content() },
+                        snackbarHostState = snackbarHostState,
+                        enabled = !item.isPremiumLocked
+                    )
+                }
             }
         }
-    }
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -353,7 +408,7 @@ fun SuggestionItem(
             contentDescription = null,
             modifier = Modifier
                 .padding(horizontal = 16.dp)
-                .alpha(0.5f)
+                .alpha(0.55f)
         )
 
         Text(
@@ -366,23 +421,24 @@ fun SuggestionItem(
         if (!online) {
             IconButton(
                 onClick = onDelete,
-                modifier = Modifier.alpha(0.5f)
+                modifier = Modifier.alpha(0.6f)
             ) {
                 Icon(
                     Icons.Rounded.Close,
-                    contentDescription = null
+                    contentDescription = stringResource(R.string.delete)
                 )
             }
         }
 
         IconButton(
             onClick = onFillTextField,
-            modifier = Modifier.alpha(0.5f)
+            modifier = Modifier.alpha(0.6f)
         ) {
             Icon(
                 Icons.Rounded.ArrowOutward,
-                contentDescription = null
+                contentDescription = query
             )
         }
     }
 }
+

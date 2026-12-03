@@ -198,6 +198,7 @@ import com.gumlaybeg.nimbletune.ui.player.FullscreenVideoScreen
 import com.gumlaybeg.nimbletune.ui.screens.AccountScreen
 import com.gumlaybeg.nimbletune.ui.screens.AlbumScreen
 import com.gumlaybeg.nimbletune.ui.screens.BrowseScreen
+import com.gumlaybeg.nimbletune.ui.screens.EqualizerScreen
 import com.gumlaybeg.nimbletune.ui.screens.HistoryScreen
 import com.gumlaybeg.nimbletune.ui.screens.HomeScreen
 import com.gumlaybeg.nimbletune.ui.screens.LoginScreen
@@ -1342,6 +1343,9 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("trending") {
                                     TrendingScreen(navController, scrollBehavior)
+                                }
+                                composable("equalizer") {
+                                    EqualizerScreen(navController, scrollBehavior)
                                 }
                             }
                         }

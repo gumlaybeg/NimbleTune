@@ -4,38 +4,53 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,11 +65,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -73,15 +91,14 @@ import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
-import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -90,7 +107,11 @@ import com.gumlaybeg.nimbletune.viewmodels.HistoryViewModel
 import com.music.innertube.utils.parseCookieString
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun HistoryScreen(
     navController: NavController,
@@ -200,141 +221,239 @@ fun HistoryScreen(
                 key = "searchbar"
             ) {
                 if (isSearching) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.background(MaterialTheme.colorScheme.background)
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                     ) {
-                        IconButton(
-                            onClick = { isSearching = true }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
-                            Icon(
-                                Icons.Rounded.Search,
-                                contentDescription = null
+                            IconButton(
+                                onClick = { isSearching = true }
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Search,
+                                    contentDescription = null
+                                )
+                            }
+                            TextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = {
+                                    Text(
+                                        text = stringResource(R.string.search),
+                                        style = MaterialTheme.typography.titleMedium
+                                    )
+                                },
+                                singleLine = true,
+                                textStyle = MaterialTheme.typography.titleMedium,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .focusRequester(focusRequester)
                             )
                         }
-                        TextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            placeholder = {
-                                Text(
-                                    text = stringResource(R.string.search),
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                            },
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.titleLarge,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            colors = TextFieldDefaults.colors(
-                                focusedContainerColor = Color.Transparent,
-                                unfocusedContainerColor = Color.Transparent,
-                                focusedIndicatorColor = Color.Transparent,
-                                unfocusedIndicatorColor = Color.Transparent,
-                                disabledIndicatorColor = Color.Transparent,
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester)
-                        )
                     }
                 }
                 Spacer(Modifier.height(1.dp)) // for Compose ui 1.8
             }
 
-            item {
-                ChipsRow(
-                    chips = if (isLoggedIn) listOf(
-                        HistorySource.LOCAL to stringResource(R.string.local_history),
-                        HistorySource.REMOTE to stringResource(R.string.remote_history),
-                    ) else {
-                        listOf(HistorySource.LOCAL to stringResource(R.string.local_history))
-                    },
-                    currentValue = historySource,
-                    onValueUpdate = {
-                        viewModel.historySource.value = it
-                        if (it == HistorySource.REMOTE) {
-                            viewModel.fetchRemoteHistory()
+            if (isLoggedIn) {
+                item(key = "history_source_selector") {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        ToggleButton(
+                            checked = historySource == HistorySource.LOCAL,
+                            onCheckedChange = { if (it) viewModel.historySource.value = HistorySource.LOCAL },
+                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("history_source_local")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.local_history),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
+                        }
+                        ToggleButton(
+                            checked = historySource == HistorySource.REMOTE,
+                            onCheckedChange = {
+                                if (it) {
+                                    viewModel.historySource.value = HistorySource.REMOTE
+                                    viewModel.fetchRemoteHistory()
+                                }
+                            },
+                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("history_source_remote")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.CloudQueue,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.remote_history),
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
+                            )
                         }
                     }
-                )
+                }
             }
 
             if (historySource == HistorySource.REMOTE && isLoggedIn) {
-                historyPage?.sections?.forEach { section ->
-                    stickyHeader {
-                        NavigationTitle(
-                            title = section.title,
+                val page = historyPage
+                if (page == null) {
+                    item(key = "remote_history_loading") {
+                        Surface(
+                            shape = RoundedCornerShape(32.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
-                        )
-                    }
-
-                    items(
-                        items = section.songs,
-                        key = { it.id }
-                    ) { song ->
-                        val content: @Composable () -> Unit = {
-                            YouTubeListItem(
-                                item = song,
-                                isActive = song.id == mediaMetadata?.id,
-                                isPlaying = isPlaying,
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            menuState.show {
-                                                YouTubeSongMenu(
-                                                    song = song,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.MoreVert,
-                                            contentDescription = null
-                                        )
-                                    }
-                                },
+                                .padding(horizontal = 16.dp, vertical = 16.dp)
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (song.id == mediaMetadata?.id) {
-                                                playerConnection.player.togglePlayPause()
-                                            } else {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = context.getString(R.string.queue_remote_history),
-                                                        items = section.songs.map { it.toMediaMetadata() }
-                                                    )
-                                                )
-                                            }
-                                        },
-                                        onLongClick = {
-
-                                            menuState.show {
-                                                YouTubeSongMenu(
-                                                    song = song,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                            }
-
-                                        }
-                                    )
-                                    .animateItem()
+                                    .padding(vertical = 56.dp, horizontal = 24.dp)
+                            ) {
+                                ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                                Text(
+                                    text = stringResource(R.string.remote_history),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    page.sections?.forEach { section ->
+                        stickyHeader {
+                            NavigationTitle(
+                                title = section.title,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.background)
                             )
                         }
 
+                        val playableSectionSongs = section.songs.filterNot { it.isPremiumLocked }
+                        itemsIndexed(
+                            items = section.songs,
+                            key = { _, song -> "${section.title}_${song.id}" }
+                        ) { index, song ->
+                            val isPremium = song.isPremiumLocked
+                            val itemShape = listItemShape(
+                                index = index,
+                                total = section.songs.size,
+                                cornerRadius = 24.dp,
+                                innerRadius = 6.dp
+                            )
+                            val content: @Composable () -> Unit = {
+                                Surface(
+                                    shape = itemShape,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                                ) {
+                                    YouTubeListItem(
+                                        item = song,
+                                        isActive = song.id == mediaMetadata?.id,
+                                        isPlaying = isPlaying,
+                                        trailingContent = {
+                                            if (!isPremium) {
+                                                IconButton(
+                                                    onClick = {
+                                                        menuState.show {
+                                                            YouTubeSongMenu(
+                                                                song = song,
+                                                                navController = navController,
+                                                                onDismiss = menuState::dismiss
+                                                            )
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        Icons.Rounded.MoreVert,
+                                                        contentDescription = null
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .combinedClickable(
+                                                enabled = !isPremium,
+                                                onClick = {
+                                                    if (song.id == mediaMetadata?.id) {
+                                                        playerConnection.player.togglePlayPause()
+                                                    } else if (playableSectionSongs.isNotEmpty()) {
+                                                        val startIdx = playableSectionSongs
+                                                            .indexOfFirst { it.id == song.id }
+                                                            .coerceAtLeast(0)
+                                                        playerConnection.playQueue(
+                                                            ListQueue(
+                                                                title = context.getString(R.string.queue_remote_history),
+                                                                items = playableSectionSongs.map { it.toMediaMetadata() },
+                                                                startIndex = startIdx
+                                                            )
+                                                        )
+                                                    }
+                                                },
+                                                onLongClick = {
+                                                    menuState.show {
+                                                        YouTubeSongMenu(
+                                                            song = song,
+                                                            navController = navController,
+                                                            onDismiss = menuState::dismiss
+                                                        )
+                                                    }
+                                                }
+                                            )
+                                    )
+                                }
+                            }
 
-
-                        SwipeToQueueBox(
-                            item = song.toMediaItem(),
-                            content = { content() },
-                            snackbarHostState = snackbarHostState
-                        )
-
+                            SwipeToQueueBox(
+                                item = song.toMediaItem(),
+                                content = { content() },
+                                snackbarHostState = snackbarHostState,
+                                enabled = !isPremium,
+                                modifier = Modifier.animateItem()
+                            )
+                        }
                     }
                 }
             } else {
@@ -344,27 +463,28 @@ fun HistoryScreen(
                             title = dateAgoToString(dateAgo),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.background)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.surface)
+                                .background(MaterialTheme.colorScheme.background)
                         ) {
-                            Spacer(modifier = Modifier.width(16.dp)) // why compose no margin...
+                            Spacer(modifier = Modifier.width(16.dp))
 
                             if (inSelectMode) {
+                                val playableEvents = eventsMap.flatMap { group ->
+                                    group.value.filterNot { it.song.id.startsWith("ytp_") }
+                                }
                                 SelectHeader(
-                                    selectedItems = eventsMap.flatMap { group ->
-                                        group.value.filter { it.event.id in selection }
-                                    }.map { it.song.toMediaMetadata() },
-                                    totalItemCount = eventsMap.flatMap { group -> group.value.map { it.song } }.size,
+                                    selectedItems = playableEvents
+                                        .filter { it.event.id in selection }
+                                        .map { it.song.toMediaMetadata() },
+                                    totalItemCount = playableEvents.size,
                                     onSelectAll = {
                                         selection.clear()
-                                        selection.addAll(eventsMap.flatMap { group ->
-                                            group.value.map { it.event.id }
-                                        })
+                                        selection.addAll(playableEvents.map { it.event.id })
                                     },
                                     onDeselectAll = { selection.clear() },
                                     menuState = menuState,
@@ -386,57 +506,76 @@ fun HistoryScreen(
                         }
                     }
 
+                    val playableEventsGroup = eventsGroup.filterNot { it.song.id.startsWith("ytp_") }
                     itemsIndexed(
                         items = eventsGroup,
+                        key = { _, event -> event.event.id }
                     ) { index, event ->
-                        SongListItem(
-                            song = event.song,
-                            onPlay = {
-                                if (event.song.id == mediaMetadata?.id) {
-                                    playerConnection.player.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        ListQueue(
-                                            title = "${context.getString(R.string.queue_local_history)}: ${
-                                                dateAgoToString(
-                                                    dateAgo
-                                                )
-                                            }",
-                                            items = eventsGroup.map { it.song.toMediaMetadata() },
-                                            startIndex = index
-                                        )
-                                    )
-                                }
-                            },
-                            onSelectedChange = {
-                                inSelectMode = true
-                                if (it) {
-                                    selection.add(event.event.id)
-                                } else {
-                                    selection.remove(event.event.id)
-                                }
-                            },
-                            inSelectMode = inSelectMode,
-                            isSelected = selection.contains(event.event.id),
-                            navController = navController,
+                        val itemShape = listItemShape(
+                            index = index,
+                            total = eventsGroup.size,
+                            cornerRadius = 24.dp,
+                            innerRadius = 6.dp
+                        )
+                        Surface(
+                            shape = itemShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 1.5.dp)
                                 .animateItem()
-                        )
+                        ) {
+                            SongListItem(
+                                song = event.song,
+                                onPlay = {
+                                    if (event.song.id == mediaMetadata?.id) {
+                                        playerConnection.player.togglePlayPause()
+                                    } else if (playableEventsGroup.isNotEmpty()) {
+                                        val startIdx = playableEventsGroup
+                                            .indexOfFirst { it.event.id == event.event.id }
+                                            .coerceAtLeast(0)
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = "${context.getString(R.string.queue_local_history)}: ${
+                                                    dateAgoToString(
+                                                        dateAgo
+                                                    )
+                                                }",
+                                                items = playableEventsGroup.map { it.song.toMediaMetadata() },
+                                                startIndex = startIdx
+                                            )
+                                        )
+                                    }
+                                },
+                                onSelectedChange = {
+                                    inSelectMode = true
+                                    if (it) {
+                                        selection.add(event.event.id)
+                                    } else {
+                                        selection.remove(event.event.id)
+                                    }
+                                },
+                                inSelectMode = inSelectMode,
+                                isSelected = selection.contains(event.event.id),
+                                navController = navController,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
             }
         }
 
+        val playableFilteredSongs = filteredEventIndex.values.filterNot { it.song.id.startsWith("ytp_") }
         HideOnScrollFAB(
-            visible = filteredEventsMap.isNotEmpty(),
+            visible = playableFilteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(
                         title = context.getString(R.string.history),
-                        items = filteredEventIndex.values.map { it.song.toMediaMetadata() },
+                        items = playableFilteredSongs.map { it.song.toMediaMetadata() },
                         startShuffled = true,
                     )
                 )
@@ -479,6 +618,10 @@ fun HistoryScreen(
                     )
                 }
             }
-        }
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+        )
     )
 }

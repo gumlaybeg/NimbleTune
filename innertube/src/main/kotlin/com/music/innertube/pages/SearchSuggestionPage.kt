@@ -165,6 +165,7 @@ object SearchSuggestionPage {
                         renderer.badges?.find {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
                         } != null,
+                    isPremiumOnly = renderer.isPremiumOnly,
                 )
             }
             else -> null

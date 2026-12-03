@@ -21,6 +21,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryAdd
 import androidx.compose.material.icons.rounded.LibraryAddCheck
@@ -477,6 +478,15 @@ fun PlayerMenu(
         ) {
             if (sleepTimerEnabled) playerConnection.service.sleepTimer.clear()
             else showSleepTimerDialog = true
+        }
+        GridMenuItem(
+            modifier = Modifier.testTag("player_menu_equalizer"),
+            icon = Icons.Rounded.GraphicEq,
+            title = R.string.equalizer
+        ) {
+            playerBottomSheetState.collapseSoft()
+            navController.navigate("equalizer")
+            onDismiss()
         }
         GridMenuItem(
             icon = Icons.Rounded.Tune,

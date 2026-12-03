@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -52,19 +53,21 @@ import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarDefaults
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.ripple
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -126,6 +129,7 @@ import com.gumlaybeg.nimbletune.ui.component.ResizableIconButton
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwitchPreference
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -135,6 +139,7 @@ import com.music.innertube.utils.parseCookieString
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetupWizard(
     navController: NavController,
@@ -185,69 +190,82 @@ fun SetupWizard(
     }
 
     val navBar = @Composable {
-        // nav bar
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp)
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable {
-                    if (position > 0) {
-                        position -= 1
-                    }
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                }
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.action_back),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.NavigateBefore,
-                    contentDescription = null
-                )
-            }
-
-            LinearProgressIndicator(
-                progress = { position.toFloat() / MAX_POS },
-//                color = ProgressIndicatorDefaults.linearColor,
-//                trackColor = MaterialTheme.colorScheme.primary,
-                strokeCap = StrokeCap.Butt,
-                drawStopIndicator = {},
-                modifier = Modifier
-                    .weight(1f, false)
-                    .height(8.dp)  // Height of the progress bar
-                    .padding(2.dp),  // Add some padding at the top
-            )
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable {
-                    if (position == 1) {
-                        filter = LibraryFilter.ALL // hax
-                    }
-
-                    if (position < MAX_POS) {
-                        position += 1
-                    }
-
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            if (position > 0) {
+                                position -= 1
+                            }
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.NavigateBefore,
+                        contentDescription = stringResource(R.string.action_back)
+                    )
+                    Text(
+                        text = stringResource(R.string.action_back),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
                 }
-            ) {
-                Text(
-                    text = stringResource(R.string.action_next),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+
+                LinearProgressIndicator(
+                    progress = { position.toFloat() / MAX_POS },
+                    strokeCap = StrokeCap.Round,
+                    drawStopIndicator = {},
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .height(8.dp),
                 )
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
-                    contentDescription = null
-                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            if (position == 1) {
+                                filter = LibraryFilter.ALL // hax
+                            }
+
+                            if (position < MAX_POS) {
+                                position += 1
+                            }
+
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        }
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_next),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
+                        contentDescription = stringResource(R.string.action_next),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }
@@ -294,115 +312,90 @@ fun SetupWizard(
 
                 when (position) {
                     0 -> { // landing page
-                        Image(
-                            painter = painterResource(R.drawable.launcher_monochrome),
-                            contentDescription = null,
-                            colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary, BlendMode.SrcIn),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    MaterialTheme.colorScheme.surfaceColorAtElevation(
-                                        NavigationBarDefaults.Elevation
-                                    )
+                        Surface(
+                            shape = MaterialShapes.Cookie9Sided.toShape(),
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            modifier = Modifier.size(112.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Image(
+                                    painter = painterResource(R.drawable.launcher_monochrome),
+                                    contentDescription = null,
+                                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer, BlendMode.SrcIn),
+                                    modifier = Modifier.size(72.dp)
                                 )
-                                .clickable { }
-                        )
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = stringResource(R.string.oobe_welcome_message),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 8.dp)
-                            )
+                            }
                         }
 
-                        Column(
+                        Spacer(Modifier.height(16.dp))
+
+                        Text(
+                            text = stringResource(R.string.oobe_welcome_message),
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 48.dp)
+                                .padding(horizontal = 24.dp, vertical = 8.dp)
+                        )
+
+                        Spacer(Modifier.height(12.dp))
+
+                        val welcomeHighlights = listOf(
+                            Triple(Icons.Rounded.MusicVideo, MaterialTheme.colorScheme.secondary, stringResource(R.string.oobe_ytm_content_description)),
+                            Triple(Icons.Rounded.NotInterested, MaterialTheme.colorScheme.error, stringResource(R.string.oobe_ad_free_description)),
+                            Triple(Icons.Rounded.Sync, MaterialTheme.colorScheme.tertiary, stringResource(R.string.oobe_ytm_sync_description)),
+                            Triple(Icons.Rounded.SdCard, MaterialTheme.colorScheme.primary, stringResource(R.string.oobe_local_playback_description)),
+                        )
+
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MusicVideo,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.secondary
-                                )
-                                Text(
-                                    text = stringResource(R.string.oobe_ytm_content_description),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.NotInterested,
-                                    tint = Color.Red,
-                                    contentDescription = null
-                                )
-                                Text(
-                                    text = stringResource(R.string.oobe_ad_free_description),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                                )
-                            }
-
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Sync,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary
-                                )
-                                Text(
-                                    text = stringResource(R.string.oobe_ytm_sync_description),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                                )
-                            }
-
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.SdCard,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                )
-                                Text(
-                                    text = stringResource(R.string.oobe_local_playback_description),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier
-                                        .padding(horizontal = 8.dp, vertical = 8.dp)
-                                )
+                            welcomeHighlights.forEachIndexed { idx, (iconVec, tintCol, labelText) ->
+                                Surface(
+                                    shape = listItemShape(idx, welcomeHighlights.size),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = tintCol.copy(alpha = 0.14f),
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    imageVector = iconVec,
+                                                    contentDescription = null,
+                                                    tint = tintCol,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = labelText,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
                             }
                         }
 
+                        Spacer(Modifier.height(16.dp))
 
-                        // maybe add quick restore from backup here
                         Row(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 48.dp)
+                                .padding(horizontal = 24.dp)
                         ) {
                             TextButton(
                                 onClick = {
@@ -412,6 +405,7 @@ fun SetupWizard(
                                 Text(
                                     text = stringResource(R.string.oobe_use_backup),
                                     style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
 
@@ -424,6 +418,7 @@ fun SetupWizard(
                                 Text(
                                     text = stringResource(R.string.action_skip),
                                     style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
                         }

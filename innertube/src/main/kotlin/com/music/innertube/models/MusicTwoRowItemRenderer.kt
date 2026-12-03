@@ -39,12 +39,20 @@ data class MusicTwoRowItemRenderer(
     val thumbnailRenderer: ThumbnailRenderer,
     val navigationEndpoint: NavigationEndpoint? = null,
     val thumbnailOverlay: MusicResponsiveListItemRenderer.Overlay? = null,
+    val musicItemRendererDisplayPolicy: String? = null,
 ) {
     val isPremiumOnly: Boolean
-        get() = subtitleBadges?.any { badge ->
-            val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
-            icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION")
-        } == true || (isSong && videoId == null)
+        get() = musicItemRendererDisplayPolicy?.contains("GREY_OUT", ignoreCase = true) == true ||
+            musicItemRendererDisplayPolicy?.contains("UNPLAYABLE", ignoreCase = true) == true ||
+            subtitleBadges?.any { badge ->
+                val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
+                icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION") || icon.contains("MUSIC_PLUS")
+            } == true ||
+            subtitle?.runs?.any {
+                it.text.contains("YouTube Music Premium", ignoreCase = true) ||
+                    it.text.contains("Premium-only", ignoreCase = true)
+            } == true ||
+            (isSong && videoId == null)
 
     val videoId: String?
         get() = (navigationEndpoint?.endpoint as? WatchEndpoint)?.videoId

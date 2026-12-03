@@ -1,28 +1,39 @@
 package com.gumlaybeg.nimbletune.ui.screens.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -35,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
@@ -48,12 +61,12 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ListItemPlaceHolder
-import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -71,9 +84,11 @@ import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import kotlinx.coroutines.launch
-import java.net.URLDecoder
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(
+    ExperimentalFoundationApi::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+)
 @Composable
 fun OnlineSearchResult(
     navController: NavController,
@@ -108,223 +123,300 @@ fun OnlineSearchResult(
         }
     }
 
-    val ytItemContent: @Composable LazyItemScope.(YTItem, List<YTItem>) -> Unit = { item: YTItem, collection: List<YTItem> ->
-        val content: @Composable () -> Unit = {
-            YouTubeListItem(
-                item = item,
-                isActive = when (item) {
-                    is SongItem -> mediaMetadata?.id == item.id
-                    is AlbumItem -> mediaMetadata?.album?.id == item.id
-                    else -> false
-                },
-                isPlaying = isPlaying,
-                trailingContent = {
-                        IconButton(
-                            onClick = {
-                                menuState.show {
-                                    when (item) {
-                                        is SongItem -> YouTubeSongMenu(
-                                            song = item,
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss
-                                        )
+    val ytItemContent: @Composable LazyItemScope.(YTItem, List<YTItem>, Int, Int) -> Unit =
+        { item: YTItem, collection: List<YTItem>, index: Int, total: Int ->
+            val content: @Composable () -> Unit = {
+                Surface(
+                    shape = listItemShape(index = index, total = total),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 1.5.dp)
+                ) {
+                    YouTubeListItem(
+                        item = item,
+                        isActive = when (item) {
+                            is SongItem -> mediaMetadata?.id == item.id
+                            is AlbumItem -> mediaMetadata?.album?.id == item.id
+                            else -> false
+                        },
+                        isPlaying = isPlaying,
+                        trailingContent = {
+                            if (!item.isPremiumLocked) {
+                                IconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            when (item) {
+                                                is SongItem -> YouTubeSongMenu(
+                                                    song = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss
+                                                )
 
-                                        is AlbumItem -> YouTubeAlbumMenu(
-                                            albumItem = item,
-                                            navController = navController,
-                                            onDismiss = menuState::dismiss
-                                        )
+                                                is AlbumItem -> YouTubeAlbumMenu(
+                                                    albumItem = item,
+                                                    navController = navController,
+                                                    onDismiss = menuState::dismiss
+                                                )
 
-                                        is ArtistItem -> YouTubeArtistMenu(
-                                            artist = item,
-                                            onDismiss = menuState::dismiss
-                                        )
+                                                is ArtistItem -> YouTubeArtistMenu(
+                                                    artist = item,
+                                                    onDismiss = menuState::dismiss
+                                                )
 
-                                        is PlaylistItem -> YouTubePlaylistMenu(
-                                            playlist = item,
-                                            coroutineScope = coroutineScope,
-                                            onDismiss = menuState::dismiss
-                                        )
+                                                is PlaylistItem -> YouTubePlaylistMenu(
+                                                    playlist = item,
+                                                    coroutineScope = coroutineScope,
+                                                    onDismiss = menuState::dismiss
+                                                )
+                                            }
+                                        }
                                     }
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MoreVert,
+                                        contentDescription = stringResource(R.string.more_options)
+                                    )
                                 }
-                            }
-                        ) {
-                            Icon(
-                                Icons.Rounded.MoreVert,
-                                contentDescription = null
-                            )
-                        }
-
-                },
-                modifier = Modifier
-                    .combinedClickable(
-                        onClick = {
-                            when (item) {
-                                is SongItem -> {
-                                    if (item.id == mediaMetadata?.id) {
-                                        playerConnection.player.togglePlayPause()
-                                    } else {
-                                        val songSuggestions = collection.filter { it is SongItem }
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = "${context.getString(R.string.queue_searched_songs_ot)} ${viewModel.query}",
-                                                items = songSuggestions.map { (it as SongItem).toMediaMetadata() },
-                                                startIndex = songSuggestions.indexOf(item)
-                                            ),
-                                            replace = true,
-                                        )
-                                    }
-                                }
-
-                                is AlbumItem -> navController.navigate("album/${item.id}")
-                                is ArtistItem -> navController.navigate("artist/${item.id}")
-                                is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
                             }
                         },
-                        onLongClick = {
-                            menuState.show {
-                                when (item) {
-                                    is SongItem -> YouTubeSongMenu(
-                                        song = item,
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss
-                                    )
+                        modifier = Modifier
+                            .combinedClickable(
+                                enabled = !item.isPremiumLocked,
+                                onClick = {
+                                    if (item.isPremiumLocked) return@combinedClickable
+                                    when (item) {
+                                        is SongItem -> {
+                                            if (item.id == mediaMetadata?.id) {
+                                                playerConnection.player.togglePlayPause()
+                                            } else {
+                                                val songSuggestions = collection
+                                                    .filterIsInstance<SongItem>()
+                                                    .filterNot { it.isPremiumLocked }
+                                                if (songSuggestions.isNotEmpty()) {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = "${context.getString(R.string.queue_searched_songs_ot)} ${viewModel.query}",
+                                                            items = songSuggestions.map { it.toMediaMetadata() },
+                                                            startIndex = songSuggestions.indexOf(item).coerceAtLeast(0)
+                                                        ),
+                                                        replace = true,
+                                                    )
+                                                }
+                                            }
+                                        }
 
-                                    else -> {}
+                                        is AlbumItem -> navController.navigate("album/${item.id}")
+                                        is ArtistItem -> navController.navigate("artist/${item.id}")
+                                        is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                    }
+                                },
+                                onLongClick = {
+                                    if (item.isPremiumLocked) return@combinedClickable
+                                    menuState.show {
+                                        when (item) {
+                                            is SongItem -> YouTubeSongMenu(
+                                                song = item,
+                                                navController = navController,
+                                                onDismiss = menuState::dismiss
+                                            )
+
+                                            else -> {}
+                                        }
+                                    }
                                 }
-                            }
-                        }
+                            )
+                            .animateItem()
                     )
-                    .animateItem()
+                }
+            }
+
+            if (item !is SongItem) content()
+            else SwipeToQueueBox(
+                item = item.toMediaItem(),
+                content = { content() },
+                snackbarHostState = snackbarHostState,
+                enabled = !item.isPremiumLocked
             )
         }
 
-        if (item !is SongItem) content()
-        else SwipeToQueueBox(
-            item = item.toMediaItem(),
-            content = { content() },
-            snackbarHostState = snackbarHostState
-        )
-    }
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
-    LazyColumn(
-        state = lazyListState,
-        contentPadding = LocalPlayerAwareWindowInsets.current
-            .add(WindowInsets(top = SearchFilterHeight))
-            .asPaddingValues()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        if (searchFilter == null) {
-            // Show search summary (ALL filter)
-            searchSummary?.summaries?.forEach { summary ->
-                // Only show sections that have items
-                if (summary.items.isNotEmpty()) {
+        LazyColumn(
+            state = lazyListState,
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = awareInsets.calculateTopPadding() + SearchFilterHeight + 12.dp,
+                bottom = awareInsets.calculateBottomPadding() + 24.dp,
+            ),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            if (searchFilter == null) {
+                searchSummary?.summaries?.forEach { summary ->
+                    if (summary.items.isNotEmpty()) {
+                        item {
+                            NavigationTitle(summary.title)
+                        }
+
+                        itemsIndexed(
+                            items = summary.items,
+                            key = { _, item -> "${summary.title}/${item.id}" }
+                        ) { index, item ->
+                            ytItemContent(item, summary.items, index, summary.items.size)
+                        }
+                    }
+                }
+
+                if (searchSummary != null && (searchSummary.summaries.isEmpty() || searchSummary.summaries.all { it.items.isEmpty() })) {
                     item {
-                        NavigationTitle(summary.title)
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp)
+                                .animateItem()
+                        ) {
+                            EmptyPlaceholder(
+                                icon = Icons.Rounded.Search,
+                                text = stringResource(R.string.no_results_found),
+                            )
+                        }
                     }
+                }
 
-                    items(
-                        items = summary.items,
-                        key = { "${summary.title}/${it.id}" }
-                    ) { item ->
-                        ytItemContent(item, summary.items)
+                if (viewModel.isSummaryError) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp)
+                                .animateItem()
+                        ) {
+                            EmptyPlaceholder(
+                                icon = Icons.Rounded.Search,
+                                text = stringResource(R.string.error_no_internet),
+                            )
+                        }
                     }
                 }
-            }
-
-            // Only show "no results" if we have a summary but ALL sections are empty
-            if (searchSummary != null && (searchSummary.summaries.isEmpty() || searchSummary.summaries.all { it.items.isEmpty() })) {
-                item {
-                    EmptyPlaceholder(
-                        icon = Icons.Rounded.Search,
-                        text = stringResource(R.string.no_results_found),
-                        modifier = Modifier.animateItem()
-                    )
+            } else {
+                val results = itemsPage?.items.orEmpty()
+                itemsIndexed(
+                    items = results,
+                    key = { _, item -> item.id }
+                ) { index, item ->
+                    ytItemContent(item, results, index, results.size)
                 }
-            }
 
-            if (viewModel.isSummaryError) {
-                item {
-                    EmptyPlaceholder(
-                        icon = Icons.Rounded.Search,
-                        text = stringResource(R.string.error_no_internet),
-                        modifier = Modifier.animateItem()
-                    )
+                if (itemsPage?.continuation != null) {
+                    item(key = "loading") {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 16.dp)
+                        ) {
+                            ContainedLoadingIndicator(modifier = Modifier.size(44.dp))
+                        }
+                    }
                 }
-            }
-        } else {
-            items(
-                items = itemsPage?.items.orEmpty(),
-                key = { it.id }
-            ) { item ->
-                ytItemContent(item, itemsPage?.items.orEmpty())
-            }
 
-            if (itemsPage?.continuation != null) {
-                item(key = "loading") {
-                    ShimmerHost {
-                        repeat(3) {
-                            ListItemPlaceHolder()
+                if (itemsPage?.items?.isEmpty() == true) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(28.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp)
+                                .animateItem()
+                        ) {
+                            EmptyPlaceholder(
+                                icon = Icons.Rounded.Search,
+                                text = stringResource(R.string.no_results_found),
+                            )
                         }
                     }
                 }
             }
 
-            if (itemsPage?.items?.isEmpty() == true) {
+            val showSummaryShimmer = searchFilter == null && searchSummary == null && viewModel.isSummaryLoading && !viewModel.isSummaryError
+            val showFilterShimmer = searchFilter != null && itemsPage == null
+            if (showSummaryShimmer || showFilterShimmer) {
                 item {
-                    EmptyPlaceholder(
-                        icon = Icons.Rounded.Search,
-                        text = stringResource(R.string.no_results_found),
-                        modifier = Modifier.animateItem()
-                    )
-                }
-            }
-        }
-
-        val showSummaryShimmer = searchFilter == null && searchSummary == null && viewModel.isSummaryLoading && !viewModel.isSummaryError
-        val showFilterShimmer = searchFilter != null && itemsPage == null
-        if (showSummaryShimmer || showFilterShimmer) {
-            item {
-                ShimmerHost {
-                    repeat(8) {
-                        ListItemPlaceHolder()
+                    Surface(
+                        shape = RoundedCornerShape(32.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 64.dp, horizontal = 24.dp)
+                        ) {
+                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            Text(
+                                text = stringResource(R.string.please_wait),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
         }
-    }
 
-    Box(
-        modifier = Modifier.fillMaxSize()
-    ) {
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
                 .align(Alignment.BottomCenter)
         )
-    }
 
-    ChipsRow(
-        chips = listOf(
-            null to stringResource(R.string.filter_all),
-            FILTER_SONG to stringResource(R.string.filter_songs),
-            FILTER_VIDEO to stringResource(R.string.filter_videos),
-            FILTER_ALBUM to stringResource(R.string.filter_albums),
-            FILTER_ARTIST to stringResource(R.string.filter_artists),
-            FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
-            FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists)
-        ),
-        currentValue = searchFilter,
-        onValueUpdate = {
-            if (viewModel.filter.value != it) {
-                viewModel.filter.value = it
-            }
-            coroutineScope.launch {
-                lazyListState.animateScrollToItem(0)
-            }
-        },
-        modifier = Modifier
-            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-            .padding(top = AppBarHeight)
-    )
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
+                .padding(top = AppBarHeight + 4.dp, start = 16.dp, end = 16.dp)
+        ) {
+            ChipsRow(
+                chips = listOf(
+                    null to stringResource(R.string.filter_all),
+                    FILTER_SONG to stringResource(R.string.filter_songs),
+                    FILTER_VIDEO to stringResource(R.string.filter_videos),
+                    FILTER_ALBUM to stringResource(R.string.filter_albums),
+                    FILTER_ARTIST to stringResource(R.string.filter_artists),
+                    FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
+                    FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists)
+                ),
+                currentValue = searchFilter,
+                onValueUpdate = {
+                    if (viewModel.filter.value != it) {
+                        viewModel.filter.value = it
+                    }
+                    coroutineScope.launch {
+                        lazyListState.animateScrollToItem(0)
+                    }
+                },
+                modifier = Modifier.padding(vertical = 2.dp)
+            )
+        }
+    }
 }
+

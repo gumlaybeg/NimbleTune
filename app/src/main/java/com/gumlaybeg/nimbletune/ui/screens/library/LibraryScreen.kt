@@ -1,28 +1,36 @@
 package com.gumlaybeg.nimbletune.ui.screens.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,8 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -63,6 +71,7 @@ import com.gumlaybeg.nimbletune.ui.component.AutoPlaylistGridItem
 import com.gumlaybeg.nimbletune.ui.component.AutoPlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.ChipsLazyRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumListItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryArtistGridItem
@@ -71,6 +80,7 @@ import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.screens.settings.DEFAULT_ENABLED_TABS
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -84,7 +94,6 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
-    val context = LocalContext.current
 
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -126,13 +135,13 @@ fun LibraryScreen(
     }
 
     val defaultFilter: Collection<Pair<LibraryFilter, String>> = decodeTabString(enabledTabs).map {
-        when(it) {
+        when (it) {
             NavigationTab.ALBUM -> LibraryFilter.ALBUMS to stringResource(R.string.albums)
             NavigationTab.ARTIST -> LibraryFilter.ARTISTS to stringResource(R.string.artists)
             NavigationTab.PLAYLIST -> LibraryFilter.PLAYLISTS to stringResource(R.string.playlists)
             NavigationTab.SONG -> LibraryFilter.SONGS to stringResource(R.string.songs)
             NavigationTab.FOLDERS -> LibraryFilter.FOLDERS to stringResource(R.string.folders)
-            else -> LibraryFilter.ALL to stringResource(R.string.home) // there is no all filter, use as null value
+            else -> LibraryFilter.ALL to stringResource(R.string.home)
         }
     }.filterNot { it.first == LibraryFilter.ALL }
 
@@ -143,10 +152,11 @@ fun LibraryScreen(
     }
 
     LaunchedEffect(Unit) {
-        if (filter == LibraryFilter.ALL)
+        if (filter == LibraryFilter.ALL) {
             chips.addAll(defaultFilter)
-        else
+        } else {
             chips.add(filter to filterString)
+        }
     }
 
     LaunchedEffect(filter) {
@@ -165,60 +175,90 @@ fun LibraryScreen(
     }
 
     val filterContent = @Composable {
-        Row {
-            ChipsLazyRow(
-                chips = chips,
-                currentValue = filter,
-                onValueUpdate = {
-                    filter = if (filter == LibraryFilter.ALL)
-                        it
-                    else
-                        LibraryFilter.ALL
-                },
-                modifier = Modifier.weight(1f),
-                selected = { it == filterSelected },
-                isLoading = { filter ->
-                    (filter == LibraryFilter.PLAYLISTS && isSyncingRemotePlaylists)
-                    || (filter == LibraryFilter.ALBUMS && isSyncingRemoteAlbums)
-                    || (filter == LibraryFilter.ARTISTS && isSyncingRemoteArtists)
-                    || (filter == LibraryFilter.SONGS && (isSyncingRemoteSongs || isSyncingRemoteLikedSongs))
-                }
-            )
-
-            if (filter != LibraryFilter.SONGS) {
-                IconButton(
-                    onClick = {
-                        viewType = viewType.toggle()
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
+            ) {
+                ChipsLazyRow(
+                    chips = chips,
+                    currentValue = filter,
+                    onValueUpdate = {
+                        filter = if (filter == LibraryFilter.ALL) {
+                            it
+                        } else {
+                            LibraryFilter.ALL
+                        }
                     },
-                    modifier = Modifier.padding(end = 6.dp)
-                ) {
-                    Icon(
-                        imageVector =
-                        when (viewType) {
-                            LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                            LibraryViewType.GRID -> Icons.Rounded.GridView
-                        },
-                        contentDescription = null
-                    )
+                    modifier = Modifier.weight(1f),
+                    selected = { it == filterSelected },
+                    isLoading = { itemFilter ->
+                        (itemFilter == LibraryFilter.PLAYLISTS && isSyncingRemotePlaylists)
+                            || (itemFilter == LibraryFilter.ALBUMS && isSyncingRemoteAlbums)
+                            || (itemFilter == LibraryFilter.ARTISTS && isSyncingRemoteArtists)
+                            || (itemFilter == LibraryFilter.SONGS && (isSyncingRemoteSongs || isSyncingRemoteLikedSongs))
+                    }
+                )
+
+                if (filter != LibraryFilter.SONGS) {
+                    Spacer(Modifier.width(4.dp))
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh
+                    ) {
+                        IconButton(
+                            onClick = {
+                                viewType = viewType.toggle()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = when (viewType) {
+                                    LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
+                                    LibraryViewType.GRID -> Icons.Rounded.GridView
+                                },
+                                contentDescription = stringResource(R.string.library)
+                            )
+                        }
+                    }
                 }
             }
         }
     }
 
     val headerContent = @Composable {
-        SortHeader(
-            sortType = sortType,
-            sortDescending = sortDescending,
-            onSortTypeChange = onSortTypeChange,
-            onSortDescendingChange = onSortDescendingChange,
-            sortTypeText = { sortType ->
-                when (sortType) {
-                    LibrarySortType.CREATE_DATE -> R.string.sort_by_create_date
-                    LibrarySortType.NAME -> R.string.sort_by_name
-                }
-            },
-            modifier = Modifier.padding(start = 16.dp)
-        )
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp)
+            ) {
+                SortHeader(
+                    sortType = sortType,
+                    sortDescending = sortDescending,
+                    onSortTypeChange = onSortTypeChange,
+                    onSortDescendingChange = onSortDescendingChange,
+                    sortTypeText = { type ->
+                        when (type) {
+                            LibrarySortType.CREATE_DATE -> R.string.sort_by_create_date
+                            LibrarySortType.NAME -> R.string.sort_by_name
+                        }
+                    }
+                )
+            }
+        }
     }
 
     if (filter != LibraryFilter.ALL) {
@@ -227,7 +267,6 @@ fun LibraryScreen(
         }
     }
 
-    // scroll to top
     LaunchedEffect(scrollToTop?.value) {
         if (scrollToTop?.value == true) {
             when (viewType) {
@@ -238,8 +277,12 @@ fun LibraryScreen(
         }
     }
 
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
         when (filter) {
             LibraryFilter.ALBUMS ->
@@ -272,12 +315,22 @@ fun LibraryScreen(
                     filterContent = filterContent
                 )
 
-            LibraryFilter.ALL ->
+            LibraryFilter.ALL -> {
+                val distinctItems = remember(allItems) { allItems.distinctBy { it.hashCode() } }
+                val prefixCount = if (showLikedAndDownloadedPlaylist) 2 else 0
+                val totalCount = prefixCount + distinctItems.size
+
                 when (viewType) {
                     LibraryViewType.LIST -> {
                         LazyColumn(
                             state = lazyListState,
-                            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = awareInsets.calculateTopPadding() + 4.dp,
+                                bottom = awareInsets.calculateBottomPadding() + 24.dp,
+                            ),
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             item(
                                 key = "filter",
@@ -298,51 +351,82 @@ fun LibraryScreen(
                                     key = likedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    AutoPlaylistListItem(
-                                        playlist = likedPlaylist,
-                                        thumbnail = Icons.Rounded.Favorite,
+                                    Surface(
+                                        shape = listItemShape(index = 0, total = totalCount),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable {
-                                                navController.navigate("auto_playlist/${likedPlaylist.id}")
-                                            }
+                                            .padding(vertical = 1.5.dp)
                                             .animateItem()
-                                    )
+                                    ) {
+                                        AutoPlaylistListItem(
+                                            playlist = likedPlaylist,
+                                            thumbnail = Icons.Rounded.Favorite,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    navController.navigate("auto_playlist/${likedPlaylist.id}")
+                                                }
+                                        )
+                                    }
                                 }
 
                                 item(
                                     key = downloadedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    AutoPlaylistListItem(
-                                        playlist = downloadedPlaylist,
-                                        thumbnail = Icons.Rounded.CloudDownload,
+                                    Surface(
+                                        shape = listItemShape(index = 1, total = totalCount),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .clickable {
-                                                navController.navigate("auto_playlist/${downloadedPlaylist.id}")
-                                            }
+                                            .padding(vertical = 1.5.dp)
                                             .animateItem()
-                                    )
-                                }
-                            }
-
-                            allItems.let { allItems ->
-                                if (allItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
-                                    item {
-                                        EmptyPlaceholder(
-                                            icon = Icons.AutoMirrored.Rounded.List,
-                                            text = stringResource(R.string.library_empty),
-                                            modifier = Modifier.animateItem()
+                                    ) {
+                                        AutoPlaylistListItem(
+                                            playlist = downloadedPlaylist,
+                                            thumbnail = Icons.Rounded.CloudDownload,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    navController.navigate("auto_playlist/${downloadedPlaylist.id}")
+                                                }
                                         )
                                     }
                                 }
+                            }
 
-                                items(
-                                    items = allItems.distinctBy { it.hashCode() },
-                                    key = { it.hashCode() },
-                                    contentType = { CONTENT_TYPE_LIST }
-                                ) { item ->
+                            if (distinctItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
+                                item {
+                                    Surface(
+                                        shape = RoundedCornerShape(28.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp)
+                                            .animateItem()
+                                    ) {
+                                        EmptyPlaceholder(
+                                            icon = Icons.AutoMirrored.Rounded.List,
+                                            text = stringResource(R.string.library_empty),
+                                        )
+                                    }
+                                }
+                            }
+
+                            itemsIndexed(
+                                items = distinctItems,
+                                key = { _, it -> it.hashCode() },
+                                contentType = { _, _ -> CONTENT_TYPE_LIST }
+                            ) { index, item ->
+                                Surface(
+                                    shape = listItemShape(index = prefixCount + index, total = totalCount),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 1.5.dp)
+                                        .animateItem()
+                                ) {
                                     when (item) {
                                         is Album -> {
                                             LibraryAlbumListItem(
@@ -351,7 +435,6 @@ fun LibraryScreen(
                                                 album = item,
                                                 isActive = item.id == mediaMetadata?.album?.id,
                                                 isPlaying = isPlaying,
-                                                modifier = Modifier.animateItem()
                                             )
                                         }
 
@@ -360,7 +443,6 @@ fun LibraryScreen(
                                                 navController = navController,
                                                 menuState = menuState,
                                                 coroutineScope = coroutineScope,
-                                                modifier = Modifier.animateItem(),
                                                 artist = item
                                             )
                                         }
@@ -371,7 +453,6 @@ fun LibraryScreen(
                                                 menuState = menuState,
                                                 coroutineScope = coroutineScope,
                                                 playlist = item,
-                                                modifier = Modifier.animateItem()
                                             )
                                         }
 
@@ -386,7 +467,15 @@ fun LibraryScreen(
                         LazyVerticalGrid(
                             state = lazyGridState,
                             columns = GridCells.Adaptive(minSize = GridThumbnailHeight + 24.dp),
-                            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                            contentPadding = PaddingValues(
+                                start = 16.dp,
+                                end = 16.dp,
+                                top = awareInsets.calculateTopPadding() + 4.dp,
+                                bottom = awareInsets.calculateBottomPadding() + 24.dp,
+                            ),
+                            modifier = Modifier.fillMaxSize()
                         ) {
                             item(
                                 key = "filter",
@@ -409,53 +498,75 @@ fun LibraryScreen(
                                     key = likedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    AutoPlaylistGridItem(
-                                        playlist = likedPlaylist,
-                                        thumbnail = Icons.Rounded.Favorite,
-                                        fillMaxWidth = true,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                navController.navigate("auto_playlist/${likedPlaylist.id}")
-                                            }
-                                            .animateItem()
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.animateItem()
+                                    ) {
+                                        AutoPlaylistGridItem(
+                                            playlist = likedPlaylist,
+                                            thumbnail = Icons.Rounded.Favorite,
+                                            fillMaxWidth = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    navController.navigate("auto_playlist/${likedPlaylist.id}")
+                                                }
+                                        )
+                                    }
                                 }
 
                                 item(
                                     key = downloadedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    AutoPlaylistGridItem(
-                                        playlist = downloadedPlaylist,
-                                        thumbnail = Icons.Rounded.CloudDownload,
-                                        fillMaxWidth = true,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                navController.navigate("auto_playlist/${downloadedPlaylist.id}")
-                                            }
-                                            .animateItem()
-                                    )
-                                }
-                            }
-
-                            allItems.let { allItems ->
-                                if (allItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
-                                    item {
-                                        EmptyPlaceholder(
-                                            icon = Icons.AutoMirrored.Rounded.List,
-                                            text = stringResource(R.string.library_empty),
-                                            modifier = Modifier.animateItem()
+                                    Surface(
+                                        shape = RoundedCornerShape(22.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier.animateItem()
+                                    ) {
+                                        AutoPlaylistGridItem(
+                                            playlist = downloadedPlaylist,
+                                            thumbnail = Icons.Rounded.CloudDownload,
+                                            fillMaxWidth = true,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    navController.navigate("auto_playlist/${downloadedPlaylist.id}")
+                                                }
                                         )
                                     }
                                 }
+                            }
 
-                                items(
-                                    items = allItems.distinctBy { it.hashCode() },
-                                    key = { it.hashCode() },
-                                    contentType = { CONTENT_TYPE_LIST }
-                                ) { item ->
+                            if (distinctItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    Surface(
+                                        shape = RoundedCornerShape(28.dp),
+                                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 12.dp)
+                                            .animateItem()
+                                    ) {
+                                        EmptyPlaceholder(
+                                            icon = Icons.AutoMirrored.Rounded.List,
+                                            text = stringResource(R.string.library_empty),
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(
+                                items = distinctItems,
+                                key = { it.hashCode() },
+                                contentType = { CONTENT_TYPE_LIST }
+                            ) { item ->
+                                Surface(
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    modifier = Modifier.animateItem()
+                                ) {
                                     when (item) {
                                         is Album -> {
                                             LibraryAlbumGridItem(
@@ -465,7 +576,6 @@ fun LibraryScreen(
                                                 album = item,
                                                 isActive = item.id == mediaMetadata?.album?.id,
                                                 isPlaying = isPlaying,
-                                                modifier = Modifier.animateItem()
                                             )
                                         }
 
@@ -474,7 +584,6 @@ fun LibraryScreen(
                                                 navController = navController,
                                                 menuState = menuState,
                                                 coroutineScope = coroutineScope,
-                                                modifier = Modifier.animateItem(),
                                                 artist = item
                                             )
                                         }
@@ -485,7 +594,6 @@ fun LibraryScreen(
                                                 menuState = menuState,
                                                 coroutineScope = coroutineScope,
                                                 playlist = item,
-                                                modifier = Modifier.animateItem()
                                             )
                                         }
 
@@ -496,6 +604,8 @@ fun LibraryScreen(
                         }
                     }
                 }
+            }
         }
     }
 }
+

@@ -52,8 +52,14 @@ data class MusicResponsiveListItemRenderer(
             musicItemRendererDisplayPolicy?.contains("UNPLAYABLE", ignoreCase = true) == true ||
             badges?.any { badge ->
                 val icon = badge.musicInlineBadgeRenderer?.icon?.iconType?.uppercase() ?: ""
-                icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION")
+                icon.contains("PREMIUM") || icon.contains("UPSELL") || icon.contains("LOCK") || icon.contains("MONETIZATION") || icon.contains("MUSIC_PLUS")
             } == true ||
+            flexColumns.any { col ->
+                col.musicResponsiveListItemFlexColumnRenderer.text?.runs?.any {
+                    it.text.contains("YouTube Music Premium", ignoreCase = true) ||
+                        it.text.contains("Premium-only", ignoreCase = true)
+                } == true
+            } ||
             (isSong && videoId == null)
 
     val isSong: Boolean

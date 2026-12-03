@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.NoCell
@@ -303,6 +304,13 @@ fun PlayerSettings(
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_audio),
             items = listOf(
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.Equalizer),
+                    title = { Text(stringResource(R.string.equalizer)) },
+                    description = { Text(stringResource(R.string.equalizer_desc)) },
+                    onClick = { navController.navigate("equalizer") },
+                    modifier = Modifier.testTag("equalizer_setting")
+                ),
                 Material3SettingsItem(
                     icon = rememberVectorPainter(Icons.Rounded.GraphicEq),
                     title = { Text(stringResource(R.string.audio_quality)) },

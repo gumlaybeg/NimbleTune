@@ -542,8 +542,13 @@ object YouTube {
                     else -> mergeSongsPreservingOrder(pageSongs, fetched)
                 }
             } else emptyList()
+            val resolvedAlbumItem = if (albumSongList.isNotEmpty() && albumSongList.all { it.isPremiumOnly || it.id.startsWith("ytp_") }) {
+                albumItem.copy(isPremiumOnly = true)
+            } else {
+                albumItem
+            }
             return@runCatching AlbumPage(
-                album = albumItem,
+                album = resolvedAlbumItem,
                 songs = albumSongList,
                 otherVersions = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents
                     ?.find { it.musicCarouselShelfRenderer?.header?.musicCarouselShelfBasicHeaderRenderer?.title?.runs?.any { it.text.contains("versions", ignoreCase = true) } == true }
@@ -1597,27 +1602,31 @@ object YouTube {
             when {
                 renderer.isSong -> {
                     val subtitle = renderer.subtitle?.runs ?: return null
+                    val title = renderer.title.runs?.firstOrNull()?.text ?: return null
+                    val artists = subtitle.mapNotNull {
+                        it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
+                            Artist(name = it.text, id = id)
+                        }
+                    }
                     SongItem(
-                        id = renderer.navigationEndpoint?.watchEndpoint?.videoId ?: return null,
-                        title = renderer.title.runs?.firstOrNull()?.text ?: return null,
-                        artists = subtitle.mapNotNull {
-                            it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
-                                Artist(name = it.text, id = id)
-                            }
-                        },
+                        id = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty()),
+                        title = title,
+                        artists = artists,
                         thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
                         musicVideoType = renderer.musicVideoType,
                         explicit = renderer.subtitleBadges?.any {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
-                        } == true
+                        } == true,
+                        isPremiumOnly = renderer.isPremiumOnly,
                     )
                 }
                 renderer.isAlbum -> {
+                    val browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null
                     AlbumItem(
-                        browseId = renderer.navigationEndpoint?.browseEndpoint?.browseId ?: return null,
+                        browseId = browseId,
                         playlistId = renderer.thumbnailOverlay?.musicItemThumbnailOverlayRenderer?.content
                             ?.musicPlayButtonRenderer?.playNavigationEndpoint
-                            ?.watchPlaylistEndpoint?.playlistId ?: return null,
+                            ?.watchPlaylistEndpoint?.playlistId ?: browseId,
                         title = renderer.title.runs?.firstOrNull()?.text ?: return null,
                         artists = renderer.subtitle?.runs?.oddElements()?.drop(1)?.mapNotNull {
                             it.navigationEndpoint?.browseEndpoint?.browseId?.let { id ->
@@ -1628,7 +1637,8 @@ object YouTube {
                         thumbnail = renderer.thumbnailRenderer.musicThumbnailRenderer?.getThumbnailUrl() ?: return null,
                         explicit = renderer.subtitleBadges?.any {
                             it.musicInlineBadgeRenderer?.icon?.iconType == "MUSIC_EXPLICIT_BADGE"
-                        } == true
+                        } == true,
+                        isPremiumOnly = renderer.isPremiumOnly,
                     )
                 }
                 else -> null

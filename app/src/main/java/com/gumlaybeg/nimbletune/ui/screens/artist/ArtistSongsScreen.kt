@@ -1,7 +1,9 @@
 package com.gumlaybeg.nimbletune.ui.screens.artist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.asPaddingValues
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Shuffle
@@ -20,8 +24,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -35,7 +41,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.viewModelScope
@@ -55,6 +65,7 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -79,6 +90,9 @@ fun ArtistSongsScreen(
 
     val artist by viewModel.artist.collectAsState()
     val songs by viewModel.songs.collectAsState()
+    val playableSongs = remember(songs) {
+        songs.filterNot { it.id.startsWith("ytp_") }
+    }
 
     val lazyListState = rememberLazyListState()
 
@@ -98,59 +112,81 @@ fun ArtistSongsScreen(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+            contentPadding = PaddingValues(
+                top = awareInsets.calculateTopPadding() + 6.dp,
+                bottom = awareInsets.calculateBottomPadding() + 88.dp,
+            ),
+            modifier = Modifier.fillMaxSize()
         ) {
             item(
                 key = "header",
                 contentType = CONTENT_TYPE_HEADER
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 16.dp)
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
-                    if (inSelectMode) {
-                        SelectHeader(
-                            selectedItems = selection.mapNotNull { songId ->
-                                songs.find { it.id == songId }
-                            }.map { it.toMediaMetadata() },
-                            totalItemCount = songs.size,
-                            onSelectAll = {
-                                selection.clear()
-                                selection.addAll(songs.map { it.id })
-                            },
-                            onDeselectAll = { selection.clear() },
-                            menuState = menuState,
-                            onDismiss = onExitSelectionMode
-                        )
-                    } else {
-                        SortHeader(
-                            sortType = sortType,
-                            sortDescending = sortDescending,
-                            onSortTypeChange = onSortTypeChange,
-                            onSortDescendingChange = onSortDescendingChange,
-                            sortTypeText = { sortType ->
-                                when (sortType) {
-                                    ArtistSongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                    ArtistSongSortType.NAME -> R.string.sort_by_name
-                                    ArtistSongSortType.PLAY_TIME -> R.string.sort_by_play_time
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    ) {
+                        if (inSelectMode) {
+                            SelectHeader(
+                                selectedItems = selection.mapNotNull { songId ->
+                                    playableSongs.find { it.id == songId }
+                                }.map { it.toMediaMetadata() },
+                                totalItemCount = playableSongs.size,
+                                onSelectAll = {
+                                    selection.clear()
+                                    selection.addAll(playableSongs.map { it.id })
+                                },
+                                onDeselectAll = { selection.clear() },
+                                menuState = menuState,
+                                onDismiss = onExitSelectionMode
+                            )
+                        } else {
+                            SortHeader(
+                                sortType = sortType,
+                                sortDescending = sortDescending,
+                                onSortTypeChange = onSortTypeChange,
+                                onSortDescendingChange = onSortDescendingChange,
+                                sortTypeText = { sortType ->
+                                    when (sortType) {
+                                        ArtistSongSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                        ArtistSongSortType.NAME -> R.string.sort_by_name
+                                        ArtistSongSortType.PLAY_TIME -> R.string.sort_by_play_time
+                                    }
                                 }
+                            )
+
+                            Spacer(Modifier.weight(1f))
+
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.secondaryContainer
+                            ) {
+                                Text(
+                                    text = pluralStringResource(R.plurals.n_song, songs.size, songs.size),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                )
                             }
-                        )
+                        }
                     }
-
-                    Spacer(Modifier.weight(1f))
-
-                    Text(
-                        text = pluralStringResource(R.plurals.n_song, songs.size, songs.size),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
                 }
             }
 
@@ -158,74 +194,99 @@ fun ArtistSongsScreen(
                 items = songs,
                 key = { _, item -> item.id }
             ) { index, song ->
-                SongListItem(
-                    song = song,
-                    onPlay = {
-                        viewModel.viewModelScope.launch(Dispatchers.IO) {
-                            val playlistId = YouTube.artist(artist?.id!!).getOrNull()
-                                ?.artist?.shuffleEndpoint?.playlistId
-
-                            // for some reason this get called on the wrong thread and crashes, use main
-                            CoroutineScope(Dispatchers.Main).launch {
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = artist?.artist?.name,
-                                        items = songs.map { it.toMediaMetadata() },
-                                        startIndex = index,
-                                        playlistId = playlistId
-                                    )
-                                )
-                            }
-                        }
-                    },
-                    onSelectedChange = {
-                        inSelectMode = true
-                        if (it) {
-                            selection.add(song.id)
-                        } else {
-                            selection.remove(song.id)
-                        }
-                    },
-                    inSelectMode = inSelectMode,
-                    isSelected = selection.contains(song.id),
-                    navController = navController,
+                val isPremiumTrack = song.id.startsWith("ytp_")
+                val cardShape = listItemShape(index = index, total = songs.size)
+                Surface(
+                    shape = cardShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 1.5.dp)
                         .animateItem()
-                )
+                ) {
+                    SongListItem(
+                        song = song,
+                        onPlay = {
+                            if (isPremiumTrack || playableSongs.isEmpty()) return@SongListItem
+                            val startIdx = playableSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                            viewModel.viewModelScope.launch(Dispatchers.IO) {
+                                val playlistId = YouTube.artist(artist?.id!!).getOrNull()
+                                    ?.artist?.shuffleEndpoint?.playlistId
+
+                                CoroutineScope(Dispatchers.Main).launch {
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = artist?.artist?.name,
+                                            items = playableSongs.map { it.toMediaMetadata() },
+                                            startIndex = startIdx,
+                                            playlistId = playlistId
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                        onSelectedChange = { selected ->
+                            if (isPremiumTrack) return@SongListItem
+                            inSelectMode = true
+                            if (selected) {
+                                selection.add(song.id)
+                            } else {
+                                selection.remove(song.id)
+                            }
+                        },
+                        inSelectMode = inSelectMode,
+                        isSelected = selection.contains(song.id),
+                        navController = navController,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 
         TopAppBar(
-            title = { Text(artist?.artist?.name.orEmpty()) },
+            title = {
+                Text(
+                    text = artist?.artist?.name.orEmpty(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    fontWeight = FontWeight.Bold
+                )
+            },
             navigationIcon = {
                 IconButton(
                     onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
+                    onLongClick = navController::backToMain,
+                    modifier = Modifier.testTag("artist_songs_back")
                 ) {
                     Icon(
                         Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
+                        contentDescription = stringResource(R.string.action_back)
                     )
                 }
             },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            ),
             scrollBehavior = scrollBehavior
         )
 
-        HideOnScrollFAB(
-            lazyListState = lazyListState,
-            icon = Icons.Rounded.Shuffle,
-            onClick = {
-                playerConnection.playQueue(
-                    ListQueue(
-                        title = artist?.artist?.name,
-                        items = songs.map { it.toMediaMetadata() },
-                        startShuffled = true,
-                        playlistId = null,
+        if (playableSongs.isNotEmpty()) {
+            HideOnScrollFAB(
+                lazyListState = lazyListState,
+                icon = Icons.Rounded.Shuffle,
+                onClick = {
+                    playerConnection.playQueue(
+                        ListQueue(
+                            title = artist?.artist?.name,
+                            items = playableSongs.map { it.toMediaMetadata() },
+                            startShuffled = true,
+                            playlistId = null,
+                        )
                     )
-                )
-            }
-        )
+                }
+            )
+        }
 
         SnackbarHost(
             hostState = snackbarHostState,
