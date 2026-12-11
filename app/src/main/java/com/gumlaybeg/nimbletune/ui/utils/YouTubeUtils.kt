@@ -3,11 +3,13 @@ package com.gumlaybeg.nimbletune.ui.utils
 import kotlin.math.roundToInt
 
 private val GOOGLE_USER_CONTENT_HOST_REGEX =
-    "^https://(lh|yt)\\d+\\.(googleusercontent|ggpht)\\.com/.*".toRegex()
-private val WH_PARAM_REGEX = "=w(\\d+)-h(\\d+).*".toRegex()
+    "^https?://([a-z0-9-]+\\.)?(googleusercontent|ggpht)\\.com/.*".toRegex()
+private val WH_PARAM_REGEX = "=w(\\d+)-h(\\d+)[^?&#]*".toRegex()
 private val S_PARAM_REGEX = "=s(\\d+)".toRegex()
 private val YTIMG_LOW_RES_REGEX =
-    "^(https://i\\d*\\.ytimg\\.com/vi/[^/]+/)(?:default|mqdefault)\\.jpg(\\?.*)?$".toRegex()
+    "^(https?://i\\d*\\.ytimg\\.com/vi/[^/]+/)(?:default|mqdefault)\\.jpg(\\?.*)?$".toRegex()
+private val MZSTATIC_ARTWORK_REGEX =
+    "^(https?://is\\d*-ssl\\.mzstatic\\.com/image/thumb/.*/)\\d+x\\d+bb(\\.[a-zA-Z0-9]+)(\\?.*)?$".toRegex()
 
 fun String.resize(
     width: Int? = null,
@@ -28,8 +30,9 @@ fun String.resize(
 
             if (w > 0 && h > 0) {
                 val base = substring(0, match.range.first)
+                val suffix = substring(match.range.last + 1)
                 val cropFlag = if (width != null && height != null) "-p" else ""
-                return "$base=w$w-h$h$cropFlag-l90-rj"
+                return "$base=w$w-h$h$cropFlag-l90-rj$suffix"
             }
         }
 
@@ -42,9 +45,15 @@ fun String.resize(
     }
 
     val targetSize = maxOf(width ?: 0, height ?: 0)
+    if (targetSize > 0) {
+        MZSTATIC_ARTWORK_REGEX.matchEntire(this)?.let { match ->
+            return "${match.groupValues[1]}${targetSize}x${targetSize}bb${match.groupValues[2]}${match.groupValues[3]}"
+        }
+    }
+
     if (targetSize >= 480) {
         YTIMG_LOW_RES_REGEX.matchEntire(this)?.let { match ->
-            return "${match.groupValues[1]}hqdefault.jpg"
+            return "${match.groupValues[1]}hqdefault.jpg${match.groupValues[2]}"
         }
     }
 

@@ -172,7 +172,7 @@ internal fun StudioNowPlayingScreen(
     position: Long,
     duration: Long,
     sliderPosition: Long?,
-    onSliderPositionChange: (Long) -> Unit,
+    onSliderPositionChange: (Long?) -> Unit,
     onSeekTo: (Long) -> Unit,
     playerState: PlayerInternalState,
     onPlayerStateChange: (PlayerInternalState) -> Unit,
@@ -293,8 +293,13 @@ internal fun StudioNowPlayingScreen(
         pendingScrubPos = null
         if (target != null) {
             latestOnSeekTo(target)
-            latestOnSliderPositionChange(target)
+        } else {
+            latestOnSliderPositionChange(null)
         }
+    }
+    val handleScrubCancelled: () -> Unit = {
+        pendingScrubPos = null
+        latestOnSliderPositionChange(null)
     }
 
     CompositionLocalProvider(
@@ -319,6 +324,7 @@ internal fun StudioNowPlayingScreen(
                     sliderPosition = sliderPosition,
                     onScrubFraction = handleScrubFraction,
                     onScrubFinished = handleScrubFinished,
+                    onScrubCancelled = handleScrubCancelled,
                     playerState = playerState,
                     onPlayerStateChange = onPlayerStateChange,
                     canSkipPrevious = canSkipPrevious,
@@ -364,6 +370,7 @@ internal fun StudioNowPlayingScreen(
                     sliderPosition = sliderPosition,
                     onScrubFraction = handleScrubFraction,
                     onScrubFinished = handleScrubFinished,
+                    onScrubCancelled = handleScrubCancelled,
                     playerState = playerState,
                     onPlayerStateChange = onPlayerStateChange,
                     controlsVisible = controlsVisible,
@@ -428,6 +435,7 @@ private fun StudioPortraitPlayer(
     sliderPosition: Long?,
     onScrubFraction: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    onScrubCancelled: () -> Unit,
     playerState: PlayerInternalState,
     onPlayerStateChange: (PlayerInternalState) -> Unit,
     controlsVisible: Boolean,
@@ -732,6 +740,7 @@ private fun StudioPortraitPlayer(
                         isVideoTrack = isVideoTrack,
                         onScrubFraction = onScrubFraction,
                         onScrubFinished = onScrubFinished,
+                        onScrubCancelled = onScrubCancelled,
                     )
 
                     Spacer(Modifier.height(4.dp))
@@ -816,6 +825,7 @@ private fun StudioLandscapePlayer(
     sliderPosition: Long?,
     onScrubFraction: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    onScrubCancelled: () -> Unit,
     playerState: PlayerInternalState,
     onPlayerStateChange: (PlayerInternalState) -> Unit,
     canSkipPrevious: Boolean,
@@ -1059,6 +1069,7 @@ private fun StudioLandscapePlayer(
                                         isVideoTrack = isVideoTrack,
                                         onScrubFraction = onScrubFraction,
                                         onScrubFinished = onScrubFinished,
+                                        onScrubCancelled = onScrubCancelled,
                                     )
 
                                     Spacer(Modifier.height(if (compactHeight) 2.dp else 6.dp))

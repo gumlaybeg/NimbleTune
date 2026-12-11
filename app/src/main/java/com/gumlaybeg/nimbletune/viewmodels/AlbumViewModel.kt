@@ -29,7 +29,10 @@ class AlbumViewModel @Inject constructor(
         viewModelScope.launch {
             val album = database.album(albumId).first()
             YouTube.album(albumId).onSuccess {
-                if (album == null || album.album.songCount == 0) {
+                val fetchedThumb = it.album.thumbnail
+                if (album == null || album.album.songCount == 0 ||
+                    (!fetchedThumb.isNullOrBlank() && album.album.thumbnailUrl != fetchedThumb)
+                ) {
                     database.transaction {
                         if (album == null) insert(it)
                         else update(album.album, it)

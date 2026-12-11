@@ -28,9 +28,12 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dns
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.Locale
-import java.util.TimeZone
 import java.util.UUID
+import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,20 +54,20 @@ data class RecognizedTrack(
 )
 
 @Serializable
-private data class ShazamGeolocation(
+internal data class ShazamGeolocation(
     val altitude: Double = 300.0,
     val latitude: Double = 45.0,
     val longitude: Double = 2.0,
 )
 
 @Serializable
-private data class ShazamSignaturePayload(
+internal data class ShazamSignaturePayload(
     val uri: String,
     val samplems: Int,
 )
 
 @Serializable
-private data class ShazamDiscoveryRequest(
+internal data class ShazamDiscoveryRequest(
     val geolocation: ShazamGeolocation = ShazamGeolocation(),
     val signature: ShazamSignaturePayload,
     val timestamp: Long,
@@ -80,8 +83,27 @@ class MusicRecognitionService @Inject constructor() {
         isLenient = true
     }
 
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val addresses = Dns.SYSTEM.lookup(hostname)
+            val ipv4 = addresses.filterIsInstance<Inet4Address>()
+            val others = addresses.filterNot { it is Inet4Address }
+            return (ipv4 + others).ifEmpty { addresses }
+        }
+    }
+
     private val httpClient by lazy {
         HttpClient(OkHttp) {
+            engine {
+                config {
+                    dns(ipv4FirstDns)
+                    retryOnConnectionFailure(true)
+                    connectTimeout(8, TimeUnit.SECONDS)
+                    readTimeout(10, TimeUnit.SECONDS)
+                    callTimeout(12, TimeUnit.SECONDS)
+                    YouTube.proxy?.let { proxy(it) }
+                }
+            }
             install(ContentNegotiation) {
                 json(json)
             }
@@ -112,7 +134,7 @@ class MusicRecognitionService @Inject constructor() {
                     samplems = sampleMs,
                 ),
                 timestamp = System.currentTimeMillis(),
-                timezone = TimeZone.getDefault().id.ifBlank { "America/New_York" },
+                timezone = "Europe/Paris",
             )
 
             val endpoints = listOf(

@@ -1,13 +1,15 @@
 package com.gumlaybeg.nimbletune.recognition
 
-import android.util.Base64
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import java.io.ByteArrayOutputStream
+import java.util.Base64
 import java.util.zip.CRC32
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -20,10 +22,29 @@ object ShazamSignatureGenerator {
     private const val FFT_SIZE = 2048
     private const val HOP_SIZE = 128
     private const val HALF_FFT = FFT_SIZE / 2 + 1 // 1025 bins
-    private const val RING_SIZE = 64
+    private const val HISTORY_LENGTH = 256
+    private const val PEAK_LAG = 45
+    private const val REFERENCE_LAG = 48
+    private const val FIRST_PEAK_BIN = 10
+    private const val LAST_PEAK_BIN = 1014
+    private const val MIN_PEAK_POWER = 1.0 / 64.0
+    private const val REFINED_BIN_HZ_NUMERATOR = 125
+    private const val REFINED_BIN_HZ_DENOMINATOR = 1024
 
+    private val SPREAD_BACK_LAGS = intArrayOf(1, 3, 6)
+    private val FREQUENCY_NEIGHBOUR_DISTANCES = intArrayOf(2, 3, 6, 9)
+    private val TIME_NEIGHBOUR_DISTANCES = intArrayOf(4, 7, 14, 21, 28, 35, 42)
+    private val ALL_TIME_LAGS = IntArray(TIME_NEIGHBOUR_DISTANCES.size * 2).also { lags ->
+        TIME_NEIGHBOUR_DISTANCES.forEachIndexed { idx, distance ->
+            lags[idx * 2] = REFERENCE_LAG - distance
+            lags[idx * 2 + 1] = REFERENCE_LAG + distance
+        }
+    }
+
+    // numpy.hanning(FRAME_LENGTH + 2)[1:-1]
     private val hanningWindow = DoubleArray(FFT_SIZE) { i ->
-        0.5 * (1.0 - cos(2.0 * PI * (i + 0.5) / FFT_SIZE))
+        val s = sin(PI * (i + 1).toDouble() / (FFT_SIZE + 1).toDouble())
+        s * s
     }
 
     private val bitRev = IntArray(FFT_SIZE).also { table ->
@@ -43,27 +64,28 @@ object ShazamSignatureGenerator {
     private val sinTable = DoubleArray(FFT_SIZE / 2) { i -> sin(-2.0 * PI * i / FFT_SIZE) }
 
     private data class FrequencyPeak(
-        val fftPassNumber: Int,
-        val peakMagnitude: Int,
-        val correctedPeakBin: Int,
+        val frame: Int,
+        val magnitude: Int,
+        val refinedBin: Int,
     )
 
-    private const val BAND_250_520 = 0x6003
-    private const val BAND_520_1450 = 0x6004
-    private const val BAND_1450_3500 = 0x6005
-    private const val BAND_3500_5500 = 0x6006
+    private const val BAND_MARKER_BASE = 0x60030040
+    private const val BAND_250_520 = 0
+    private const val BAND_520_1450 = 1
+    private const val BAND_1450_3500 = 2
+    private const val BAND_3500_5500 = 3
 
     fun generateSignatureUri(samples: ShortArray): String? {
         val signatureBytes = generateSignatureBytes(samples) ?: return null
-        val encoded = Base64.encodeToString(signatureBytes, Base64.NO_WRAP)
+        val encoded = Base64.getEncoder().encodeToString(signatureBytes)
         return "data:audio/vnd.shazam.sig;base64,$encoded"
     }
 
     fun generateSignatureBytes(samples: ShortArray): ByteArray? {
         if (samples.size < FFT_SIZE + HOP_SIZE * 16) return null
 
-        // Remove DC offset and gently normalize quiet ambient recordings so room-level music
-        // lands comfortably in Shazam's log-magnitude peak threshold without clipping loud peaks.
+        // Remove DC offset and gently boost quiet ambient microphone captures into Shazam's
+        // log-magnitude peak range while leaving studio-level signals (rms >= 4200) untouched.
         var sum = 0.0
         for (s in samples) {
             sum += s.toDouble()
@@ -75,118 +97,129 @@ object ShazamSignatureGenerator {
         for (s in samples) {
             val centered = s.toDouble() - mean
             sumSq += centered * centered
-            val absVal = kotlin.math.abs(centered)
+            val absVal = abs(centered)
             if (absVal > maxAbs) maxAbs = absVal
         }
         val rms = sqrt(sumSq / samples.size)
-        if (rms < 8.0) {
+        if (rms < 2.0) {
             DebugLogManager.logWarn("ShazamSig", "Captured audio too quiet (rms=${"%.1f".format(rms)}, samples=${samples.size})")
             return null
         }
 
         val targetRms = 4200.0
-        val desiredGain = if (rms < targetRms) (targetRms / rms).coerceIn(1.0, 12.0) else 1.0
-        val gain = kotlin.math.min(desiredGain, 32000.0 / maxAbs)
+        val desiredGain = if (rms < targetRms) (targetRms / rms).coerceIn(1.0, 48.0) else 1.0
+        val gain = min(desiredGain, 32000.0 / maxAbs)
         val normalized = DoubleArray(samples.size) { idx ->
             ((samples[idx].toDouble() - mean) * gain).coerceIn(-32767.0, 32767.0)
         }
 
-        val fftRing = Array(RING_SIZE) { DoubleArray(HALF_FFT) }
+        val ringSamples = DoubleArray(FFT_SIZE)
         val re = DoubleArray(FFT_SIZE)
         val im = DoubleArray(FFT_SIZE)
+        val powerHistory = Array(HISTORY_LENGTH) { DoubleArray(HALF_FFT) }
+        val spreadHistory = Array(HISTORY_LENGTH) { DoubleArray(HALF_FFT) }
+        var historyCount = 0
 
-        val bandPeaks = linkedMapOf(
-            BAND_250_520 to ArrayList<FrequencyPeak>(128),
-            BAND_520_1450 to ArrayList<FrequencyPeak>(256),
-            BAND_1450_3500 to ArrayList<FrequencyPeak>(256),
-            BAND_3500_5500 to ArrayList<FrequencyPeak>(128),
-        )
+        val bands = Array(4) { ArrayList<FrequencyPeak>(256) }
+        val totalHops = normalized.size / HOP_SIZE
 
-        val totalPasses = (normalized.size - FFT_SIZE) / HOP_SIZE + 1
-        var ringWriteIdx = 0
+        for (hopIdx in 0 until totalHops) {
+            val hopOffset = hopIdx * HOP_SIZE
+            System.arraycopy(ringSamples, HOP_SIZE, ringSamples, 0, FFT_SIZE - HOP_SIZE)
+            System.arraycopy(normalized, hopOffset, ringSamples, FFT_SIZE - HOP_SIZE, HOP_SIZE)
 
-        for (pass in 0 until totalPasses) {
-            val offset = pass * HOP_SIZE
             for (i in 0 until FFT_SIZE) {
-                re[i] = normalized[offset + i] * hanningWindow[i]
+                re[i] = ringSamples[i] * hanningWindow[i]
                 im[i] = 0.0
             }
 
             fft2048(re, im)
 
-            val slot = fftRing[ringWriteIdx % RING_SIZE]
+            val slot0 = historyCount % HISTORY_LENGTH
+            val power = powerHistory[slot0]
+            val spread = spreadHistory[slot0]
             for (k in 0 until HALF_FFT) {
                 val pwr = (re[k] * re[k] + im[k] * im[k]) / 131072.0
-                slot[k] = max(pwr, 1e-10)
+                power[k] = max(pwr, 1e-10)
             }
-            ringWriteIdx++
 
-            // Once enough context frames are buffered, evaluate peak at pass - 10.
-            if (pass >= 20) {
-                val targetPass = pass - 10
-                val targetSlot = fftRing[targetPass % RING_SIZE]
+            for (b in 0 until HALF_FFT - 2) {
+                spread[b] = max(power[b], max(power[b + 1], power[b + 2]))
+            }
+            spread[HALF_FFT - 2] = power[HALF_FFT - 2]
+            spread[HALF_FFT - 1] = power[HALF_FFT - 1]
 
-                for (bin in 32..704) {
-                    val peakVal = targetSlot[bin]
-                    if (peakVal < 1.0 / 64.0) continue
+            historyCount++
 
-                    // Local 2D maximum over time [-6..+6] and frequency [-2..+2].
-                    var isLocalMax = true
-                    for (db in -2..2) {
-                        val nbBin = bin + db
-                        if (nbBin < 10 || nbBin >= HALF_FFT - 2) continue
-                        if (db != 0 && targetSlot[nbBin] >= peakVal) {
-                            isLocalMax = false
+            for (lag in SPREAD_BACK_LAGS) {
+                val slot = (historyCount + HISTORY_LENGTH - 1 - lag) % HISTORY_LENGTH
+                val earlier = spreadHistory[slot]
+                for (b in 0 until HALF_FFT) {
+                    if (spread[b] > earlier[b]) {
+                        earlier[b] = spread[b]
+                    }
+                }
+            }
+
+            if (historyCount > PEAK_LAG) {
+                val frameIndex = historyCount - 1 - PEAK_LAG
+                val candidate = powerHistory[(historyCount + HISTORY_LENGTH - 1 - PEAK_LAG) % HISTORY_LENGTH]
+                val reference = spreadHistory[(historyCount + HISTORY_LENGTH - 1 - REFERENCE_LAG) % HISTORY_LENGTH]
+
+                for (bin in FIRST_PEAK_BIN..LAST_PEAK_BIN) {
+                    val p = candidate[bin]
+                    val below = bin - 1
+                    if (p < MIN_PEAK_POWER || p < reference[below]) continue
+
+                    var beatsFreq = true
+                    for (distance in FREQUENCY_NEIGHBOUR_DISTANCES) {
+                        if (p <= reference[below - distance] || p <= reference[below + distance]) {
+                            beatsFreq = false
                             break
                         }
                     }
-                    if (!isLocalMax) continue
+                    if (!beatsFreq) continue
 
-                    for (dt in -6..6) {
-                        if (dt == 0) continue
-                        val neighborSlot = fftRing[(targetPass + dt) % RING_SIZE]
-                        for (db in -1..1) {
-                            if (neighborSlot[bin + db] > peakVal) {
-                                isLocalMax = false
-                                break
-                            }
+                    var beatsTime = true
+                    for (lag in ALL_TIME_LAGS) {
+                        val timeSlot = (historyCount + HISTORY_LENGTH - 1 - lag) % HISTORY_LENGTH
+                        if (p <= spreadHistory[timeSlot][below]) {
+                            beatsTime = false
+                            break
                         }
-                        if (!isLocalMax) break
                     }
-                    if (!isLocalMax) continue
+                    if (!beatsTime) continue
 
-                    // Log magnitude & quadratic bin interpolation matching Shazam's 64x fixed-point bin format.
-                    val magBefore = ln(max(1.0 / 64.0, targetSlot[bin - 1])) * 1477.3 + 6144.0
-                    val magPeak = ln(max(1.0 / 64.0, peakVal)) * 1477.3 + 6144.0
-                    val magAfter = ln(max(1.0 / 64.0, targetSlot[bin + 1])) * 1477.3 + 6144.0
+                    val mag = logMagnitude(p)
+                    val magBefore = logMagnitude(candidate[bin - 1])
+                    val magAfter = logMagnitude(candidate[bin + 1])
+                    val curvature = mag * 2.0 - magBefore - magAfter
+                    if (curvature <= 0.0) continue
 
-                    if (magPeak < 1200.0) continue
+                    val vertexOffset = ((magAfter - magBefore) * 32.0 / curvature).toInt()
+                    val refinedBin = (bin * 64 + vertexOffset) and 0xFFFF
+                    val freqHz = (refinedBin * REFINED_BIN_HZ_NUMERATOR) / REFINED_BIN_HZ_DENOMINATOR
 
-                    val peakVar1 = magPeak * 2.0 - magBefore - magAfter
-                    if (peakVar1 <= 0.0) continue
-                    val peakVar2 = ((magAfter - magBefore) * 32.0 / peakVar1).toInt()
-                    val correctedBin = (bin * 64 + peakVar2).coerceIn(0, 65535)
-
-                    val bandId = when (bin) {
-                        in 32..66 -> BAND_250_520
-                        in 67..185 -> BAND_520_1450
-                        in 186..448 -> BAND_1450_3500
-                        in 449..704 -> BAND_3500_5500
+                    val bandIndex = when (freqHz) {
+                        in 250..519 -> BAND_250_520
+                        in 520..1449 -> BAND_520_1450
+                        in 1450..3499 -> BAND_1450_3500
+                        in 3500..5500 -> BAND_3500_5500
                         else -> continue
                     }
 
-                    bandPeaks[bandId]?.add(
+                    bands[bandIndex].add(
                         FrequencyPeak(
-                            fftPassNumber = targetPass,
-                            peakMagnitude = magPeak.toInt().coerceIn(0, 65535),
-                            correctedPeakBin = correctedBin,
+                            frame = frameIndex,
+                            magnitude = mag.toInt() and 0xFFFF,
+                            refinedBin = refinedBin,
                         )
                     )
                 }
             }
         }
 
-        val totalPeaks = bandPeaks.values.sumOf { it.size }
+        val totalPeaks = bands.sumOf { it.size }
         DebugLogManager.logInfo(
             "ShazamSig",
             "Generated sig: samples=${samples.size}, rms=${"%.1f".format(rms)}, gain=${"%.2f".format(gain)}x, peaks=$totalPeaks"
@@ -194,25 +227,26 @@ object ShazamSignatureGenerator {
         if (totalPeaks < 8) return null
 
         val contentsStream = ByteArrayOutputStream(2048)
-        for ((bandId, peaks) in bandPeaks) {
+        for (bandIndex in bands.indices) {
+            val peaks = bands[bandIndex]
             if (peaks.isEmpty()) continue
             val bandBuf = ByteArrayOutputStream(peaks.size * 6)
-            var lastPass = 0
+            var previousFrame = 0
             for (peak in peaks) {
-                val delta = peak.fftPassNumber - lastPass
+                var delta = peak.frame - previousFrame
+                if (delta < 0) continue
                 if (delta >= 255) {
                     bandBuf.write(0xFF)
-                    writeIntLE(bandBuf, peak.fftPassNumber)
-                    lastPass = peak.fftPassNumber
-                } else if (delta >= 0) {
-                    bandBuf.write(delta and 0xFF)
-                    lastPass = peak.fftPassNumber
+                    writeIntLE(bandBuf, peak.frame)
+                    delta = 0
                 }
-                writeShortLE(bandBuf, peak.peakMagnitude)
-                writeShortLE(bandBuf, peak.correctedPeakBin)
+                bandBuf.write(delta and 0xFF)
+                writeShortLE(bandBuf, peak.magnitude)
+                writeShortLE(bandBuf, peak.refinedBin)
+                previousFrame = peak.frame
             }
             val rawBandBytes = bandBuf.toByteArray()
-            writeIntLE(contentsStream, bandId)
+            writeIntLE(contentsStream, BAND_MARKER_BASE + bandIndex)
             writeIntLE(contentsStream, rawBandBytes.size)
             contentsStream.write(rawBandBytes)
             val pad = (4 - (rawBandBytes.size % 4)) % 4
@@ -220,23 +254,24 @@ object ShazamSignatureGenerator {
         }
 
         val bodyBytes = contentsStream.toByteArray()
-        val totalSize = 48 + 8 + bodyBytes.size
+        val bodyLength = bodyBytes.size + 8
+        val totalSize = 48 + bodyLength
         val result = ByteArray(totalSize)
 
         // 48-byte RawSignatureHeader (Little-Endian)
         putIntLE(result, 0, 0xCAFE2580.toInt())
         // bytes 4..7 filled with CRC32 after writing payload
-        putIntLE(result, 8, totalSize - 48)
+        putIntLE(result, 8, bodyLength)
         putIntLE(result, 12, 0x94119C00.toInt())
         // void1[3] at 16, 20, 24 stay 0
         putIntLE(result, 28, 3 shl 27) // 16000 Hz sample rate ID
         // void2[2] at 32, 36 stay 0
-        putIntLE(result, 40, samples.size + (SAMPLE_RATE * 0.24).toInt())
+        putIntLE(result, 40, samples.size + SAMPLE_RATE * 24 / 100)
         putIntLE(result, 44, (15 shl 19) + 0x40000)
 
         // Chunk container header
         putIntLE(result, 48, 0x40000000)
-        putIntLE(result, 52, bodyBytes.size)
+        putIntLE(result, 52, bodyLength)
         System.arraycopy(bodyBytes, 0, result, 56, bodyBytes.size)
 
         val crc = CRC32()
@@ -245,6 +280,9 @@ object ShazamSignatureGenerator {
 
         return result
     }
+
+    private fun logMagnitude(power: Double): Double =
+        max(ln(power), 1.0 / 64.0) * 1477.3 + 6144.0
 
     private fun fft2048(re: DoubleArray, im: DoubleArray) {
         for (i in 0 until FFT_SIZE) {

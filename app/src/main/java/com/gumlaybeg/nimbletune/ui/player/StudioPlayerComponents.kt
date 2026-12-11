@@ -232,6 +232,7 @@ internal fun ThinSlider(
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
     onValueChangeFinished: (() -> Unit)? = null,
+    onValueChangeCancelled: (() -> Unit)? = null,
     loading: Boolean = false,
     idleHeight: Dp = 7.dp,
     activeHeight: Dp = 12.dp,
@@ -270,6 +271,7 @@ internal fun ThinSlider(
 
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val latestOnValueChangeCancelled by rememberUpdatedState(onValueChangeCancelled)
 
     Box(
         modifier = modifier
@@ -306,6 +308,9 @@ internal fun ThinSlider(
                         }
                     } finally {
                         dragging = false
+                        if (!completedNormally) {
+                            latestOnValueChangeCancelled?.invoke()
+                        }
                     }
 
                     if (completedNormally) {
@@ -449,6 +454,7 @@ internal fun StudioScrubber(
     onScrubFraction: (Float) -> Unit,
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
+    onScrubCancelled: (() -> Unit)? = null,
 ) {
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
@@ -476,6 +482,7 @@ internal fun StudioScrubber(
             value = fraction,
             onValueChange = onScrubFraction,
             onValueChangeFinished = onScrubFinished,
+            onValueChangeCancelled = onScrubCancelled,
             loading = isLoading && durationMs <= 0L,
             vibrant = dodged,
             activeColor = activeColor,

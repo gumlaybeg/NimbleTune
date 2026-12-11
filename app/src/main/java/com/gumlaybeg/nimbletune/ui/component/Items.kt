@@ -120,6 +120,7 @@ import com.gumlaybeg.nimbletune.ui.menu.FolderMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
+import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.utils.joinByBullet
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.music.innertube.models.AlbumItem
@@ -661,7 +662,7 @@ fun SongGridItem(
                 )
             } else {
                 AsyncImage(
-                    model = song.song.thumbnailUrl,
+                    model = song.song.thumbnailUrl?.resize(544, 544),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
@@ -723,7 +724,7 @@ fun ArtistListItem(
     badges = badges,
     thumbnailContent = {
         AsyncImage(
-            model = artist.artist.thumbnailUrl,
+            model = artist.artist.thumbnailUrl?.resize(256, 256),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -772,7 +773,7 @@ fun ArtistGridItem(
     badges = badges,
     thumbnailContent = {
         AsyncImage(
-            model = artist.artist.thumbnailUrl,
+            model = artist.artist.thumbnailUrl?.resize(544, 544),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -1334,7 +1335,7 @@ fun YouTubeCardItem(
                 val thumbnailRatio = 1f
 
                 AsyncImage(
-                    model = item.thumbnail,
+                    model = item.thumbnail?.resize(256, 256),
                     contentDescription = null,
                     modifier = Modifier
                         .fillMaxSize()
@@ -1429,8 +1430,9 @@ fun ItemThumbnail(
                     .aspectRatio(ratio = 1f)
             )
         } else {
+            val targetPx = if (maxWidth >= 96.dp) 544 else 256
             AsyncImage(
-                model = thumbnailUrl,
+                model = thumbnailUrl?.resize(targetPx, targetPx),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 onSuccess = { success ->
@@ -1490,11 +1492,12 @@ fun PlaylistThumbnail(
     placeHolder: @Composable () -> Unit,
     shape: Shape,
 ) {
+    val targetPx = if (size >= 96.dp) 544 else 256
     when (thumbnails.size) {
         0 -> placeHolder()
 
         1 -> AsyncImage(
-            model = thumbnails[0],
+            model = thumbnails[0].resize(targetPx, targetPx),
             contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
@@ -1529,7 +1532,7 @@ fun PlaylistThumbnail(
                         )
                     } else {
                         AsyncImage(
-                            model = thumbnails.getOrNull(index),
+                            model = thumbnails.getOrNull(index)?.resize(256, 256),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier

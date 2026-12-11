@@ -133,6 +133,7 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
@@ -215,7 +216,7 @@ fun AlbumScreen(
         val extracted = withContext(Dispatchers.IO) {
             runCatching {
                 val req = ImageRequest.Builder(context)
-                    .data(thumbnailModel)
+                    .data(thumbnailModel.resize(544, 544))
                     .allowHardware(false)
                     .size(256)
                     .build()
@@ -299,7 +300,7 @@ fun AlbumScreen(
                                 )
                         ) {
                             AsyncImage(
-                                model = albumData.album.thumbnailUrl,
+                                model = albumData.album.thumbnailUrl?.resize(1080, 1080),
                                 contentDescription = albumData.album.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier

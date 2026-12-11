@@ -26,7 +26,9 @@ import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -34,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import java.util.Locale
 import javax.inject.Inject
 
@@ -68,6 +71,7 @@ class TrendingViewModel @Inject constructor(
 
     private val _songMatchCache = mutableMapOf<String, SongItem>()
     private val _artistMatchCache = mutableMapOf<String, ArtistItem>()
+    private var loadJob: Job? = null
 
     init {
         loadTrending(refresh = false)
@@ -88,7 +92,9 @@ class TrendingViewModel @Inject constructor(
     }
 
     private fun loadTrending(refresh: Boolean) {
-        viewModelScope.launch {
+        loadJob?.cancel()
+        lateinit var currentJob: Job
+        currentJob = viewModelScope.launch {
             if (refresh) {
                 isRefreshing.value = true
             } else {
@@ -96,16 +102,23 @@ class TrendingViewModel @Inject constructor(
             }
             errorMessage.value = null
             try {
-                val data = AppleMusicTrendingService.fetchTrending(selectedCountry.value)
+                val data = withTimeout(20_000L) {
+                    AppleMusicTrendingService.fetchTrending(selectedCountry.value)
+                }
                 trendingData.value = data
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 reportException(e)
                 errorMessage.value = e.localizedMessage ?: context.getString(R.string.trending_load_error)
             } finally {
-                isLoading.value = false
-                isRefreshing.value = false
+                if (loadJob == currentJob) {
+                    isLoading.value = false
+                    isRefreshing.value = false
+                }
             }
         }
+        loadJob = currentJob
     }
 
     private suspend fun resolveSongOnYouTube(song: AppleTrendingSong): SongItem? {

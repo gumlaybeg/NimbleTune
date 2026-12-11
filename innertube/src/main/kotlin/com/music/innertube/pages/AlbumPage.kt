@@ -46,8 +46,12 @@ data class AlbumPage(
         }
 
         fun getThumbnail(response: BrowseResponse): String? {
-            return response.background?.musicThumbnailRenderer?.getThumbnailUrl() ?: response.header?.musicDetailHeaderRenderer?.thumbnail
-                ?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
+            val headerThumbnail = getHeader(response)?.thumbnail
+            return headerThumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: headerThumbnail?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
+                ?: headerThumbnail?.musicAnimatedThumbnailRenderer?.backupRenderer?.getThumbnailUrl()
+                ?: response.background?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: response.header?.musicDetailHeaderRenderer?.thumbnail?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
         }
 
         fun getArtists(response: BrowseResponse): List<Artist> {

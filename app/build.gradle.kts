@@ -175,4 +175,6 @@ dependencies {
     implementation(libs.ktor.serialization.json)
 
     implementation(files("../prebuilt/taglib_1.0.0.aar"))
+
+    testImplementation(libs.junit)
 }

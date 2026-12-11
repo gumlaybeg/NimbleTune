@@ -1443,7 +1443,7 @@ fun HomeScreen(
                                             {
                                                 val shape = if (recommendation.title is Artist) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
                                                 AsyncImage(
-                                                    model = thumbnailUrl,
+                                                    model = thumbnailUrl.resize(256, 256),
                                                     contentDescription = null,
                                                     modifier = Modifier
                                                         .size(ListThumbnailSize)
@@ -1495,7 +1495,7 @@ fun HomeScreen(
                                             {
                                                 val shape = if (sectionData.endpoint?.isArtistEndpoint == true) CircleShape else RoundedCornerShape(ThumbnailCornerRadius)
                                                 AsyncImage(
-                                                    model = thumbnailUrl,
+                                                    model = thumbnailUrl.resize(256, 256),
                                                     contentDescription = null,
                                                     modifier = Modifier
                                                         .size(ListThumbnailSize)

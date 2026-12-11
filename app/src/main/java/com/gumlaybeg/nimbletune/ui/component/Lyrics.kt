@@ -376,27 +376,52 @@ fun Lyrics(
     }
 
     LaunchedEffect(lyrics, lines, lyricsAnimationStyle, showLyrics) {
-        if (!showLyrics) return@LaunchedEffect
+        if (!showLyrics) {
+            isSeeking = false
+            return@LaunchedEffect
+        }
         if (lyrics.isNullOrEmpty() || !lyrics.startsWith("[")) {
             currentLineIndex = -1
             activeLineIndices = emptySet()
             return@LaunchedEffect
         }
+        // Reset monotonic scroll watermarks whenever the lyrics view opens so prior playback positions do not block backward sync.
+        scrollTargetIndex = -1
+        previousScrollActiveIndices = emptySet()
+        lastMainMaxSeen = -1
+        previousLineIndex = -1
+
         if (lyricsAnimationStyle == LyricsAnimationStyle.METRO_LYRICS) {
             var lastPlayerPos = playerConnection.player.currentPosition
             var lastUpdateTime = System.currentTimeMillis()
             val hasWordTimings = lines.any { !it.words.isNullOrEmpty() }
             var lastEvaluatedPos = Long.MIN_VALUE
+            var wasScrubbing = false
+            var lastScrubPos = 0L
 
             while (isActive) {
                 withFrameNanos { }
                 val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
-                val optPos = optimisticSeekPos
                 val playerPos = playerConnection.player.currentPosition
+
+                if (sliderPosition != null) {
+                    wasScrubbing = true
+                    lastScrubPos = sliderPosition
+                } else if (wasScrubbing) {
+                    wasScrubbing = false
+                    if (optimisticSeekPos == null && kotlin.math.abs(playerPos - lastScrubPos) >= 350L) {
+                        optimisticSeekPos = lastScrubPos
+                        optimisticSeekSetAtMs = now
+                    }
+                    lastPlayerPos = playerPos
+                    lastUpdateTime = now
+                }
+
+                val optPos = optimisticSeekPos
                 val activeOptPos = if (optPos != null) {
                     val timedOut = now - optimisticSeekSetAtMs > 1200L
-                    val caughtUp = kotlin.math.abs(playerPos - optPos) < 1200L
+                    val caughtUp = kotlin.math.abs(playerPos - optPos) < 400L
                     if (timedOut || caughtUp) {
                         optimisticSeekPos = null
                         lastPlayerPos = playerPos
@@ -433,10 +458,12 @@ fun Lyrics(
                     currentPlaybackPositionState.longValue = position
                 }
 
-                // Only re-scan line indices when playback position actually moved >= 12ms or on first frame.
+                // Only re-scan line indices when playback position actually moved >= 12ms or while actively seeking.
                 if (lastEvaluatedPos != Long.MIN_VALUE && kotlin.math.abs(position - lastEvaluatedPos) < 12L && !seekingNow) {
                     continue
                 }
+                val jumped = lastEvaluatedPos != Long.MIN_VALUE &&
+                    (position < lastEvaluatedPos - 350L || (!seekingNow && position > lastEvaluatedPos + 2500L))
                 lastEvaluatedPos = position
 
                 val initialActiveIndices = findActiveLineIndices(lines, position)
@@ -485,11 +512,12 @@ fun Lyrics(
                 }
                 if (scrollMax == -1) scrollMax = fallbackMax
 
+                val seekOrJump = seekingNow || jumped
                 val isCurrentTargetStillActive = scrollTargetIndex in scrollActiveIndices
                 val anyStillActive = scrollActiveIndices.isNotEmpty()
 
                 val shouldScroll = when {
-                    seekingNow -> true
+                    seekOrJump -> true
                     !isCurrentTargetStillActive && anyStillActive && scrollMax > scrollTargetIndex -> true
                     !isCurrentTargetStillActive && !anyStillActive && previousScrollActiveIndices.isNotEmpty() -> true
                     scrollTargetIndex == -1 && anyStillActive -> true
@@ -499,7 +527,7 @@ fun Lyrics(
 
                 if (shouldScroll) {
                     val targetToScroll = when {
-                        seekingNow -> scrollMax
+                        seekOrJump -> scrollMax
                         !isCurrentTargetStillActive && anyStillActive -> scrollMax
                         !isCurrentTargetStillActive && !anyStillActive -> {
                             (lastMainMaxSeen + 1 until lines.size).firstOrNull {
@@ -508,12 +536,18 @@ fun Lyrics(
                         }
                         else -> scrollMax
                     }
-                    if (targetToScroll != -1 && (seekingNow || targetToScroll > scrollTargetIndex)) {
+                    if (seekOrJump) {
+                        scrollTargetIndex = targetToScroll
+                        deferredCurrentLineIndex = targetToScroll.coerceAtLeast(0)
+                        lastMainMaxSeen = scrollMax
+                    } else if (targetToScroll != -1 && targetToScroll > scrollTargetIndex) {
                         scrollTargetIndex = targetToScroll
                     }
                 }
 
-                if (scrollMax > lastMainMaxSeen && scrollMax != -1) {
+                if (seekOrJump) {
+                    lastMainMaxSeen = scrollMax
+                } else if (scrollMax > lastMainMaxSeen && scrollMax != -1) {
                     lastMainMaxSeen = scrollMax
                 }
 
@@ -528,14 +562,29 @@ fun Lyrics(
                 }
             }
         } else {
+            var wasScrubbing = false
+            var lastScrubPos = 0L
+            var lastClassicPos = Long.MIN_VALUE
             while (isActive) {
                 delay(8)
                 val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
-                val optPos = optimisticSeekPos
                 val playerPos = playerConnection.player.currentPosition
+
+                if (sliderPosition != null) {
+                    wasScrubbing = true
+                    lastScrubPos = sliderPosition
+                } else if (wasScrubbing) {
+                    wasScrubbing = false
+                    if (optimisticSeekPos == null && kotlin.math.abs(playerPos - lastScrubPos) >= 350L) {
+                        optimisticSeekPos = lastScrubPos
+                        optimisticSeekSetAtMs = now
+                    }
+                }
+
+                val optPos = optimisticSeekPos
                 val activeOptPos = if (optPos != null) {
-                    if (now - optimisticSeekSetAtMs > 1200L || kotlin.math.abs(playerPos - optPos) < 1200L) {
+                    if (now - optimisticSeekSetAtMs > 1200L || kotlin.math.abs(playerPos - optPos) < 400L) {
                         optimisticSeekPos = null
                         null
                     } else {
@@ -546,6 +595,10 @@ fun Lyrics(
                 }
                 isSeeking = sliderPosition != null || activeOptPos != null
                 val position = sliderPosition ?: activeOptPos ?: playerPos
+                if (lastClassicPos != Long.MIN_VALUE && position < lastClassicPos - 350L) {
+                    previousLineIndex = -1
+                }
+                lastClassicPos = position
                 currentPlaybackPositionState.longValue = position
                 currentLineIndex = findCurrentLineIndex(lines, position)
             }

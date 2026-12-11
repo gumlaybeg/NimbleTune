@@ -1,15 +1,27 @@
 package com.gumlaybeg.nimbletune.utils
 
 import com.music.innertube.YouTube
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 
 data class AppleTrendingSong(
@@ -74,12 +86,32 @@ object AppleMusicTrendingService {
         isLenient = true
     }
 
-    private val client: OkHttpClient by lazy {
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val addresses = Dns.SYSTEM.lookup(hostname)
+            val ipv4 = addresses.filterIsInstance<Inet4Address>()
+            val others = addresses.filterNot { it is Inet4Address }
+            return (ipv4 + others).ifEmpty { addresses }
+        }
+    }
+
+    private val baseClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .proxy(YouTube.proxy)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            .dns(ipv4FirstDns)
+            .retryOnConnectionFailure(true)
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
             .build()
+    }
+
+    private fun currentClient(): OkHttpClient {
+        val currentProxy = YouTube.proxy
+        return if (currentProxy == null) {
+            baseClient
+        } else {
+            baseClient.newBuilder().proxy(currentProxy).build()
+        }
     }
 
     @Serializable
@@ -88,7 +120,7 @@ object AppleMusicTrendingService {
     )
 
     @Serializable
-    private data class AppleRssFeed(
+    internal data class AppleRssFeed(
         val title: String? = null,
         val country: String? = null,
         val updated: String? = null,
@@ -96,7 +128,7 @@ object AppleMusicTrendingService {
     )
 
     @Serializable
-    private data class AppleRssItem(
+    internal data class AppleRssItem(
         val id: String = "",
         val name: String = "",
         val artistName: String = "",
@@ -110,7 +142,7 @@ object AppleMusicTrendingService {
     )
 
     @Serializable
-    private data class AppleRssGenre(
+    internal data class AppleRssGenre(
         @SerialName("genreId") val genreId: String? = null,
         val name: String = "",
     )
@@ -122,139 +154,265 @@ object AppleMusicTrendingService {
             .replace(Regex("""\d+x\d+\."""), "${size}x${size}.")
     }
 
-    private fun fetchFeed(url: String): AppleRssFeed {
+    private fun fetchRawBody(url: String): String {
         val request = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
             .header("User-Agent", "Mozilla/5.0 (Android; Mobile) NimbleTune/1.0")
             .build()
-        client.newCall(request).execute().use { response ->
+        currentClient().newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 throw IllegalStateException("Apple Music charts HTTP ${response.code}")
             }
-            val body = response.body?.string() ?: throw IllegalStateException("Empty Apple Music response")
-            return json.decodeFromString<AppleRssEnvelope>(body).feed
-                ?: throw IllegalStateException("Missing feed payload")
+            return response.body?.string() ?: throw IllegalStateException("Empty Apple Music response")
         }
+    }
+
+    internal fun parseMarketingToolsFeed(body: String): AppleRssFeed {
+        return json.decodeFromString<AppleRssEnvelope>(body).feed
+            ?: throw IllegalStateException("Missing feed payload")
+    }
+
+    internal fun parseItunesRssFeed(body: String): AppleRssFeed {
+        val root = json.parseToJsonElement(body).jsonObject
+        val feedObj = root["feed"]?.jsonObject
+            ?: throw IllegalStateException("Missing iTunes RSS feed payload")
+        val updated = feedObj["updated"]?.jsonObject?.get("label")?.jsonPrimitive?.contentOrNull
+        val rawEntries = when (val entryEl = feedObj["entry"]) {
+            is JsonArray -> entryEl
+            is JsonObject -> JsonArray(listOf(entryEl))
+            else -> JsonArray(emptyList())
+        }
+
+        val items = rawEntries.mapNotNull { el ->
+            val obj = el as? JsonObject ?: return@mapNotNull null
+            val name = obj["im:name"]?.jsonObject?.get("label")?.jsonPrimitive?.contentOrNull?.trim()
+                ?: return@mapNotNull null
+            if (name.isBlank()) return@mapNotNull null
+
+            val idAttrs = obj["id"]?.jsonObject?.get("attributes") as? JsonObject
+            val id = idAttrs?.get("im:id")?.jsonPrimitive?.contentOrNull
+                ?: obj["id"]?.jsonObject?.get("label")?.jsonPrimitive?.contentOrNull
+                ?: ""
+
+            val artistObj = obj["im:artist"] as? JsonObject
+            val artistName = artistObj?.get("label")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val artistUrl = (artistObj?.get("attributes") as? JsonObject)
+                ?.get("href")?.jsonPrimitive?.contentOrNull
+            val artistId = artistUrl?.let { href ->
+                Regex("""/artist/[^/]+/(\d+)""").find(href)?.groupValues?.getOrNull(1)
+            }
+
+            val images = obj["im:image"] as? JsonArray
+            val bestArtwork = images?.lastOrNull()?.let { imgEl ->
+                (imgEl as? JsonObject)?.get("label")?.jsonPrimitive?.contentOrNull
+            }
+
+            val releaseDate = obj["im:releaseDate"]?.jsonObject?.get("label")?.jsonPrimitive?.contentOrNull
+                ?.substringBefore('T')
+
+            val categoryAttrs = obj["category"]?.jsonObject?.get("attributes") as? JsonObject
+            val genreName = categoryAttrs?.get("label")?.jsonPrimitive?.contentOrNull
+                ?: categoryAttrs?.get("term")?.jsonPrimitive?.contentOrNull
+            val genreId = categoryAttrs?.get("im:id")?.jsonPrimitive?.contentOrNull
+            val genres = if (!genreName.isNullOrBlank()) {
+                listOf(AppleRssGenre(genreId = genreId, name = genreName))
+            } else {
+                emptyList()
+            }
+
+            val contentRating = (obj["im:contentType"] as? JsonObject)
+                ?.get("im:contentType")?.jsonObject
+                ?.get("attributes")?.jsonObject
+                ?.get("term")?.jsonPrimitive?.contentOrNull
+
+            val appleUrl = extractAlternateLink(obj["link"])
+                ?: obj["id"]?.jsonObject?.get("label")?.jsonPrimitive?.contentOrNull
+
+            AppleRssItem(
+                id = id,
+                name = name,
+                artistName = artistName,
+                artistId = artistId,
+                artistUrl = artistUrl,
+                artworkUrl100 = bestArtwork,
+                releaseDate = releaseDate,
+                contentAdvisoryRating = contentRating,
+                url = appleUrl,
+                genres = genres,
+            )
+        }
+
+        return AppleRssFeed(updated = updated, results = items)
+    }
+
+    private fun extractAlternateLink(linkEl: JsonElement?): String? {
+        return when (linkEl) {
+            is JsonArray -> linkEl.firstNotNullOfOrNull { item ->
+                val attrs = (item as? JsonObject)?.get("attributes") as? JsonObject ?: return@firstNotNullOfOrNull null
+                val rel = attrs["rel"]?.jsonPrimitive?.contentOrNull
+                if (rel == null || rel == "alternate") attrs["href"]?.jsonPrimitive?.contentOrNull else null
+            }
+            is JsonObject -> (linkEl["attributes"] as? JsonObject)?.get("href")?.jsonPrimitive?.contentOrNull
+            else -> null
+        }
+    }
+
+    private fun fetchMarketingToolsFeed(url: String): AppleRssFeed =
+        parseMarketingToolsFeed(fetchRawBody(url))
+
+    private fun fetchItunesFeed(url: String): AppleRssFeed =
+        parseItunesRssFeed(fetchRawBody(url))
+
+    internal fun buildTrendingData(
+        countryCode: String,
+        songsFeed: AppleRssFeed,
+        albumsFeed: AppleRssFeed?,
+    ): AppleTrendingData {
+        val songs = songsFeed.results.mapIndexed { index, item ->
+            AppleTrendingSong(
+                rank = index + 1,
+                id = item.id.ifBlank { "${index}_${item.name}" },
+                title = item.name,
+                artistName = item.artistName,
+                artistId = item.artistId,
+                artistUrl = item.artistUrl,
+                artworkUrl = resizeArtwork(item.artworkUrl100, 600),
+                genres = item.genres.map { it.name }.filter { it.isNotBlank() && !it.equals("Music", ignoreCase = true) },
+                isExplicit = item.contentAdvisoryRating.equals("Explicit", ignoreCase = true),
+                releaseDate = item.releaseDate,
+                appleUrl = item.url,
+            )
+        }
+
+        data class ArtistAccumulator(
+            val id: String,
+            val name: String,
+            var artworkUrl: String,
+            var topTitle: String,
+            var bestRank: Int,
+            var score: Double,
+            var count: Int,
+            val genres: LinkedHashSet<String>,
+            var appleUrl: String?,
+        )
+
+        val artistMap = linkedMapOf<String, ArtistAccumulator>()
+
+        fun accumulate(
+            item: AppleRssItem,
+            rank: Int,
+            weight: Double,
+        ) {
+            val rawArtist = item.artistName.trim()
+            if (rawArtist.isBlank() || rawArtist.equals("Various Artists", ignoreCase = true)) return
+            val primaryArtist = rawArtist
+                .split(Regex("""\s*(?:,|&|feat\.|ft\.|with|x)\s*""", RegexOption.IGNORE_CASE))
+                .firstOrNull()
+                ?.trim()
+                ?.ifBlank { rawArtist }
+                ?: rawArtist
+            val key = primaryArtist.lowercase()
+            val art = resizeArtwork(item.artworkUrl100, 600)
+            val itemGenres = item.genres.map { it.name }.filter { it.isNotBlank() && !it.equals("Music", ignoreCase = true) }
+            val points = ((55 - rank).coerceAtLeast(1)) * weight
+
+            val existing = artistMap[key]
+            if (existing == null) {
+                artistMap[key] = ArtistAccumulator(
+                    id = item.artistId ?: key,
+                    name = primaryArtist,
+                    artworkUrl = art,
+                    topTitle = item.name,
+                    bestRank = rank,
+                    score = points,
+                    count = 1,
+                    genres = LinkedHashSet(itemGenres),
+                    appleUrl = item.artistUrl ?: item.url,
+                )
+            } else {
+                existing.score += points
+                existing.count += 1
+                if (rank < existing.bestRank) {
+                    existing.bestRank = rank
+                    existing.topTitle = item.name
+                    if (art.isNotBlank()) existing.artworkUrl = art
+                }
+                if (existing.artworkUrl.isBlank() && art.isNotBlank()) {
+                    existing.artworkUrl = art
+                }
+                existing.genres.addAll(itemGenres)
+            }
+        }
+
+        songsFeed.results.forEachIndexed { idx, item ->
+            accumulate(item, idx + 1, weight = 1.2)
+        }
+        albumsFeed?.results?.forEachIndexed { idx, item ->
+            accumulate(item, idx + 1, weight = 0.85)
+        }
+
+        val artists = artistMap.values
+            .sortedWith(compareByDescending<ArtistAccumulator> { it.score }.thenBy { it.bestRank })
+            .mapIndexed { index, acc ->
+                AppleTrendingArtist(
+                    rank = index + 1,
+                    id = acc.id,
+                    name = acc.name,
+                    artworkUrl = acc.artworkUrl,
+                    topTitle = acc.topTitle,
+                    chartCount = acc.count,
+                    bestChartRank = acc.bestRank,
+                    genres = acc.genres.take(2),
+                    appleUrl = acc.appleUrl,
+                )
+            }
+
+        return AppleTrendingData(
+            countryCode = countryCode,
+            songs = songs,
+            artists = artists,
+            updated = songsFeed.updated,
+        )
     }
 
     suspend fun fetchTrending(countryCode: String): AppleTrendingData = withContext(Dispatchers.IO) {
         val normalizedCountry = countryCode.lowercase().ifBlank { "us" }
-        val songsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/50/songs.json"
-        val albumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/25/albums.json"
+        val marketingSongsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/50/songs.json"
+        val marketingAlbumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/25/albums.json"
+        val itunesSongsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topsongs/limit=50/json"
+        val itunesAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=25/json"
 
-        coroutineScope {
-            val songsFeedDeferred = async { fetchFeed(songsUrl) }
-            val albumsFeedDeferred = async { runCatching { fetchFeed(albumsUrl) }.getOrNull() }
-
-            val songsFeed = songsFeedDeferred.await()
-            val albumsFeed = albumsFeedDeferred.await()
-
-            val songs = songsFeed.results.mapIndexed { index, item ->
-                AppleTrendingSong(
-                    rank = index + 1,
-                    id = item.id.ifBlank { "${index}_${item.name}" },
-                    title = item.name,
-                    artistName = item.artistName,
-                    artistId = item.artistId,
-                    artistUrl = item.artistUrl,
-                    artworkUrl = resizeArtwork(item.artworkUrl100, 600),
-                    genres = item.genres.map { it.name }.filter { it.isNotBlank() && !it.equals("Music", ignoreCase = true) },
-                    isExplicit = item.contentAdvisoryRating.equals("Explicit", ignoreCase = true),
-                    releaseDate = item.releaseDate,
-                    appleUrl = item.url,
-                )
-            }
-
-            data class ArtistAccumulator(
-                val id: String,
-                val name: String,
-                var artworkUrl: String,
-                var topTitle: String,
-                var bestRank: Int,
-                var score: Double,
-                var count: Int,
-                val genres: LinkedHashSet<String>,
-                var appleUrl: String?,
-            )
-
-            val artistMap = linkedMapOf<String, ArtistAccumulator>()
-
-            fun accumulate(
-                item: AppleRssItem,
-                rank: Int,
-                weight: Double,
-            ) {
-                val rawArtist = item.artistName.trim()
-                if (rawArtist.isBlank() || rawArtist.equals("Various Artists", ignoreCase = true)) return
-                val primaryArtist = rawArtist
-                    .split(Regex("""\s*(?:,|&|feat\.|ft\.|with|x)\s*""", RegexOption.IGNORE_CASE))
-                    .firstOrNull()
-                    ?.trim()
-                    ?.ifBlank { rawArtist }
-                    ?: rawArtist
-                val key = primaryArtist.lowercase()
-                val art = resizeArtwork(item.artworkUrl100, 600)
-                val itemGenres = item.genres.map { it.name }.filter { it.isNotBlank() && !it.equals("Music", ignoreCase = true) }
-                val points = ((55 - rank).coerceAtLeast(1)) * weight
-
-                val existing = artistMap[key]
-                if (existing == null) {
-                    artistMap[key] = ArtistAccumulator(
-                        id = item.artistId ?: key,
-                        name = primaryArtist,
-                        artworkUrl = art,
-                        topTitle = item.name,
-                        bestRank = rank,
-                        score = points,
-                        count = 1,
-                        genres = LinkedHashSet(itemGenres),
-                        appleUrl = item.artistUrl ?: item.url,
-                    )
-                } else {
-                    existing.score += points
-                    existing.count += 1
-                    if (rank < existing.bestRank) {
-                        existing.bestRank = rank
-                        existing.topTitle = item.name
-                        if (art.isNotBlank()) existing.artworkUrl = art
+        val primaryResult = runCatching {
+            coroutineScope {
+                val songsDeferred = async {
+                    fetchMarketingToolsFeed(marketingSongsUrl).also {
+                        if (it.results.isEmpty()) error("Empty marketing tools songs feed")
                     }
-                    if (existing.artworkUrl.isBlank() && art.isNotBlank()) {
-                        existing.artworkUrl = art
+                }
+                val albumsDeferred = async {
+                    withTimeoutOrNull(6_000L) {
+                        runCatching { fetchMarketingToolsFeed(marketingAlbumsUrl) }.getOrNull()
                     }
-                    existing.genres.addAll(itemGenres)
                 }
+                songsDeferred.await() to albumsDeferred.await()
             }
-
-            songsFeed.results.forEachIndexed { idx, item ->
-                accumulate(item, idx + 1, weight = 1.2)
-            }
-            albumsFeed?.results?.forEachIndexed { idx, item ->
-                accumulate(item, idx + 1, weight = 0.85)
-            }
-
-            val artists = artistMap.values
-                .sortedWith(compareByDescending<ArtistAccumulator> { it.score }.thenBy { it.bestRank })
-                .mapIndexed { index, acc ->
-                    AppleTrendingArtist(
-                        rank = index + 1,
-                        id = acc.id,
-                        name = acc.name,
-                        artworkUrl = acc.artworkUrl,
-                        topTitle = acc.topTitle,
-                        chartCount = acc.count,
-                        bestChartRank = acc.bestRank,
-                        genres = acc.genres.take(2),
-                        appleUrl = acc.appleUrl,
-                    )
-                }
-
-            AppleTrendingData(
-                countryCode = normalizedCountry,
-                songs = songs,
-                artists = artists,
-                updated = songsFeed.updated,
-            )
         }
+
+        val (songsFeed, albumsFeed) = primaryResult.getOrElse { primaryErr ->
+            if (primaryErr is CancellationException) throw primaryErr
+            DebugLogManager.logWarn("AppleTrending", "Primary chart feed failed for $normalizedCountry (${primaryErr.message}); using iTunes RSS fallback")
+            coroutineScope {
+                val itunesSongsDeferred = async { fetchItunesFeed(itunesSongsUrl) }
+                val itunesAlbumsDeferred = async {
+                    withTimeoutOrNull(6_000L) {
+                        runCatching { fetchItunesFeed(itunesAlbumsUrl) }.getOrNull()
+                    }
+                }
+                itunesSongsDeferred.await() to itunesAlbumsDeferred.await()
+            }
+        }
+
+        buildTrendingData(normalizedCountry, songsFeed, albumsFeed)
     }
 }

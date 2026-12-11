@@ -23,10 +23,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 enum class MusicRecognitionMode {
     MATCH_AUDIO,
@@ -105,11 +107,13 @@ class MusicRecognitionViewModel @Inject constructor(
     @SuppressLint("MissingPermission")
     private fun openBestAudioRecorder(sampleRate: Int, bufferBytes: Int): Pair<AudioRecord, Int>? {
         val sources = buildList {
+            // Prefer AGC/speech-tuned or standard microphone first; UNPROCESSED is raw unamplified ADC on many devices.
+            add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
+            add(MediaRecorder.AudioSource.MIC)
+            add(MediaRecorder.AudioSource.DEFAULT)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 add(MediaRecorder.AudioSource.UNPROCESSED)
             }
-            add(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-            add(MediaRecorder.AudioSource.MIC)
         }
         for (source in sources) {
             try {
@@ -193,6 +197,7 @@ class MusicRecognitionViewModel @Inject constructor(
             }
             var nextCheckpoint = 0
             val matchFound = AtomicBoolean(false)
+            val lastAttemptError = AtomicReference<Throwable?>(null)
             var lastStableMidi: Int? = null
             val contourBuilder = StringBuilder()
 
@@ -205,38 +210,52 @@ class MusicRecognitionViewModel @Inject constructor(
                     System.arraycopy(chunk, 0, captured, totalRead, read)
                     totalRead += read
 
-                    val pitch = PitchDetector.analyze(chunk, 0, read, sampleRate)
-                    val noteHist = _uiState.value.noteHistory
-                    val updatedNotes = if (pitch.noteName != null && noteHist.lastOrNull() != pitch.noteName) {
-                        (noteHist + pitch.noteName).takeLast(14)
-                    } else {
-                        noteHist
-                    }
+                    val audioLevel: Float
+                    var detectedNoteName: String? = null
+                    var detectedFreq: Float? = null
+                    var updatedNotes = _uiState.value.noteHistory
 
-                    if (isHumMode && pitch.frequencyHz != null) {
-                        val midi = (69.0 + 12.0 * (ln(pitch.frequencyHz / 440.0) / ln(2.0))).roundToInt()
-                        val prevMidi = lastStableMidi
-                        if (prevMidi == null) {
-                            contourBuilder.append('*')
-                            lastStableMidi = midi
-                        } else if (midi != prevMidi) {
-                            val step = when {
-                                midi > prevMidi -> 'U'
-                                midi < prevMidi -> 'D'
-                                else -> 'R'
-                            }
-                            if (contourBuilder.length < 24) {
-                                contourBuilder.append(step)
-                            }
-                            lastStableMidi = midi
+                    if (isHumMode) {
+                        val pitch = PitchDetector.analyze(chunk, 0, read, sampleRate)
+                        audioLevel = pitch.rmsLevel
+                        detectedNoteName = pitch.noteName
+                        detectedFreq = pitch.frequencyHz
+                        if (pitch.noteName != null && updatedNotes.lastOrNull() != pitch.noteName) {
+                            updatedNotes = (updatedNotes + pitch.noteName).takeLast(14)
                         }
+                        if (pitch.frequencyHz != null) {
+                            val midi = (69.0 + 12.0 * (ln(pitch.frequencyHz / 440.0) / ln(2.0))).roundToInt()
+                            val prevMidi = lastStableMidi
+                            if (prevMidi == null) {
+                                contourBuilder.append('*')
+                                lastStableMidi = midi
+                            } else if (midi != prevMidi) {
+                                val step = when {
+                                    midi > prevMidi -> 'U'
+                                    midi < prevMidi -> 'D'
+                                    else -> 'R'
+                                }
+                                if (contourBuilder.length < 24) {
+                                    contourBuilder.append(step)
+                                }
+                                lastStableMidi = midi
+                            }
+                        }
+                    } else {
+                        var sumSq = 0.0
+                        for (i in 0 until read) {
+                            val v = chunk[i].toDouble() / 32768.0
+                            sumSq += v * v
+                        }
+                        val rms = sqrt(sumSq / read).toFloat()
+                        audioLevel = (rms * 5.0f).coerceIn(0f, 1f)
                     }
 
                     _uiState.update {
                         it.copy(
-                            audioLevel = pitch.rmsLevel,
-                            detectedNote = pitch.noteName ?: it.detectedNote,
-                            detectedFreqHz = pitch.frequencyHz ?: it.detectedFreqHz,
+                            audioLevel = audioLevel,
+                            detectedNote = detectedNoteName ?: it.detectedNote,
+                            detectedFreqHz = detectedFreq ?: it.detectedFreqHz,
                             noteHistory = updatedNotes,
                             humContour = if (isHumMode) contourBuilder.toString() else "",
                             elapsedSeconds = totalRead / sampleRate,
@@ -255,6 +274,8 @@ class MusicRecognitionViewModel @Inject constructor(
                                 val match = result.getOrNull()
                                 if (match != null && matchFound.compareAndSet(false, true)) {
                                     recordSuccess(match, emptyList())
+                                } else {
+                                    result.exceptionOrNull()?.let { lastAttemptError.compareAndSet(null, it) }
                                 }
                             }
                         }
@@ -273,7 +294,7 @@ class MusicRecognitionViewModel @Inject constructor(
                     if (match != null && matchFound.compareAndSet(false, true)) {
                         recordSuccess(match, emptyList())
                     } else {
-                        val err = finalResult.exceptionOrNull()
+                        val err = finalResult.exceptionOrNull() ?: lastAttemptError.get()
                         _uiState.update {
                             if (err != null) {
                                 DebugLogManager.logError("MusicRecognition", "Final Shazam identification error: ${err.message}", err)
