@@ -27,15 +27,19 @@ class AlbumViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            val album = database.album(albumId).first()
+            val existing = database.albumWithSongs(albumId).first()
             YouTube.album(albumId).onSuccess {
                 val fetchedThumb = it.album.thumbnail
-                if (album == null || album.album.songCount == 0 ||
-                    (!fetchedThumb.isNullOrBlank() && album.album.thumbnailUrl != fetchedThumb)
+                val existingSongIds = existing?.songs?.map { s -> s.id }.orEmpty()
+                val fetchedSongIds = it.songs.map { s -> s.id }
+                if (existing == null ||
+                    existing.album.songCount == 0 ||
+                    existingSongIds != fetchedSongIds ||
+                    (!fetchedThumb.isNullOrBlank() && existing.album.thumbnailUrl != fetchedThumb)
                 ) {
                     database.transaction {
-                        if (album == null) insert(it)
-                        else update(album.album, it)
+                        if (existing == null) insert(it)
+                        else update(existing.album, it)
                     }
                 }
                 otherVersions.value = it.otherVersions
@@ -44,7 +48,7 @@ class AlbumViewModel @Inject constructor(
                 if (it.message?.contains("NOT_FOUND") == true) {
                     // This album no longer exists in YouTube Music
                     database.query {
-                        album?.album?.let(::delete)
+                        existing?.album?.let(::delete)
                     }
                 }
             }

@@ -267,6 +267,7 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="recognition_search_lyrics_action">Find by Lyrics</string>
     <string name="recognition_source_shazam">Matched via Shazam</string>
     <string name="recognition_source_lyrics">Matched via Lyrics &amp; YouTube Music</string>
+    <string name="recognition_source_hum">Matched by hummed melody</string>
     <string name="recognition_recent">Recent discoveries</string>
 
 <!-- Album Screen -->

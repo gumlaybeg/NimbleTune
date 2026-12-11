@@ -9,6 +9,7 @@ import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -22,6 +23,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,6 +33,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Dns
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.URLEncoder
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
@@ -40,6 +43,7 @@ import javax.inject.Singleton
 enum class RecognitionSource {
     SHAZAM,
     LYRICS_AND_YTM,
+    HUM_MELODY,
 }
 
 data class RecognizedTrack(
@@ -344,12 +348,134 @@ class MusicRecognitionService @Inject constructor() {
             }
         }
 
+    suspend fun recognizeHummedMelody(
+        pcmSamples: ShortArray,
+        sampleRate: Int = 16000,
+        hintQuery: String = "",
+    ): Result<HumRecognitionResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val query = HumMelodyRecognizer.extractMelody(pcmSamples, sampleRate)
+            val cleanedHint = hintQuery.trim()
+            val dtwMatches = HumMelodyRecognizer.matchMelody(query, maxResults = 6)
+
+            // Best-effort Musipedia Parsons contour search when DTW doesn't already have an ultra-confident match
+            val topDtwScore = dtwMatches.firstOrNull()?.score ?: 0f
+            val remoteMatches = if (query.parsons.length >= 6 && topDtwScore < 0.72f) {
+                queryMusipediaContour(query.parsons)
+            } else {
+                emptyList()
+            }
+
+            val candidatePairs = LinkedHashMap<String, Pair<String, String>>()
+            for (c in dtwMatches) {
+                candidatePairs.putIfAbsent(
+                    "${c.title.lowercase(Locale.ROOT)}|${c.artist.lowercase(Locale.ROOT)}",
+                    c.title to c.artist
+                )
+            }
+            for (c in remoteMatches) {
+                candidatePairs.putIfAbsent(
+                    "${c.first.lowercase(Locale.ROOT)}|${c.second.lowercase(Locale.ROOT)}",
+                    c.first to c.second
+                )
+            }
+
+            val resolvedCandidates = coroutineScope {
+                val melodyDeferred = candidatePairs.values.take(5).map { (title, artist) ->
+                    async {
+                        val ytmSong = resolveYouTubeSong("$title $artist")
+                        RecognizedTrack(
+                            title = ytmSong?.title ?: title,
+                            artist = ytmSong?.artists?.joinToString(", ") { it.name }?.takeIf { it.isNotBlank() } ?: artist,
+                            album = ytmSong?.album?.name,
+                            coverUrl = ytmSong?.thumbnail,
+                            lyricsSnippet = if (query.parsons.isNotBlank()) "Contour ${query.parsons}" else null,
+                            source = RecognitionSource.HUM_MELODY,
+                            youtubeSong = ytmSong,
+                        )
+                    }
+                }
+                val hintDeferred = if (cleanedHint.isNotBlank()) {
+                    async { searchBySungLyrics(cleanedHint).getOrElse { emptyList() } }
+                } else null
+
+                val melodyTracks = melodyDeferred.awaitAll()
+                val hintTracks = hintDeferred?.await().orEmpty()
+
+                val seen = HashSet<String>()
+                val merged = ArrayList<RecognizedTrack>(melodyTracks.size + hintTracks.size)
+
+                // If user supplied an explicit hint, boost melody candidates matching the hint first
+                if (cleanedHint.isNotBlank()) {
+                    val hintWords = cleanedHint.lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.length >= 2 }
+                    val matchingMelody = melodyTracks.filter { track ->
+                        val hay = "${track.title} ${track.artist}".lowercase(Locale.ROOT)
+                        hintWords.any { hay.contains(it) }
+                    }
+                    for (t in matchingMelody + hintTracks + melodyTracks) {
+                        val key = "${t.title.lowercase(Locale.ROOT)}|${t.artist.lowercase(Locale.ROOT)}"
+                        if (seen.add(key)) merged.add(t)
+                    }
+                } else {
+                    for (t in melodyTracks) {
+                        val key = "${t.title.lowercase(Locale.ROOT)}|${t.artist.lowercase(Locale.ROOT)}"
+                        if (seen.add(key)) merged.add(t)
+                    }
+                }
+
+                merged
+            }
+
+            DebugLogManager.logInfo(
+                "MusicRecognition",
+                "Hum recognition: notes=${query.notes.size}, contour=${query.parsons}, dtwTop=$topDtwScore, matches=${resolvedCandidates.size}"
+            )
+
+            HumRecognitionResult(
+                query = query,
+                matches = resolvedCandidates,
+            )
+        }
+    }
+
+    private suspend fun queryMusipediaContour(parsonsContour: String): List<Pair<String, String>> {
+        val cleanContour = parsonsContour.replace("*", "").filter { it == 'U' || it == 'D' || it == 'R' }
+        if (cleanContour.length < 5) return emptyList()
+        return withTimeoutOrNull(3500L) {
+            runCatching {
+                val encoded = URLEncoder.encode("*$cleanContour", "UTF-8")
+                val url = "https://www.musipedia.org/result.php?sourceid=melody-url&text=$encoded&submit=Search"
+                val html = httpClient.get(url) {
+                    header(HttpHeaders.Accept, "text/html,application/xhtml+xml")
+                    header(HttpHeaders.UserAgent, "Mozilla/5.0 (Android 14; Mobile) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36")
+                }.body<String>()
+
+                val regex = Regex("""<b>([^<]{2,80})</b>\s*(?:by|[-–])\s*([^<\n\r]{2,60})""", RegexOption.IGNORE_CASE)
+                regex.findAll(html)
+                    .mapNotNull { m ->
+                        val title = m.groupValues[1].trim()
+                        val artist = m.groupValues[2].trim().trimEnd('.', ',', ';')
+                        if (title.isNotBlank() && artist.isNotBlank() && !title.contains("Musipedia", ignoreCase = true)) {
+                            title to artist
+                        } else null
+                    }
+                    .take(4)
+                    .toList()
+            }.getOrElse { emptyList() }
+        }.orEmpty()
+    }
+
     private suspend fun resolveYouTubeSong(query: String): SongItem? {
         return YouTube.search(query.trim(), YouTube.SearchFilter.FILTER_SONG)
             .getOrNull()?.items
             ?.filterIsInstance<SongItem>()
             ?.firstOrNull()
     }
+
+    data class HumRecognitionResult(
+        val query: HumMelodyQuery,
+        val matches: List<RecognizedTrack>,
+    )
 
     private fun extractSnippet(rawLyrics: String?, queryWords: List<String>): String? {
         if (rawLyrics.isNullOrBlank()) return null

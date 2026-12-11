@@ -9,10 +9,13 @@ data class PitchSample(
     val frequencyHz: Float?,
     val noteName: String?,
     val confidence: Float,
+    val midiNote: Int? = null,
+    val fractionalMidi: Float? = null,
 )
 
 /**
- * Lightweight YIN fundamental-frequency detector for real-time humming/singing feedback.
+ * YIN fundamental-frequency detector for real-time humming/singing feedback
+ * and offline Query-By-Humming contour extraction.
  */
 object PitchDetector {
     private val NOTE_NAMES = arrayOf(
@@ -24,17 +27,31 @@ object PitchDetector {
         offset: Int = 0,
         length: Int = samples.size - offset,
         sampleRate: Int = 16000,
+        minRms: Float = 0.008f,
+        minConfidence: Float = 0.62f,
     ): PitchSample {
-        if (length < 512) return PitchSample(0f, null, null, 0f)
+        if (length < 512 || offset < 0 || offset + length > samples.size) {
+            return PitchSample(0f, null, null, 0f)
+        }
 
+        // Remove DC offset so mic bias never skews YIN difference energy
+        var mean = 0.0
+        for (i in 0 until length) {
+            mean += samples[offset + i].toDouble()
+        }
+        mean /= length
+
+        val centered = DoubleArray(length)
         var sumSq = 0.0
         for (i in 0 until length) {
-            val norm = samples[offset + i] / 32768.0
+            val norm = (samples[offset + i].toDouble() - mean) / 32768.0
+            centered[i] = norm
             sumSq += norm * norm
         }
+
         val rms = sqrt(sumSq / length).toFloat()
-        val rmsLevel = ((rms * 6.5f).coerceIn(0f, 1f))
-        if (rms < 0.012f) {
+        val rmsLevel = (rms * 7.0f).coerceIn(0f, 1f)
+        if (rms < minRms) {
             return PitchSample(rmsLevel = rmsLevel, frequencyHz = null, noteName = null, confidence = 0f)
         }
 
@@ -50,7 +67,7 @@ object PitchDetector {
         for (tau in 1..maxLag) {
             var acc = 0.0
             for (i in 0 until halfLen) {
-                val delta = (samples[offset + i] - samples[offset + i + tau]).toDouble()
+                val delta = centered[i] - centered[i + tau]
                 acc += delta * delta
             }
             diff[tau] = acc
@@ -65,7 +82,7 @@ object PitchDetector {
         }
 
         var bestTau = -1
-        val threshold = 0.18
+        val threshold = 0.22
         var tau = minLag
         while (tau <= maxLag) {
             if (cmnd[tau] < threshold) {
@@ -93,17 +110,18 @@ object PitchDetector {
         }
 
         val confidence = (1.0 - cmnd[bestTau]).toFloat().coerceIn(0f, 1f)
-        if (confidence < 0.68f) {
+        if (confidence < minConfidence) {
             return PitchSample(rmsLevel = rmsLevel, frequencyHz = null, noteName = null, confidence = confidence)
         }
 
-        // Parabolic interpolation for smoother frequency estimate
+        // Parabolic interpolation for smoother sub-sample pitch accuracy
         val refinedTau = if (bestTau in (minLag + 1) until maxLag) {
             val s0 = cmnd[bestTau - 1]
             val s1 = cmnd[bestTau]
             val s2 = cmnd[bestTau + 1]
             val denom = 2.0 * (2.0 * s1 - s2 - s0)
-            if (denom != 0.0) bestTau + (s2 - s0) / denom else bestTau.toDouble()
+            if (denom != 0.0) (bestTau + (s2 - s0) / denom).coerceIn(minLag.toDouble(), maxLag.toDouble())
+            else bestTau.toDouble()
         } else {
             bestTau.toDouble()
         }
@@ -113,13 +131,20 @@ object PitchDetector {
             return PitchSample(rmsLevel = rmsLevel, frequencyHz = null, noteName = null, confidence = 0f)
         }
 
-        val midi = (69.0 + 12.0 * (ln(freq / 440.0) / ln(2.0))).roundToInt()
+        val fracMidi = (69.0 + 12.0 * (ln(freq / 440.0) / ln(2.0))).toFloat()
+        val midi = fracMidi.roundToInt()
         val noteName = NOTE_NAMES[((midi % 12) + 12) % 12] + (midi / 12 - 1)
         return PitchSample(
             rmsLevel = rmsLevel,
             frequencyHz = freq,
             noteName = noteName,
-            confidence = confidence
+            confidence = confidence,
+            midiNote = midi,
+            fractionalMidi = fracMidi,
         )
+    }
+
+    fun noteNameForMidi(midi: Int): String {
+        return NOTE_NAMES[((midi % 12) + 12) % 12] + (midi / 12 - 1)
     }
 }

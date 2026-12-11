@@ -93,6 +93,8 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
@@ -204,6 +206,7 @@ fun HistoryScreen(
     }
 
     val lazyListState = rememberLazyListState()
+    val shuffleBackdrop = rememberLayerBackdrop()
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -212,10 +215,12 @@ fun HistoryScreen(
                 .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 .union(WindowInsets.ime)
                 .asPaddingValues(),
-            modifier = Modifier.windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Top)
-            )
+            modifier = Modifier
+                .windowInsetsPadding(
+                    LocalPlayerAwareWindowInsets.current
+                        .only(WindowInsetsSides.Top)
+                )
+                .layerBackdrop(shuffleBackdrop)
         ) {
             stickyHeader(
                 key = "searchbar"
@@ -571,6 +576,7 @@ fun HistoryScreen(
             visible = playableFilteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,
+            backdrop = shuffleBackdrop,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(

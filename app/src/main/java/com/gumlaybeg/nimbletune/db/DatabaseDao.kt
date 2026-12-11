@@ -216,6 +216,9 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao 
             ?.forEach(::insert)
     }
 
+    @Query("DELETE FROM song_album_map WHERE albumId = :albumId")
+    fun deleteAlbumSongMap(albumId: String)
+
     @Transaction
     fun update(album: AlbumEntity, albumPage: AlbumPage) {
         update(
@@ -229,6 +232,7 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao 
                 duration = albumPage.songs.sumOf { it.duration ?: 0 }
             )
         )
+        deleteAlbumSongMap(albumPage.album.browseId)
         albumPage.songs.map(SongItem::toMediaMetadata)
             .onEach(::insert)
             .mapIndexed { index, song ->

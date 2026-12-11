@@ -63,6 +63,8 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
@@ -247,6 +249,8 @@ fun LibrarySongsScreen(
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
+    val shuffleBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -260,7 +264,9 @@ fun LibrarySongsScreen(
                 top = awareInsets.calculateTopPadding() + 4.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(shuffleBackdrop)
         ) {
             item(
                 key = "header",
@@ -341,6 +347,7 @@ fun LibrarySongsScreen(
             visible = playableSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = Icons.Rounded.Shuffle,
+            backdrop = shuffleBackdrop,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(

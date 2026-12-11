@@ -73,6 +73,8 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongFolderItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.utils.uninitializedDirectoryTree
 import com.gumlaybeg.nimbletune.utils.numberToAlpha
@@ -202,6 +204,8 @@ fun LibraryFoldersScreen(
     val folderPrefixCount = if (folderStack.size > 1) 1 else 0
     val totalFolderCount = folderPrefixCount + currDir.subdirs.size
 
+    val shuffleBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -215,7 +219,9 @@ fun LibraryFoldersScreen(
                 top = awareInsets.calculateTopPadding() + 4.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(shuffleBackdrop)
         ) {
             item(
                 key = "header",
@@ -405,6 +411,7 @@ fun LibraryFoldersScreen(
             visible = currDir.toList().any { !it.id.startsWith("ytp_") },
             lazyListState = lazyListState,
             icon = Icons.Rounded.Shuffle,
+            backdrop = shuffleBackdrop,
             onClick = {
                 val items = currDir.toSortedList(sortType, sortDescending)
                     .filterNot { it.id.startsWith("ytp_") }

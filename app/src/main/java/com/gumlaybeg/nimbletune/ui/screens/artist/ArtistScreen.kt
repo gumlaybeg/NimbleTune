@@ -6,6 +6,8 @@ import android.content.Context
 import android.graphics.drawable.BitmapDrawable
 import android.widget.Toast
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -92,6 +94,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.gumlaybeg.nimbletune.ui.component.glassContentColor
+import com.gumlaybeg.nimbletune.ui.component.liquidGlass
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -638,13 +644,24 @@ fun ArtistScreen(
                             val shuffleEndpoint = artistPage?.artist?.shuffleEndpoint ?: artistPage?.artist?.playEndpoint
                             val hasRadio = radioEndpoint != null
                             val hasShuffle = shuffleEndpoint != null || librarySongs.isNotEmpty()
+                            val artistActionBackdrop = rememberLayerBackdrop()
 
-                            Row(
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                    .padding(top = 12.dp, bottom = 16.dp)
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .background(MaterialTheme.colorScheme.background)
+                                        .layerBackdrop(artistActionBackdrop)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                 // Subscribe Button
                                 ToggleButton(
                                     checked = isSubscribed,
@@ -760,50 +777,68 @@ fun ArtistScreen(
                                     }
                                 }
 
-                                // Shuffle Button
+                                // Shuffle Button (Liquid Glass)
                                 if (hasShuffle) {
-                                    ToggleButton(
-                                        checked = false,
-                                        onCheckedChange = {
-                                            if (shuffleEndpoint != null && !isLocalArtist) {
-                                                playerConnection.playQueue(
-                                                    YouTubeQueue(shuffleEndpoint),
-                                                    isRadio = true,
-                                                    title = artistName
-                                                )
-                                            } else if (librarySongs.isNotEmpty()) {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = artistName,
-                                                        items = librarySongs.map { it.toMediaMetadata() },
-                                                        startShuffled = true,
-                                                    )
-                                                )
-                                            }
-                                        },
+                                    val shuffleShape = RoundedCornerShape(
+                                        topStart = 8.dp,
+                                        bottomStart = 8.dp,
+                                        topEnd = 20.dp,
+                                        bottomEnd = 20.dp
+                                    )
+                                    val shuffleGlassTint = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.54f)
+                                    val contentTint = glassContentColor()
+                                    Box(
+                                        contentAlignment = Alignment.Center,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .semantics { role = Role.Button },
-                                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                                        colors = ToggleButtonDefaults.colors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
+                                            .height(40.dp)
+                                            .clip(shuffleShape)
+                                            .liquidGlass(
+                                                shape = shuffleShape,
+                                                surfaceTint = shuffleGlassTint,
+                                                backdropOverride = artistActionBackdrop,
+                                            )
+                                            .semantics { role = Role.Button }
+                                            .clickable {
+                                                if (shuffleEndpoint != null && !isLocalArtist) {
+                                                    playerConnection.playQueue(
+                                                        YouTubeQueue(shuffleEndpoint),
+                                                        isRadio = true,
+                                                        title = artistName
+                                                    )
+                                                } else if (librarySongs.isNotEmpty()) {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = artistName,
+                                                            items = librarySongs.map { it.toMediaMetadata() },
+                                                            startShuffled = true,
+                                                        )
+                                                    )
+                                                }
+                                            }
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Shuffle,
-                                            contentDescription = stringResource(R.string.shuffle),
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        Text(
-                                            text = stringResource(R.string.shuffle),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.Center,
+                                            modifier = Modifier.padding(horizontal = 8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Shuffle,
+                                                contentDescription = stringResource(R.string.shuffle),
+                                                modifier = Modifier.size(18.dp),
+                                                tint = contentTint,
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.shuffle),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = contentTint,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
+                                }
                                 }
                             }
                         }
@@ -890,7 +925,13 @@ fun ArtistScreen(
                     item(key = "library_albums_grid") {
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            ),
                         ) {
                             items(
                                 items = libraryAlbums,
@@ -1017,7 +1058,13 @@ fun ArtistScreen(
                         ) {
                             LazyRow(
                                 contentPadding = PaddingValues(horizontal = 12.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.animateContentSize(
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow,
+                                    )
+                                ),
                             ) {
                                 items(
                                     items = section.items.distinctBy { it.id },
@@ -1041,6 +1088,7 @@ fun ArtistScreen(
                                         isPlaying = isPlaying,
                                         coroutineScope = coroutineScope,
                                         modifier = Modifier
+                                            .animateItem()
                                             .combinedClickable(
                                                 enabled = !item.isPremiumLocked,
                                                 onClick = {

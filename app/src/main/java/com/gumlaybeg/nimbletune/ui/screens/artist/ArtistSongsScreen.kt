@@ -63,6 +63,8 @@ import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
@@ -119,13 +121,17 @@ fun ArtistSongsScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val shuffleBackdrop = rememberLayerBackdrop()
+
         LazyColumn(
             state = lazyListState,
             contentPadding = PaddingValues(
                 top = awareInsets.calculateTopPadding() + 6.dp,
                 bottom = awareInsets.calculateBottomPadding() + 88.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(shuffleBackdrop)
         ) {
             item(
                 key = "header",
@@ -275,6 +281,7 @@ fun ArtistSongsScreen(
             HideOnScrollFAB(
                 lazyListState = lazyListState,
                 icon = Icons.Rounded.Shuffle,
+                backdrop = shuffleBackdrop,
                 onClick = {
                     playerConnection.playQueue(
                         ListQueue(

@@ -429,9 +429,14 @@ fun MusicRecognitionScreen(
                         heardLyrics = uiState.heardLyrics,
                         elapsedSeconds = uiState.elapsedSeconds,
                         onToggleListen = {
-                            if (uiState.phase == RecognitionPhase.LISTENING ||
-                                uiState.phase == RecognitionPhase.IDENTIFYING
-                            ) {
+                            if (uiState.phase == RecognitionPhase.LISTENING) {
+                                speechRecognizer?.cancel()
+                                if (uiState.mode == MusicRecognitionMode.HUM && uiState.elapsedSeconds >= 2) {
+                                    viewModel.stopAndIdentifyHum()
+                                } else {
+                                    viewModel.stopListening()
+                                }
+                            } else if (uiState.phase == RecognitionPhase.IDENTIFYING) {
                                 speechRecognizer?.cancel()
                                 viewModel.stopListening()
                             } else {
@@ -496,11 +501,11 @@ fun MusicRecognitionScreen(
                             shape = RoundedCornerShape(16.dp),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
-                                onSearch = { viewModel.searchManualLyrics(uiState.humHintQuery) }
+                                onSearch = { viewModel.identifyHumWithHint(uiState.humHintQuery) }
                             ),
                             trailingIcon = {
                                 IconButton(
-                                    onClick = { viewModel.searchManualLyrics(uiState.humHintQuery) },
+                                    onClick = { viewModel.identifyHumWithHint(uiState.humHintQuery) },
                                     enabled = uiState.humHintQuery.isNotBlank(),
                                     modifier = Modifier.testTag("search_hum_hint_button")
                                 ) {
@@ -880,8 +885,11 @@ private fun PrimaryMatchCard(
                 ) {
                     Text(
                         text = stringResource(
-                            if (track.source == RecognitionSource.SHAZAM) R.string.recognition_source_shazam
-                            else R.string.recognition_source_lyrics
+                            when (track.source) {
+                                RecognitionSource.SHAZAM -> R.string.recognition_source_shazam
+                                RecognitionSource.HUM_MELODY -> R.string.recognition_source_hum
+                                RecognitionSource.LYRICS_AND_YTM -> R.string.recognition_source_lyrics
+                            }
                         ),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,

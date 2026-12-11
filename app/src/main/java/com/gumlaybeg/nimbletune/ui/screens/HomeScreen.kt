@@ -63,6 +63,8 @@ import androidx.compose.material3.carousel.rememberCarouselState
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -740,12 +742,16 @@ fun HomeScreen(
                 )
             }
 
+            val shuffleBackdrop = rememberLayerBackdrop()
+
             LazyColumn(
                 state = lazylistState,
                 contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                modifier = Modifier.offset {
-                    IntOffset(0, (animatedFraction * maxOffsetPx).toInt())
-                }
+                modifier = Modifier
+                    .offset {
+                        IntOffset(0, (animatedFraction * maxOffsetPx).toInt())
+                    }
+                    .layerBackdrop(shuffleBackdrop)
             ) {
                 item {
                     ChipsRow(
@@ -1763,6 +1769,7 @@ fun HomeScreen(
                 visible = allLocalItems.isNotEmpty() || allYtItems.isNotEmpty(),
                 lazyListState = lazylistState,
                 icon = R.drawable.shuffle,
+                backdrop = shuffleBackdrop,
                 onClick = {
                     val local = when {
                         allLocalItems.isNotEmpty() && allYtItems.isNotEmpty() -> Random.nextFloat() < 0.5

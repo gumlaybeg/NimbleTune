@@ -80,24 +80,43 @@ data class AlbumPage(
         }
 
         fun getSongs(response: BrowseResponse, album: AlbumItem): List<SongItem> {
-            val tabs = response.contents?.singleColumnBrowseResultsRenderer?.tabs ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs
-            val primaryContents = tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents
-            val secondaryContents = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents
-            val items = primaryContents?.firstNotNullOfOrNull { it.musicShelfRenderer?.contents?.getItems() ?: it.musicPlaylistShelfRenderer?.contents?.getItems() }
-                ?: secondaryContents?.firstNotNullOfOrNull { it.musicShelfRenderer?.contents?.getItems() ?: it.musicPlaylistShelfRenderer?.contents?.getItems() }
-
-            val songs = items?.mapNotNull {
-                getSong(it, album)
+            val tabs = response.contents?.singleColumnBrowseResultsRenderer?.tabs
+                ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs
+            val tabSectionContents = tabs.orEmpty().flatMap {
+                it?.tabRenderer?.content?.sectionListRenderer?.contents.orEmpty()
             }
-            return songs ?: emptyList()
+            val secondaryContents = response.contents?.twoColumnBrowseResultsRenderer
+                ?.secondaryContents?.sectionListRenderer?.contents.orEmpty()
+
+            val primaryItems = tabSectionContents.flatMap { content ->
+                content.musicShelfRenderer?.contents?.getItems()
+                    ?: content.musicPlaylistShelfRenderer?.contents?.getItems()
+                    ?: content.itemSectionRenderer?.contents?.mapNotNull { it.musicResponsiveListItemRenderer }
+                    ?: emptyList()
+            }
+            val secondaryItems = secondaryContents.flatMap { content ->
+                content.musicShelfRenderer?.contents?.getItems()
+                    ?: content.musicPlaylistShelfRenderer?.contents?.getItems()
+                    ?: content.itemSectionRenderer?.contents?.mapNotNull { it.musicResponsiveListItemRenderer }
+                    ?: emptyList()
+            }
+
+            val items = (primaryItems + secondaryItems)
+            if (items.isEmpty()) return emptyList()
+
+            return items.mapNotNull { getSong(it, album) }
         }
 
         fun getSong(renderer: MusicResponsiveListItemRenderer, album: AlbumItem? = null): SongItem? {
             // Extract library tokens using the new method that properly handles multiple toggle items
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
-            val title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO").firstOrNull()?.text
-                ?: renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()?.text
+            val title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO")
+                .joinToString("") { it.text }
+                .takeIf { it.isNotBlank() }
+                ?: renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
+                    ?.joinToString("") { it.text }
+                    ?.takeIf { it.isNotBlank() }
                 ?: return null
 
             val artists = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ARTIST").map {
@@ -109,7 +128,13 @@ data class AlbumPage(
                 // Fallback to album artists if no artists found in song data
                 album?.artists ?: emptyList()
             }
-            val songId = renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+            val isHardUnplayable = renderer.musicItemRendererDisplayPolicy?.contains("GREY_OUT", ignoreCase = true) == true ||
+                renderer.musicItemRendererDisplayPolicy?.contains("UNPLAYABLE", ignoreCase = true) == true
+            val songId = if (isHardUnplayable) {
+                MusicResponsiveListItemRenderer.generateSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+            } else {
+                renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+            }
 
             return SongItem(
                 id = songId,

@@ -4,6 +4,9 @@ import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -93,6 +96,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import com.gumlaybeg.nimbletune.ui.component.glassContentColor
+import com.gumlaybeg.nimbletune.ui.component.liquidGlass
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -275,17 +285,22 @@ fun AlbumScreen(
                 val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
 
                 item(key = "apple_music_hero") {
+                    val heroBackdrop = rememberLayerBackdrop()
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to heroTintPrimary.copy(alpha = 0.44f),
-                                    0.58f to heroTintSecondary.copy(alpha = 0.16f),
-                                    1.0f to Color.Transparent,
-                                )
-                            )
+                        modifier = Modifier.fillMaxWidth()
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to heroTintPrimary.copy(alpha = 0.44f),
+                                        0.58f to heroTintSecondary.copy(alpha = 0.16f),
+                                        1.0f to Color.Transparent,
+                                    )
+                                )
+                                .layerBackdrop(heroBackdrop)
+                        )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
@@ -434,42 +449,66 @@ fun AlbumScreen(
                                 }
 
                                 val shuffleInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                FilledTonalButton(
-                                    onClick = {
-                                        if (playableSongs.isEmpty()) return@FilledTonalButton
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = albumData.album.title,
-                                                items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
-                                                playlistId = albumData.album.playlistId
-                                            )
-                                        )
-                                    },
-                                    enabled = playableSongs.isNotEmpty(),
-                                    interactionSource = shuffleInteractionSource,
-                                    shape = RoundedCornerShape(
-                                        topStart = 8.dp,
-                                        bottomStart = 8.dp,
-                                        topEnd = 24.dp,
-                                        bottomEnd = 24.dp
-                                    ),
-                                    contentPadding = PaddingValues(vertical = 13.dp),
+                                val shuffleShape = RoundedCornerShape(
+                                    topStart = 8.dp,
+                                    bottomStart = 8.dp,
+                                    topEnd = 24.dp,
+                                    bottomEnd = 24.dp
+                                )
+                                val shuffleEnabled = playableSongs.isNotEmpty()
+                                val shuffleTint = MaterialTheme.colorScheme.secondaryContainer.copy(
+                                    alpha = if (shuffleEnabled) 0.52f else 0.25f
+                                )
+                                Box(
+                                    contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(50.dp)
+                                        .alpha(if (shuffleEnabled) 1f else 0.48f)
+                                        .clip(shuffleShape)
+                                        .liquidGlass(
+                                            shape = shuffleShape,
+                                            surfaceTint = shuffleTint,
+                                            backdropOverride = heroBackdrop,
+                                        )
+                                        .semantics { role = Role.Button }
+                                        .combinedClickable(
+                                            enabled = shuffleEnabled,
+                                            interactionSource = shuffleInteractionSource,
+                                            indication = androidx.compose.material3.ripple(),
+                                            onClick = {
+                                                if (playableSongs.isEmpty()) return@combinedClickable
+                                                playerConnection.playQueue(
+                                                    ListQueue(
+                                                        title = albumData.album.title,
+                                                        items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
+                                                        playlistId = albumData.album.playlistId
+                                                    )
+                                                )
+                                            },
+                                        )
                                         .testTag("album_shuffle_button")
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Shuffle,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.shuffle),
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center,
+                                        modifier = Modifier.padding(horizontal = 12.dp)
+                                    ) {
+                                        val contentTint = glassContentColor()
+                                        Icon(
+                                            imageVector = Icons.Rounded.Shuffle,
+                                            contentDescription = null,
+                                            tint = contentTint,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.shuffle),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = contentTint,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -635,7 +674,13 @@ fun AlbumScreen(
                     }
                     item(key = "other_versions_row") {
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 8.dp)
+                            contentPadding = PaddingValues(horizontal = 8.dp),
+                            modifier = Modifier.animateContentSize(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                )
+                            ),
                         ) {
                             items(
                                 items = otherVersions,

@@ -120,29 +120,33 @@ fun Modifier.liquidGlassRim(shape: CornerBasedShape): Modifier {
 fun Modifier.liquidGlass(
     shape: CornerBasedShape,
     surfaceTint: Color? = null,
+    backdropOverride: Backdrop? = null,
 ): Modifier {
-    if (!isGlassSupported()) {
-        return background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f), shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
-    }
-    val reduceDynamicBlur = LocalReduceDynamicBlur.current
-    if (reduceDynamicBlur) {
-        return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
-    }
-    val glassPerformance = LocalGlassPerformance.current
-    val backdrop = LocalAppBackdrop.current
-    val exportedBackdrop = LocalGlassExport.current
-    val density = LocalDensity.current
-    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
-    val blurPx = with(density) { blurRadiusDp.dp.toPx() }
-    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
-    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
+    if (!useGlass) {
+        return clip(shape)
+            .background(surfaceTint ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f), shape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
+    val reduceDynamicBlur = LocalReduceDynamicBlur.current
+    if (reduceDynamicBlur) {
+        return clip(shape)
+            .background(surfaceTint ?: MaterialTheme.colorScheme.surface, shape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
+    val glassPerformance = LocalGlassPerformance.current
+    val backdrop = backdropOverride ?: LocalAppBackdrop.current
+    val exportedBackdrop = if (backdropOverride == null) LocalGlassExport.current else null
+    val density = LocalDensity.current
+    val blurRadiusDp = if (glassPerformance) FROST_BLUR_RADIUS_DP else BLUR_RADIUS_DP
+    val blurPx = with(density) { blurRadiusDp.dp.toPx() }
+    val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
+    val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
 
     return drawBackdrop(
@@ -169,7 +173,7 @@ fun Modifier.liquidGlass(
     )
 }
 
-private object NoOpBackdrop : Backdrop {
+internal object NoOpBackdrop : Backdrop {
     override val isCoordinatesDependent: Boolean = false
 
     override fun DrawScope.drawBackdrop(

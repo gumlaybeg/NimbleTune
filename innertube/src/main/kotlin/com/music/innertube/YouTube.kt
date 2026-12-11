@@ -175,33 +175,39 @@ object YouTube {
     private fun mergeSongsPreservingOrder(primary: List<SongItem>, guest: List<SongItem>): List<SongItem> {
         if (guest.isEmpty()) return primary
         if (primary.isEmpty()) return guest
-        val primaryById = primary.associateBy { it.id }
-        val primaryByTitleArtist = primary.associateBy {
-            "${it.title.trim().lowercase()}:${it.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
-        }
-        val seen = HashSet<String>(primary.size + guest.size)
+        fun titleArtistKey(song: SongItem) =
+            "${song.title.trim().lowercase()}:${song.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
+
+        val guestById = guest.associateBy { it.id }
+        val guestByTitleArtist = guest.associateBy(::titleArtistKey)
+        val seenIds = HashSet<String>(primary.size + guest.size)
         val merged = ArrayList<SongItem>(primary.size + guest.size)
-        for (guestItem in guest) {
-            val titleKey = "${guestItem.title.trim().lowercase()}:${guestItem.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
-            val matchedPrimary = primaryById[guestItem.id] ?: primaryByTitleArtist[titleKey]
+
+        // Preserve primary (album tracklist) order first, upgrading unplayable stubs if guest has a playable ID
+        for (primaryItem in primary) {
+            val tKey = titleArtistKey(primaryItem)
+            val matchedGuest = guestById[primaryItem.id] ?: guestByTitleArtist[tKey]
             val chosen = when {
-                matchedPrimary == null -> guestItem
-                guestItem.id.startsWith("ytp_") && !matchedPrimary.id.startsWith("ytp_") -> matchedPrimary.copy(
-                    isPremiumOnly = guestItem.isPremiumOnly || matchedPrimary.isPremiumOnly
+                matchedGuest == null -> primaryItem
+                !matchedGuest.id.startsWith("ytp_") && primaryItem.id.startsWith("ytp_") -> matchedGuest.copy(
+                    isPremiumOnly = primaryItem.isPremiumOnly || matchedGuest.isPremiumOnly
                 )
-                !guestItem.id.startsWith("ytp_") && matchedPrimary.id.startsWith("ytp_") -> guestItem.copy(
-                    isPremiumOnly = matchedPrimary.isPremiumOnly || guestItem.isPremiumOnly
+                matchedGuest.id.startsWith("ytp_") && !primaryItem.id.startsWith("ytp_") -> primaryItem.copy(
+                    isPremiumOnly = matchedGuest.isPremiumOnly || primaryItem.isPremiumOnly
                 )
-                else -> matchedPrimary
+                else -> primaryItem
             }
-            if (seen.add(chosen.id) && seen.add(titleKey)) {
+            if (seenIds.add(chosen.id)) {
                 merged.add(chosen)
             }
         }
-        for (primaryItem in primary) {
-            val titleKey = "${primaryItem.title.trim().lowercase()}:${primaryItem.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
-            if (seen.add(primaryItem.id) && seen.add(titleKey)) {
-                merged.add(primaryItem)
+        val mergedTitleKeys = merged.mapTo(HashSet()) { titleArtistKey(it) }
+        for (guestItem in guest) {
+            val tKey = titleArtistKey(guestItem)
+            if (guestItem.id !in seenIds && tKey !in mergedTitleKeys) {
+                seenIds.add(guestItem.id)
+                mergedTitleKeys.add(tKey)
+                merged.add(guestItem)
             }
         }
         return merged
@@ -438,11 +444,20 @@ object YouTube {
 
     suspend fun album(browseId: String, withSongs: Boolean = true): Result<AlbumPage> = runCatching {
         val isPrivateLibrary = browseId.contains("FEmusic_library_privately_owned_release_detail")
-        val response = innerTube.browse(
-            WEB_REMIX,
-            browseId,
-            setLogin = if (isPrivateLibrary) true else innerTube.useLoginForBrowse
-        ).body<BrowseResponse>()
+        coroutineScope {
+            val guestAlbumDeferred = if (!isPrivateLibrary && innerTube.isLoggedIn && innerTube.useLoginForBrowse) {
+                async {
+                    runCatching {
+                        innerTube.browse(WEB_REMIX, browseId, setLogin = false).body<BrowseResponse>()
+                    }.getOrNull()
+                }
+            } else null
+
+            val response = innerTube.browse(
+                WEB_REMIX,
+                browseId,
+                setLogin = if (isPrivateLibrary) true else innerTube.useLoginForBrowse
+            ).body<BrowseResponse>()
 
         fun mapRuns(runs: List<Run>?): List<Run>? = runs?.map { run ->
             Run(
@@ -503,7 +518,7 @@ object YouTube {
                 explicit = false, // TODO: Extract explicit badge for albums from YouTube response
                 description = description
             )
-            return@runCatching AlbumPage(
+            return@coroutineScope AlbumPage(
                 album = albumItem,
                 songs = response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicShelfRenderer?.contents?.getItems()?.mapNotNull {
                     AlbumPage.getSong(it, albumItem)
@@ -534,12 +549,14 @@ object YouTube {
                 description = description
             )
             val albumSongList = if (withSongs) {
-                val pageSongs = AlbumPage.getSongs(response, albumItem)
+                val primaryPageSongs = AlbumPage.getSongs(response, albumItem)
+                val guestPageSongs = guestAlbumDeferred?.await()?.let { AlbumPage.getSongs(it, albumItem) }.orEmpty()
+                val combinedPageSongs = mergeSongsPreservingOrder(primaryPageSongs, guestPageSongs)
                 val fetched = albumSongs(playlistId, albumItem).getOrNull().orEmpty()
                 when {
-                    fetched.isEmpty() -> pageSongs
-                    pageSongs.isEmpty() -> fetched
-                    else -> mergeSongsPreservingOrder(pageSongs, fetched)
+                    fetched.isEmpty() -> combinedPageSongs
+                    combinedPageSongs.isEmpty() -> fetched
+                    else -> mergeSongsPreservingOrder(combinedPageSongs, fetched)
                 }
             } else emptyList()
             val resolvedAlbumItem = if (albumSongList.isNotEmpty() && albumSongList.all { it.isPremiumOnly || it.id.startsWith("ytp_") }) {
@@ -547,7 +564,7 @@ object YouTube {
             } else {
                 albumItem
             }
-            return@runCatching AlbumPage(
+            return@coroutineScope AlbumPage(
                 album = resolvedAlbumItem,
                 songs = albumSongList,
                 otherVersions = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer?.contents
@@ -566,17 +583,26 @@ object YouTube {
                 descriptionRuns = descriptionRuns
             )
         }
+        }
     }
 
-    private fun extractAlbumShelfItems(response: BrowseResponse): List<MusicResponsiveListItemRenderer> =
-        response.contents?.twoColumnBrowseResultsRenderer
+    private fun extractAlbumShelfItems(response: BrowseResponse): List<MusicResponsiveListItemRenderer> {
+        val secondaryItems = response.contents?.twoColumnBrowseResultsRenderer
             ?.secondaryContents?.sectionListRenderer
-            ?.contents?.firstOrNull()
-            ?.musicPlaylistShelfRenderer?.contents?.getItems()
-            ?: response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
-                ?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
-                ?.musicShelfRenderer?.contents?.getItems()
-            ?: emptyList()
+            ?.contents.orEmpty().flatMap { content ->
+                content.musicPlaylistShelfRenderer?.contents?.getItems()
+                    ?: content.musicShelfRenderer?.contents?.getItems()
+                    ?: emptyList()
+            }
+        if (secondaryItems.isNotEmpty()) return secondaryItems
+        return response.contents?.singleColumnBrowseResultsRenderer?.tabs.orEmpty().flatMap { tab ->
+            tab.tabRenderer.content?.sectionListRenderer?.contents.orEmpty().flatMap { content ->
+                content.musicShelfRenderer?.contents?.getItems()
+                    ?: content.musicPlaylistShelfRenderer?.contents?.getItems()
+                    ?: emptyList()
+            }
+        }
+    }
 
     suspend fun albumSongs(playlistId: String, album: AlbumItem? = null): Result<List<SongItem>> = runCatching {
         coroutineScope {
