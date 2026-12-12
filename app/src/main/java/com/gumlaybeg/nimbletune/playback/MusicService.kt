@@ -50,6 +50,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.analytics.PlaybackStats
 import androidx.media3.exoplayer.analytics.PlaybackStatsListener
@@ -62,8 +63,6 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
-import androidx.media3.extractor.mp4.FragmentedMp4Extractor
-import androidx.media3.extractor.mp4.Mp4Extractor
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaController
@@ -313,7 +312,8 @@ class MusicService : MediaLibraryService(),
             .apply {
                 addListener(this@MusicService)
 
-                setOffloadEnabled(dataStore.get(AudioOffload, false))
+                setSeekParameters(SeekParameters.EXACT)
+                setOffloadEnabled(dataStore.get(AudioOffload, false) && currentMediaMetadata.value?.isVideo != true)
 
                 // skip on error
                 addListener(object : Player.Listener {
@@ -689,12 +689,23 @@ class MusicService : MediaLibraryService(),
             mediaMetadata to showLyrics
         }
 
-        dataStore.data
-            .map { it[SkipSilenceKey] ?: false }
-            .distinctUntilChanged()
-            .collectLatest(scope) {
-                player.skipSilenceEnabled = it
-            }
+        combine(
+            dataStore.data.map { it[SkipSilenceKey] ?: false }.distinctUntilChanged(),
+            currentMediaMetadata.map { it?.isVideo == true }.distinctUntilChanged()
+        ) { skipSilence, isVideo ->
+            skipSilence && !isVideo
+        }.collectLatest(scope) { enabled ->
+            player.skipSilenceEnabled = enabled
+        }
+
+        combine(
+            dataStore.data.map { it[AudioOffload] ?: false }.distinctUntilChanged(),
+            currentMediaMetadata.map { it?.isVideo == true }.distinctUntilChanged()
+        ) { offload, isVideo ->
+            offload && !isVideo
+        }.collectLatest(scope) { enabled ->
+            player.setOffloadEnabled(enabled)
+        }
 
         dataStore.data
             .map { it[GaplessPlaybackKey] ?: true }
@@ -1373,6 +1384,8 @@ class MusicService : MediaLibraryService(),
         val wasPlaying = player.playWhenReady || player.isPlaying
 
         cancelCrossfade()
+        player.skipSilenceEnabled = !enabled && dataStore.get(SkipSilenceKey, false)
+        player.setOffloadEnabled(!enabled && dataStore.get(AudioOffload, false))
         currentMediaMetadata.value = updatedMeta
         player.replaceMediaItem(index, updatedItem)
         player.seekTo(index, currentPos)
@@ -1679,13 +1692,9 @@ class MusicService : MediaLibraryService(),
 
     private fun createMediaSourceFactory(): MediaSource.Factory {
         val audioFactory = ProgressiveMediaSource.Factory(createDataSourceFactory())
+        // Use clean DefaultExtractorsFactory for video streams so tfdt fragment timestamps,
+        // MP4 edit lists (elst), and keyframe seek tables remain aligned with audio.
         val videoExtractorsFactory = DefaultExtractorsFactory()
-            .setConstantBitrateSeekingEnabled(true)
-            .setFragmentedMp4ExtractorFlags(
-                FragmentedMp4Extractor.FLAG_WORKAROUND_EVERY_VIDEO_FRAME_IS_SYNC_FRAME or
-                FragmentedMp4Extractor.FLAG_WORKAROUND_IGNORE_TFDT_BOX
-            )
-            .setMp4ExtractorFlags(Mp4Extractor.FLAG_WORKAROUND_IGNORE_EDIT_LISTS)
         val videoFactory = ProgressiveMediaSource.Factory(createVideoDataSourceFactory(), videoExtractorsFactory)
         return object : MediaSource.Factory {
             override fun setDrmSessionManagerProvider(drmSessionManagerProvider: DrmSessionManagerProvider): MediaSource.Factory {

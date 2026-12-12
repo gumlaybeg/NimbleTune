@@ -72,7 +72,7 @@ interface AlbumsDao : ArtistsDao {
     @Transaction
     @RewriteQueriesToDropUnusedColumns
     @Query("""
-        SELECT *, count(song.dateDownload) downloadCount
+        SELECT album.*, count(song.dateDownload) downloadCount
         FROM album
             JOIN song ON album.id = song.albumId
             JOIN event ON song.id = event.songId

@@ -721,9 +721,22 @@ fun SleepTimerDialog(
 ) {
     var sleepTimerValue by remember { mutableFloatStateOf(initialValue) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val isDismissing = remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    val animateDismiss: (() -> Unit) -> Unit = { action ->
+        if (!isDismissing.value) {
+            isDismissing.value = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                action()
+            }
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { animateDismiss(onDismiss) },
         sheetState = sheetState,
         dragHandle = { BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -767,7 +780,7 @@ fun SleepTimerDialog(
 
             Spacer(Modifier.height(8.dp))
 
-            MorphingOutlinedButton(onClick = onEndOfSong) {
+            MorphingOutlinedButton(onClick = { animateDismiss(onEndOfSong) }) {
                 Text(stringResource(R.string.end_of_song))
             }
 
@@ -782,10 +795,10 @@ fun SleepTimerDialog(
                     Text(stringResource(R.string.reset))
                 }
                 Spacer(Modifier.weight(1f))
-                MorphingTextButton(onClick = onDismiss) {
+                MorphingTextButton(onClick = { animateDismiss(onDismiss) }) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                MorphingButton(onClick = { onConfirm(sleepTimerValue.roundToInt()) }) {
+                MorphingButton(onClick = { animateDismiss { onConfirm(sleepTimerValue.roundToInt()) } }) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

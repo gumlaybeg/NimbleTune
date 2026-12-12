@@ -33,6 +33,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.playback.ExportAudioService
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.ExportQuality
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,13 +60,27 @@ fun ExportAudioBottomSheet(
 ) {
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val animateDismiss: (() -> Unit) -> Unit = { action ->
+        if (!isDismissing) {
+            isDismissing = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                action()
+            }
+        }
+    }
+
     var selectedQuality by remember(mediaMetadata.id) { mutableStateOf(ExportQuality.ORIGINAL) }
     val exportStates by ExportAudioService.exportStates.collectAsState()
     val currentJobState = exportStates[mediaMetadata.id]
     val activeDownloading = currentJobState as? ExportAudioService.ExportJobState.Downloading
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { animateDismiss(onDismiss) },
         sheetState = sheetState,
         contentWindowInsets = { BottomSheetDefaults.windowInsets },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -268,7 +284,7 @@ fun ExportAudioBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MorphingTextButton(
-                    onClick = onDismiss,
+                    onClick = { animateDismiss(onDismiss) },
                     modifier = Modifier.testTag("export_audio_cancel_button"),
                 ) {
                     Text(stringResource(android.R.string.cancel))
@@ -281,7 +297,7 @@ fun ExportAudioBottomSheet(
                             context.getString(R.string.export_started, mediaMetadata.title),
                             Toast.LENGTH_SHORT
                         ).show()
-                        onDismiss()
+                        animateDismiss(onDismiss)
                     },
                     enabled = activeDownloading == null,
                     modifier = Modifier.testTag("export_audio_confirm_button"),

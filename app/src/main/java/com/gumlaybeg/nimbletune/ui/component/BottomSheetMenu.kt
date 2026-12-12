@@ -13,16 +13,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 
@@ -33,6 +36,7 @@ class MenuState(
 ) {
     var isVisible by mutableStateOf(isVisible)
     var content by mutableStateOf(content)
+    var dismissAction: (() -> Unit)? = null
 
     fun show(content: @Composable ColumnScope.() -> Unit) {
         this.content = content
@@ -40,7 +44,12 @@ class MenuState(
     }
 
     fun dismiss() {
-        isVisible = false
+        val action = dismissAction
+        if (action != null) {
+            action()
+        } else {
+            isVisible = false
+        }
     }
 }
 
@@ -52,12 +61,34 @@ fun BottomSheetMenu(
     background: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     val focusManager = LocalFocusManager.current
+    val coroutineScope = rememberCoroutineScope()
 
     if (state.isVisible) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        var isDismissing by androidx.compose.runtime.remember { mutableStateOf(false) }
+
+        val animatedDismiss: () -> Unit = {
+            if (!isDismissing) {
+                isDismissing = true
+                coroutineScope.launch {
+                    sheetState.hide()
+                }.invokeOnCompletion {
+                    state.isVisible = false
+                }
+            }
+        }
+
+        DisposableEffect(state, sheetState) {
+            state.dismissAction = animatedDismiss
+            onDispose {
+                state.dismissAction = null
+            }
+        }
 
         ModalBottomSheet(
-            onDismissRequest = { state.dismiss() },
+            onDismissRequest = {
+                state.isVisible = false
+            },
             sheetState = sheetState,
             containerColor = background,
             dragHandle = { BottomSheetDefaults.DragHandle() },

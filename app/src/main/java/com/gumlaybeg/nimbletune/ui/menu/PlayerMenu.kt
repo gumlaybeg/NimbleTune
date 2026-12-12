@@ -504,6 +504,20 @@ fun PitchTempoDialog(
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+
+    val animateDismiss: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                onDismiss()
+            }
+        }
+    }
+
     var tempo by remember {
         mutableFloatStateOf(playerConnection.player.playbackParameters.speed)
     }
@@ -515,7 +529,7 @@ fun PitchTempoDialog(
     }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = animateDismiss,
         sheetState = sheetState,
         contentWindowInsets = { BottomSheetDefaults.windowInsets },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -572,7 +586,7 @@ fun PitchTempoDialog(
                     Text(stringResource(R.string.reset))
                 }
                 Spacer(Modifier.weight(1f))
-                MorphingButton(onClick = onDismiss) {
+                MorphingButton(onClick = animateDismiss) {
                     Text(stringResource(android.R.string.ok))
                 }
             }

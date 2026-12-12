@@ -83,13 +83,24 @@ data class PinnedSpeedDialEntry(
     val playlistId: String? = null,
 ) {
     fun toYTItem(): YTItem = when (type) {
-        "ALBUM" -> AlbumItem(
-            browseId = id,
-            playlistId = playlistId ?: "",
-            title = title,
-            artists = subtitle?.let { listOf(Artist(name = it, id = null)) },
-            thumbnail = thumbnail ?: ""
-        )
+        "ALBUM" -> {
+            if (id.length == 11 && !id.startsWith("MP") && !id.startsWith("VL") && !id.startsWith("OL")) {
+                SongItem(
+                    id = id,
+                    title = title,
+                    artists = subtitle?.let { listOf(Artist(name = it, id = null)) } ?: emptyList(),
+                    thumbnail = thumbnail ?: ""
+                )
+            } else {
+                AlbumItem(
+                    browseId = id,
+                    playlistId = playlistId ?: "",
+                    title = title,
+                    artists = subtitle?.let { listOf(Artist(name = it, id = null)) },
+                    thumbnail = thumbnail ?: ""
+                )
+            }
+        }
         "ARTIST" -> ArtistItem(
             id = id,
             title = title,
@@ -215,14 +226,26 @@ class HomeViewModel @Inject constructor(
                                 thumbnail = item.thumbnailUrl ?: "",
                                 explicit = false
                             )
-                            is Album -> AlbumItem(
-                                browseId = item.id,
-                                playlistId = item.album.playlistId ?: "",
-                                title = item.title,
-                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                year = item.album.year,
-                                thumbnail = item.thumbnailUrl ?: ""
-                            )
+                            is Album -> {
+                                if (item.id.length == 11 && !item.id.startsWith("MP") && !item.id.startsWith("VL") && !item.id.startsWith("OL")) {
+                                    SongItem(
+                                        id = item.id,
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        thumbnail = item.thumbnailUrl ?: "",
+                                        explicit = false
+                                    )
+                                } else {
+                                    AlbumItem(
+                                        browseId = item.id,
+                                        playlistId = item.album.playlistId ?: "",
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        year = item.album.year,
+                                        thumbnail = item.thumbnailUrl ?: ""
+                                    )
+                                }
+                            }
                             is com.gumlaybeg.nimbletune.db.entities.Artist -> ArtistItem(
                                 id = item.id,
                                 title = item.title,
@@ -313,16 +336,30 @@ class HomeViewModel @Inject constructor(
                                 explicit = false
                             )
                         )
-                        is Album -> otherSources.add(
-                            AlbumItem(
-                                browseId = item.id,
-                                playlistId = item.album.playlistId ?: "",
-                                title = item.title,
-                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                year = item.album.year,
-                                thumbnail = item.thumbnailUrl ?: ""
-                            )
-                        )
+                        is Album -> {
+                            if (item.id.length == 11 && !item.id.startsWith("MP") && !item.id.startsWith("VL") && !item.id.startsWith("OL")) {
+                                userSongs.add(
+                                    SongItem(
+                                        id = item.id,
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        thumbnail = item.thumbnailUrl ?: "",
+                                        explicit = false
+                                    )
+                                )
+                            } else {
+                                otherSources.add(
+                                    AlbumItem(
+                                        browseId = item.id,
+                                        playlistId = item.album.playlistId ?: "",
+                                        title = item.title,
+                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                        year = item.album.year,
+                                        thumbnail = item.thumbnailUrl ?: ""
+                                    )
+                                )
+                            }
+                        }
                         is com.gumlaybeg.nimbletune.db.entities.Artist -> otherSources.add(
                             ArtistItem(
                                 id = item.id,

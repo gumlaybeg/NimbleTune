@@ -235,7 +235,7 @@ object HumMelodyRecognizer {
         }
         val medianIoi = durationsMs.sorted().getOrElse(durationsMs.size / 2) { 350 }.coerceAtLeast(120).toFloat()
         val ratios = notes.dropLast(1).map { (it.ioiMs / medianIoi).coerceIn(0.35f, 3.0f) }
-        return HumMelodyQuery(notes, intervals, ratios, parsons, notes.map { PitchDetector.noteNameForMidi(it) })
+        return HumMelodyQuery(notes, intervals, ratios, parsons, notes.map { PitchDetector.noteNameForMidi(it.midi) })
     }
 
     fun matchMelody(

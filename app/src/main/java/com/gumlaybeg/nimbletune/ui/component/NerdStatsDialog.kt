@@ -72,6 +72,7 @@ import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.io.File
 import java.text.NumberFormat
 import java.util.Locale
@@ -254,9 +255,22 @@ fun NerdStatsDialog(
     }
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    val isDismissing = remember { androidx.compose.runtime.mutableStateOf(false) }
+
+    val animateDismiss: () -> Unit = {
+        if (!isDismissing.value) {
+            isDismissing.value = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                onDismiss()
+            }
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = onDismiss,
+        onDismissRequest = animateDismiss,
         sheetState = sheetState,
         dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -441,7 +455,7 @@ fun NerdStatsDialog(
                 }
 
                 MorphingTextButton(
-                    onClick = onDismiss,
+                    onClick = animateDismiss,
                     modifier = Modifier.testTag("nerd_stats_close_button")
                 ) {
                     Text(stringResource(android.R.string.ok))

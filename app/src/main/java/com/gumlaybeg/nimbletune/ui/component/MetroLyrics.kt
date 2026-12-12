@@ -135,6 +135,7 @@ fun MetroLyricsLine(
     romanizeAsMain: Boolean = false,
     lyricsTextSize: Float = 24f,
     lyricsLineSpacing: Float = 1.3f,
+    compactMode: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val romanizedTextState by entry.romanizedTextFlow.collectAsState()
@@ -190,12 +191,12 @@ fun MetroLyricsLine(
         label = "lineAlpha"
     )
 
-    val metroTextSize = (lyricsTextSize * 1.45f).coerceIn(16f, 56f)
-    val lineSpacingFactor = lyricsLineSpacing.coerceIn(1.0f, 2.0f)
+    val metroTextSize = if (compactMode) lyricsTextSize.coerceIn(12f, 22f) else (lyricsTextSize * 1.45f).coerceIn(16f, 56f)
+    val lineSpacingFactor = if (compactMode) 1.0f else lyricsLineSpacing.coerceIn(1.0f, 2.0f)
 
     val itemModifier = modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
+        .clip(RoundedCornerShape(if (compactMode) 8.dp else 16.dp))
         .combinedClickable(
             enabled = true,
             onClick = onClick,
@@ -207,10 +208,10 @@ fun MetroLyricsLine(
             else Color.Transparent
         )
         .padding(
-            start = 24.dp,
-            end = 24.dp,
-            top = if (entry.isBackground) 0.dp else (8 * lineSpacingFactor).dp,
-            bottom = if (entry.isBackground) 2.dp else (8 * lineSpacingFactor).dp
+            start = if (compactMode) 0.dp else 24.dp,
+            end = if (compactMode) 0.dp else 24.dp,
+            top = if (compactMode) 2.dp else if (entry.isBackground) 0.dp else (8 * lineSpacingFactor).dp,
+            bottom = if (compactMode) 2.dp else if (entry.isBackground) 2.dp else (8 * lineSpacingFactor).dp
         )
 
     val agentAlignment = when {

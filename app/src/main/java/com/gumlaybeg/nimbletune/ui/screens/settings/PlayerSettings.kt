@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -87,6 +88,7 @@ import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -168,9 +170,24 @@ fun PlayerSettings(
     if (showCrossfadeSheet) {
         var sliderValue by remember(crossfadeDuration) { mutableFloatStateOf(crossfadeDuration.toFloat()) }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val coroutineScope = rememberCoroutineScope()
+        var isDismissing by remember { mutableStateOf(false) }
+
+        val animateDismiss: (() -> Unit) -> Unit = { action ->
+            if (!isDismissing) {
+                isDismissing = true
+                coroutineScope.launch {
+                    sheetState.hide()
+                }.invokeOnCompletion {
+                    showCrossfadeSheet = false
+                    action()
+                }
+            }
+        }
+
         val presets = remember { listOf(0, 2, 4, 6, 8, 12) }
         ModalBottomSheet(
-            onDismissRequest = { showCrossfadeSheet = false },
+            onDismissRequest = { animateDismiss {} },
             sheetState = sheetState,
             contentWindowInsets = { BottomSheetDefaults.windowInsets },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -249,15 +266,16 @@ fun PlayerSettings(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     MorphingTextButton(
-                        onClick = { showCrossfadeSheet = false },
+                        onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("crossfade_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
                     MorphingButton(
                         onClick = {
-                            onCrossfadeDurationChange(sliderValue.roundToInt())
-                            showCrossfadeSheet = false
+                            animateDismiss {
+                                onCrossfadeDurationChange(sliderValue.roundToInt())
+                            }
                         },
                         modifier = Modifier.testTag("crossfade_apply_button")
                     ) {

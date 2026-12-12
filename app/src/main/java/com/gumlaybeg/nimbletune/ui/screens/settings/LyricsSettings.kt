@@ -54,9 +54,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -214,8 +216,23 @@ fun LyricsSettings(
 
     if (showPriorityDialog) {
         val prioritySheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val coroutineScope = rememberCoroutineScope()
+        var isDismissing by remember { mutableStateOf(false) }
+
+        val animateDismiss: (() -> Unit) -> Unit = { action ->
+            if (!isDismissing) {
+                isDismissing = true
+                coroutineScope.launch {
+                    prioritySheetState.hide()
+                }.invokeOnCompletion {
+                    showPriorityDialog = false
+                    action()
+                }
+            }
+        }
+
         ModalBottomSheet(
-            onDismissRequest = { showPriorityDialog = false },
+            onDismissRequest = { animateDismiss {} },
             sheetState = prioritySheetState,
             dragHandle = { BottomSheetDefaults.DragHandle() },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -422,15 +439,16 @@ fun LyricsSettings(
                     }
                     Spacer(Modifier.weight(1f))
                     MorphingTextButton(
-                        onClick = { showPriorityDialog = false },
+                        onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("lyrics_priority_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
                     MorphingButton(
                         onClick = {
-                            onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
-                            showPriorityDialog = false
+                            animateDismiss {
+                                onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
+                            }
                         },
                         modifier = Modifier.testTag("lyrics_priority_confirm_button")
                     ) {

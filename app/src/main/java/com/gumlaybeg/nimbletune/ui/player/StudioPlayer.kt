@@ -133,7 +133,9 @@ import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.extensions.move
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.extensions.toggleRepeatMode
+import com.gumlaybeg.nimbletune.lyrics.LyricsEntry
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
+import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection.Companion.queueBoard
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
@@ -141,6 +143,7 @@ import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.MediaMetadataListItem
+import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
@@ -224,15 +227,30 @@ internal fun StudioNowPlayingScreen(
         }
     }
 
-    val currentLyricLine by remember(parsedSyncedLines, currentPos) {
+    val currentLyricEntry by remember(parsedSyncedLines, currentPos) {
         derivedStateOf {
             if (parsedSyncedLines.isEmpty()) {
                 null
             } else {
                 val idx = LyricsUtils.findCurrentLineIndex(parsedSyncedLines, currentPos)
-                if (idx in parsedSyncedLines.indices) parsedSyncedLines[idx].text.takeIf { it.isNotBlank() } else null
+                if (idx in parsedSyncedLines.indices) parsedSyncedLines[idx].takeIf { it.text.isNotBlank() } else null
             }
         }
+    }
+
+    val nextLyricEntryTime by remember(parsedSyncedLines, currentPos) {
+        derivedStateOf {
+            if (parsedSyncedLines.isEmpty()) {
+                null
+            } else {
+                val idx = LyricsUtils.findCurrentLineIndex(parsedSyncedLines, currentPos)
+                if (idx + 1 in parsedSyncedLines.indices) parsedSyncedLines[idx + 1].time else null
+            }
+        }
+    }
+
+    val currentLyricLine by remember(currentLyricEntry) {
+        derivedStateOf { currentLyricEntry?.text }
     }
 
     val originLabel = remember(queueTitle, mediaMetadata?.album?.title) {
@@ -345,6 +363,8 @@ internal fun StudioNowPlayingScreen(
                     isLoading = isLoading,
                     originLabel = originLabel,
                     currentLyricLine = currentLyricLine,
+                    currentLyricEntry = currentLyricEntry,
+                    nextLyricEntryTime = nextLyricEntryTime,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
                     onEnterFullscreenVideo = onEnterFullscreenVideo,
@@ -393,6 +413,8 @@ internal fun StudioNowPlayingScreen(
                     isLoading = isLoading,
                     originLabel = originLabel,
                     currentLyricLine = currentLyricLine,
+                    currentLyricEntry = currentLyricEntry,
+                    nextLyricEntryTime = nextLyricEntryTime,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
                     onEnterFullscreenVideo = onEnterFullscreenVideo,
@@ -458,6 +480,8 @@ private fun StudioPortraitPlayer(
     isLoading: Boolean,
     originLabel: String?,
     currentLyricLine: String?,
+    currentLyricEntry: LyricsEntry?,
+    nextLyricEntryTime: Long?,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
     onEnterFullscreenVideo: () -> Unit,
@@ -598,29 +622,40 @@ private fun StudioPortraitPlayer(
                                 modifier = Modifier.fillMaxWidth(),
                             )
 
-                            // Live single-line synced lyric preview above the scrubber
+                            // Live single-line synced lyric preview above the scrubber with Metro lyrics animation
                             AnimatedVisibility(
-                                visible = !currentLyricLine.isNullOrBlank(),
+                                visible = currentLyricEntry != null,
                                 enter = fadeIn(tween(200)) + expandVertically(tween(200)),
                                 exit = fadeOut(tween(150)) + shrinkVertically(tween(150)),
                             ) {
-                                Text(
-                                    text = currentLyricLine.orEmpty(),
-                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.5.sp,
-                                    ),
-                                    color = studioInk(0.88f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(top = 8.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { onPlayerStateChange(PlayerInternalState.LYRICS) }
-                                        .padding(vertical = 3.dp)
-                                        .testTag("studio_lyric_strip"),
-                                )
+                                currentLyricEntry?.let { entry ->
+                                    MetroLyricsLine(
+                                        entry = entry,
+                                        nextEntryTime = nextLyricEntryTime,
+                                        playbackPositionProvider = { currentPos },
+                                        isSynced = true,
+                                        isActive = true,
+                                        distanceFromCurrent = 0,
+                                        lyricsTextPosition = LyricsPosition.LEFT,
+                                        textColor = studioInk(0.92f),
+                                        showRomanized = false,
+                                        showTranslated = false,
+                                        onClick = { onPlayerStateChange(PlayerInternalState.LYRICS) },
+                                        onLongClick = { onPlayerStateChange(PlayerInternalState.LYRICS) },
+                                        isSelected = false,
+                                        isSelectionModeActive = false,
+                                        isAutoScrollActive = true,
+                                        expressiveAccent = MaterialTheme.colorScheme.primary,
+                                        bgVisible = false,
+                                        isLightBackground = !lightInk,
+                                        lyricsTextSize = 14.5f,
+                                        compactMode = true,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 6.dp)
+                                            .testTag("studio_lyric_strip"),
+                                    )
+                                }
                             }
 
                             Spacer(Modifier.height(6.dp))
@@ -846,6 +881,8 @@ private fun StudioLandscapePlayer(
     isLoading: Boolean,
     originLabel: String?,
     currentLyricLine: String?,
+    currentLyricEntry: LyricsEntry?,
+    nextLyricEntryTime: Long?,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
     onEnterFullscreenVideo: () -> Unit,
@@ -1039,23 +1076,36 @@ private fun StudioLandscapePlayer(
                                         },
                                     )
 
-                                    AnimatedVisibility(visible = !currentLyricLine.isNullOrBlank()) {
-                                        Text(
-                                            text = currentLyricLine.orEmpty(),
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontWeight = FontWeight.SemiBold,
-                                            ),
-                                            color = studioInk(0.86f),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(top = 6.dp)
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .clickable { onPlayerStateChange(PlayerInternalState.LYRICS) }
-                                                .padding(vertical = 2.dp),
-                                        )
-                                    }
+                                     AnimatedVisibility(visible = currentLyricEntry != null) {
+                                         currentLyricEntry?.let { entry ->
+                                             MetroLyricsLine(
+                                                 entry = entry,
+                                                 nextEntryTime = nextLyricEntryTime,
+                                                 playbackPositionProvider = { currentPos },
+                                                 isSynced = true,
+                                                 isActive = true,
+                                                 distanceFromCurrent = 0,
+                                                 lyricsTextPosition = LyricsPosition.LEFT,
+                                                 textColor = studioInk(0.86f),
+                                                 showRomanized = false,
+                                                 showTranslated = false,
+                                                 onClick = { onPlayerStateChange(PlayerInternalState.LYRICS) },
+                                                 onLongClick = { onPlayerStateChange(PlayerInternalState.LYRICS) },
+                                                 isSelected = false,
+                                                 isSelectionModeActive = false,
+                                                 isAutoScrollActive = true,
+                                                 expressiveAccent = MaterialTheme.colorScheme.primary,
+                                                 bgVisible = false,
+                                                 isLightBackground = !lightInk,
+                                                 lyricsTextSize = 14f,
+                                                 compactMode = true,
+                                                 modifier = Modifier
+                                                     .fillMaxWidth()
+                                                     .padding(top = 6.dp)
+                                                     .testTag("studio_lyric_strip"),
+                                             )
+                                         }
+                                     }
 
                                     Spacer(Modifier.height(if (compactHeight) 4.dp else 10.dp))
 
