@@ -121,6 +121,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import com.gumlaybeg.nimbletune.constants.AppBarHeight
 import com.gumlaybeg.nimbletune.constants.AutomaticScannerKey
+import com.gumlaybeg.nimbletune.constants.ClassicItemsDesignKey
 import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
 import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
 import com.gumlaybeg.nimbletune.constants.CustomSecondaryColorKey
@@ -182,6 +183,7 @@ import com.gumlaybeg.nimbletune.ui.component.BottomSheetMenu
 import com.gumlaybeg.nimbletune.ui.component.GlassNavBar
 import com.gumlaybeg.nimbletune.ui.component.GlassNavTab
 import com.gumlaybeg.nimbletune.ui.component.LocalAppBackdrop
+import com.gumlaybeg.nimbletune.ui.component.LocalClassicItemsDesign
 import com.gumlaybeg.nimbletune.ui.component.LocalGlassPerformance
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
@@ -386,6 +388,7 @@ class MainActivity : ComponentActivity() {
             val glassPerformance by rememberPreference(GlassPerformanceKey, defaultValue = false)
             val reduceAnimation by rememberPreference(ReduceAnimationKey, defaultValue = false)
             val reduceDynamicBlur by rememberPreference(ReduceDynamicBlurKey, defaultValue = false)
+            val classicItemsDesign by rememberPreference(ClassicItemsDesignKey, defaultValue = false)
             val swipeToSkipEnabled by rememberPreference(SwipeToSkip, defaultValue = true)
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -851,6 +854,7 @@ class MainActivity : ComponentActivity() {
                         LocalGlassPerformance provides glassPerformance,
                         LocalReduceAnimation provides reduceAnimation,
                         LocalReduceDynamicBlur provides reduceDynamicBlur,
+                        LocalClassicItemsDesign provides classicItemsDesign,
                     ) {
                         Scaffold(
                             topBar = {
@@ -1588,6 +1592,7 @@ class MainActivity : ComponentActivity() {
                                     navController = navController,
                                     playerBottomSheetState = playerBottomSheetState,
                                     onExit = { isFullscreenVideo = false },
+                                    isFullscreenActive = isFullscreenVideo,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }

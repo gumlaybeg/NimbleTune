@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tab
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.AlertDialog
@@ -88,6 +90,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.ClassicItemsDesignKey
 import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
 import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
 import com.gumlaybeg.nimbletune.constants.CustomSecondaryColorKey
@@ -131,7 +134,11 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
 import com.gumlaybeg.nimbletune.ui.theme.DefaultThemeColor
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.decodeTabString
 import com.gumlaybeg.nimbletune.utils.encodeTabString
@@ -170,6 +177,7 @@ fun AppearanceSettings(
     val (slimNav, onSlimNavChange) = rememberPreference(SlimNavBarKey, defaultValue = false)
     val (flatSubfolders, onFlatSubfoldersChange) = rememberPreference(FlatSubfoldersKey, defaultValue = true)
     val (studioPlayerDesign, onStudioPlayerDesignChange) = rememberPreference(StudioPlayerDesignKey, defaultValue = false)
+    val (classicItemsDesign, onClassicItemsDesignChange) = rememberPreference(ClassicItemsDesignKey, defaultValue = false)
 
     val defaultSeedArgb = remember { DefaultThemeColor.toArgb() }
     val (customUseSystemDynamic, onCustomUseSystemDynamicChange) = rememberPreference(CustomUseSystemDynamicKey, defaultValue = false)
@@ -520,13 +528,18 @@ fun AppearanceSettings(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    val screenBackdrop = rememberLayerBackdrop()
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .layerBackdrop(screenBackdrop),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Text(
             text = stringResource(R.string.appearance),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -851,9 +864,23 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.ViewAgenda),
+                        title = { Text(stringResource(R.string.classic_items_design)) },
+                        description = { Text(stringResource(R.string.classic_items_design_desc)) },
+                        trailingContent = {
+                            ModernSwitch(
+                                checked = classicItemsDesign,
+                                onCheckedChange = onClassicItemsDesignChange
+                            )
+                        },
+                        onClick = { onClassicItemsDesignChange(!classicItemsDesign) }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
                         icon = rememberVectorPainter(Icons.Rounded.WaterDrop),
-                        title = { Text("Liquid Glass Navigation Bar") },
-                        description = { Text("Floating glass tab bar with morphing scroll collapse and interactive lens pill") },
+                        title = { Text("Liquid Glass") },
+                        description = { Text("Floating glass surfaces, morphing scroll bar, interactive lift and squash physics across screens") },
                         trailingContent = {
                             ModernSwitch(
                                 checked = liquidGlass,
@@ -881,8 +908,8 @@ fun AppearanceSettings(
                     add(
                         Material3SettingsItem(
                             icon = rememberVectorPainter(Icons.Rounded.Animation),
-                            title = { Text("Reduce Nav Bar Animations") },
-                            description = { Text("Snap the selection pill without lift or squash") },
+                            title = { Text("Reduce Glass Lift & Squash") },
+                            description = { Text("Snap interactive controls without lift or squash") },
                             trailingContent = {
                                 ModernSwitch(
                                     checked = reduceAnimation,
@@ -1006,21 +1033,24 @@ fun AppearanceSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-    TopAppBar(
-        title = { },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null
-                )
-            }
-        },
-        scrollBehavior = scrollBehavior
-    )
+        TopAppBar(
+            title = { },
+            navigationIcon = {
+                IconButton(
+                    onClick = navController::navigateUp,
+                    onLongClick = navController::backToMain
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null
+                    )
+                }
+            },
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+            scrollBehavior = scrollBehavior
+        )
+    }
 }
 
 enum class DarkMode {

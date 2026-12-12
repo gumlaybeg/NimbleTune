@@ -70,6 +70,9 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -151,10 +154,11 @@ fun LibrarySongsScreen(
     val filterContent = @Composable {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
+                .interactiveGlassSurface(shape = CircleShape)
         ) {
             ChipsRow(
                 chips = listOf(
@@ -180,12 +184,14 @@ fun LibrarySongsScreen(
     }
 
     val headerContent = @Composable {
+        val headerShape = RoundedCornerShape(24.dp)
         Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = headerShape,
+            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
+                .interactiveGlassSurface(shape = headerShape)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -231,7 +237,8 @@ fun LibrarySongsScreen(
                     songs?.let { list ->
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.secondaryContainer
+                            color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
+                            modifier = Modifier.liquidGlassRim(CircleShape)
                         ) {
                             Text(
                                 text = pluralStringResource(R.plurals.n_song, list.size, list.size),
@@ -281,12 +288,14 @@ fun LibrarySongsScreen(
             songs?.let { list ->
                 if (list.isEmpty()) {
                     item {
+                        val emptyShape = RoundedCornerShape(28.dp)
                         Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = emptyShape,
+                            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
+                                .interactiveGlassSurface(shape = emptyShape)
                                 .animateItem()
                         ) {
                             EmptyPlaceholder(
@@ -302,12 +311,14 @@ fun LibrarySongsScreen(
                     contentType = { _, _ -> CONTENT_TYPE_SONG }
                 ) { index, song ->
                     val isPremiumTrack = song.id.startsWith("ytp_")
+                    val rowShape = listItemShape(index = index, total = list.size)
                     Surface(
-                        shape = listItemShape(index = index, total = list.size),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = rowShape,
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.5.dp)
+                            .interactiveGlassSurface(shape = rowShape)
                             .animateItem()
                     ) {
                         SongListItem(

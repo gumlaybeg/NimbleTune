@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -83,10 +84,17 @@ import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.component.MorphingButton
 import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -213,8 +221,11 @@ fun PlayerSettings(
                 )
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer,
-                    modifier = Modifier.fillMaxWidth()
+                    color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerGlassLiftSquash()
+                        .interactiveGlassSurface(shape = MaterialTheme.shapes.large)
                 ) {
                     val selectedSeconds = sliderValue.roundToInt()
                     Text(
@@ -256,7 +267,9 @@ fun PlayerSettings(
                                     }
                                 )
                             },
-                            modifier = Modifier.testTag("crossfade_chip_$preset")
+                            modifier = Modifier
+                                .pointerGlassLiftSquash(selected = sliderValue.roundToInt() == preset)
+                                .testTag("crossfade_chip_$preset")
                         )
                     }
                 }
@@ -286,13 +299,18 @@ fun PlayerSettings(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
+    val screenBackdrop = rememberLayerBackdrop()
+
+    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .layerBackdrop(screenBackdrop),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
         Text(
             text = stringResource(R.string.player_and_audio),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
@@ -495,19 +513,22 @@ fun PlayerSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-    TopAppBar(
-        title = { },
-        navigationIcon = {
-            IconButton(
-                onClick = navController::navigateUp,
-                onLongClick = navController::backToMain
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null
-                )
-            }
-        },
-        scrollBehavior = scrollBehavior
-    )
+        TopAppBar(
+            title = { },
+            navigationIcon = {
+                IconButton(
+                    onClick = navController::navigateUp,
+                    onLongClick = navController::backToMain
+                ) {
+                    Icon(
+                        Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = null
+                    )
+                }
+            },
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+            scrollBehavior = scrollBehavior
+        )
+    }
 }

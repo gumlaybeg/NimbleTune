@@ -67,6 +67,11 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -139,10 +144,11 @@ fun ArtistSongsScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .interactiveGlassSurface(shape = RoundedCornerShape(24.dp))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -181,7 +187,8 @@ fun ArtistSongsScreen(
 
                             Surface(
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.secondaryContainer
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                                modifier = Modifier.liquidGlassRim(CircleShape)
                             ) {
                                 Text(
                                     text = pluralStringResource(R.plurals.n_song, songs.size, songs.size),
@@ -204,11 +211,12 @@ fun ArtistSongsScreen(
                 val cardShape = listItemShape(index = index, total = songs.size)
                 Surface(
                     shape = cardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
                         .animateItem()
+                        .interactiveGlassSurface(shape = cardShape)
                 ) {
                     SongListItem(
                         song = song,
@@ -270,10 +278,8 @@ fun ArtistSongsScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            ),
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(shuffleBackdrop),
             scrollBehavior = scrollBehavior
         )
 

@@ -195,12 +195,13 @@ class ChunkedHttpDataSource(
         val ds = upstreamFactory.createDataSource()
         upstream = ds
         currentChunkRead = 0L
-        currentChunkTarget = length
         val chunkSpec = baseSpec.buildUpon()
             .setPosition(position)
             .setLength(length)
             .build()
-        return ds.open(chunkSpec)
+        val openedLen = ds.open(chunkSpec)
+        currentChunkTarget = if (openedLen != C.LENGTH_UNSET.toLong() && openedLen > 0L) openedLen else length
+        return openedLen
     }
 
     private fun closeUpstreamQuietly() {

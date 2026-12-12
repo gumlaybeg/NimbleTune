@@ -105,10 +105,19 @@ import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
 import com.gumlaybeg.nimbletune.ui.component.Button
 import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
 import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionMode
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
 import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.WatchEndpoint
 import java.util.Locale
 
@@ -229,49 +238,23 @@ fun MusicRecognitionScreen(
         }
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = stringResource(R.string.music_recognition),
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = {
-                            speechRecognizer?.cancel()
-                            viewModel.stopListening()
-                            navController.navigateUp()
-                        },
-                        modifier = Modifier.testTag("recognize_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-                )
-            )
-        }
-    ) { innerPadding ->
-        val playerBottomPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+    val screenBackdrop = rememberLayerBackdrop()
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = innerPadding.calculateTopPadding()),
+                .layerBackdrop(screenBackdrop),
             contentPadding = PaddingValues(
                 start = 20.dp,
                 end = 20.dp,
-                top = 12.dp,
-                bottom = playerBottomPadding + 24.dp
+                top = awareInsets.calculateTopPadding() + 12.dp,
+                bottom = awareInsets.calculateBottomPadding() + 24.dp
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(20.dp)
@@ -293,6 +276,7 @@ fun MusicRecognitionScreen(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
+                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.MATCH_AUDIO)
                             .testTag("mode_match_audio_button")
                     ) {
                         Icon(
@@ -319,6 +303,7 @@ fun MusicRecognitionScreen(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
+                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.SING)
                             .testTag("mode_sing_button")
                     ) {
                         Icon(
@@ -345,6 +330,7 @@ fun MusicRecognitionScreen(
                         modifier = Modifier
                             .weight(1f)
                             .defaultMinSize(minHeight = 48.dp)
+                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.HUM)
                             .testTag("mode_hum_button")
                     ) {
                         Icon(
@@ -365,12 +351,14 @@ fun MusicRecognitionScreen(
 
             item {
                 if (!hasMicPermission) {
+                    val cardShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = cardShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
+                            .interactiveGlassSurface(shape = cardShape)
                     ) {
                         Column(
                             modifier = Modifier.padding(24.dp),
@@ -535,12 +523,17 @@ fun MusicRecognitionScreen(
                         }
                         MusicRecognitionMode.MATCH_AUDIO -> stringResource(R.string.recognition_no_match)
                     }
+                    val errorCardShape = RoundedCornerShape(20.dp)
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(20.dp),
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        shape = errorCardShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
+                            .interactiveGlassSurface(
+                                shape = errorCardShape,
+                                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(20.dp),
@@ -631,6 +624,35 @@ fun MusicRecognitionScreen(
                 }
             }
         }
+
+        TopAppBar(
+            title = {
+                Text(
+                    text = stringResource(R.string.music_recognition),
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            navigationIcon = {
+                IconButton(
+                    onClick = {
+                        speechRecognizer?.cancel()
+                        viewModel.stopListening()
+                        navController.navigateUp()
+                    },
+                    modifier = Modifier.testTag("recognize_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back)
+                    )
+                }
+            },
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            ),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+        )
     }
 }
 
@@ -666,12 +688,14 @@ private fun RecognitionOrbHero(
     )
 
     val auraShape = MaterialShapes.Cookie9Sided.toShape()
+    val heroShape = RoundedCornerShape(32.dp)
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = heroShape,
+        color = glassContainerColor(),
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
+            .interactiveGlassSurface(shape = heroShape, selected = isListening)
     ) {
         Column(
             modifier = Modifier
@@ -708,14 +732,24 @@ private fun RecognitionOrbHero(
                     )
                 }
 
+                val orbInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 Surface(
                     onClick = onToggleListen,
+                    interactionSource = orbInteractionSource,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primary,
                     tonalElevation = 6.dp,
                     shadowElevation = 10.dp,
                     modifier = Modifier
                         .size(128.dp)
+                        .glassLiftSquash(
+                            interactionSource = orbInteractionSource,
+                            selected = isListening,
+                            liftScale = 1.05f,
+                            pressScale = 0.92f,
+                            squashStrength = 0.06f,
+                        )
+                        .liquidGlassRim(CircleShape)
                         .testTag("recognition_listen_button")
                 ) {
                     Box(
@@ -854,12 +888,14 @@ private fun PrimaryMatchCard(
     onPlayNext: () -> Unit,
     onSearchTrack: () -> Unit,
 ) {
+    val matchShape = RoundedCornerShape(32.dp)
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = matchShape,
+        color = glassContainerColor(),
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
+            .interactiveGlassSurface(shape = matchShape, selected = true)
             .testTag("recognition_result_card")
     ) {
         Column(
@@ -1003,15 +1039,17 @@ private fun PrimaryMatchCard(
 @Composable
 private fun MatchListRow(
     track: RecognizedTrack,
-    shape: Shape,
+    shape: androidx.compose.foundation.shape.CornerBasedShape,
     onClick: () -> Unit,
 ) {
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = glassContainerColor(),
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
+            .pointerGlassLiftSquash()
+            .interactiveGlassSurface(shape = shape)
             .clip(shape)
             .clickable(onClick = onClick)
     ) {

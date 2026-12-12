@@ -1,8 +1,8 @@
 package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,11 +12,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -29,6 +30,7 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -38,9 +40,19 @@ fun NavigationTile(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
-                .clickable(onClick = onClick)
+                .interactiveGlassSurface(
+                    shape = CircleShape,
+                    interactionSource = interactionSource,
+                    fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                    liftScale = 1.07f,
+                    pressScale = 0.90f,
+                    squashStrength = 0.065f,
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    onClick = onClick,
+                )
         ) {
             Icon(
                 painter = painterResource(icon),
@@ -64,6 +76,7 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -73,9 +86,19 @@ fun NavigationTile(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
-                .clickable(onClick = onClick)
+                .interactiveGlassSurface(
+                    shape = CircleShape,
+                    interactionSource = interactionSource,
+                    fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                    liftScale = 1.07f,
+                    pressScale = 0.90f,
+                    squashStrength = 0.065f,
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = ripple(),
+                    onClick = onClick,
+                )
         ) {
             Icon(
                 icon,

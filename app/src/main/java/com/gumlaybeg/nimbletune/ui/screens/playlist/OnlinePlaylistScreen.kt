@@ -114,11 +114,17 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.OnlinePlaylistViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.SongItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -247,12 +253,17 @@ fun OnlinePlaylistScreen(
         )
     }
 
+    val screenBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             playlist.let { playlist ->
                 if (playlist != null) {
@@ -260,11 +271,12 @@ fun OnlinePlaylistScreen(
                     item(key = "online_playlist_hero") {
                         Surface(
                             shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
                             tonalElevation = 2.dp,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
                         ) {
                             Box(
                                 modifier = Modifier
@@ -364,6 +376,7 @@ fun OnlinePlaylistScreen(
                                             Surface(
                                                 shape = CircleShape,
                                                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                                modifier = Modifier.pointerGlassLiftSquash()
                                             ) {
                                                 IconButton(
                                                     onClick = {
@@ -412,6 +425,7 @@ fun OnlinePlaylistScreen(
                                             Surface(
                                                 shape = CircleShape,
                                                 color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                                modifier = Modifier.pointerGlassLiftSquash()
                                             ) {
                                                 when (downloadState) {
                                                     Download.STATE_COMPLETED -> {
@@ -472,6 +486,7 @@ fun OnlinePlaylistScreen(
                                         Surface(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                            modifier = Modifier.pointerGlassLiftSquash()
                                         ) {
                                             IconButton(
                                                 enabled = playableSongs.isNotEmpty(),
@@ -491,6 +506,7 @@ fun OnlinePlaylistScreen(
                                         Surface(
                                             shape = CircleShape,
                                             color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                                            modifier = Modifier.pointerGlassLiftSquash()
                                         ) {
                                             IconButton(
                                                 onClick = {
@@ -538,6 +554,7 @@ fun OnlinePlaylistScreen(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(48.dp)
+                                                    .pointerGlassLiftSquash()
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.PlayArrow,
@@ -575,6 +592,7 @@ fun OnlinePlaylistScreen(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .height(48.dp)
+                                                    .pointerGlassLiftSquash()
                                             ) {
                                                 Icon(
                                                     Icons.Rounded.Shuffle,
@@ -648,10 +666,11 @@ fun OnlinePlaylistScreen(
                             content = {
                                 Surface(
                                     shape = itemShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    color = glassContainerColor(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                                        .interactiveGlassSurface(shape = itemShape)
                                 ) {
                                     YouTubeListItem(
                                         item = song,
@@ -725,10 +744,11 @@ fun OnlinePlaylistScreen(
                     item(key = "online_playlist_loading") {
                         Surface(
                             shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 24.dp)
+                                .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -765,9 +785,10 @@ fun OnlinePlaylistScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+                containerColor = if (showTopBarTitle) glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)) else Color.Transparent,
+                scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
             ),
+            modifier = if (showTopBarTitle) Modifier.glassTopBarSurface(screenBackdrop) else Modifier,
             scrollBehavior = scrollBehavior
         )
 

@@ -43,9 +43,15 @@ import com.gumlaybeg.nimbletune.constants.DataSyncIdKey
 import com.gumlaybeg.nimbletune.constants.InnerTubeCookieKey
 import com.gumlaybeg.nimbletune.constants.VisitorDataKey
 import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.utils.reportException
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
@@ -66,28 +72,32 @@ fun LoginScreen(
 
     var webView by remember { mutableStateOf<WebView?>(null) }
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        val webShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         Surface(
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = webShape,
+            color = glassContainerColor(),
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
                 .padding(
                     top = awareInsets.calculateTopPadding() + 4.dp,
                     bottom = awareInsets.calculateBottomPadding(),
                     start = 8.dp,
                     end = 8.dp
                 )
+                .interactiveGlassSurface(shape = webShape)
         ) {
             AndroidView(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)),
+                    .clip(webShape),
                 factory = { context ->
                     WebView(context).apply {
                         webViewClient = object : WebViewClient() {
@@ -154,10 +164,11 @@ fun LoginScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            )
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            ),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 

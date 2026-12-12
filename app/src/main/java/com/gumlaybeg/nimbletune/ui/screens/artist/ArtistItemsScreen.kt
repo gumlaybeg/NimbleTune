@@ -80,6 +80,10 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
@@ -87,6 +91,8 @@ import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.ArtistItemsViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -167,6 +173,7 @@ fun ArtistItemsScreen(
     }
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -183,8 +190,10 @@ fun ArtistItemsScreen(
             ) {
                 Surface(
                     shape = RoundedCornerShape(32.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.fillMaxWidth()
+                    color = glassContainerColor(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -210,7 +219,9 @@ fun ArtistItemsScreen(
                     top = awareInsets.calculateTopPadding() + 4.dp,
                     bottom = awareInsets.calculateBottomPadding() + 24.dp,
                 ),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
             ) {
                 item(
                     key = "header",
@@ -266,8 +277,10 @@ fun ArtistItemsScreen(
                         content = {
                             Surface(
                                 shape = cardShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.fillMaxWidth()
+                                color = glassContainerColor(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .interactiveGlassSurface(shape = cardShape)
                             ) {
                                 YouTubeListItem(
                                     item = song,
@@ -363,7 +376,9 @@ fun ArtistItemsScreen(
                     top = awareInsets.calculateTopPadding() + 8.dp,
                     bottom = awareInsets.calculateBottomPadding() + 24.dp,
                 ),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(screenBackdrop)
             ) {
                 itemsIndexed(
                     items = allItems,
@@ -372,8 +387,10 @@ fun ArtistItemsScreen(
                     val isPremiumLocked = item.isPremiumLocked
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.animateItem()
+                        color = glassContainerColor(),
+                        modifier = Modifier
+                            .animateItem()
+                            .interactiveGlassSurface(shape = RoundedCornerShape(22.dp))
                     ) {
                         YouTubeGridItem(
                             item = item,
@@ -480,10 +497,8 @@ fun ArtistItemsScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            ),
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
             scrollBehavior = scrollBehavior
         )
 

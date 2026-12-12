@@ -100,7 +100,12 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -228,10 +233,14 @@ fun HistoryScreen(
                 if (isSearching) {
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .interactiveGlassSurface(
+                                shape = CircleShape,
+                                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -290,6 +299,7 @@ fun HistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
+                                .pointerGlassLiftSquash(selected = historySource == HistorySource.LOCAL)
                                 .testTag("history_source_local")
                         ) {
                             Icon(
@@ -316,6 +326,7 @@ fun HistoryScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
+                                .pointerGlassLiftSquash(selected = historySource == HistorySource.REMOTE)
                                 .testTag("history_source_remote")
                         ) {
                             Icon(
@@ -338,12 +349,14 @@ fun HistoryScreen(
                 val page = historyPage
                 if (page == null) {
                     item(key = "remote_history_loading") {
+                        val loadingShape = RoundedCornerShape(32.dp)
                         Surface(
-                            shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = loadingShape,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 16.dp)
+                                .interactiveGlassSurface(shape = loadingShape)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -388,10 +401,14 @@ fun HistoryScreen(
                             val content: @Composable () -> Unit = {
                                 Surface(
                                     shape = itemShape,
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    color = glassContainerColor(),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                                        .interactiveGlassSurface(
+                                            shape = itemShape,
+                                            selected = song.id == mediaMetadata?.id,
+                                        )
                                 ) {
                                     YouTubeListItem(
                                         item = song,
@@ -522,12 +539,17 @@ fun HistoryScreen(
                             cornerRadius = 24.dp,
                             innerRadius = 6.dp
                         )
+                        val isSelected = selection.contains(event.event.id)
                         Surface(
                             shape = itemShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                                .interactiveGlassSurface(
+                                    shape = itemShape,
+                                    selected = isSelected || event.song.id == mediaMetadata?.id,
+                                )
                                 .animateItem()
                         ) {
                             SongListItem(
@@ -587,47 +609,47 @@ fun HistoryScreen(
                 )
             }
         )
-    }
-
-    TopAppBar(
-        title = { Text(stringResource(R.string.history)) },
-        navigationIcon = {
-            IconButton(
-                onClick = {
-                    if (isSearching) {
-                        isSearching = false
-                        query = TextFieldValue()
-                    } else {
-                        navController.navigateUp()
-                    }
-                },
-                onLongClick = {
-                    if (!isSearching) {
-                        navController.backToMain()
-                    }
-                }
-            ) {
-                Icon(
-                    Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = null
-                )
-            }
-        },
-        actions = {
-            if (!isSearching) {
+        TopAppBar(
+            title = { Text(stringResource(R.string.history)) },
+            navigationIcon = {
                 IconButton(
-                    onClick = { isSearching = true }
+                    onClick = {
+                        if (isSearching) {
+                            isSearching = false
+                            query = TextFieldValue()
+                        } else {
+                            navController.navigateUp()
+                        }
+                    },
+                    onLongClick = {
+                        if (!isSearching) {
+                            navController.backToMain()
+                        }
+                    }
                 ) {
                     Icon(
-                        Icons.Rounded.Search,
+                        Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = null
                     )
                 }
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color.Transparent,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+            },
+            actions = {
+                if (!isSearching) {
+                    IconButton(
+                        onClick = { isSearching = true }
+                    ) {
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null
+                        )
+                    }
+                }
+            },
+            colors = glassTopAppBarColors(
+                fallbackColor = Color.Transparent,
+                scrolledFallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+            ),
+            modifier = Modifier.glassTopBarSurface(shuffleBackdrop),
         )
-    )
+    }
 }

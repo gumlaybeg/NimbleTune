@@ -2,20 +2,41 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import android.os.Build
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -28,11 +49,13 @@ import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.Shadow
+import kotlinx.coroutines.delay
 
 val LocalLiquidGlassEnabled = staticCompositionLocalOf { true }
 val LocalGlassPerformance = staticCompositionLocalOf { false }
 val LocalReduceAnimation = staticCompositionLocalOf { false }
 val LocalReduceDynamicBlur = staticCompositionLocalOf { false }
+val LocalClassicItemsDesign = staticCompositionLocalOf { false }
 
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
@@ -69,6 +92,167 @@ fun glassIndicatorColor(): Color =
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
     }
 
+/**
+ * Applies the Liquid Glass interactive lift & asymmetric X/Y squash-and-stretch physics
+ * (matching the GlassSelectionPill spring feel) to any clickable or selectable surface.
+ */
+fun Modifier.glassLiftSquash(
+    interactionSource: InteractionSource,
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    liftScale: Float = 1.035f,
+    pressScale: Float = 0.945f,
+    squashStrength: Float = 0.055f,
+): Modifier = composed {
+    if (!enabled || LocalReduceAnimation.current) return@composed this
+
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val isHovered by interactionSource.collectIsHoveredAsState()
+
+    var pulsePhase by remember { mutableIntStateOf(0) }
+    var initializedSelection by remember { mutableIntStateOf(if (selected) 1 else 0) }
+    LaunchedEffect(selected) {
+        val targetState = if (selected) 1 else 0
+        if (initializedSelection != targetState) {
+            initializedSelection = targetState
+            pulsePhase = 1
+            delay(130L)
+            pulsePhase = 0
+        }
+    }
+
+    val baseScale = when {
+        isPressed -> pressScale
+        pulsePhase == 1 -> liftScale
+        isHovered -> (liftScale + 1f) * 0.5f
+        else -> 1f
+    }
+
+    // Asymmetric squash: wider and slightly flatter when pressed; taller & lifted on release/select pulse.
+    val targetScaleX = when {
+        isPressed -> (baseScale + squashStrength).coerceAtLeast(0.86f)
+        pulsePhase == 1 -> liftScale + squashStrength * 0.7f
+        else -> baseScale
+    }
+    val targetScaleY = when {
+        isPressed -> (baseScale - squashStrength * 0.85f).coerceAtLeast(0.84f)
+        pulsePhase == 1 -> liftScale - squashStrength * 0.3f
+        else -> baseScale
+    }
+
+    // Distinct X/Y spring constants match GlassSelectionPill's LIFT_DAMPING_X vs LIFT_DAMPING_Y.
+    val scaleX by animateFloatAsState(
+        targetValue = targetScaleX,
+        animationSpec = spring(
+            dampingRatio = 0.46f,
+            stiffness = 260f,
+        ),
+        label = "glassLiftSquashX",
+    )
+    val scaleY by animateFloatAsState(
+        targetValue = targetScaleY,
+        animationSpec = spring(
+            dampingRatio = 0.54f,
+            stiffness = 320f,
+        ),
+        label = "glassLiftSquashY",
+    )
+
+    graphicsLayer {
+        this.scaleX = scaleX
+        this.scaleY = scaleY
+    }
+}
+
+/**
+ * Passive-pass pointer observer applying the same Liquid Glass lift & asymmetric X/Y squash physics
+ * when click handling is supplied externally on a caller's Modifier.
+ */
+fun Modifier.pointerGlassLiftSquash(
+    selected: Boolean = false,
+    enabled: Boolean = true,
+    liftScale: Float = 1.03f,
+    pressScale: Float = 0.96f,
+    squashStrength: Float = 0.04f,
+): Modifier = composed {
+    if (!enabled || !LocalLiquidGlassEnabled.current || LocalReduceAnimation.current) {
+        return@composed this
+    }
+
+    var isPressed by remember { mutableStateOf(false) }
+    var releasePulse by remember { mutableIntStateOf(0) }
+    var initializedSelection by remember { mutableIntStateOf(if (selected) 1 else 0) }
+    LaunchedEffect(selected) {
+        val target = if (selected) 1 else 0
+        if (initializedSelection != target) {
+            initializedSelection = target
+            releasePulse = 1
+            delay(120L)
+            releasePulse = 0
+        }
+    }
+    LaunchedEffect(isPressed) {
+        if (!isPressed && releasePulse == 2) {
+            delay(110L)
+            releasePulse = 0
+        }
+    }
+
+    val baseScale = when {
+        isPressed -> pressScale
+        releasePulse != 0 -> liftScale
+        else -> 1f
+    }
+    val targetScaleX = when {
+        isPressed -> (baseScale + squashStrength).coerceAtLeast(0.88f)
+        releasePulse != 0 -> liftScale + squashStrength * 0.55f
+        else -> baseScale
+    }
+    val targetScaleY = when {
+        isPressed -> (baseScale - squashStrength * 0.8f).coerceAtLeast(0.86f)
+        releasePulse != 0 -> liftScale - squashStrength * 0.25f
+        else -> baseScale
+    }
+
+    val scaleX by animateFloatAsState(
+        targetValue = targetScaleX,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 260f),
+        label = "pointerLiftSquashX",
+    )
+    val scaleY by animateFloatAsState(
+        targetValue = targetScaleY,
+        animationSpec = spring(dampingRatio = 0.54f, stiffness = 320f),
+        label = "pointerLiftSquashY",
+    )
+
+    pointerInput(Unit) {
+        val touchSlop = viewConfiguration.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            isPressed = true
+            var cancelledByMove = false
+            while (true) {
+                val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                val activeChange = event.changes.firstOrNull { it.id == down.id }
+                if (activeChange == null || !activeChange.pressed) {
+                    break
+                }
+                if ((activeChange.position - down.position).getDistance() > touchSlop) {
+                    cancelledByMove = true
+                    break
+                }
+            }
+            if (!cancelledByMove) {
+                releasePulse = 2
+            }
+            isPressed = false
+        }
+    }.graphicsLayer {
+        this.scaleX = scaleX
+        this.scaleY = scaleY
+    }
+}
+
 @Composable
 fun Modifier.lightweightLiquidGlass(
     shape: CornerBasedShape,
@@ -100,6 +284,117 @@ fun Modifier.lightweightLiquidGlass(
             },
         )
         .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+}
+
+/**
+ * Safe Liquid Glass surface for elements living *inside* the Scaffold (avoiding LocalAppBackdrop
+ * self-capture loops). Uses real refraction when an explicit underneath [backdropOverride] is passed,
+ * or translucent glass + specular top sheen + Kyant highlight rim otherwise.
+ */
+@Composable
+fun Modifier.interactiveGlassSurface(
+    shape: CornerBasedShape,
+    interactionSource: InteractionSource? = null,
+    selected: Boolean = false,
+    surfaceTint: Color? = null,
+    fallbackColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    backdropOverride: Backdrop? = null,
+    liftScale: Float = 1.035f,
+    pressScale: Float = 0.945f,
+    squashStrength: Float = 0.055f,
+): Modifier {
+    val liftModifier = if (interactionSource != null) {
+        Modifier.glassLiftSquash(
+            interactionSource = interactionSource,
+            selected = selected,
+            enabled = LocalLiquidGlassEnabled.current,
+            liftScale = liftScale,
+            pressScale = pressScale,
+            squashStrength = squashStrength,
+        )
+    } else {
+        Modifier
+    }
+
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    if (!useGlass) {
+        return then(liftModifier)
+            .clip(shape)
+            .background(surfaceTint ?: fallbackColor, shape)
+    }
+
+    if (backdropOverride != null && !LocalReduceDynamicBlur.current) {
+        return then(liftModifier).liquidGlass(
+            shape = shape,
+            surfaceTint = surfaceTint,
+            backdropOverride = backdropOverride,
+        )
+    }
+
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val baseTint = surfaceTint ?: if (isLight) {
+        Color(0xFFFAFAFA).copy(alpha = if (selected) 0.72f else 0.52f)
+    } else {
+        Color(0xFF1A1A1E).copy(alpha = if (selected) 0.68f else 0.44f)
+    }
+    val sheenBrush = Brush.verticalGradient(
+        colors = if (isLight) {
+            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.04f))
+        } else {
+            listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.02f))
+        }
+    )
+    val rimColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+    } else if (isLight) {
+        Color.White.copy(alpha = 0.55f)
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+
+    return then(liftModifier)
+        .clip(shape)
+        .background(baseTint, shape)
+        .background(sheenBrush, shape)
+        .drawBackdrop(
+            backdrop = NoOpBackdrop,
+            shape = { shape },
+            effects = {},
+            highlight = { Highlight.Default },
+            shadow = { null },
+        )
+        .border(GLASS_EDGE_WIDTH, rimColor, shape)
+}
+
+@Composable
+fun glassContainerColor(
+    fallbackColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+): Color = if (LocalLiquidGlassEnabled.current && isGlassSupported()) {
+    Color.Transparent
+} else {
+    fallbackColor
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun glassTopAppBarColors(
+    fallbackColor: Color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+    scrolledFallbackColor: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+): TopAppBarColors {
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    return TopAppBarDefaults.topAppBarColors(
+        containerColor = if (useGlass) Color.Transparent else fallbackColor,
+        scrolledContainerColor = if (useGlass) Color.Transparent else scrolledFallbackColor,
+    )
+}
+
+@Composable
+fun Modifier.glassTopBarSurface(backdrop: Backdrop?): Modifier {
+    if (!LocalLiquidGlassEnabled.current || !isGlassSupported()) return this
+    return interactiveGlassSurface(
+        shape = RoundedCornerShape(0.dp),
+        backdropOverride = backdrop,
+    )
 }
 
 @Composable

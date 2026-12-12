@@ -51,6 +51,10 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
@@ -58,6 +62,8 @@ import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.YouTubeBrowseViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -83,6 +89,7 @@ fun YouTubeBrowseScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -94,16 +101,20 @@ fun YouTubeBrowseScreen(
                 top = awareInsets.calculateTopPadding() + 6.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             if (browseResult == null) {
                 item(key = "loading") {
+                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = loadingShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
+                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,22 +147,24 @@ fun YouTubeBrowseScreen(
                     key = { itemIndex, item -> "section_${sectionIndex}_${item.id}_$itemIndex" }
                 ) { index, item ->
                     val isPremiumLocked = item.isPremiumLocked
+                    val isActive = when (item) {
+                        is SongItem -> mediaMetadata?.id == item.id
+                        is AlbumItem -> mediaMetadata?.album?.id == item.id
+                        else -> false
+                    }
                     val cardShape = listItemShape(index = index, total = section.items.size)
                     Surface(
                         shape = cardShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                            .interactiveGlassSurface(shape = cardShape, selected = isActive)
                             .animateItem()
                     ) {
                         YouTubeListItem(
                             item = item,
-                            isActive = when (item) {
-                                is SongItem -> mediaMetadata?.id == item.id
-                                is AlbumItem -> mediaMetadata?.album?.id == item.id
-                                else -> false
-                            },
+                            isActive = isActive,
                             isPlaying = isPlaying,
                             trailingContent = {
                                 if (!isPremiumLocked) {
@@ -235,11 +248,12 @@ fun YouTubeBrowseScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }

@@ -2,12 +2,14 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -16,17 +18,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-fun listItemShape(index: Int, total: Int, cornerRadius: Dp = 24.dp, innerRadius: Dp = 6.dp): Shape = when {
+fun listItemShape(index: Int, total: Int, cornerRadius: Dp = 24.dp, innerRadius: Dp = 6.dp): CornerBasedShape = when {
     total <= 1 -> RoundedCornerShape(cornerRadius)
     index == 0 -> RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius, bottomStart = innerRadius, bottomEnd = innerRadius)
     index == total - 1 -> RoundedCornerShape(topStart = innerRadius, topEnd = innerRadius, bottomStart = cornerRadius, bottomEnd = cornerRadius)
@@ -50,6 +54,13 @@ fun ExpressiveSettingGroup(
     modifier: Modifier = Modifier,
     title: String? = null,
 ) {
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val fallbackContainer = if (isSystemInDarkTheme()) {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+    }
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -64,20 +75,38 @@ fun ExpressiveSettingGroup(
         }
         items.forEachIndexed { index, item ->
             val shape = listItemShape(index, items.size)
+            val interactionSource = remember { MutableInteractionSource() }
 
             Surface(
                 modifier = item.modifier
                     .fillMaxWidth()
-                    .animateContentSize(),
+                    .animateContentSize()
+                    .then(
+                        if (useGlass) {
+                            Modifier.interactiveGlassSurface(
+                                shape = shape,
+                                interactionSource = interactionSource,
+                                surfaceTint = if (isSystemInDarkTheme()) {
+                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f)
+                                },
+                                fallbackColor = fallbackContainer,
+                                liftScale = 1.015f,
+                                pressScale = 0.982f,
+                                squashStrength = 0.015f,
+                            )
+                        } else {
+                            Modifier
+                        }
+                    ),
                 shape = shape,
-                color = if (isSystemInDarkTheme()) {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-                } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                }
+                color = if (useGlass) Color.Transparent else fallbackContainer
             ) {
                 ListItem(
                     modifier = Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(),
                         enabled = item.enabled && item.onClick != null,
                         onClick = { item.onClick?.invoke() }
                     ),
@@ -154,6 +183,7 @@ fun <T> EnumDialog(
     valueText: @Composable (T) -> String,
     modifier: Modifier = Modifier,
 ) {
+    val useGlass = LocalLiquidGlassEnabled.current
     ListDialog(
         onDismiss = onDismiss,
         modifier = modifier
@@ -169,12 +199,39 @@ fun <T> EnumDialog(
         items(values.size) { index ->
             val value = values[index]
             val isSelected = value == current
+            val interactionSource = remember { MutableInteractionSource() }
+            val rowShape = RoundedCornerShape(16.dp)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onSelect(value) }
-                    .padding(horizontal = 24.dp, vertical = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 2.dp)
+                    .then(
+                        if (useGlass) {
+                            Modifier.interactiveGlassSurface(
+                                shape = rowShape,
+                                interactionSource = interactionSource,
+                                selected = isSelected,
+                                surfaceTint = if (isSelected) {
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                                } else {
+                                    Color.Transparent
+                                },
+                                fallbackColor = Color.Transparent,
+                                liftScale = 1.02f,
+                                pressScale = 0.975f,
+                                squashStrength = 0.02f,
+                            )
+                        } else {
+                            Modifier.clip(rowShape)
+                        }
+                    )
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = ripple(),
+                        onClick = { onSelect(value) },
+                    )
+                    .padding(horizontal = 12.dp, vertical = 12.dp)
             ) {
                 AnimatedRadioButton(
                     selected = isSelected,

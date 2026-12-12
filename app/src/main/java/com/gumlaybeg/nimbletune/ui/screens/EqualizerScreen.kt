@@ -93,8 +93,15 @@ import com.gumlaybeg.nimbletune.playback.EqBand
 import com.gumlaybeg.nimbletune.playback.EqualizerState
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 
 @Composable
@@ -106,11 +113,13 @@ fun EqualizerScreen(
     val eqState by (playerConnection?.equalizerState?.collectAsState()
         ?: remember { androidx.compose.runtime.mutableStateOf(EqualizerState()) })
     val haptic = LocalHapticFeedback.current
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -175,6 +184,7 @@ fun EqualizerScreen(
                                     shape = CircleShape,
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
+                                        .pointerGlassLiftSquash(selected = isCustom)
                                         .testTag("equalizer_preset_custom")
                                 )
                             }
@@ -212,6 +222,10 @@ fun EqualizerScreen(
                                     shape = CircleShape,
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 48.dp)
+                                        .pointerGlassLiftSquash(
+                                            selected = selected,
+                                            enabled = eqState.isSupported,
+                                        )
                                         .testTag("equalizer_preset_$index")
                                 )
                             }
@@ -287,11 +301,12 @@ fun EqualizerScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+            colors = glassTopAppBarColors(
+                fallbackColor = Color.Transparent,
+                scrolledFallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }
@@ -318,12 +333,19 @@ private fun EqualizerHeroCard(
         label = "eqHeroContentColor"
     )
 
+    val cardShape = RoundedCornerShape(32.dp)
+    val isActive = eqState.enabled && eqState.isSupported
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = containerColor,
+        shape = cardShape,
+        color = glassContainerColor(containerColor),
         tonalElevation = 2.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .interactiveGlassSurface(
+                shape = cardShape,
+                selected = isActive,
+                fallbackColor = containerColor,
+            )
             .testTag("equalizer_hero_card")
     ) {
         Row(
@@ -438,12 +460,14 @@ private fun EqualizerCurveCard(
         animated
     }
 
+    val cardShape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = cardShape,
+        color = glassContainerColor(),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.65f)
+            .interactiveGlassSurface(shape = cardShape)
     ) {
         Box(
             modifier = Modifier
@@ -552,12 +576,14 @@ private fun EqualizerBandsCard(
     enabled: Boolean,
     onBandLevelChange: (Int, Short) -> Unit,
 ) {
+    val cardShape = RoundedCornerShape(28.dp)
     Surface(
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = cardShape,
+        color = glassContainerColor(),
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.65f)
+            .interactiveGlassSurface(shape = cardShape)
     ) {
         Column(
             modifier = Modifier
@@ -748,16 +774,17 @@ private fun EffectStrengthCard(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     strength: Int,
     enabled: Boolean,
-    shape: androidx.compose.ui.graphics.Shape,
+    shape: androidx.compose.foundation.shape.CornerBasedShape,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val percent = ((strength / 1000f) * 100).roundToInt().coerceIn(0, 100)
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = glassContainerColor(),
         modifier = modifier
             .fillMaxWidth()
+            .interactiveGlassSurface(shape = shape)
             .clip(shape)
             .alpha(if (enabled) 1f else 0.65f)
     ) {

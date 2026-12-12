@@ -56,6 +56,10 @@ import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
 import com.gumlaybeg.nimbletune.ui.component.PlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.viewmodels.LocalFilter
 import com.gumlaybeg.nimbletune.viewmodels.LocalSearchViewModel
@@ -100,10 +104,11 @@ fun LocalSearchScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = glassContainerColor(),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .interactiveGlassSurface(shape = CircleShape)
             ) {
                 ChipsRow(
                     chips = listOf(
@@ -133,6 +138,7 @@ fun LocalSearchScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 12.dp, bottom = 6.dp)
+                                    .pointerGlassLiftSquash()
                                     .clickable { viewModel.filter.value = filter }
                                     .padding(horizontal = 4.dp, vertical = 6.dp)
                             ) {
@@ -153,7 +159,8 @@ fun LocalSearchScreen(
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                    color = MaterialTheme.colorScheme.secondaryContainer,
+                                    modifier = Modifier.liquidGlassRim(CircleShape)
                                 ) {
                                     Icon(
                                         Icons.AutoMirrored.Rounded.NavigateNext,
@@ -173,11 +180,12 @@ fun LocalSearchScreen(
                     ) { index, item ->
                         Surface(
                             shape = listItemShape(index = index, total = items.size),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 1.5.dp)
                                 .animateItem()
+                                .interactiveGlassSurface(shape = listItemShape(index = index, total = items.size))
                         ) {
                             when (item) {
                                 is Song -> {
@@ -241,11 +249,12 @@ fun LocalSearchScreen(
                     item(key = "no_result") {
                         Surface(
                             shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
+                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,

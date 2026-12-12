@@ -64,14 +64,23 @@ fun ResizableIconButton(
     )
     val shape = RoundedCornerShape(cornerRadius)
 
+    val useGlass = LocalLiquidGlassEnabled.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                enabled = enabled && useGlass,
+                liftScale = 1.07f,
+                pressScale = 0.88f,
+                squashStrength = 0.065f,
+            )
             .clip(shape)
             .background(
-                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
+                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else Color.Transparent,
                 shape = shape
             )
+            .then(if (isPressed) Modifier.liquidGlassRim(shape) else Modifier)
             .clickable(
                 indication = indication ?: ripple(bounded = false),
                 interactionSource = interactionSource,
@@ -109,15 +118,24 @@ fun ResizableIconButton(
         label = "resizableIconMorphVector"
     )
     val shape = RoundedCornerShape(cornerRadius)
+    val useGlass = LocalLiquidGlassEnabled.current
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                enabled = enabled && useGlass,
+                liftScale = 1.07f,
+                pressScale = 0.88f,
+                squashStrength = 0.065f,
+            )
             .clip(shape)
             .background(
-                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
+                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else Color.Transparent,
                 shape = shape
             )
+            .then(if (isPressed) Modifier.liquidGlassRim(shape) else Modifier)
             .clickable(
                 indication = indication ?: ripple(bounded = false),
                 interactionSource = interactionSource,
@@ -156,20 +174,29 @@ fun IconButton(
         label = "iconButtonShapeMorph"
     )
     val shape = RoundedCornerShape(cornerRadius)
+    val useGlass = LocalLiquidGlassEnabled.current
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(stateLayerSize)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                enabled = enabled && useGlass,
+                liftScale = 1.07f,
+                pressScale = 0.88f,
+                squashStrength = 0.065f,
+            )
             .clip(shape)
             .background(
                 color = when {
                     !enabled -> colors.disabledContainerColor
-                    isPressed && colors.containerColor == Color.Transparent -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    isPressed && colors.containerColor == Color.Transparent -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
                     else -> colors.containerColor
                 },
                 shape = shape
             )
+            .then(if (isPressed || colors.containerColor != Color.Transparent) Modifier.liquidGlassRim(shape) else Modifier)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

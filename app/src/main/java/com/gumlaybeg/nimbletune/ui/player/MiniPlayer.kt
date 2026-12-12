@@ -26,6 +26,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -117,6 +118,8 @@ import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
+import com.gumlaybeg.nimbletune.ui.component.LocalAppBackdrop
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -309,14 +312,18 @@ fun MiniPlayer(
                 )
             }
             MiniPlayerStyle.DEFAULT -> {
+                val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
+                val defaultBg = if (isLiveMesh) Color.Black else MaterialTheme.colorScheme.surfaceContainer
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
                         .offset { IntOffset(offsetX.roundToInt(), 0) }
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(
-                            color = if (isLiveMesh) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+                        .interactiveGlassSurface(
+                            shape = RoundedCornerShape(32.dp),
+                            surfaceTint = if (isLiveMesh) Color.Black else null,
+                            fallbackColor = defaultBg,
+                            backdropOverride = miniBackdrop,
                         )
                 ) {
                     if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
@@ -390,14 +397,19 @@ fun ModernMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
+    val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .clip(RoundedCornerShape(32.dp))
-            .background(color = backgroundColor)
+            .interactiveGlassSurface(
+                shape = RoundedCornerShape(32.dp),
+                surfaceTint = if (isLiveMesh) Color.Black else null,
+                fallbackColor = backgroundColor,
+                backdropOverride = miniBackdrop,
+            )
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
             val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
@@ -526,13 +538,19 @@ fun ModernMiniPlayerContent(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val modernPlayInteraction = remember { MutableInteractionSource() }
+            val modernPlayTint = if (isLiveMesh) Color.White.copy(0.2f) else MaterialTheme.colorScheme.primaryContainer
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(CircleShape)
-                    .background(if (isLiveMesh) Color.White.copy(0.2f) else MaterialTheme.colorScheme.primaryContainer)
-                    .clickable {
+                    .interactiveGlassSurface(
+                        shape = CircleShape,
+                        interactionSource = modernPlayInteraction,
+                        surfaceTint = modernPlayTint.copy(alpha = 0.72f),
+                        fallbackColor = modernPlayTint,
+                    )
+                    .clickable(interactionSource = modernPlayInteraction, indication = null) {
                         if (playbackState == Player.STATE_ENDED) {
                             playerConnection.player.seekTo(0, 0)
                             playerConnection.player.playWhenReady = true
@@ -594,13 +612,18 @@ fun AppleMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
+    val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .clip(RoundedCornerShape(8.dp))
-            .background(color = backgroundColor)
+            .interactiveGlassSurface(
+                shape = RoundedCornerShape(14.dp),
+                surfaceTint = if (isLiveMesh) Color.Black else null,
+                fallbackColor = backgroundColor,
+                backdropOverride = miniBackdrop,
+            )
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
             val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
@@ -744,12 +767,18 @@ fun AppleMiniPlayerContent(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val applePlayInteraction = remember { MutableInteractionSource() }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable {
+                    .interactiveGlassSurface(
+                        shape = CircleShape,
+                        interactionSource = applePlayInteraction,
+                        surfaceTint = outlineColor.copy(alpha = 0.14f),
+                        fallbackColor = Color.Transparent,
+                    )
+                    .clickable(interactionSource = applePlayInteraction, indication = null) {
                         if (playbackState == Player.STATE_ENDED) {
                             playerConnection.player.seekTo(0, 0)
                             playerConnection.player.playWhenReady = true
@@ -772,12 +801,18 @@ fun AppleMiniPlayerContent(
 
             Spacer(modifier = Modifier.width(8.dp))
 
+            val appleNextInteraction = remember { MutableInteractionSource() }
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = canSkipNext) {
+                    .interactiveGlassSurface(
+                        shape = CircleShape,
+                        interactionSource = appleNextInteraction,
+                        surfaceTint = outlineColor.copy(alpha = 0.12f),
+                        fallbackColor = Color.Transparent,
+                    )
+                    .clickable(interactionSource = appleNextInteraction, indication = null, enabled = canSkipNext) {
                         playerConnection.player.seekToNext()
                     }
             ) {
@@ -1082,18 +1117,21 @@ private fun MiniPlayerTransportButton(
     borderColorDisabled: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.12f)
 ) {
     val containerColor = if (isPrimary) containerColorPrimary else Color.Transparent
-    val borderColor = if (enabled) borderColorEnabled else borderColorDisabled
     val iconTint = if (enabled) iconColor else disabledIconColor
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .then(modifier)
             .size(if (isPrimary) 40.dp else 36.dp)
-            .clip(CircleShape)
-            .background(containerColor)
-            .border(width = 1.dp, color = borderColor, shape = CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
+            .interactiveGlassSurface(
+                shape = CircleShape,
+                interactionSource = interactionSource,
+                surfaceTint = if (isPrimary) containerColor.copy(alpha = 0.72f) else containerColorPrimary.copy(alpha = 0.16f),
+                fallbackColor = containerColor,
+            )
+            .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, onClick = onClick)
     ) {
         Icon(
             imageVector = icon,

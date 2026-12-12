@@ -90,13 +90,20 @@ import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
 import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
 import com.gumlaybeg.nimbletune.viewmodels.TrendingTab
 import com.gumlaybeg.nimbletune.viewmodels.TrendingViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun TrendingScreen(
@@ -122,6 +129,7 @@ fun TrendingScreen(
     }
 
     val pullToRefreshState = rememberPullToRefreshState()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(modifier = Modifier.fillMaxSize()) {
         PullToRefreshBox(
@@ -139,6 +147,7 @@ fun TrendingScreen(
             },
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
@@ -187,6 +196,7 @@ fun TrendingScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
+                                .pointerGlassLiftSquash(selected = selectedTab == TrendingTab.SONGS)
                                 .testTag("trending_tab_songs")
                         ) {
                             Icon(
@@ -210,6 +220,7 @@ fun TrendingScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .defaultMinSize(minHeight = 48.dp)
+                                .pointerGlassLiftSquash(selected = selectedTab == TrendingTab.ARTISTS)
                                 .testTag("trending_tab_artists")
                         ) {
                             Icon(
@@ -231,12 +242,14 @@ fun TrendingScreen(
 
                 if (isLoading && trendingData == null) {
                     item(key = "trending_loading") {
+                        val loadingShape = RoundedCornerShape(32.dp)
                         Surface(
-                            shape = RoundedCornerShape(32.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = loadingShape,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 16.dp)
+                                .interactiveGlassSurface(shape = loadingShape)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -408,11 +421,12 @@ fun TrendingScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+            colors = glassTopAppBarColors(
+                fallbackColor = Color.Transparent,
+                scrolledFallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }
@@ -487,9 +501,14 @@ private fun ExpressiveChartsHeader(
         Box {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.secondaryContainer,
+                color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
                 modifier = Modifier
                     .defaultMinSize(minHeight = 48.dp)
+                    .pointerGlassLiftSquash()
+                    .interactiveGlassSurface(
+                        shape = CircleShape,
+                        fallbackColor = MaterialTheme.colorScheme.secondaryContainer,
+                    )
                     .clip(CircleShape)
                     .clickable(onClick = onOpenCountryMenu)
                     .testTag("trending_country_selector")
@@ -550,12 +569,17 @@ private fun ExpressiveSongSpotlightCard(
     onPlaySpotlight: () -> Unit,
     onPlayAll: () -> Unit,
 ) {
+    val spotlightShape = RoundedCornerShape(32.dp)
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = spotlightShape,
+        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         tonalElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
+            .interactiveGlassSurface(
+                shape = spotlightShape,
+                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
             .testTag("trending_song_item_1")
     ) {
         Box(
@@ -779,13 +803,19 @@ private fun ExpressiveArtistSpotlightCard(
     isResolving: Boolean,
     onClick: () -> Unit,
 ) {
+    val spotlightShape = RoundedCornerShape(32.dp)
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = spotlightShape,
+        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         tonalElevation = 4.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(32.dp))
+            .pointerGlassLiftSquash()
+            .interactiveGlassSurface(
+                shape = spotlightShape,
+                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
+            .clip(spotlightShape)
             .clickable(onClick = onClick)
             .testTag("trending_artist_item_1")
     ) {
@@ -938,15 +968,22 @@ private fun ExpressiveSongRow(
     modifier: Modifier = Modifier,
 ) {
     val itemShape = listItemShape(index = index, total = total, cornerRadius = 24.dp, innerRadius = 8.dp)
+    val fallbackBg = if (song.rank <= 3) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     Surface(
         shape = itemShape,
-        color = if (song.rank <= 3) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
+        color = glassContainerColor(fallbackBg),
         modifier = modifier
             .fillMaxWidth()
+            .pointerGlassLiftSquash(selected = song.rank <= 3)
+            .interactiveGlassSurface(
+                shape = itemShape,
+                selected = song.rank <= 3,
+                fallbackColor = fallbackBg,
+            )
             .clip(itemShape)
             .clickable(onClick = onClick)
             .testTag("trending_song_item_${song.rank}")
@@ -1045,15 +1082,22 @@ private fun ExpressiveArtistRow(
 ) {
     val itemShape = listItemShape(index = index, total = total, cornerRadius = 24.dp, innerRadius = 8.dp)
     val avatarShape = if (artist.rank <= 3) MaterialShapes.Clover4Leaf.toShape() else CircleShape
+    val fallbackBg = if (artist.rank <= 3) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
     Surface(
         shape = itemShape,
-        color = if (artist.rank <= 3) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
+        color = glassContainerColor(fallbackBg),
         modifier = modifier
             .fillMaxWidth()
+            .pointerGlassLiftSquash(selected = artist.rank <= 3)
+            .interactiveGlassSurface(
+                shape = itemShape,
+                selected = artist.rank <= 3,
+                fallbackColor = fallbackBg,
+            )
             .clip(itemShape)
             .clickable(onClick = onClick)
             .testTag("trending_artist_item_${artist.rank}")

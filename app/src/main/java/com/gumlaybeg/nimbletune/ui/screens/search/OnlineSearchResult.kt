@@ -66,12 +66,16 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.viewmodels.OnlineSearchViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_ALBUM
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_ARTIST
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
@@ -128,10 +132,11 @@ fun OnlineSearchResult(
             val content: @Composable () -> Unit = {
                 Surface(
                     shape = listItemShape(index = index, total = total),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.5.dp)
+                        .interactiveGlassSurface(shape = listItemShape(index = index, total = total))
                 ) {
                     YouTubeListItem(
                         item = item,
@@ -241,6 +246,7 @@ fun OnlineSearchResult(
         }
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -255,7 +261,9 @@ fun OnlineSearchResult(
                 top = awareInsets.calculateTopPadding() + SearchFilterHeight + 12.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             if (searchFilter == null) {
                 searchSummary?.summaries?.forEach { summary ->
@@ -277,11 +285,12 @@ fun OnlineSearchResult(
                     item {
                         Surface(
                             shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
+                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -295,11 +304,12 @@ fun OnlineSearchResult(
                     item {
                         Surface(
                             shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
+                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -334,11 +344,12 @@ fun OnlineSearchResult(
                     item {
                         Surface(
                             shape = RoundedCornerShape(28.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            color = glassContainerColor(),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
+                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -355,10 +366,11 @@ fun OnlineSearchResult(
                 item {
                     Surface(
                         shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
+                            .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -389,11 +401,12 @@ fun OnlineSearchResult(
 
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = glassContainerColor(),
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
                 .padding(top = AppBarHeight + 4.dp, start = 16.dp, end = 16.dp)
+                .interactiveGlassSurface(shape = CircleShape, backdropOverride = screenBackdrop)
         ) {
             ChipsRow(
                 chips = listOf(

@@ -103,12 +103,18 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.TextButton
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.AutoPlaylistViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -276,6 +282,7 @@ fun AutoPlaylistScreen(
 
     val expressiveShape = MaterialShapes.Cookie9Sided.toShape()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -288,15 +295,18 @@ fun AutoPlaylistScreen(
                 top = awareInsets.calculateTopPadding(),
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             item(key = "hero_card") {
                 Surface(
                     shape = RoundedCornerShape(32.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
                 ) {
                     Box(
                         modifier = Modifier
@@ -395,7 +405,8 @@ fun AutoPlaylistScreen(
                                         ) {
                                             Surface(
                                                 shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.pointerGlassLiftSquash()
                                             ) {
                                                 when (downloadState) {
                                                     Download.STATE_COMPLETED -> {
@@ -450,7 +461,8 @@ fun AutoPlaylistScreen(
 
                                             Surface(
                                                 shape = CircleShape,
-                                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                                modifier = Modifier.pointerGlassLiftSquash()
                                             ) {
                                                 IconButton(
                                                     onClick = {
@@ -496,6 +508,7 @@ fun AutoPlaylistScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .pointerGlassLiftSquash()
                                             .testTag("auto_playlist_play")
                                     ) {
                                         Icon(
@@ -531,6 +544,7 @@ fun AutoPlaylistScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp)
+                                            .pointerGlassLiftSquash()
                                             .testTag("auto_playlist_shuffle")
                                     ) {
                                         Icon(
@@ -557,8 +571,10 @@ fun AutoPlaylistScreen(
                     contentType = CONTENT_TYPE_HEADER
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.background,
-                        modifier = Modifier.fillMaxWidth()
+                        color = glassContainerColor(MaterialTheme.colorScheme.background),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .interactiveGlassSurface(shape = RoundedCornerShape(0.dp))
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -642,11 +658,12 @@ fun AutoPlaylistScreen(
                 val cardShape = listItemShape(index = index, total = songs.size)
                 Surface(
                     shape = cardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
                         .animateItem()
+                        .interactiveGlassSurface(shape = cardShape)
                 ) {
                     SongListItem(
                         song = song,
@@ -706,12 +723,13 @@ fun AutoPlaylistScreen(
             },
             colors = TopAppBarDefaults.topAppBarColors(
                 containerColor = if (showScrolledTitle) {
-                    MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                    glassContainerColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
                 } else {
                     Color.Transparent
                 },
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+                scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
             ),
+            modifier = if (showScrolledTitle) Modifier.glassTopBarSurface(screenBackdrop) else Modifier,
             scrollBehavior = scrollBehavior
         )
 

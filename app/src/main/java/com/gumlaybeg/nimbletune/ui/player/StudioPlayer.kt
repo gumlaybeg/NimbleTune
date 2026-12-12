@@ -95,6 +95,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
@@ -144,6 +145,8 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.MediaMetadataListItem
 import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
@@ -209,8 +212,9 @@ internal fun StudioNowPlayingScreen(
         showAudioOutputSheet = false
     }
 
+    val isImmersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val useLightInk = playerBackground != PlayerBackgroundStyle.DEFAULT || useDarkTheme
-    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT
+    val useChrome = playerBackground != PlayerBackgroundStyle.DEFAULT && !isImmersiveArtwork
 
     val currentPos = sliderPosition ?: position
     val isLiked = currentSong?.song?.liked == true
@@ -323,6 +327,7 @@ internal fun StudioNowPlayingScreen(
     CompositionLocalProvider(
         LocalStudioLightInk provides useLightInk,
         LocalPlayerChrome provides useChrome,
+        LocalStudioImmersiveArtwork provides isImmersiveArtwork,
     ) {
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             val landscape = maxWidth > maxHeight && maxWidth >= STUDIO_LANDSCAPE_MIN_WIDTH
@@ -365,6 +370,7 @@ internal fun StudioNowPlayingScreen(
                     currentLyricLine = currentLyricLine,
                     currentLyricEntry = currentLyricEntry,
                     nextLyricEntryTime = nextLyricEntryTime,
+                    playerBackground = playerBackground,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
                     onEnterFullscreenVideo = onEnterFullscreenVideo,
@@ -415,6 +421,7 @@ internal fun StudioNowPlayingScreen(
                     currentLyricLine = currentLyricLine,
                     currentLyricEntry = currentLyricEntry,
                     nextLyricEntryTime = nextLyricEntryTime,
+                    playerBackground = playerBackground,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
                     onEnterFullscreenVideo = onEnterFullscreenVideo,
@@ -482,6 +489,7 @@ private fun StudioPortraitPlayer(
     currentLyricLine: String?,
     currentLyricEntry: LyricsEntry?,
     nextLyricEntryTime: Long?,
+    playerBackground: PlayerBackgroundStyle,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
     onEnterFullscreenVideo: () -> Unit,
@@ -494,6 +502,7 @@ private fun StudioPortraitPlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
     val lightInk = LocalStudioLightInk.current
+    val isImmersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val insets = WindowInsets.systemBars.asPaddingValues()
 
     val deckReveal = remember { Animatable(1f) }
@@ -502,6 +511,20 @@ private fun StudioPortraitPlayer(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(
+                if (isImmersiveArtwork && playerState == PlayerInternalState.COVER) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.42f),
+                            0.20f to Color.Transparent,
+                            0.50f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.60f),
+                        )
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding()),
         contentAlignment = Alignment.TopCenter,
     ) {
@@ -576,23 +599,37 @@ private fun StudioPortraitPlayer(
                         ) {
                             Spacer(Modifier.weight(1f))
 
-                            StudioSleeveArtwork(
-                                mediaMetadata = mediaMetadata,
-                                coverResolution = coverResolution,
-                                isPlaying = isPlaying,
-                                isScrubbing = isScrubbing,
-                                isVideoTrack = isVideoTrack,
-                                isSheetVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
-                                canSkipPrevious = canSkipPrevious,
-                                canSkipNext = canSkipNext,
-                                onPrevious = onPrevious,
-                                onNext = onNext,
-                                onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
-                                onSwipeDownCollapse = { state.collapseSoft() },
-                                onEnterFullscreenVideo = onEnterFullscreenVideo,
-                                bouncy = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            if (isImmersiveArtwork && !isVideoTrack) {
+                                StudioImmersiveGestureStage(
+                                    canSkipPrevious = canSkipPrevious,
+                                    canSkipNext = canSkipNext,
+                                    onPrevious = onPrevious,
+                                    onNext = onNext,
+                                    onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
+                                    onSwipeDownCollapse = { state.collapseSoft() },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f),
+                                )
+                            } else {
+                                StudioSleeveArtwork(
+                                    mediaMetadata = mediaMetadata,
+                                    coverResolution = coverResolution,
+                                    isPlaying = isPlaying,
+                                    isScrubbing = isScrubbing,
+                                    isVideoTrack = isVideoTrack,
+                                    isSheetVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
+                                    canSkipPrevious = canSkipPrevious,
+                                    canSkipNext = canSkipNext,
+                                    onPrevious = onPrevious,
+                                    onNext = onNext,
+                                    onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
+                                    onSwipeDownCollapse = { state.collapseSoft() },
+                                    onEnterFullscreenVideo = onEnterFullscreenVideo,
+                                    bouncy = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
 
                             Spacer(Modifier.weight(1f))
 
@@ -713,17 +750,19 @@ private fun StudioPortraitPlayer(
                                             modifier = Modifier.fillMaxSize(),
                                         )
 
+                                        val deckToggleInteraction = remember { MutableInteractionSource() }
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.BottomEnd)
                                                 .padding(14.dp)
                                                 .size(44.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    if (lightInk) Color.White.copy(alpha = 0.16f)
-                                                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f)
+                                                .interactiveGlassSurface(
+                                                    shape = CircleShape,
+                                                    interactionSource = deckToggleInteraction,
+                                                    surfaceTint = if (lightInk) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+                                                    fallbackColor = if (lightInk) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.9f),
                                                 )
-                                                .clickable(onClick = onToggleControlsVisible)
+                                                .clickable(interactionSource = deckToggleInteraction, indication = null, onClick = onToggleControlsVisible)
                                                 .testTag("studio_lyrics_toggle_deck_button"),
                                             contentAlignment = Alignment.Center,
                                         ) {
@@ -883,6 +922,7 @@ private fun StudioLandscapePlayer(
     currentLyricLine: String?,
     currentLyricEntry: LyricsEntry?,
     nextLyricEntryTime: Long?,
+    playerBackground: PlayerBackgroundStyle,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
     onEnterFullscreenVideo: () -> Unit,
@@ -895,11 +935,26 @@ private fun StudioLandscapePlayer(
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
     val lightInk = LocalStudioLightInk.current
+    val isImmersiveArtwork = playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK
     val insets = WindowInsets.systemBars.asPaddingValues()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(
+                if (isImmersiveArtwork && playerState == PlayerInternalState.COVER) {
+                    Modifier.background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.36f),
+                            0.25f to Color.Transparent,
+                            0.62f to Color.Transparent,
+                            1f to Color.Black.copy(alpha = 0.52f),
+                        )
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(
                 top = insets.calculateTopPadding(),
                 bottom = insets.calculateBottomPadding(),
@@ -951,23 +1006,35 @@ private fun StudioLandscapePlayer(
                         contentAlignment = Alignment.Center,
                     ) {
                         val sizeCap = minOf(maxWidth, maxHeight)
-                        StudioSleeveArtwork(
-                            mediaMetadata = mediaMetadata,
-                            coverResolution = coverResolution,
-                            isPlaying = isPlaying,
-                            isScrubbing = isScrubbing,
-                            isVideoTrack = isVideoTrack,
-                            isSheetVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
-                            canSkipPrevious = canSkipPrevious,
-                            canSkipNext = canSkipNext,
-                            onPrevious = onPrevious,
-                            onNext = onNext,
-                            onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
-                            onSwipeDownCollapse = { state.collapseSoft() },
-                            onEnterFullscreenVideo = onEnterFullscreenVideo,
-                            bouncy = false,
-                            modifier = Modifier.size(sizeCap),
-                        )
+                        if (isImmersiveArtwork && !isVideoTrack) {
+                            StudioImmersiveGestureStage(
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                onPrevious = onPrevious,
+                                onNext = onNext,
+                                onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
+                                onSwipeDownCollapse = { state.collapseSoft() },
+                                modifier = Modifier.size(sizeCap),
+                            )
+                        } else {
+                            StudioSleeveArtwork(
+                                mediaMetadata = mediaMetadata,
+                                coverResolution = coverResolution,
+                                isPlaying = isPlaying,
+                                isScrubbing = isScrubbing,
+                                isVideoTrack = isVideoTrack,
+                                isSheetVisible = !state.isCollapsed && !state.isDismissed && !isFullscreenVideo,
+                                canSkipPrevious = canSkipPrevious,
+                                canSkipNext = canSkipNext,
+                                onPrevious = onPrevious,
+                                onNext = onNext,
+                                onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
+                                onSwipeDownCollapse = { state.collapseSoft() },
+                                onEnterFullscreenVideo = onEnterFullscreenVideo,
+                                bouncy = false,
+                                modifier = Modifier.size(sizeCap),
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(if (compactHeight) 10.dp else 18.dp))
@@ -1332,6 +1399,57 @@ private fun StudioSleeveArtwork(
 }
 
 @Composable
+private fun StudioImmersiveGestureStage(
+    canSkipPrevious: Boolean,
+    canSkipNext: Boolean,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSwipeUpQueue: () -> Unit,
+    onSwipeDownCollapse: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var horizDrag by remember { mutableFloatStateOf(0f) }
+    var vertDrag by remember { mutableFloatStateOf(0f) }
+
+    Box(
+        modifier = modifier
+            .pointerInput(canSkipPrevious, canSkipNext) {
+                detectHorizontalDragGestures(
+                    onDragStart = { horizDrag = 0f },
+                    onDragEnd = {
+                        if (horizDrag < -110f && canSkipNext) {
+                            onNext()
+                        } else if (horizDrag > 110f && canSkipPrevious) {
+                            onPrevious()
+                        }
+                        horizDrag = 0f
+                    },
+                    onDragCancel = { horizDrag = 0f },
+                ) { _, dragAmount ->
+                    horizDrag += dragAmount
+                }
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragStart = { vertDrag = 0f },
+                    onDragEnd = {
+                        if (vertDrag < -120f) {
+                            onSwipeUpQueue()
+                        } else if (vertDrag > 140f) {
+                            onSwipeDownCollapse()
+                        }
+                        vertDrag = 0f
+                    },
+                    onDragCancel = { vertDrag = 0f },
+                ) { _, dragAmount ->
+                    vertDrag += dragAmount
+                }
+            }
+            .testTag("studio_immersive_gesture_stage"),
+    )
+}
+
+@Composable
 private fun StudioTrackHeaderRow(
     mediaMetadata: MediaMetadata?,
     isLiked: Boolean,
@@ -1343,8 +1461,18 @@ private fun StudioTrackHeaderRow(
 ) {
     val lightInk = LocalStudioLightInk.current
     val chrome = LocalPlayerChrome.current
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
     val titleColor = if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface
-    val artistColor = studioInk(0.68f)
+    val artistColor = if (immersiveArtwork) Color.White.copy(alpha = 0.84f) else studioInk(0.68f)
+    val inkShadow = if (immersiveArtwork) {
+        Shadow(
+            color = Color.Black.copy(alpha = 0.55f),
+            offset = Offset(0f, 1.5f),
+            blurRadius = 6f,
+        )
+    } else {
+        Shadow.None
+    }
     val artistsText = remember(mediaMetadata?.artists) {
         mediaMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
     }.ifBlank { stringResource(R.string.unknown) }
@@ -1356,13 +1484,14 @@ private fun StudioTrackHeaderRow(
         Column(
             modifier = Modifier
                 .weight(1f)
-                .additiveChrome(chrome && lightInk),
+                .additiveChrome(chrome && lightInk && !immersiveArtwork),
         ) {
             StudioMarqueeText(
                 text = mediaMetadata?.title ?: stringResource(R.string.unknown),
                 style = MaterialTheme.typography.titleLarge.copy(
                     fontWeight = FontWeight.Bold,
                     fontSize = 21.sp,
+                    shadow = inkShadow,
                 ),
                 color = titleColor,
                 modifier = Modifier
@@ -1381,6 +1510,7 @@ private fun StudioTrackHeaderRow(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Medium,
                     fontSize = 16.sp,
+                    shadow = inkShadow,
                 ),
                 color = artistColor,
                 startDelayMillis = 2800L,
@@ -1699,17 +1829,21 @@ private fun StudioInlineQueuePanel(
 
                     if (metadata != null) {
                         val rowContent: @Composable () -> Unit = {
+                            val rowSurface = when {
+                                isActive && lightInk -> Color.White.copy(alpha = 0.16f)
+                                isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                lightInk -> Color.White.copy(alpha = 0.05f)
+                                else -> Color.Transparent
+                            }
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 2.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        when {
-                                            isActive && lightInk -> Color.White.copy(alpha = 0.14f)
-                                            isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                            else -> Color.Transparent
-                                        }
+                                    .interactiveGlassSurface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        selected = isActive,
+                                        surfaceTint = rowSurface,
+                                        fallbackColor = rowSurface,
                                     ),
                             ) {
                                 MediaMetadataListItem(

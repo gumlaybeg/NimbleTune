@@ -162,6 +162,10 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.playback.PlaybackClientInfo
+import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.utils.fadingEdge
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import kotlinx.coroutines.delay
@@ -173,6 +177,9 @@ internal val LocalPlayerChrome = compositionLocalOf { false }
 
 /** Whether the Studio player uses white-based ink (false only on Light Default background). */
 internal val LocalStudioLightInk = compositionLocalOf { true }
+
+/** Whether Studio player is rendering over full-bleed Immersive Artwork. */
+internal val LocalStudioImmersiveArtwork = compositionLocalOf { false }
 
 internal const val CHROME_FULL_ALPHA = 0.78f
 private const val CHROME_ALPHA_DROP = 0.14f
@@ -458,21 +465,24 @@ internal fun StudioScrubber(
 ) {
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
     val fraction = if (durationMs > 0L) (currentPosMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val dodged = chrome && lightInk
+    val dodged = chrome && lightInk && !immersiveArtwork
 
     val activeColor = when {
         dodged -> SliderChromeInk
-        lightInk -> Color.White.copy(alpha = 0.92f)
+        lightInk -> Color.White.copy(alpha = 0.94f)
         else -> MaterialTheme.colorScheme.primary
     }
     val inactiveColor = when {
         dodged -> SliderChromeInk.copy(alpha = 0.58f)
+        immersiveArtwork -> Color.White.copy(alpha = 0.34f)
         lightInk -> Color.White.copy(alpha = 0.26f)
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
     val timeColor = when {
         dodged -> BrightChromeInk
+        immersiveArtwork -> Color.White.copy(alpha = 0.84f)
         lightInk -> Color.White.copy(alpha = 0.62f)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
@@ -532,7 +542,8 @@ internal fun StudioQualityBadge(
 ) {
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
-    val dodged = chrome && lightInk
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
+    val dodged = chrome && lightInk && !immersiveArtwork
     val label = remember(activeAudioFormat, storedFormat, playbackClient, isVideoTrack) {
         formatQualityBadgeText(
             activeAudioFormat = activeAudioFormat,
@@ -547,9 +558,19 @@ internal fun StudioQualityBadge(
         style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.Medium,
             fontSize = 11.5.sp,
+            shadow = if (immersiveArtwork) {
+                Shadow(
+                    color = Color.Black.copy(alpha = 0.55f),
+                    offset = Offset(0f, 1f),
+                    blurRadius = 4f,
+                )
+            } else {
+                Shadow.None
+            },
         ),
         color = when {
             dodged -> BrightChromeInk
+            immersiveArtwork -> Color.White.copy(alpha = 0.84f)
             lightInk -> Color.White.copy(alpha = 0.62f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -686,15 +707,6 @@ private fun StudioTransportButton(
 ) {
     val haptics = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.86f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "transportPressScale",
-    )
     val alpha by animateFloatAsState(
         targetValue = if (enabled) 1f else 0.3f,
         label = "transportAlpha",
@@ -702,6 +714,13 @@ private fun StudioTransportButton(
     Box(
         modifier = modifier
             .size(touchSize)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                enabled = enabled,
+                liftScale = 1.07f,
+                pressScale = 0.87f,
+                squashStrength = 0.06f,
+            )
             .clip(CircleShape)
             .clickable(
                 interactionSource = interactionSource,
@@ -717,12 +736,7 @@ private fun StudioTransportButton(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = tint.copy(alpha = alpha),
-            modifier = Modifier
-                .size(iconSize)
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                },
+            modifier = Modifier.size(iconSize),
         )
     }
 }
@@ -737,19 +751,22 @@ internal fun StudioVolumeRow(
 ) {
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
-    val dodged = chrome && lightInk
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
+    val dodged = chrome && lightInk && !immersiveArtwork
     val iconTint = when {
         dodged -> BrightChromeInk
+        immersiveArtwork -> Color.White.copy(alpha = 0.86f)
         lightInk -> Color.White.copy(alpha = 0.62f)
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val activeColor = when {
         dodged -> SliderChromeInk
-        lightInk -> Color.White.copy(alpha = 0.92f)
+        lightInk -> Color.White.copy(alpha = 0.94f)
         else -> MaterialTheme.colorScheme.primary
     }
     val inactiveColor = when {
         dodged -> SliderChromeInk.copy(alpha = 0.58f)
+        immersiveArtwork -> Color.White.copy(alpha = 0.34f)
         lightInk -> Color.White.copy(alpha = 0.26f)
         else -> MaterialTheme.colorScheme.surfaceVariant
     }
@@ -815,19 +832,23 @@ internal fun StudioCircleGlyph(
     val haptics = LocalHapticFeedback.current
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
+    val useGlass = LocalLiquidGlassEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
     val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else 0.18f,
+        targetValue = if (active) 0.34f else if (immersiveArtwork) 0.26f else 0.18f,
         label = "studioDiscAlpha",
     )
-    val dodged = chrome && lightInk
+    val dodged = chrome && lightInk && !immersiveArtwork
     val fill = when {
         dodged -> VibrantChromeInk.copy(alpha = (discAlpha * 2.4f).coerceAtMost(1f))
+        immersiveArtwork -> Color.Black.copy(alpha = if (active) 0.42f else 0.30f)
         lightInk -> Color.White.copy(alpha = discAlpha)
         else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (active) 0.9f else 0.6f)
     }
     val rimBrush = if (lightInk) {
         Brush.verticalGradient(
-            0f to Color.White.copy(alpha = 0.40f),
+            0f to Color.White.copy(alpha = if (useGlass) 0.48f else 0.40f),
             1f to Color.White.copy(alpha = 0.14f),
         )
     } else {
@@ -841,9 +862,17 @@ internal fun StudioCircleGlyph(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(GlassDiscSize)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                selected = active,
+                liftScale = 1.07f,
+                pressScale = 0.89f,
+                squashStrength = 0.06f,
+            )
             .clip(CircleShape)
+            .then(if (useGlass) Modifier.liquidGlassRim(CircleShape) else Modifier)
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -895,9 +924,13 @@ internal fun StudioBottomGlyph(
     val haptics = LocalHapticFeedback.current
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
-    val tileDodged = chrome && lightInk && vibrant
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
+    val useGlass = LocalLiquidGlassEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val tileDodged = chrome && lightInk && vibrant && !immersiveArtwork
     val tileColor = when {
         tileDodged -> BrightChromeInk
+        immersiveArtwork -> Color.White.copy(alpha = 0.88f)
         lightInk -> Color.White.copy(alpha = 0.65f)
         else -> MaterialTheme.colorScheme.primary
     }
@@ -906,12 +939,19 @@ internal fun StudioBottomGlyph(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(BOTTOM_ACTION_SIZE)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                selected = highlighted,
+                liftScale = 1.07f,
+                pressScale = 0.88f,
+                squashStrength = 0.06f,
+            )
             .then(
                 if (highlighted) {
                     (
                         if (tileDodged) {
                             Modifier.vibrantChrome(true)
-                        } else if (chrome && lightInk) {
+                        } else if (chrome && lightInk && !immersiveArtwork) {
                             Modifier.additiveChrome(true)
                         } else {
                             Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
@@ -928,12 +968,14 @@ internal fun StudioBottomGlyph(
                             blendMode = BlendMode.SrcOut,
                         )
                     }
+                } else if (useGlass) {
+                    Modifier.liquidGlassRim(CircleShape)
                 } else {
                     Modifier
                 }
             )
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
             ) {
                 haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -942,10 +984,11 @@ internal fun StudioBottomGlyph(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
-        val applyChrome = chrome && lightInk && !highlighted
+        val applyChrome = chrome && lightInk && !highlighted && !immersiveArtwork
         val tint = when {
             vibrant && applyChrome -> BrightChromeInk
             highlighted -> if (lightInk) Color.White else MaterialTheme.colorScheme.onPrimary
+            immersiveArtwork -> Color.White.copy(alpha = 0.90f)
             lightInk -> Color.White.copy(alpha = 0.78f)
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
@@ -966,13 +1009,19 @@ private fun StudioPill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val lightInk = LocalStudioLightInk.current
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
+    val pillTint = when {
+        immersiveArtwork -> Color.Black.copy(alpha = 0.34f)
+        lightInk -> Color.White.copy(alpha = 0.14f)
+        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+    }
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .clip(CircleShape)
-            .background(
-                if (lightInk) Color.White.copy(alpha = 0.14f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+            .interactiveGlassSurface(
+                shape = CircleShape,
+                surfaceTint = pillTint,
+                fallbackColor = pillTint,
             )
             .animateContentSize(
                 animationSpec = spring(
@@ -1013,23 +1062,33 @@ private fun StudioPillSegment(
 ) {
     val haptics = LocalHapticFeedback.current
     val lastTap = remember { mutableLongStateOf(-tapWindowMs) }
+    val interactionSource = remember { MutableInteractionSource() }
     val chrome = LocalPlayerChrome.current
     val lightInk = LocalStudioLightInk.current
+    val immersiveArtwork = LocalStudioImmersiveArtwork.current
 
     Box(
         modifier = modifier
             .width(width)
             .height(BOTTOM_ACTION_SIZE)
-            .additiveChrome(chrome && lightInk && !vibrant)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                selected = highlighted,
+                liftScale = 1.05f,
+                pressScale = 0.90f,
+                squashStrength = 0.055f,
+            )
+            .additiveChrome(chrome && lightInk && !vibrant && !immersiveArtwork)
             .background(
                 when {
                     !highlighted -> Color.Transparent
+                    immersiveArtwork -> Color.White.copy(alpha = 0.22f)
                     lightInk -> Color.White.copy(alpha = 0.16f)
                     else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
                 }
             )
             .clickable(
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
             ) {
                 val now = SystemClock.uptimeMillis()
@@ -1042,13 +1101,18 @@ private fun StudioPillSegment(
             .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
+        val dodged = chrome && lightInk && vibrant && !immersiveArtwork
         val tint = when {
-            vibrant && chrome && lightInk -> BrightChromeInk
-            !highlighted -> if (lightInk) Color.White.copy(alpha = 0.78f) else MaterialTheme.colorScheme.onSurfaceVariant
+            dodged -> BrightChromeInk
+            !highlighted -> when {
+                immersiveArtwork -> Color.White.copy(alpha = 0.88f)
+                lightInk -> Color.White.copy(alpha = 0.78f)
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
             lightInk -> Color.White
             else -> MaterialTheme.colorScheme.primary
         }
-        val iconModifier = Modifier.vibrantChrome(chrome && lightInk && vibrant)
+        val iconModifier = Modifier.vibrantChrome(dodged)
         if (icon != null) {
             Icon(
                 imageVector = icon,
@@ -1619,15 +1683,10 @@ internal fun StudioPlayerDrawer(
                     .fillMaxWidth()
                     .onSizeChanged { height = it.height }
                     .offset { IntOffset(0, offset.roundToInt()) }
-                    .clip(DRAWER_SHAPE)
-                    .background(Color(0xEE18181E))
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            0f to Color.White.copy(alpha = 0.20f),
-                            1f to Color.White.copy(alpha = 0.05f),
-                        ),
+                    .interactiveGlassSurface(
                         shape = DRAWER_SHAPE,
+                        surfaceTint = Color(0xCC18181E),
+                        fallbackColor = Color(0xEE18181E),
                     )
                     .clickable(
                         indication = null,
@@ -1731,12 +1790,18 @@ internal fun StudioAudioOutputSheet(
         ) {
             devices.forEach { device ->
                 val active = device.isActive
+                val rowInteraction = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(ROW_SHAPE)
-                        .background(Color.White.copy(alpha = if (active) 0.12f else 0.05f))
-                        .clickable {
+                        .interactiveGlassSurface(
+                            shape = ROW_SHAPE,
+                            interactionSource = rowInteraction,
+                            selected = active,
+                            surfaceTint = Color.White.copy(alpha = if (active) 0.14f else 0.06f),
+                            fallbackColor = Color.White.copy(alpha = if (active) 0.12f else 0.05f),
+                        )
+                        .clickable(interactionSource = rowInteraction, indication = null) {
                             onSelectDevice(device)
                         }
                         .padding(horizontal = 14.dp, vertical = 12.dp),

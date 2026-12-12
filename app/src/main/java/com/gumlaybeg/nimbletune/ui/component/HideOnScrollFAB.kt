@@ -56,6 +56,13 @@ private fun LiquidGlassFAB(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .padding(16.dp)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                enabled = LocalLiquidGlassEnabled.current,
+                liftScale = 1.08f,
+                pressScale = 0.90f,
+                squashStrength = 0.075f,
+            )
             .size(56.dp)
             .clip(shape)
             .liquidGlass(
@@ -80,7 +87,7 @@ fun BoxScope.HideOnScrollFAB(
     lazyListState: LazyListState,
     @DrawableRes icon: Int,
     backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == R.drawable.shuffle),
+    useLiquidGlass: Boolean = LocalLiquidGlassEnabled.current,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -184,7 +191,7 @@ fun BoxScope.HideOnScrollFAB(
     lazyListState: LazyGridState,
     icon: ImageVector,
     backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == Icons.Rounded.Shuffle),
+    useLiquidGlass: Boolean = LocalLiquidGlassEnabled.current,
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }

@@ -168,6 +168,8 @@ import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.PlayerSliderTrack
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
@@ -1458,6 +1460,7 @@ private fun PlayerV2Landscape(
                             )
                         }
 
+                        val landscapePlayInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = {
                                 if (playbackState == STATE_ENDED) {
@@ -1467,9 +1470,20 @@ private fun PlayerV2Landscape(
                                     playerConnection.player.togglePlayPause()
                                 }
                             },
+                            interactionSource = landscapePlayInteraction,
                             shape = CircleShape,
-                            color = adaptivePrimary.copy(alpha = 0.15f),
-                            modifier = Modifier.size(56.dp)
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .interactiveGlassSurface(
+                                    shape = CircleShape,
+                                    interactionSource = landscapePlayInteraction,
+                                    surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
+                                    fallbackColor = adaptivePrimary.copy(alpha = 0.15f),
+                                    liftScale = 1.07f,
+                                    pressScale = 0.88f,
+                                    squashStrength = 0.06f,
+                                )
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 Icon(
@@ -1779,6 +1793,7 @@ private fun PlayerV2Landscape(
                             )
                         }
 
+                        val landscapeDrawerPlayInteraction = remember { MutableInteractionSource() }
                         Surface(
                             onClick = {
                                 if (playbackState == STATE_ENDED) {
@@ -1788,9 +1803,20 @@ private fun PlayerV2Landscape(
                                     playerConnection.player.togglePlayPause()
                                 }
                             },
+                            interactionSource = landscapeDrawerPlayInteraction,
                             shape = CircleShape,
-                            color = adaptivePrimary.copy(alpha = 0.15f),
-                            modifier = Modifier.size(48.dp)
+                            color = Color.Transparent,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .interactiveGlassSurface(
+                                    shape = CircleShape,
+                                    interactionSource = landscapeDrawerPlayInteraction,
+                                    surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
+                                    fallbackColor = adaptivePrimary.copy(alpha = 0.15f),
+                                    liftScale = 1.07f,
+                                    pressScale = 0.88f,
+                                    squashStrength = 0.06f,
+                                )
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                 Icon(
@@ -2062,7 +2088,12 @@ private fun PlayerV2Portrait(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .background(adaptivePrimary.copy(alpha = 0.1f), CircleShape),
+                                            .interactiveGlassSurface(
+                                                shape = CircleShape,
+                                                selected = isLiked,
+                                                surfaceTint = adaptivePrimary.copy(alpha = if (isLiked) 0.18f else 0.10f),
+                                                fallbackColor = adaptivePrimary.copy(alpha = 0.1f),
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         IconButton(onClick = playerConnection::toggleLike) {
@@ -2079,7 +2110,11 @@ private fun PlayerV2Portrait(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .background(adaptivePrimary.copy(alpha = 0.1f), CircleShape),
+                                            .interactiveGlassSurface(
+                                                shape = CircleShape,
+                                                surfaceTint = adaptivePrimary.copy(alpha = 0.10f),
+                                                fallbackColor = adaptivePrimary.copy(alpha = 0.1f),
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         IconButton(
@@ -2231,14 +2266,19 @@ private fun PlayerV2Portrait(
                                             modifier = Modifier.fillMaxSize()
                                         )
 
+                                        val v2ToggleInteraction = remember { MutableInteractionSource() }
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.BottomEnd)
                                                 .padding(16.dp)
                                                 .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(adaptivePrimary.copy(alpha = 0.15f))
-                                                .clickable { onToggleControlsVisible() },
+                                                .interactiveGlassSurface(
+                                                    shape = CircleShape,
+                                                    interactionSource = v2ToggleInteraction,
+                                                    surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
+                                                    fallbackColor = adaptivePrimary.copy(alpha = 0.15f),
+                                                )
+                                                .clickable(interactionSource = v2ToggleInteraction, indication = null) { onToggleControlsVisible() },
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
@@ -2550,6 +2590,7 @@ internal fun PlayerVideoStage(
     val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
+    val videoSize by playerConnection.videoSize.collectAsState()
     var overlayVisible by remember { mutableStateOf(true) }
 
     LaunchedEffect(overlayVisible, isPlaying) {
@@ -2559,13 +2600,31 @@ internal fun PlayerVideoStage(
         }
     }
 
-    DisposableEffect(playerConnection.player, isSheetExpandedOrVisible) {
+    DisposableEffect(playerConnection.player, textureView, isSheetExpandedOrVisible) {
+        val attachListener = object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                if (isSheetExpandedOrVisible) {
+                    playerConnection.player.setVideoTextureView(textureView)
+                }
+            }
+
+            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+        }
+        textureView.addOnAttachStateChangeListener(attachListener)
         if (isSheetExpandedOrVisible) {
             playerConnection.player.setVideoTextureView(textureView)
+            if (!playerConnection.isPlaying.value &&
+                playerConnection.playbackState.value == STATE_READY &&
+                videoSize.width > 0 &&
+                !hasRenderedVideoFrame
+            ) {
+                playerConnection.player.seekTo(playerConnection.player.currentPosition)
+            }
         } else {
             playerConnection.player.clearVideoTextureView(textureView)
         }
         onDispose {
+            textureView.removeOnAttachStateChangeListener(attachListener)
             playerConnection.player.clearVideoTextureView(textureView)
         }
     }
@@ -2582,6 +2641,11 @@ internal fun PlayerVideoStage(
     ) {
         AndroidView(
             factory = { textureView },
+            update = { view ->
+                if (isSheetExpandedOrVisible && view.isAttachedToWindow) {
+                    playerConnection.player.setVideoTextureView(view)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         )
         AnimatedVisibility(
@@ -2640,11 +2704,20 @@ internal fun PlayerVideoStage(
                         }
                     } ?: Spacer(modifier = Modifier.width(1.dp))
 
+                    val audioOnlyInteraction = remember { MutableInteractionSource() }
                     Surface(
                         onClick = { playerConnection.setVideoEnabled(false) },
-                        color = Color.Black.copy(alpha = 0.65f),
+                        interactionSource = audioOnlyInteraction,
+                        color = Color.Transparent,
                         shape = CircleShape,
-                        modifier = Modifier.testTag("video_stage_audio_only_button"),
+                        modifier = Modifier
+                            .interactiveGlassSurface(
+                                shape = CircleShape,
+                                interactionSource = audioOnlyInteraction,
+                                surfaceTint = Color.Black.copy(alpha = 0.45f),
+                                fallbackColor = Color.Black.copy(alpha = 0.65f),
+                            )
+                            .testTag("video_stage_audio_only_button"),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -2667,6 +2740,7 @@ internal fun PlayerVideoStage(
                     }
                 }
 
+                val stagePlayInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = {
                         if (playbackState == STATE_ENDED) {
@@ -2676,11 +2750,18 @@ internal fun PlayerVideoStage(
                             playerConnection.player.togglePlayPause()
                         }
                     },
+                    interactionSource = stagePlayInteraction,
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.62f),
+                    color = Color.Transparent,
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(52.dp)
+                        .interactiveGlassSurface(
+                            shape = CircleShape,
+                            interactionSource = stagePlayInteraction,
+                            surfaceTint = Color.Black.copy(alpha = 0.45f),
+                            fallbackColor = Color.Black.copy(alpha = 0.62f),
+                        )
                         .testTag("video_stage_play_pause_button"),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -2699,14 +2780,22 @@ internal fun PlayerVideoStage(
             }
         }
 
+        val stageFsInteraction = remember { MutableInteractionSource() }
         Surface(
             onClick = onEnterFullscreenVideo,
+            interactionSource = stageFsInteraction,
             shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.62f),
+            color = Color.Transparent,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(8.dp)
                 .minimumInteractiveComponentSize()
+                .interactiveGlassSurface(
+                    shape = CircleShape,
+                    interactionSource = stageFsInteraction,
+                    surfaceTint = Color.Black.copy(alpha = 0.45f),
+                    fallbackColor = Color.Black.copy(alpha = 0.62f),
+                )
                 .testTag("video_fullscreen_button"),
         ) {
             Box(

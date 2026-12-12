@@ -49,11 +49,18 @@ import com.gumlaybeg.nimbletune.constants.GridThumbnailHeight
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.BrowseViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -82,6 +89,7 @@ fun BrowseScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -98,7 +106,9 @@ fun BrowseScreen(
                 top = awareInsets.calculateTopPadding() + 8.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             val loadedItems = items
             if (loadedItems.isNullOrEmpty()) {
@@ -106,12 +116,14 @@ fun BrowseScreen(
                     key = "loading",
                     span = { GridItemSpan(maxLineSpan) }
                 ) {
+                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = loadingShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
+                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -135,17 +147,22 @@ fun BrowseScreen(
                     items = loadedItems,
                     key = { it.id }
                 ) { item ->
+                    val cardShape = RoundedCornerShape(22.dp)
+                    val isActive = when (item) {
+                        is AlbumItem -> mediaMetadata?.album?.id == item.id
+                        else -> false
+                    }
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        modifier = Modifier.animateItem()
+                        shape = cardShape,
+                        color = glassContainerColor(),
+                        modifier = Modifier
+                            .pointerGlassLiftSquash(selected = isActive, enabled = !item.isPremiumLocked)
+                            .interactiveGlassSurface(shape = cardShape, selected = isActive)
+                            .animateItem()
                     ) {
                         YouTubeGridItem(
                             item = item,
-                            isActive = when (item) {
-                                is AlbumItem -> mediaMetadata?.album?.id == item.id
-                                else -> false
-                            },
+                            isActive = isActive,
                             isPlaying = isPlaying,
                             fillMaxWidth = true,
                             coroutineScope = coroutineScope,
@@ -217,11 +234,12 @@ fun BrowseScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }

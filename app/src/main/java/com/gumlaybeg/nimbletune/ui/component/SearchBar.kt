@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -56,6 +57,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.takeOrElse
@@ -188,11 +190,13 @@ fun SearchBar(
             endPadding = lerp((SearchBarHorizontalPadding + endInset).roundToPx().toFloat(), 0f, animationProgress).toDp()
         }
 
+        val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && animationProgress < 0.5f
+        val glassCornerShape = (animatedShape as? CornerBasedShape) ?: RoundedCornerShape(SearchBarCornerRadius)
         Surface(
             shape = animatedShape,
-            color = colors.containerColor,
+            color = if (useGlass) Color.Transparent else colors.containerColor,
             contentColor = contentColorFor(colors.containerColor),
-            tonalElevation = tonalElevation,
+            tonalElevation = if (useGlass) 0.dp else tonalElevation,
             modifier = Modifier
                 .padding(
                     top = animatedSurfaceTopPadding,
@@ -200,6 +204,21 @@ fun SearchBar(
                     end = endPadding
                 )
                 .size(width = width, height = height)
+                .then(
+                    if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = glassCornerShape,
+                            interactionSource = interactionSource,
+                            surfaceTint = colors.containerColor.copy(alpha = 0.72f),
+                            fallbackColor = colors.containerColor,
+                            liftScale = 1.015f,
+                            pressScale = 0.985f,
+                            squashStrength = 0.015f,
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
         ) {
             Column {
                 SearchBarInputField(

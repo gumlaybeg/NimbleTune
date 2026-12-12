@@ -129,7 +129,12 @@ import com.gumlaybeg.nimbletune.ui.component.ResizableIconButton
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwitchPreference
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -192,10 +197,14 @@ fun SetupWizard(
     val navBar = @Composable {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
+                .interactiveGlassSurface(
+                    shape = CircleShape,
+                    fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                )
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -205,6 +214,7 @@ fun SetupWizard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .pointerGlassLiftSquash()
                         .clip(CircleShape)
                         .clickable {
                             if (position > 0) {
@@ -239,6 +249,7 @@ fun SetupWizard(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .pointerGlassLiftSquash()
                         .clip(CircleShape)
                         .clickable {
                             if (position == 1) {
@@ -354,10 +365,13 @@ fun SetupWizard(
                                 .padding(horizontal = 20.dp)
                         ) {
                             welcomeHighlights.forEachIndexed { idx, (iconVec, tintCol, labelText) ->
+                                val itemShape = listItemShape(idx, welcomeHighlights.size)
                                 Surface(
-                                    shape = listItemShape(idx, welcomeHighlights.size),
-                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    modifier = Modifier.fillMaxWidth()
+                                    shape = itemShape,
+                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .interactiveGlassSurface(shape = itemShape)
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -882,16 +896,19 @@ fun SetupWizard(
 
             if (position == 0 || position == MAX_POS) {
                 val fabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val fabShape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingPercentageShape(
+                    interactionSource = fabInteractionSource,
+                    defaultPercent = 28,
+                    pressedPercent = 50
+                )
                 FloatingActionButton(
                     modifier = Modifier
                         .padding(16.dp)
-                        .align(Alignment.BottomEnd),
+                        .align(Alignment.BottomEnd)
+                        .glassLiftSquash(interactionSource = fabInteractionSource)
+                        .liquidGlassRim(fabShape),
                     interactionSource = fabInteractionSource,
-                    shape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingPercentageShape(
-                        interactionSource = fabInteractionSource,
-                        defaultPercent = 28,
-                        pressedPercent = 50
-                    ),
+                    shape = fabShape,
                     onClick = {
                         if (position == 0) {
                             position += 1

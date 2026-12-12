@@ -120,6 +120,10 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
@@ -128,6 +132,8 @@ import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LocalPlaylistViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.utils.completed
@@ -375,12 +381,17 @@ fun LocalPlaylistScreen(
         }
     }
 
+    val screenBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
         LazyColumn(
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             playlist?.let { playlist ->
                 if (playlist.songCount == 0) {
@@ -482,10 +493,11 @@ fun LocalPlaylistScreen(
                 ) {
                     Surface(
                         shape = itemShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                            .interactiveGlassSurface(shape = itemShape)
                     ) {
                         SongListItem(
                             song = song.song,
@@ -540,9 +552,10 @@ fun LocalPlaylistScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)
+                containerColor = if (showTopBarTitle) glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)) else Color.Transparent,
+                scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
             ),
+            modifier = if (showTopBarTitle) Modifier.glassTopBarSurface(screenBackdrop) else Modifier,
             scrollBehavior = scrollBehavior
         )
 
@@ -600,11 +613,12 @@ fun LocalPlaylistHeader(
 
     Surface(
         shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         tonalElevation = 2.dp,
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
+            .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -717,6 +731,7 @@ fun LocalPlaylistHeader(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                    modifier = Modifier.pointerGlassLiftSquash()
                 ) {
                     IconButton(onClick = onShowEditDialog) {
                         Icon(
@@ -730,6 +745,7 @@ fun LocalPlaylistHeader(
                     Surface(
                         shape = CircleShape,
                         color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                        modifier = Modifier.pointerGlassLiftSquash()
                     ) {
                         IconButton(
                             onClick = {
@@ -766,6 +782,7 @@ fun LocalPlaylistHeader(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                    modifier = Modifier.pointerGlassLiftSquash()
                 ) {
                     when (downloadState) {
                         Download.STATE_COMPLETED -> {
@@ -828,6 +845,7 @@ fun LocalPlaylistHeader(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
+                    modifier = Modifier.pointerGlassLiftSquash()
                 ) {
                     IconButton(
                         enabled = playableSongs.isNotEmpty(),
@@ -869,6 +887,7 @@ fun LocalPlaylistHeader(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .pointerGlassLiftSquash()
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
@@ -903,6 +922,7 @@ fun LocalPlaylistHeader(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp)
+                        .pointerGlassLiftSquash()
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,

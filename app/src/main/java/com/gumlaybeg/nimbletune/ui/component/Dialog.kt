@@ -3,6 +3,8 @@ package com.gumlaybeg.nimbletune.ui.component
 import android.content.ClipData
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -50,14 +53,18 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -86,15 +93,41 @@ fun DefaultDialog(
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val scale by animateFloatAsState(
+        targetValue = if (appeared || LocalReduceAnimation.current) 1f else 0.90f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 420f),
+        label = "dialogScale",
+    )
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val dialogShape = (AlertDialogDefaults.shape as? CornerBasedShape) ?: RoundedCornerShape(DialogCornerRadius)
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            modifier = Modifier.padding(24.dp),
-            shape = AlertDialogDefaults.shape,
-            color = AlertDialogDefaults.containerColor,
-            tonalElevation = AlertDialogDefaults.TonalElevation
+            modifier = Modifier
+                .padding(24.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .then(
+                    if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = dialogShape,
+                            surfaceTint = AlertDialogDefaults.containerColor.copy(alpha = 0.88f),
+                            fallbackColor = AlertDialogDefaults.containerColor,
+                        )
+                    } else {
+                        Modifier
+                    }
+                ),
+            shape = dialogShape,
+            color = if (useGlass) Color.Transparent else AlertDialogDefaults.containerColor,
+            tonalElevation = if (useGlass) 0.dp else AlertDialogDefaults.TonalElevation
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -159,6 +192,8 @@ fun ListDialog(
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val isDismissing = remember { mutableStateOf(false) }
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
     val animateDismiss: () -> Unit = {
         if (!isDismissing.value) {
@@ -174,9 +209,11 @@ fun ListDialog(
     ModalBottomSheet(
         onDismissRequest = animateDismiss,
         sheetState = sheetState,
+        shape = sheetShape,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = if (useGlass) MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerLow,
         contentWindowInsets = { BottomSheetDefaults.windowInsets },
+        modifier = Modifier.liquidGlassRim(sheetShape),
     ) {
         LazyColumn(
             modifier = modifier
@@ -287,11 +324,20 @@ fun ActionPromptDialog(
 ) = BasicAlertDialog(
     onDismissRequest = { onDismiss() },
     content = {
+        val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+        val dialogShape = RoundedCornerShape(DialogCornerRadius)
         Column(
             modifier = Modifier
-                .background(
-                    MaterialTheme.colorScheme.background,
-                    RoundedCornerShape(DialogCornerRadius)
+                .then(
+                    if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = dialogShape,
+                            surfaceTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                            fallbackColor = MaterialTheme.colorScheme.background,
+                        )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.background, dialogShape)
+                    }
                 )
                 .fillMaxWidth(0.8f)
                 .padding(16.dp)
@@ -365,11 +411,20 @@ fun CounterDialog(
         val tempValue = rememberSaveable {
             mutableIntStateOf(initialValue)
         }
+        val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+        val dialogShape = RoundedCornerShape(DialogCornerRadius)
         Column(
             modifier = Modifier
-                .background(
-                    MaterialTheme.colorScheme.background,
-                    RoundedCornerShape(DialogCornerRadius)
+                .then(
+                    if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = dialogShape,
+                            surfaceTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f),
+                            fallbackColor = MaterialTheme.colorScheme.background,
+                        )
+                    } else {
+                        Modifier.background(MaterialTheme.colorScheme.background, dialogShape)
+                    }
                 )
                 .fillMaxWidth(0.8f)
                 .padding(16.dp)

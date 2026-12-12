@@ -13,8 +13,10 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -134,49 +136,90 @@ import com.music.innertube.models.YTItem
 import kotlinx.coroutines.CoroutineScope
 
 const val ActiveBoxAlpha = 0.6f
-private val GridCornerRadius = 10.dp
+private val ClassicGridCornerRadius = 10.dp
+
+@Composable
+private fun gridCornerRadius(): Dp =
+    if (LocalClassicItemsDesign.current) ClassicGridCornerRadius else 12.dp
+
+@Composable
+private fun listThumbCornerRadius(): Dp =
+    if (LocalClassicItemsDesign.current) ThumbnailCornerRadius else 7.dp
+
+@Composable
+private fun Modifier.bitChordThumbnailFrame(shape: Shape): Modifier =
+    if (LocalClassicItemsDesign.current) {
+        this
+    } else {
+        this
+            .clip(shape)
+            .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.28f), shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+    }
 
 // Basic list item
 @Composable
-inline fun ListItem(
+fun ListItem(
     modifier: Modifier = Modifier,
     title: String,
-    noinline subtitle: (@Composable RowScope.() -> Unit)? = null,
+    subtitle: (@Composable RowScope.() -> Unit)? = null,
     thumbnailContent: @Composable () -> Unit,
     trailingContent: @Composable RowScope.() -> Unit = {},
     isSelected: Boolean? = false,
     isActive: Boolean = false,
     isAvailable: Boolean = true,
-    noinline badges: (@Composable RowScope.() -> Unit)? = null,
+    badges: (@Composable RowScope.() -> Unit)? = null,
 ) {
+    val classicDesign = LocalClassicItemsDesign.current
+    val useGlass = LocalLiquidGlassEnabled.current
+    val rowCorner = if (classicDesign) 10.dp else 12.dp
+    val rowShape = RoundedCornerShape(rowCorner)
+    val thumbShape = RoundedCornerShape(listThumbCornerRadius())
+    val highlightedTint = if (isSelected == true) {
+        if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
+        else MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.36f)
+    } else {
+        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (useGlass) 0.72f else 1f)
+    }
+
+    val containerModifier = when {
+        isActive || isSelected == true -> {
+            if (useGlass && !classicDesign) {
+                Modifier
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .interactiveGlassSurface(
+                        shape = rowShape,
+                        selected = true,
+                        surfaceTint = highlightedTint,
+                        fallbackColor = highlightedTint,
+                    )
+                    .padding(horizontal = 4.dp)
+            } else {
+                Modifier
+                    .padding(horizontal = 8.dp)
+                    .clip(rowShape)
+                    .background(color = highlightedTint)
+            }
+        }
+        else -> Modifier.padding(horizontal = if (classicDesign) 8.dp else 12.dp)
+    }
+
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = if (isActive) {
-            modifier // playing highlight
-                .height(ListItemHeight)
-                .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(
-                    color = if (isSelected == true) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
-                    } else {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    }
-                )
-        } else if (isSelected == true) {
-            modifier // inactive selected
-                .height(ListItemHeight)
-                .padding(horizontal = 8.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(color = MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.4f))
-        } else {
-            modifier // default
-                .height(ListItemHeight)
-                .padding(horizontal = 8.dp)
-        }
+        modifier = Modifier
+            .pointerGlassLiftSquash(
+                selected = isActive || isSelected == true,
+                enabled = useGlass,
+                liftScale = 1.018f,
+                pressScale = 0.972f,
+                squashStrength = 0.025f,
+            )
+            .then(modifier)
+            .height(if (classicDesign) ListItemHeight else 60.dp)
+            .then(containerModifier)
     ) {
         Box(
-            modifier = Modifier.padding(6.dp),
+            modifier = Modifier.padding(if (classicDesign) 6.dp else 4.dp),
             contentAlignment = Alignment.Center
         ) {
             thumbnailContent()
@@ -187,7 +230,7 @@ inline fun ListItem(
                         .align(Alignment.Center)
                         .background(
                             Color.Black.copy(alpha = 0.25f),
-                            RoundedCornerShape(ThumbnailCornerRadius)
+                            thumbShape
                         )
                 ) {
                     Icon(
@@ -207,7 +250,7 @@ inline fun ListItem(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight()
-                .padding(start = 6.dp)
+                .padding(start = if (classicDesign) 6.dp else 8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -220,7 +263,7 @@ inline fun ListItem(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = title,
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = if (classicDesign) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -243,7 +286,7 @@ inline fun ListItem(
                 trailingContent()
             }
 
-            if (!isActive && isSelected != true) {
+            if (classicDesign && !isActive && isSelected != true) {
                 HorizontalDivider(
                     thickness = 0.5.dp,
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
@@ -265,30 +308,33 @@ fun ListItem(
     isSelected: Boolean? = false,
     isActive: Boolean = false,
     isLocalSong: Boolean? = null,
-) = ListItem(
-    title = title,
-    badges = badges,
-    subtitle = {
-        if (isLocalSong == true) {
-            FolderCopy()
-        }
+) {
+    val classicDesign = LocalClassicItemsDesign.current
+    ListItem(
+        title = title,
+        badges = badges,
+        subtitle = {
+            if (isLocalSong == true) {
+                FolderCopy()
+            }
 
-        if (!subtitle.isNullOrEmpty()) {
-            Text(
-                text = subtitle,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    },
-    thumbnailContent = thumbnailContent,
-    trailingContent = trailingContent,
-    modifier = modifier,
-    isSelected = isSelected,
-    isActive = isActive
-)
+            if (!subtitle.isNullOrEmpty()) {
+                Text(
+                    text = subtitle,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = if (classicDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        thumbnailContent = thumbnailContent,
+        trailingContent = trailingContent,
+        modifier = modifier,
+        isSelected = isSelected,
+        isActive = isActive
+    )
+}
 
 @Composable
 fun GridItem(
@@ -300,37 +346,49 @@ fun GridItem(
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) {
+    val classicDesign = LocalClassicItemsDesign.current
+    val useGlass = LocalLiquidGlassEnabled.current
     Column(
-        modifier = (if (fillMaxWidth) {
-            modifier
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-                .fillMaxWidth()
-        } else {
-            modifier
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-                .width(GridThumbnailHeight * thumbnailRatio)
-        }).animateContentSize(
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
+        modifier = Modifier
+            .pointerGlassLiftSquash(
+                enabled = useGlass,
+                liftScale = 1.035f,
+                pressScale = 0.945f,
+                squashStrength = 0.045f,
             )
-        )
+            .then(
+                if (fillMaxWidth) {
+                    modifier
+                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
+                        .fillMaxWidth()
+                } else {
+                    modifier
+                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
+                        .width(GridThumbnailHeight * thumbnailRatio)
+                }
+            )
+            .animateContentSize(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                )
+            )
     ) {
         BoxWithConstraints(
-            modifier = if (fillMaxWidth) {
+            modifier = (if (fillMaxWidth) {
                 Modifier.fillMaxWidth()
             } else {
                 Modifier.height(GridThumbnailHeight)
-            }
+            })
                 .aspectRatio(thumbnailRatio)
         ) {
             thumbnailContent()
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(if (classicDesign) 6.dp else 10.dp))
 
         Row(
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
             Box(modifier = Modifier.weight(1f)) {
@@ -339,7 +397,7 @@ fun GridItem(
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 2.dp)
+                modifier = Modifier.padding(start = 2.dp)
             ) {
                 badges()
             }
@@ -363,36 +421,39 @@ fun GridItem(
     thumbnailContent: @Composable BoxWithConstraintsScope.() -> Unit,
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
-) = GridItem(
-    modifier = modifier,
-    title = {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Start,
-            modifier = Modifier.fillMaxWidth()
-        )
-    },
-    subtitle = {
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            minLines = 1,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    },
-    badges = badges,
-    thumbnailContent = thumbnailContent,
-    thumbnailRatio = thumbnailRatio,
-    fillMaxWidth = fillMaxWidth
-)
+) {
+    val classicDesign = LocalClassicItemsDesign.current
+    GridItem(
+        modifier = modifier,
+        title = {
+            Text(
+                text = title,
+                style = if (classicDesign) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                minLines = 1,
+                maxLines = if (classicDesign) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        subtitle = {
+            Text(
+                text = subtitle,
+                style = if (classicDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                minLines = 1,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        badges = badges,
+        thumbnailContent = thumbnailContent,
+        thumbnailRatio = thumbnailRatio,
+        fillMaxWidth = fillMaxWidth
+    )
+}
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -460,7 +521,7 @@ fun SongListItem(
                     albumIndex = albumIndex,
                     isActive = isActive,
                     isPlaying = isPlaying,
-                    shape = RoundedCornerShape(ThumbnailCornerRadius),
+                    shape = RoundedCornerShape(listThumbCornerRadius()),
                     modifier = Modifier.size(ListThumbnailSize)
                 )
             },
@@ -657,9 +718,12 @@ fun SongGridItem(
     ),
     badges = badges,
     thumbnailContent = {
+        val gridShape = RoundedCornerShape(gridCornerRadius())
         Box(
             contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .bitChordThumbnailFrame(gridShape)
         ) {
             if (song.song.isLocal) {
                 AsyncImageLocal(
@@ -668,7 +732,7 @@ fun SongGridItem(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(GridCornerRadius))
+                        .clip(gridShape)
                 )
             } else {
                 AsyncImage(
@@ -677,7 +741,7 @@ fun SongGridItem(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .clip(RoundedCornerShape(GridCornerRadius))
+                        .clip(gridShape)
                 )
             }
             PlayingIndicatorBox(
@@ -688,7 +752,7 @@ fun SongGridItem(
                     .fillMaxSize()
                     .background(
                         color = Color.Black.copy(alpha = ActiveBoxAlpha),
-                        shape = RoundedCornerShape(GridCornerRadius)
+                        shape = gridShape
                     )
             )
         }
@@ -739,6 +803,7 @@ fun ArtistListItem(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(ListThumbnailSize)
+                .bitChordThumbnailFrame(CircleShape)
                 .clip(CircleShape)
         )
     },
@@ -788,6 +853,7 @@ fun ArtistGridItem(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
+                .bitChordThumbnailFrame(CircleShape)
                 .clip(CircleShape)
         )
     },
@@ -859,7 +925,7 @@ fun AlbumListItem(
             thumbnailUrl = album.album.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = RoundedCornerShape(listThumbCornerRadius()),
             modifier = Modifier.size(ListThumbnailSize)
         )
     },
@@ -925,7 +991,7 @@ fun AlbumGridItem(
             thumbnailUrl = album.album.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(GridCornerRadius),
+            shape = RoundedCornerShape(gridCornerRadius()),
         )
     },
     fillMaxWidth = fillMaxWidth,
@@ -942,12 +1008,14 @@ fun AutoPlaylistListItem(
     title = playlist.name,
     subtitle = stringResource(id = R.string.auto_playlist),
     thumbnailContent = {
+        val thumbShape = RoundedCornerShape(listThumbCornerRadius())
         Box(
             modifier = Modifier
                 .size(ListThumbnailSize)
+                .bitChordThumbnailFrame(thumbShape)
                 .background(
                     MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
-                    shape = RoundedCornerShape(ThumbnailCornerRadius)
+                    shape = thumbShape
                 )
         ) {
             Icon(
@@ -955,7 +1023,6 @@ fun AutoPlaylistListItem(
                 contentDescription = null,
                 modifier = Modifier
                     .size(ListThumbnailSize / 2 + 4.dp)
-                    .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
                     .align(Alignment.Center)
             )
         }
@@ -975,12 +1042,14 @@ fun AutoPlaylistGridItem(
     subtitle = stringResource(id = R.string.auto_playlist),
     thumbnailContent = {
         val width = maxWidth
+        val gridShape = RoundedCornerShape(gridCornerRadius())
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .bitChordThumbnailFrame(gridShape)
                 .background(
                     MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
-                    shape = RoundedCornerShape(GridCornerRadius)
+                    shape = gridShape
                 )
         ) {
             Icon(
@@ -1049,7 +1118,7 @@ fun PlaylistListItem(
                     modifier = Modifier.size(ListThumbnailSize)
                 )
             },
-            shape = RoundedCornerShape(ThumbnailCornerRadius)
+            shape = RoundedCornerShape(listThumbCornerRadius())
         )
     },
     trailingContent = trailingContent,
@@ -1094,7 +1163,7 @@ fun PlaylistGridItem(
                         .align(Alignment.Center)
                 )
             },
-            shape = RoundedCornerShape(GridCornerRadius)
+            shape = RoundedCornerShape(gridCornerRadius())
         )
     },
     fillMaxWidth = fillMaxWidth,
@@ -1120,7 +1189,7 @@ fun MediaMetadataListItem(
             thumbnailUrl = mediaMetadata.thumbnailUrl,
             isActive = isActive,
             isPlaying = isPlaying,
-            shape = RoundedCornerShape(ThumbnailCornerRadius),
+            shape = RoundedCornerShape(listThumbCornerRadius()),
             modifier = Modifier.size(ListThumbnailSize)
         )
     },
@@ -1214,9 +1283,7 @@ fun YouTubeListItem(
                 albumIndex = albumIndex,
                 isActive = isActive,
                 isPlaying = isPlaying,
-                shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(
-                    ThumbnailCornerRadius
-                ),
+                shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(listThumbCornerRadius()),
                 modifier = Modifier.size(ListThumbnailSize)
             )
         },
@@ -1264,56 +1331,59 @@ fun YouTubeGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
-) = GridItem(
-    title = {
-        Text(
-            text = item.title,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurface,
-            minLines = 2,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
-            modifier = Modifier.fillMaxWidth()
-        )
-    },
-    subtitle = {
-        val subtitle = when (item) {
-            is SongItem -> joinByBullet(
-                item.artists.joinToString { it.name },
-                makeTimeString(item.duration?.times(1000L))
-            )
-
-            is AlbumItem -> joinByBullet(item.artists?.joinToString { it.name }, item.year?.toString())
-            is ArtistItem -> null
-            is PlaylistItem -> joinByBullet(item.author?.name, item.songCountText)
-        }
-
-        if (subtitle != null) {
+) {
+    val classicDesign = LocalClassicItemsDesign.current
+    GridItem(
+        title = {
             Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = item.title,
+                style = if (classicDesign) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
                 minLines = 1,
-                maxLines = 1,
+                maxLines = if (classicDesign) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = if (item is ArtistItem) TextAlign.Center else TextAlign.Start,
+                modifier = Modifier.fillMaxWidth()
             )
-        }
-    },
-    badges = badges,
-    thumbnailContent = {
-        ItemThumbnail(
-            thumbnailUrl = item.thumbnail,
-            isActive = isActive,
-            isPlaying = isPlaying,
-            shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(GridCornerRadius),
-        )
-    },
-    thumbnailRatio = thumbnailRatio,
-    fillMaxWidth = fillMaxWidth,
-    modifier = modifier.alpha(if (item.isPremiumLocked) 0.42f else 1f)
-)
+        },
+        subtitle = {
+            val subtitle = when (item) {
+                is SongItem -> joinByBullet(
+                    item.artists.joinToString { it.name },
+                    makeTimeString(item.duration?.times(1000L))
+                )
+
+                is AlbumItem -> joinByBullet(item.artists?.joinToString { it.name }, item.year?.toString())
+                is ArtistItem -> null
+                is PlaylistItem -> joinByBullet(item.author?.name, item.songCountText)
+            }
+
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = if (classicDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    minLines = 1,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
+        badges = badges,
+        thumbnailContent = {
+            ItemThumbnail(
+                thumbnailUrl = item.thumbnail,
+                isActive = isActive,
+                isPlaying = isPlaying,
+                shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(gridCornerRadius()),
+            )
+        },
+        thumbnailRatio = thumbnailRatio,
+        fillMaxWidth = fillMaxWidth,
+        modifier = modifier.alpha(if (item.isPremiumLocked) 0.42f else 1f)
+    )
+}
 
 @Composable
 fun YouTubeCardItem(
@@ -1325,6 +1395,10 @@ fun YouTubeCardItem(
 ) {
     val configuration = LocalConfiguration.current
     val screenWidthDp = configuration.screenWidthDp
+    val classicDesign = LocalClassicItemsDesign.current
+    val useGlass = LocalLiquidGlassEnabled.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val cardShape = RoundedCornerShape(if (classicDesign) 6.dp else 12.dp)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1332,9 +1406,33 @@ fun YouTubeCardItem(
             .height(60.dp)
             .width((screenWidthDp.dp - 12.dp) / 2)
             .padding(6.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
-            .clickable(onClick = onClick)
+            .then(
+                if (useGlass) {
+                    Modifier.interactiveGlassSurface(
+                        shape = cardShape,
+                        interactionSource = interactionSource,
+                        selected = isActive,
+                        surfaceTint = if (isActive) {
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = 0.78f)
+                        },
+                        fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                        liftScale = 1.035f,
+                        pressScale = 0.945f,
+                        squashStrength = 0.045f,
+                    )
+                } else {
+                    Modifier
+                        .clip(cardShape)
+                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
+                }
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick,
+            )
     ) {
         Box(
             contentAlignment = Alignment.Center
@@ -1438,6 +1536,7 @@ fun ItemThumbnail(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
+                    .bitChordThumbnailFrame(shape)
                     .clip(shape)
                     .aspectRatio(ratio = 1f)
             )
@@ -1455,6 +1554,7 @@ fun ItemThumbnail(
                 },
                 modifier = Modifier
                     .fillMaxSize()
+                    .bitChordThumbnailFrame(shape)
                     .clip(shape)
             )
         }
@@ -1514,12 +1614,14 @@ fun PlaylistThumbnail(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(size)
+                .bitChordThumbnailFrame(shape)
                 .clip(shape)
         )
 
         else -> Box(
             modifier = Modifier
                 .size(size)
+                .bitChordThumbnailFrame(shape)
                 .clip(shape)
         ) {
             Box(
@@ -1571,13 +1673,34 @@ fun BoxScope.AlbumPlayButton(
             .align(Alignment.BottomEnd)
             .padding(8.dp)
     ) {
+        val interactionSource = remember { MutableInteractionSource() }
+        val useGlass = LocalLiquidGlassEnabled.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = ActiveBoxAlpha))
-                .clickable(onClick = onClick)
+                .then(
+                    if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = CircleShape,
+                            interactionSource = interactionSource,
+                            surfaceTint = Color.Black.copy(alpha = 0.56f),
+                            fallbackColor = Color.Black.copy(alpha = ActiveBoxAlpha),
+                            liftScale = 1.08f,
+                            pressScale = 0.88f,
+                            squashStrength = 0.07f,
+                        )
+                    } else {
+                        Modifier
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = ActiveBoxAlpha))
+                    }
+                )
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = androidx.compose.material3.ripple(),
+                    onClick = onClick,
+                )
         ) {
             Icon(
                 painter = painterResource(R.drawable.play),

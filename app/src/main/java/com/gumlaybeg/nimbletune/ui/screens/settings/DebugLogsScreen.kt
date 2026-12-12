@@ -54,6 +54,13 @@ import androidx.compose.material3.Text
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -123,6 +130,8 @@ fun DebugLogsScreen(
         Toast.makeText(context, R.string.debug_logs_copied, Toast.LENGTH_SHORT).show()
     }
 
+    val screenBackdrop = rememberLayerBackdrop()
+
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
             contentPadding = PaddingValues(
@@ -135,6 +144,7 @@ fun DebugLogsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                .layerBackdrop(screenBackdrop)
         ) {
             item(key = "debug_header") {
                 Column(
@@ -155,7 +165,9 @@ fun DebugLogsScreen(
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerGlassLiftSquash()
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
@@ -439,6 +451,8 @@ fun DebugLogsScreen(
                     )
                 }
             },
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
             scrollBehavior = scrollBehavior
         )
     }

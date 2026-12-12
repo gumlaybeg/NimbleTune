@@ -58,11 +58,18 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.ArtistMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.StatsViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -90,6 +97,7 @@ fun StatsScreen(
     val coroutineScope = rememberCoroutineScope()
     val mostPlayedSongTitle = stringResource(R.string.most_played_songs)
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     val periods = listOf(
         StatPeriod.`1_WEEK` to pluralStringResource(R.plurals.n_week, 1, 1),
@@ -110,7 +118,9 @@ fun StatsScreen(
                 top = awareInsets.calculateTopPadding() + 8.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             item(key = "period_selector") {
                 Row(
@@ -130,7 +140,9 @@ fun StatsScreen(
                             checked = statPeriod == period,
                             onCheckedChange = { viewModel.statPeriod.value = period },
                             shapes = shapes,
-                            modifier = Modifier.testTag("stat_period_${period.name.lowercase()}")
+                            modifier = Modifier
+                                .pointerGlassLiftSquash(selected = statPeriod == period)
+                                .testTag("stat_period_${period.name.lowercase()}")
                         ) {
                             Text(
                                 text = label,
@@ -157,10 +169,14 @@ fun StatsScreen(
                 val cardShape = listItemShape(index = index, total = mostPlayedSongs.size)
                 Surface(
                     shape = cardShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                        .interactiveGlassSurface(
+                            shape = cardShape,
+                            selected = song.id == mediaMetadata?.id,
+                        )
                         .animateItem()
                 ) {
                     SongListItem(
@@ -200,10 +216,14 @@ fun StatsScreen(
                         items = mostPlayedArtists,
                         key = { it.id }
                     ) { artist ->
+                        val cardShape = RoundedCornerShape(22.dp)
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.animateItem()
+                            shape = cardShape,
+                            color = glassContainerColor(),
+                            modifier = Modifier
+                                .pointerGlassLiftSquash()
+                                .interactiveGlassSurface(shape = cardShape)
+                                .animateItem()
                         ) {
                             ArtistGridItem(
                                 artist = artist,
@@ -245,14 +265,19 @@ fun StatsScreen(
                             items = mostPlayedAlbums,
                             key = { it.id }
                         ) { album ->
+                            val cardShape = RoundedCornerShape(22.dp)
+                            val isActive = album.id == mediaMetadata?.album?.id
                             Surface(
-                                shape = RoundedCornerShape(22.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                modifier = Modifier.animateItem()
+                                shape = cardShape,
+                                color = glassContainerColor(),
+                                modifier = Modifier
+                                    .pointerGlassLiftSquash(selected = isActive)
+                                    .interactiveGlassSurface(shape = cardShape, selected = isActive)
+                                    .animateItem()
                             ) {
                                 AlbumGridItem(
                                     album = album,
-                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isActive = isActive,
                                     isPlaying = isPlaying,
                                     coroutineScope = coroutineScope,
                                     modifier = Modifier
@@ -300,10 +325,11 @@ fun StatsScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            )
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+            ),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }

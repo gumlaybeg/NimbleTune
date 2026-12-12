@@ -28,7 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -49,9 +49,15 @@ import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.MoodAndGenresViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -65,6 +71,7 @@ fun MoodAndGenresScreen(
 ) {
     val moodAndGenresList by viewModel.moodAndGenres.collectAsState()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(
         modifier = Modifier
@@ -78,16 +85,20 @@ fun MoodAndGenresScreen(
                 top = awareInsets.calculateTopPadding() + 6.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             if (moodAndGenresList == null) {
                 item(key = "loading") {
+                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = loadingShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
+                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,11 +177,12 @@ fun MoodAndGenresScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }
@@ -189,9 +201,14 @@ fun MoodAndGenresButton(
     )
     Surface(
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
         modifier = modifier
             .height(MoodAndGenresButtonHeight)
+            .interactiveGlassSurface(
+                shape = shape,
+                interactionSource = interactionSource,
+                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            )
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,

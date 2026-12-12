@@ -49,11 +49,18 @@ import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.AccountViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -74,6 +81,7 @@ fun AccountScreen(
     val artists by viewModel.artists.collectAsState()
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -90,19 +98,23 @@ fun AccountScreen(
                 top = awareInsets.calculateTopPadding() + 8.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             if (playlists == null) {
                 item(
                     key = "loading",
                     span = { GridItemSpan(maxLineSpan) }
                 ) {
+                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = loadingShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
+                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -136,10 +148,14 @@ fun AccountScreen(
                 items = playlists.orEmpty(),
                 key = { "playlist_${it.id}" }
             ) { item ->
+                val cardShape = RoundedCornerShape(22.dp)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.animateItem()
+                    shape = cardShape,
+                    color = glassContainerColor(),
+                    modifier = Modifier
+                        .pointerGlassLiftSquash(enabled = !item.isPremiumLocked)
+                        .interactiveGlassSurface(shape = cardShape)
+                        .animateItem()
                 ) {
                     YouTubeGridItem(
                         item = item,
@@ -177,10 +193,14 @@ fun AccountScreen(
                 items = albums.orEmpty(),
                 key = { "album_${it.id}" }
             ) { item ->
+                val cardShape = RoundedCornerShape(22.dp)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.animateItem()
+                    shape = cardShape,
+                    color = glassContainerColor(),
+                    modifier = Modifier
+                        .pointerGlassLiftSquash(enabled = !item.isPremiumLocked)
+                        .interactiveGlassSurface(shape = cardShape)
+                        .animateItem()
                 ) {
                     YouTubeGridItem(
                         item = item,
@@ -218,10 +238,14 @@ fun AccountScreen(
                 items = artists.orEmpty(),
                 key = { "artist_${it.id}" }
             ) { item ->
+                val cardShape = RoundedCornerShape(22.dp)
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.animateItem()
+                    shape = cardShape,
+                    color = glassContainerColor(),
+                    modifier = Modifier
+                        .pointerGlassLiftSquash(enabled = !item.isPremiumLocked)
+                        .interactiveGlassSurface(shape = cardShape)
+                        .animateItem()
                 ) {
                     YouTubeGridItem(
                         item = item,
@@ -267,11 +291,12 @@ fun AccountScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            colors = glassTopAppBarColors(
+                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
         )
     }
 }

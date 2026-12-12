@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,7 @@ fun BottomSheetMenu(
 ) {
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
+    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
 
     if (state.isVisible) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -85,15 +87,15 @@ fun BottomSheetMenu(
             }
         }
 
+        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ModalBottomSheet(
-            onDismissRequest = {
-                state.isVisible = false
-            },
+            onDismissRequest = animatedDismiss,
             sheetState = sheetState,
-            containerColor = background,
+            shape = sheetShape,
+            containerColor = if (useGlass) background.copy(alpha = 0.88f) else background,
             dragHandle = { BottomSheetDefaults.DragHandle() },
             contentWindowInsets = { BottomSheetDefaults.windowInsets },
-            modifier = modifier,
+            modifier = modifier.liquidGlassRim(sheetShape),
         ) {
             Column(
                 modifier = Modifier

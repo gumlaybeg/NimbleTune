@@ -62,8 +62,15 @@ import com.gumlaybeg.nimbletune.constants.GridThumbnailHeight
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.ArtistAlbumsViewModel
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +108,8 @@ fun ArtistAlbumsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
+    val screenBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -117,7 +126,9 @@ fun ArtistAlbumsScreen(
                 top = awareInsets.calculateTopPadding() + 8.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             item(
                 key = "header",
@@ -134,7 +145,8 @@ fun ArtistAlbumsScreen(
 
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.secondaryContainer
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.liquidGlassRim(CircleShape)
                     ) {
                         Text(
                             text = pluralStringResource(R.plurals.n_album, albums.size, albums.size),
@@ -154,8 +166,10 @@ fun ArtistAlbumsScreen(
             ) { album ->
                 Surface(
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    modifier = Modifier.animateItem()
+                    color = glassContainerColor(),
+                    modifier = Modifier
+                        .animateItem()
+                        .interactiveGlassSurface(shape = RoundedCornerShape(22.dp))
                 ) {
                     LibraryAlbumGridItem(
                         navController = navController,
@@ -190,10 +204,8 @@ fun ArtistAlbumsScreen(
                     )
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-            ),
+            colors = glassTopAppBarColors(),
+            modifier = Modifier.glassTopBarSurface(screenBackdrop),
             scrollBehavior = scrollBehavior
         )
 

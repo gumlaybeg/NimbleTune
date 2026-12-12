@@ -94,8 +94,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
 import com.gumlaybeg.nimbletune.ui.component.glassContentColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.gumlaybeg.nimbletune.ui.component.liquidGlass
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.text.style.TextAlign
@@ -243,6 +248,8 @@ fun ArtistScreen(
         }
     }
 
+    val screenBackdrop = rememberLayerBackdrop()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -357,6 +364,7 @@ fun ArtistScreen(
             contentPadding = LocalPlayerAwareWindowInsets.current
                 .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
                 .asPaddingValues(),
+            modifier = Modifier.layerBackdrop(screenBackdrop),
         ) {
             if (isArtistLoading) {
                 item(key = "shimmer") {
@@ -537,12 +545,19 @@ fun ArtistScreen(
                                         .horizontalScroll(rememberScrollState()),
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
+                                    val glassActive = LocalLiquidGlassEnabled.current && isGlassSupported()
                                     artistPage?.subscriberCountText?.let { subscribers ->
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                                .pointerGlassLiftSquash()
+                                                .interactiveGlassSurface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    surfaceTint = if (glassActive) {
+                                                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.62f)
+                                                    } else null,
+                                                    fallbackColor = MaterialTheme.colorScheme.secondaryContainer,
+                                                )
                                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
@@ -565,8 +580,14 @@ fun ArtistScreen(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.tertiaryContainer)
+                                                .pointerGlassLiftSquash()
+                                                .interactiveGlassSurface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    surfaceTint = if (glassActive) {
+                                                        MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.62f)
+                                                    } else null,
+                                                    fallbackColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                                )
                                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
@@ -589,8 +610,14 @@ fun ArtistScreen(
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                                .pointerGlassLiftSquash()
+                                                .interactiveGlassSurface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    surfaceTint = if (glassActive) {
+                                                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.62f)
+                                                    } else null,
+                                                    fallbackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                                )
                                                 .padding(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Icon(
@@ -703,6 +730,7 @@ fun ArtistScreen(
                                     },
                                     modifier = Modifier
                                         .weight(1f)
+                                        .pointerGlassLiftSquash(selected = isSubscribed)
                                         .semantics { role = Role.Button },
                                     shapes = if (hasRadio || hasShuffle) {
                                         ButtonGroupDefaults.connectedLeadingButtonShapes()
@@ -750,6 +778,7 @@ fun ArtistScreen(
                                         },
                                         modifier = Modifier
                                             .weight(1f)
+                                            .pointerGlassLiftSquash()
                                             .semantics { role = Role.Button },
                                         shapes = if (hasShuffle) {
                                             ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -792,6 +821,7 @@ fun ArtistScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(40.dp)
+                                            .pointerGlassLiftSquash()
                                             .clip(shuffleShape)
                                             .liquidGlass(
                                                 shape = shuffleShape,
@@ -891,11 +921,13 @@ fun ArtistScreen(
                                 onClick = {
                                     navController.navigate("artist/${viewModel.artistId}/songs")
                                 },
-                                shape = RoundedCornerShape(12.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                shape = RoundedCornerShape(14.dp),
+                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .pointerGlassLiftSquash()
+                                    .interactiveGlassSurface(shape = RoundedCornerShape(14.dp))
                             ) {
                                 Text(
                                     text = "View all",
@@ -1158,8 +1190,14 @@ fun ArtistScreen(
             navigationIcon = {
                 Surface(
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(start = 8.dp)
+                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .pointerGlassLiftSquash()
+                        .interactiveGlassSurface(
+                            shape = CircleShape,
+                            backdropOverride = screenBackdrop,
+                        )
                 ) {
                     com.gumlaybeg.nimbletune.ui.component.IconButton(
                         onClick = navController::navigateUp,
@@ -1177,8 +1215,14 @@ fun ArtistScreen(
                 artistPage?.artist?.shareLink?.let { link ->
                     Surface(
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(end = 8.dp)
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .pointerGlassLiftSquash()
+                            .interactiveGlassSurface(
+                                shape = CircleShape,
+                                backdropOverride = screenBackdrop,
+                            )
                     ) {
                         IconButton(
                             onClick = {

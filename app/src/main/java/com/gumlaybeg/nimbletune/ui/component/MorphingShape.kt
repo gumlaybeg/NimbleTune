@@ -131,7 +131,9 @@ fun MorphingButton(
     )
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .glassLiftSquash(interactionSource = interactionSource, enabled = enabled && LocalLiquidGlassEnabled.current)
+            .liquidGlassRim(shape),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -167,7 +169,13 @@ fun MorphingTextButton(
     )
     TextButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.glassLiftSquash(
+            interactionSource = interactionSource,
+            enabled = enabled && LocalLiquidGlassEnabled.current,
+            liftScale = 1.03f,
+            pressScale = 0.94f,
+            squashStrength = 0.045f,
+        ),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -203,7 +211,9 @@ fun MorphingOutlinedButton(
     )
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .glassLiftSquash(interactionSource = interactionSource, enabled = enabled && LocalLiquidGlassEnabled.current)
+            .liquidGlassRim(shape),
         enabled = enabled,
         shape = shape,
         colors = colors,
@@ -238,7 +248,9 @@ fun Button(
     )
     androidx.compose.material3.Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .glassLiftSquash(interactionSource = interactionSource, enabled = enabled && LocalLiquidGlassEnabled.current)
+            .then(if (morphingShape is CornerBasedShape) Modifier.liquidGlassRim(morphingShape) else Modifier),
         enabled = enabled,
         shape = morphingShape,
         colors = colors,
@@ -273,7 +285,13 @@ fun TextButton(
     )
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.glassLiftSquash(
+            interactionSource = interactionSource,
+            enabled = enabled && LocalLiquidGlassEnabled.current,
+            liftScale = 1.03f,
+            pressScale = 0.94f,
+            squashStrength = 0.045f,
+        ),
         enabled = enabled,
         shape = morphingShape,
         colors = colors,
@@ -308,7 +326,9 @@ fun OutlinedButton(
     )
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .glassLiftSquash(interactionSource = interactionSource, enabled = enabled && LocalLiquidGlassEnabled.current)
+            .then(if (morphingShape is CornerBasedShape) Modifier.liquidGlassRim(morphingShape) else Modifier),
         enabled = enabled,
         shape = morphingShape,
         colors = colors,
@@ -343,7 +363,9 @@ fun FilledTonalButton(
     )
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier
+            .glassLiftSquash(interactionSource = interactionSource, enabled = enabled && LocalLiquidGlassEnabled.current)
+            .then(if (morphingShape is CornerBasedShape) Modifier.liquidGlassRim(morphingShape) else Modifier),
         enabled = enabled,
         shape = morphingShape,
         colors = colors,

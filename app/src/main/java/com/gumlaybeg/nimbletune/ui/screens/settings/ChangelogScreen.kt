@@ -75,6 +75,8 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBarDefaults
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -507,7 +509,7 @@ fun ChangelogScreen(
         modifier = Modifier
             .fillMaxSize()
             .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        containerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLowest),
         topBar = {
             AnimatedContent(
                 targetState = isSearchActive,
@@ -590,9 +592,10 @@ fun ChangelogScreen(
                             }
                         },
                         colors = TopAppBarDefaults.largeTopAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLowest),
+                            scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
                         ),
+                        modifier = Modifier.glassTopBarSurface(null),
                         scrollBehavior = scrollBehavior
                     )
                 }

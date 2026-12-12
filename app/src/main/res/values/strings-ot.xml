@@ -453,5 +453,7 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="studio_replay">Replay</string>
     <string name="studio_remove_like">Remove from favorites</string>
     <string name="studio_minimize_player">Minimize player</string>
+    <string name="classic_items_design">Classic list and card layout</string>
+    <string name="classic_items_design_desc">Revert song rows and grid cards back to the original compact NimbleTune style</string>
 
 </resources>

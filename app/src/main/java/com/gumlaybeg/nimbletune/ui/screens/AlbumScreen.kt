@@ -142,7 +142,14 @@ import com.gumlaybeg.nimbletune.ui.component.PlayingIndicator
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
+import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
@@ -268,6 +275,7 @@ fun AlbumScreen(
 
     val playerAwareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
@@ -277,7 +285,9 @@ fun AlbumScreen(
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = playerAwareBottom + 24.dp),
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(screenBackdrop)
         ) {
             val albumData = albumWithSongs
             if (albumData != null && albumData.songs.isNotEmpty()) {
@@ -465,6 +475,10 @@ fun AlbumScreen(
                                         .weight(1f)
                                         .height(50.dp)
                                         .alpha(if (shuffleEnabled) 1f else 0.48f)
+                                        .glassLiftSquash(
+                                            interactionSource = shuffleInteractionSource,
+                                            enabled = shuffleEnabled,
+                                        )
                                         .clip(shuffleShape)
                                         .liquidGlass(
                                             shape = shuffleShape,
@@ -635,12 +649,14 @@ fun AlbumScreen(
                         val summed = albumData.songs.sumOf { it.song.duration.coerceAtLeast(0) }
                         (if (summed > 0) summed else albumData.album.duration.coerceAtLeast(0)) * 1000L
                     }
+                    val footerShape = RoundedCornerShape(20.dp)
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = footerShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 16.dp)
+                            .interactiveGlassSurface(shape = footerShape)
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -715,9 +731,10 @@ fun AlbumScreen(
                 }
             } else {
                 item(key = "album_loading_expressive") {
+                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = loadingShape,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -726,6 +743,7 @@ fun AlbumScreen(
                                 end = 16.dp,
                                 bottom = 20.dp
                             )
+                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -768,17 +786,31 @@ fun AlbumScreen(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.padding(start = 6.dp)
                 ) {
+                    val backInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Surface(
                         shape = CircleShape,
                         color = if (showTopBarTitle) {
                             Color.Transparent
                         } else {
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                            glassContainerColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
                         },
                         modifier = Modifier
                             .size(40.dp)
+                            .then(
+                                if (showTopBarTitle) {
+                                    Modifier.glassLiftSquash(interactionSource = backInteractionSource)
+                                } else {
+                                    Modifier.interactiveGlassSurface(
+                                        shape = CircleShape,
+                                        interactionSource = backInteractionSource,
+                                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
+                                    )
+                                }
+                            )
                             .clip(CircleShape)
                             .combinedClickable(
+                                interactionSource = backInteractionSource,
+                                indication = androidx.compose.material3.ripple(),
                                 onClick = { navController.navigateUp() },
                                 onLongClick = { navController.backToMain() }
                             )
@@ -904,10 +936,17 @@ fun AlbumScreen(
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = topBarContainerColor,
-                scrolledContainerColor = topBarContainerColor
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
             ),
-            scrollBehavior = scrollBehavior
+            scrollBehavior = scrollBehavior,
+            modifier = Modifier.then(
+                if (showTopBarTitle) {
+                    Modifier.glassTopBarSurface(screenBackdrop)
+                } else {
+                    Modifier.background(topBarContainerColor)
+                }
+            ),
         )
 
         SnackbarHost(
@@ -929,13 +968,25 @@ private fun AppleMusicTopPillButton(
 ) {
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val shape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
+    val isFloatingPill = backgroundColor != Color.Transparent
     Surface(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = shape,
-        color = backgroundColor,
+        color = if (isFloatingPill) glassContainerColor(backgroundColor) else backgroundColor,
         modifier = Modifier
             .size(40.dp)
+            .then(
+                if (isFloatingPill) {
+                    Modifier.interactiveGlassSurface(
+                        shape = shape,
+                        interactionSource = interactionSource,
+                        fallbackColor = backgroundColor,
+                    )
+                } else {
+                    Modifier.glassLiftSquash(interactionSource = interactionSource)
+                }
+            )
             .semantics { this.contentDescription = contentDescription }
             .testTag(testTag)
     ) {
@@ -960,7 +1011,7 @@ private fun AppleMusicTrackRow(
     inSelectMode: Boolean,
     isSelected: Boolean,
     downloadState: Int?,
-    shape: Shape,
+    shape: androidx.compose.foundation.shape.CornerBasedShape,
     snackbarHostState: SnackbarHostState,
     onPlay: () -> Unit,
     onLongClick: () -> Unit,
@@ -986,10 +1037,20 @@ private fun AppleMusicTrackRow(
         content = {
             Surface(
                 shape = shape,
-                color = rowBackground,
+                color = glassContainerColor(rowBackground),
                 modifier = Modifier
                     .fillMaxWidth()
                     .alpha(if (isPremiumTrack) 0.42f else 1f)
+                    .pointerGlassLiftSquash(
+                        selected = isActive || (inSelectMode && isSelected),
+                        enabled = !isPremiumTrack,
+                    )
+                    .interactiveGlassSurface(
+                        shape = shape,
+                        selected = isActive || (inSelectMode && isSelected),
+                        surfaceTint = if (isActive || (inSelectMode && isSelected)) rowBackground else null,
+                        fallbackColor = rowBackground,
+                    )
                     .clip(shape)
                     .combinedClickable(
                         enabled = !isPremiumTrack,

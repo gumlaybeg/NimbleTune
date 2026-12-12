@@ -250,6 +250,7 @@ class MusicService : MediaLibraryService(),
 
     var consecutivePlaybackErr = 0
     private var lastTransitionMediaId: String? = null
+    private var renderedVideoMediaId: String? = null
     private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
     private val videoUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
     private val failedVideoTrackIds = ConcurrentHashMap.newKeySet<String>()
@@ -410,8 +411,18 @@ class MusicService : MediaLibraryService(),
                                     error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
                                 if (forceAudioFallback) {
                                     failedVideoTrackIds.add(mediaId)
+                                    if (renderedVideoMediaId == mediaId) {
+                                        renderedVideoMediaId = null
+                                    }
                                     consecutivePlaybackErr = 0
                                     DebugLogManager.logWarn("MusicService", "[$mediaId] Video stream failed, falling back to audio-only")
+                                    val audioOnlyMeta = (currentMediaItem.metadata ?: currentMediaMetadata.value)?.copy(isVideo = false)
+                                    val audioOnlyItem = audioOnlyMeta?.toMediaItem() ?: currentMediaItem
+                                    hasRenderedFirstVideoFrame.value = false
+                                    this@MusicService.videoSize.value = VideoSize.UNKNOWN
+                                    if (audioOnlyMeta != null) {
+                                        currentMediaMetadata.value = audioOnlyMeta
+                                    }
                                     playbackClients.update { map ->
                                         val prev = map[mediaId] ?: PlaybackClientInfo()
                                         map + (mediaId to prev.copy(videoQualityLabel = "Audio fallback"))
@@ -421,8 +432,10 @@ class MusicService : MediaLibraryService(),
                                     val wasPlaying = player.playWhenReady || player.isPlaying
                                     mainHandler.post {
                                         if (player.isReleased) return@post
+                                        player.skipSilenceEnabled = dataStore.get(SkipSilenceKey, false)
+                                        player.setOffloadEnabled(dataStore.get(AudioOffload, false))
                                         if (retryIndex in 0 until player.mediaItemCount) {
-                                            player.replaceMediaItem(retryIndex, currentMediaItem)
+                                            player.replaceMediaItem(retryIndex, audioOnlyItem)
                                             player.seekTo(retryIndex, currentPosition)
                                             player.prepare()
                                             if (wasPlaying) {
@@ -550,6 +563,7 @@ class MusicService : MediaLibraryService(),
                     }
 
                     override fun onRenderedFirstFrame() {
+                        renderedVideoMediaId = player.currentMediaItem?.mediaId
                         hasRenderedFirstVideoFrame.value = true
                         val size = this@MusicService.videoSize.value
                         player.currentMediaItem?.mediaId?.let { id ->
@@ -572,12 +586,30 @@ class MusicService : MediaLibraryService(),
                                 trackTitleArtistCache[newMediaId] = (title to artist.orEmpty())
                             }
                         }
+                        val isVideoItem = mediaItem?.isVideoItem == true
+                        val keepRenderedVideoState =
+                            isVideoItem &&
+                                newMediaId != null &&
+                                newMediaId == renderedVideoMediaId &&
+                                reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
                         if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                             consecutivePlaybackErr = 0
                         }
                         lastTransitionMediaId = newMediaId
-                        hasRenderedFirstVideoFrame.value = false
-                        this@MusicService.videoSize.value = VideoSize.UNKNOWN
+                        if (!keepRenderedVideoState) {
+                            if (newMediaId != renderedVideoMediaId || !isVideoItem) {
+                                renderedVideoMediaId = null
+                            }
+                            hasRenderedFirstVideoFrame.value = false
+                            this@MusicService.videoSize.value = VideoSize.UNKNOWN
+                        }
+                        player.skipSilenceEnabled = !isVideoItem && dataStore.get(SkipSilenceKey, false)
+                        player.setOffloadEnabled(!isVideoItem && dataStore.get(AudioOffload, false))
+                        if (isVideoItem && player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)) {
+                            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                                .build()
+                        }
 
                         if (player.isPlaying && reason == MEDIA_ITEM_TRANSITION_REASON_SEEK) {
                             mainHandler.post {
@@ -1369,7 +1401,14 @@ class MusicService : MediaLibraryService(),
         val mediaId = currentMeta.id
         if (enabled) {
             failedVideoTrackIds.remove(mediaId)
+            renderedVideoMediaId = null
+            hasRenderedFirstVideoFrame.value = false
+            this@MusicService.videoSize.value = VideoSize.UNKNOWN
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false)
+                .build()
         } else {
+            renderedVideoMediaId = null
             hasRenderedFirstVideoFrame.value = false
             videoSize.value = VideoSize.UNKNOWN
             playbackClients.update { map ->
@@ -1732,6 +1771,10 @@ class MusicService : MediaLibraryService(),
     }
 
     private fun createRenderersFactory() = object : DefaultRenderersFactory(this) {
+        init {
+            setEnableDecoderFallback(true)
+        }
+
         override fun buildAudioSink(
             context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean
         ): AudioSink {

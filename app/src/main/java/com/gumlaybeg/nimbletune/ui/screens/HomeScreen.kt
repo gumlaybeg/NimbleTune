@@ -134,7 +134,11 @@ import com.gumlaybeg.nimbletune.ui.component.SongGridItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.shimmer.GridItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
@@ -200,6 +204,8 @@ fun DailyDiscoverCard(
     Card(
         modifier = modifier
             .fillMaxSize()
+            .pointerGlassLiftSquash()
+            .liquidGlassRim(RoundedCornerShape(16.dp))
             .clip(RoundedCornerShape(16.dp))
             .combinedClickable(
                 onClick = onClick,
@@ -788,16 +794,24 @@ fun HomeScreen(
                 }
 
                 item(key = "trending_shortcut_card") {
+                    val trendingShape = RoundedCornerShape(20.dp)
+                    val trendingFallback = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
                     Card(
                         onClick = { navController.navigate("trending") },
-                        shape = RoundedCornerShape(20.dp),
+                        shape = trendingShape,
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                            containerColor = glassContainerColor(trendingFallback),
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 6.dp)
                             .animateItem()
+                            .pointerGlassLiftSquash()
+                            .interactiveGlassSurface(
+                                shape = trendingShape,
+                                surfaceTint = trendingFallback,
+                                fallbackColor = trendingFallback,
+                            )
                             .testTag("home_trending_card"),
                     ) {
                         Row(
@@ -1071,12 +1085,14 @@ fun HomeScreen(
                                             val song by database.song(originalSong.id).collectAsState(initial = originalSong)
                                             val resolvedSong = song ?: originalSong
 
+                                            val rowShape = listItemShape(index = index % 4, total = 4)
                                             Surface(
-                                                shape = listItemShape(index = index % 4, total = 4),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                shape = rowShape,
+                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
                                                     .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    .interactiveGlassSurface(shape = rowShape)
                                             ) {
                                                 SongListItem(
                                                     song = resolvedSong,
@@ -1135,12 +1151,14 @@ fun HomeScreen(
                                             items = mixSongs.distinctBy { it.id },
                                             key = { _, it -> it.id }
                                         ) { index, song ->
+                                            val rowShape = listItemShape(index = index % 4, total = 4)
                                             Surface(
-                                                shape = listItemShape(index = index % 4, total = 4),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                shape = rowShape,
+                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
                                                     .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    .interactiveGlassSurface(shape = rowShape)
                                             ) {
                                                 YouTubeListItem(
                                                     item = song,
@@ -1409,12 +1427,14 @@ fun HomeScreen(
                                             val song by database.song(originalSong.id).collectAsState(initial = originalSong)
                                             val resolvedSong = song ?: originalSong
 
+                                            val rowShape = listItemShape(index = index % rows, total = rows)
                                             Surface(
-                                                shape = listItemShape(index = index % rows, total = rows),
-                                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                shape = rowShape,
+                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
                                                     .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                    .interactiveGlassSurface(shape = rowShape)
                                             ) {
                                                 SongListItem(
                                                     song = resolvedSong,
@@ -1552,12 +1572,14 @@ fun HomeScreen(
                                                 items = sectionSongs.distinctBy { it.id },
                                                 key = { _, it -> it.id }
                                             ) { index, song ->
+                                                val rowShape = listItemShape(index = index % 4, total = 4)
                                                 Surface(
-                                                    shape = listItemShape(index = index % 4, total = 4),
-                                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                                    shape = rowShape,
+                                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                                                     modifier = Modifier
                                                         .width(horizontalLazyGridItemWidth)
                                                         .padding(horizontal = 4.dp, vertical = 1.dp)
+                                                        .interactiveGlassSurface(shape = rowShape)
                                                 ) {
                                                     YouTubeListItem(
                                                         item = song,
@@ -1827,6 +1849,8 @@ fun SpeedDialGridItem(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .pointerGlassLiftSquash(selected = isActive)
+            .liquidGlassRim(shape)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
     ) {
@@ -1914,12 +1938,20 @@ fun RandomizeGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val cardShape = RoundedCornerShape(16.dp)
+    val cardFallback = MaterialTheme.colorScheme.secondaryContainer
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.secondaryContainer)
+            .pointerGlassLiftSquash()
+            .interactiveGlassSurface(
+                shape = cardShape,
+                surfaceTint = cardFallback,
+                fallbackColor = cardFallback,
+            )
+            .clip(cardShape)
+            .background(glassContainerColor(cardFallback))
             .combinedClickable(onClick = onClick)
     ) {
         if (isLoading) {

@@ -68,6 +68,9 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SearchBarIconOffsetX
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
@@ -138,10 +141,15 @@ fun OnlineSearchScreen(
                             navController.navigate("recognize")
                         },
                         shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 10.dp)
+                            .pointerGlassLiftSquash()
+                            .interactiveGlassSurface(
+                                shape = RoundedCornerShape(28.dp),
+                                fallbackColor = MaterialTheme.colorScheme.secondaryContainer
+                            )
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
@@ -186,11 +194,13 @@ fun OnlineSearchScreen(
             ) { index, history ->
                 Surface(
                     shape = listItemShape(index = index, total = totalSuggestionCount),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.dp)
                         .animateItem()
+                        .pointerGlassLiftSquash()
+                        .interactiveGlassSurface(shape = listItemShape(index = index, total = totalSuggestionCount))
                 ) {
                     SuggestionItem(
                         query = history.query,
@@ -222,11 +232,13 @@ fun OnlineSearchScreen(
             ) { index, suggestion ->
                 Surface(
                     shape = listItemShape(index = viewState.history.size + index, total = totalSuggestionCount),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    color = glassContainerColor(),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.dp)
                         .animateItem()
+                        .pointerGlassLiftSquash()
+                        .interactiveGlassSurface(shape = listItemShape(index = viewState.history.size + index, total = totalSuggestionCount))
                 ) {
                     SuggestionItem(
                         query = suggestion,
@@ -263,11 +275,12 @@ fun OnlineSearchScreen(
                 val content: @Composable () -> Unit = {
                     Surface(
                         shape = listItemShape(index = index, total = viewState.items.size),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        color = glassContainerColor(),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.5.dp)
                             .animateItem()
+                            .interactiveGlassSurface(shape = listItemShape(index = index, total = viewState.items.size))
                     ) {
                         YouTubeListItem(
                             item = item,

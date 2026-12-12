@@ -75,7 +75,11 @@ import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.utils.uninitializedDirectoryTree
 import com.gumlaybeg.nimbletune.utils.numberToAlpha
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -230,12 +234,14 @@ fun LibraryFoldersScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     filterContent?.let { it() }
 
+                    val headerShape = RoundedCornerShape(24.dp)
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = headerShape,
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
+                            .interactiveGlassSurface(shape = headerShape)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -280,7 +286,8 @@ fun LibraryFoldersScreen(
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer
+                                    color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
+                                    modifier = Modifier.liquidGlassRim(CircleShape)
                                 ) {
                                     Text(
                                         text = pluralStringResource(
@@ -303,12 +310,15 @@ fun LibraryFoldersScreen(
                     key = "previous",
                     contentType = CONTENT_TYPE_FOLDER
                 ) {
+                    val prevShape = listItemShape(index = 0, total = totalFolderCount)
                     Surface(
-                        shape = listItemShape(index = 0, total = totalFolderCount),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = prevShape,
+                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.5.dp)
+                            .interactiveGlassSurface(shape = prevShape)
+                            .pointerGlassLiftSquash()
                             .animateItem()
                     ) {
                         SongFolderItem(
@@ -330,12 +340,15 @@ fun LibraryFoldersScreen(
                 key = { _, item -> item.uid },
                 contentType = { _, _ -> CONTENT_TYPE_FOLDER }
             ) { index, folder ->
+                val folderShape = listItemShape(index = folderPrefixCount + index, total = totalFolderCount)
                 Surface(
-                    shape = listItemShape(index = folderPrefixCount + index, total = totalFolderCount),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = folderShape,
+                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.5.dp)
+                        .interactiveGlassSurface(shape = folderShape)
+                        .pointerGlassLiftSquash()
                         .animateItem()
                 ) {
                     SongFolderItem(
@@ -368,12 +381,14 @@ fun LibraryFoldersScreen(
                 contentType = { _, _ -> CONTENT_TYPE_SONG }
             ) { index, song ->
                 val isPremiumTrack = song.id.startsWith("ytp_")
+                val songShape = listItemShape(index = index, total = mutableSongs.size)
                 Surface(
-                    shape = listItemShape(index = index, total = mutableSongs.size),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = songShape,
+                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.5.dp)
+                        .interactiveGlassSurface(shape = songShape)
                         .animateItem()
                 ) {
                     SongListItem(

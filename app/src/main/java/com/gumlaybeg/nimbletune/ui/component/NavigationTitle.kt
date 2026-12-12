@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +19,9 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -34,15 +37,27 @@ fun NavigationTitle(
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
 ) {
+    val rowInteraction = remember { MutableInteractionSource() }
+    val useGlass = LocalLiquidGlassEnabled.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .fillMaxWidth()
             .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal))
-            .clickable(enabled = onClick != null) {
-                onClick?.invoke()
-            }
+            .glassLiftSquash(
+                interactionSource = rowInteraction,
+                enabled = onClick != null && useGlass,
+                liftScale = 1.015f,
+                pressScale = 0.98f,
+                squashStrength = 0.015f,
+            )
+            .clickable(
+                interactionSource = rowInteraction,
+                indication = ripple(),
+                enabled = onClick != null,
+                onClick = { onClick?.invoke() },
+            )
             .padding(horizontal = 12.dp, vertical = 12.dp)
     ) {
         thumbnail?.invoke()
@@ -70,13 +85,21 @@ fun NavigationTitle(
         }
 
         if (onPlayAllClick != null) {
-            val interactionSource = androidx.compose.runtime.remember {
-                androidx.compose.foundation.interaction.MutableInteractionSource()
-            }
+            val interactionSource = remember { MutableInteractionSource() }
+            val morphShape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
             FilledTonalIconButton(
                 onClick = onPlayAllClick,
                 interactionSource = interactionSource,
-                shape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
+                shape = morphShape,
+                modifier = Modifier
+                    .glassLiftSquash(
+                        interactionSource = interactionSource,
+                        enabled = useGlass,
+                        liftScale = 1.07f,
+                        pressScale = 0.90f,
+                        squashStrength = 0.065f,
+                    )
+                    .liquidGlassRim(morphShape)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,
