@@ -1229,16 +1229,18 @@ class MusicService : MediaLibraryService(),
                 if (player.isReleased || !player.playWhenReady) return@launch
                 val aux = getOrCreateCrossfadePlayer()
                 val startVolume = effectiveVolume
-                val startPos = player.currentPosition.coerceAtLeast(0L)
+                // Prepare aux muted slightly ahead of currentPosition (~120ms) so by the time it reaches
+                // STATE_READY we never need a post-READY seekTo() flush that causes a ~100ms audio gap.
+                val predictedStartPos = (player.currentPosition.coerceAtLeast(0L) + 120L)
 
-                aux.volume = startVolume
+                aux.volume = 0f
                 aux.playbackParameters = player.playbackParameters
-                aux.setMediaItem(outgoingItem, startPos)
+                aux.setMediaItem(outgoingItem, predictedStartPos)
                 aux.prepare()
                 aux.playWhenReady = true
 
                 var waitMs = 0L
-                while (isActive && aux.playbackState == Player.STATE_BUFFERING && waitMs < 600L) {
+                while (isActive && aux.playbackState == Player.STATE_BUFFERING && waitMs < 900L) {
                     delay(15L)
                     waitMs += 15L
                 }
@@ -1247,11 +1249,27 @@ class MusicService : MediaLibraryService(),
                     return@launch
                 }
 
-                // Sync aux position precisely with main player right before hand-off
-                val handoffPos = player.currentPosition.coerceAtLeast(0L)
-                aux.seekTo(handoffPos)
-                aux.play()
+                // Wait until aux actually begins advancing frames while main player is still audible
+                val baseAuxPos = aux.currentPosition
+                var advanceWaitMs = 0L
+                while (isActive && !player.isReleased && aux.playbackState == Player.STATE_READY &&
+                    aux.currentPosition <= baseAuxPos && advanceWaitMs < 150L
+                ) {
+                    delay(12L)
+                    advanceWaitMs += 12L
+                }
+
+                // Smooth 50ms micro-handoff from main player -> aux so there is zero pause and zero click
                 isCrossfading = true
+                val handoffSteps = 4
+                for (step in 1..handoffSteps) {
+                    if (!isActive || player.isReleased) break
+                    val frac = step.toFloat() / handoffSteps.toFloat()
+                    val vol = effectiveVolume
+                    aux.volume = (vol * frac).coerceIn(0f, 1f)
+                    player.volume = (vol * (1f - frac)).coerceIn(0f, 1f)
+                    delay(12L)
+                }
 
                 isInternalCrossfadeSeek = true
                 try {
@@ -1266,11 +1284,11 @@ class MusicService : MediaLibraryService(),
                 // Wait briefly for next track to become ready while outgoing plays smoothly on aux
                 var nextWaitMs = 0L
                 while (isActive && !player.isReleased && player.playbackState == Player.STATE_BUFFERING && nextWaitMs < 2_500L) {
-                    delay(20L)
-                    nextWaitMs += 20L
+                    delay(16L)
+                    nextWaitMs += 16L
                 }
 
-                val actualFadeMs = (fadeDurationMs - nextWaitMs).coerceAtLeast(600L)
+                val actualFadeMs = (fadeDurationMs - nextWaitMs - 100L).coerceAtLeast(600L)
                 val fadeStartTime = System.currentTimeMillis()
                 while (isActive && !player.isReleased && isCrossfading) {
                     if (!player.playWhenReady) {

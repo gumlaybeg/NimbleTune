@@ -22,9 +22,13 @@ class YouTubeAlbumRadio(
         val albumSongs = YouTube.albumSongs(playlistId).getOrThrow()
         val nextResult = YouTube.next(endpoint, continuation).getOrThrow()
         continuation = nextResult.continuation
+        val albumIds = albumSongs.mapTo(HashSet()) { it.id }
+        val extraItems = nextResult.items.filterNot { it.id in albumIds }
+        val albumMetadata = albumSongs.map { it.toMediaMetadata().copy(isVideo = false) }
+        val extraMetadata = extraItems.map { it.toMediaMetadata().copy(isVideo = false) }
         Queue.Status(
             title = nextResult.title,
-            items = (albumSongs + nextResult.items.subList(albumSongs.size, nextResult.items.size)).map { it.toMediaMetadata()},
+            items = albumMetadata + extraMetadata,
             mediaItemIndex = nextResult.currentIndex ?: 0
         )
     }

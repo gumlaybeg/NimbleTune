@@ -2,6 +2,11 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ScrollState
@@ -95,8 +100,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -147,8 +152,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -199,8 +204,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -251,8 +256,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -303,8 +308,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -355,8 +360,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
-        enter = slideInVertically { it },
-        exit = slideOutVertically { it },
+        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(

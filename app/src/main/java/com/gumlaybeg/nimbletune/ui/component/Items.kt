@@ -169,21 +169,30 @@ fun ListItem(
     isActive: Boolean = false,
     isAvailable: Boolean = true,
     badges: (@Composable RowScope.() -> Unit)? = null,
+    titleColor: Color = Color.Unspecified,
+    activeContainerColor: Color = Color.Unspecified,
 ) {
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
     val rowCorner = if (classicDesign) 10.dp else 12.dp
     val rowShape = RoundedCornerShape(rowCorner)
     val thumbShape = RoundedCornerShape(listThumbCornerRadius())
-    val highlightedTint = if (isSelected == true) {
-        if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
-        else MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.36f)
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (useGlass) 0.72f else 1f)
+    val highlightedTint = when {
+        activeContainerColor != Color.Unspecified -> activeContainerColor
+        isSelected == true -> {
+            if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
+            else MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.36f)
+        }
+        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (useGlass) 0.72f else 1f)
+    }
+
+    val resolvedTitleColor = when {
+        titleColor != Color.Unspecified -> titleColor
+        else -> LocalContentColor.current.takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.onSurface
     }
 
     val containerModifier = when {
-        isActive || isSelected == true -> {
+        (isActive || isSelected == true) && highlightedTint.alpha > 0f -> {
             if (useGlass && !classicDesign) {
                 Modifier
                     .padding(horizontal = 8.dp, vertical = 2.dp)
@@ -210,9 +219,9 @@ fun ListItem(
             .pointerGlassLiftSquash(
                 selected = isActive || isSelected == true,
                 enabled = useGlass,
-                liftScale = 1.018f,
+                liftScale = 1.024f,
                 pressScale = 0.972f,
-                squashStrength = 0.025f,
+                squashStrength = 0.03f,
             )
             .then(modifier)
             .height(if (classicDesign) ListItemHeight else 60.dp)
@@ -265,7 +274,7 @@ fun ListItem(
                             text = title,
                             style = if (classicDesign) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = resolvedTitleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -308,8 +317,18 @@ fun ListItem(
     isSelected: Boolean? = false,
     isActive: Boolean = false,
     isLocalSong: Boolean? = null,
+    titleColor: Color = Color.Unspecified,
+    subtitleColor: Color = Color.Unspecified,
+    activeContainerColor: Color = Color.Unspecified,
 ) {
     val classicDesign = LocalClassicItemsDesign.current
+    val resolvedSubtitleColor = when {
+        subtitleColor != Color.Unspecified -> subtitleColor
+        titleColor != Color.Unspecified -> titleColor.copy(alpha = 0.72f)
+        LocalContentColor.current != Color.Unspecified &&
+            LocalContentColor.current != MaterialTheme.colorScheme.onSurface -> LocalContentColor.current.copy(alpha = 0.72f)
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
     ListItem(
         title = title,
         badges = badges,
@@ -321,7 +340,7 @@ fun ListItem(
             if (!subtitle.isNullOrEmpty()) {
                 Text(
                     text = subtitle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = resolvedSubtitleColor,
                     style = if (classicDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -332,7 +351,9 @@ fun ListItem(
         trailingContent = trailingContent,
         modifier = modifier,
         isSelected = isSelected,
-        isActive = isActive
+        isActive = isActive,
+        titleColor = titleColor,
+        activeContainerColor = activeContainerColor,
     )
 }
 
@@ -1178,6 +1199,9 @@ fun MediaMetadataListItem(
     isSelected: Boolean? = false,
     isPlaying: Boolean = false,
     trailingContent: @Composable RowScope.() -> Unit = {},
+    titleColor: Color = Color.Unspecified,
+    subtitleColor: Color = Color.Unspecified,
+    activeContainerColor: Color = Color.Unspecified,
 ) = ListItem(
     title = mediaMetadata.title,
     subtitle = joinByBullet(
@@ -1197,7 +1221,10 @@ fun MediaMetadataListItem(
     modifier = modifier,
     isSelected = isSelected,
     isActive = isActive,
-    isLocalSong = mediaMetadata.isLocal
+    isLocalSong = mediaMetadata.isLocal,
+    titleColor = titleColor,
+    subtitleColor = subtitleColor,
+    activeContainerColor = activeContainerColor,
 )
 
 @Composable

@@ -91,12 +91,17 @@ import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
 
+import androidx.compose.foundation.isSystemInDarkTheme
+import com.gumlaybeg.nimbletune.constants.DarkModeKey
+import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun QueueV2(
     navController: NavController,
     playerBottomSheetState: BottomSheetState,
     modifier: Modifier = Modifier,
+    lightInkOverride: Boolean? = null,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val menuState = LocalMenuState.current
@@ -113,8 +118,13 @@ fun QueueV2(
         key = PlayerBackgroundStyleKey,
         defaultValue = PlayerBackgroundStyle.LIVE_MESH
     )
-    val adaptivePrimary = if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.onSurface else Color.White
-    val adaptiveSecondary = if (playerBackground == PlayerBackgroundStyle.DEFAULT) MaterialTheme.colorScheme.onSurfaceVariant else Color.White.copy(alpha = 0.7f)
+    val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
+    val sysDark = isSystemInDarkTheme()
+    val useDarkTheme = if (darkTheme == DarkMode.AUTO) sysDark else darkTheme == DarkMode.ON
+    val useLightInk = lightInkOverride ?: (playerBackground != PlayerBackgroundStyle.DEFAULT || useDarkTheme)
+    val adaptivePrimary = if (useLightInk) Color.White else MaterialTheme.colorScheme.onSurface
+    val adaptiveSecondary = if (useLightInk) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+    val activeRowContainer = if (useLightInk) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
 
     var showSleepTimerDialog by remember { mutableStateOf(false) }
     var sleepTimerValue by remember { mutableFloatStateOf(30f) }
@@ -186,9 +196,9 @@ fun QueueV2(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val pillShape = RoundedCornerShape(percent = 50)
-                val activeBg = Color.White.copy(alpha = 0.85f)
-                val activeContent = Color.Black
-                val inactiveBg = adaptivePrimary.copy(alpha = 0.15f)
+                val activeBg = if (useLightInk) Color.White.copy(alpha = 0.88f) else MaterialTheme.colorScheme.primary
+                val activeContent = if (useLightInk) Color.Black else MaterialTheme.colorScheme.onPrimary
+                val inactiveBg = adaptivePrimary.copy(alpha = if (useLightInk) 0.15f else 0.10f)
                 val inactiveContent = adaptivePrimary
 
                 val shuffleBg by animateColorAsState(if (shuffleModeEnabled) activeBg else inactiveBg, label = "shuffleBg")
@@ -336,6 +346,9 @@ fun QueueV2(
                                     isSelected = false,
                                     isActive = isActive,
                                     isPlaying = isPlaying && isActive,
+                                    titleColor = adaptivePrimary,
+                                    subtitleColor = adaptiveSecondary,
+                                    activeContainerColor = activeRowContainer,
                                     trailingContent = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(

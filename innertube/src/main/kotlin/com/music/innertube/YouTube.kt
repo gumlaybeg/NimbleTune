@@ -6,6 +6,7 @@ package com.music.innertube
 
 import com.music.innertube.models.AccountInfo
 import com.music.innertube.models.YTItem
+import com.music.innertube.models.Album
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.Artist
 import com.music.innertube.models.ArtistItem
@@ -73,6 +74,7 @@ import io.ktor.client.call.body
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.isSuccess
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
@@ -183,7 +185,7 @@ object YouTube {
         val seenIds = HashSet<String>(primary.size + guest.size)
         val merged = ArrayList<SongItem>(primary.size + guest.size)
 
-        // Preserve primary (album tracklist) order first, upgrading unplayable stubs if guest has a playable ID
+        // Preserve primary (album tracklist) order first, upgrading unplayable stubs or music-video (OMV) variants to official ATV songs.
         for (primaryItem in primary) {
             val tKey = titleArtistKey(primaryItem)
             val matchedGuest = guestById[primaryItem.id] ?: guestByTitleArtist[tKey]
@@ -194,6 +196,12 @@ object YouTube {
                 )
                 matchedGuest.id.startsWith("ytp_") && !primaryItem.id.startsWith("ytp_") -> primaryItem.copy(
                     isPremiumOnly = matchedGuest.isPremiumOnly || primaryItem.isPremiumOnly
+                )
+                primaryItem.isVideoSong && !matchedGuest.isVideoSong -> matchedGuest.copy(
+                    isPremiumOnly = primaryItem.isPremiumOnly || matchedGuest.isPremiumOnly,
+                    album = primaryItem.album ?: matchedGuest.album,
+                    libraryAddToken = primaryItem.libraryAddToken ?: matchedGuest.libraryAddToken,
+                    libraryRemoveToken = primaryItem.libraryRemoveToken ?: matchedGuest.libraryRemoveToken,
                 )
                 else -> primaryItem
             }
@@ -211,6 +219,84 @@ object YouTube {
             }
         }
         return merged
+    }
+
+    private fun normalizeTrackText(value: String): String =
+        value.lowercase()
+            .replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ")
+            .replace(Regex("""[^a-z0-9\p{L}]+"""), " ")
+            .trim()
+
+    private suspend fun resolveAlbumAudioSongs(
+        songs: List<SongItem>,
+        album: AlbumItem?,
+    ): List<SongItem> = coroutineScope {
+        val albumTitleNorm = album?.title?.let(::normalizeTrackText).orEmpty()
+        songs.map { song ->
+            async {
+                if (!song.isVideoSong || song.id.startsWith("ytp_")) {
+                    return@async song
+                }
+                val artistHint = song.artists.firstOrNull()?.name.orEmpty()
+                val rawTitleNorm = normalizeTrackText(song.title)
+                if (rawTitleNorm.isBlank()) return@async song
+
+                val queries = buildList {
+                    val primaryQuery = listOf(song.title, artistHint, album?.title.orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                    add(primaryQuery)
+                    val fallbackQuery = listOf(song.title, artistHint)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" ")
+                    if (fallbackQuery != primaryQuery) add(fallbackQuery)
+                }
+
+                for (q in queries) {
+                    val candidates = search(q, SearchFilter.FILTER_SONG).getOrNull()
+                        ?.items
+                        ?.filterIsInstance<SongItem>()
+                        .orEmpty()
+                    val best = candidates.firstOrNull { candidate ->
+                        !candidate.isVideoSong &&
+                            !candidate.id.startsWith("ytp_") &&
+                            (
+                                normalizeTrackText(candidate.title) == rawTitleNorm ||
+                                    normalizeTrackText(candidate.title).contains(rawTitleNorm) ||
+                                    rawTitleNorm.contains(normalizeTrackText(candidate.title))
+                                ) &&
+                            (
+                                albumTitleNorm.isBlank() ||
+                                    candidate.album == null ||
+                                    candidate.album.id == album?.browseId ||
+                                    normalizeTrackText(candidate.album.name) == albumTitleNorm ||
+                                    artistHint.isBlank() ||
+                                    candidate.artists.any { a -> normalizeTrackText(a.name).contains(normalizeTrackText(artistHint)) }
+                                ) &&
+                            (
+                                song.duration == null ||
+                                    candidate.duration == null ||
+                                    kotlin.math.abs(song.duration - candidate.duration) <= 15
+                                )
+                    }
+                    if (best != null) {
+                        val updatedEndpoint = (best.endpoint ?: WatchEndpoint(videoId = best.id)).copy(
+                            playlistId = album?.playlistId ?: song.endpoint?.playlistId ?: best.endpoint?.playlistId,
+                            watchEndpointMusicSupportedConfigs = best.endpoint?.watchEndpointMusicSupportedConfigs,
+                        )
+                        return@async best.copy(
+                            album = album?.let { Album(it.title, it.browseId) } ?: song.album ?: best.album,
+                            musicVideoType = MUSIC_VIDEO_TYPE_ATV,
+                            endpoint = updatedEndpoint,
+                            libraryAddToken = song.libraryAddToken ?: best.libraryAddToken,
+                            libraryRemoveToken = song.libraryRemoveToken ?: best.libraryRemoveToken,
+                            isPremiumOnly = song.isPremiumOnly || best.isPremiumOnly,
+                        )
+                    }
+                }
+                song
+            }
+        }.awaitAll()
     }
 
     private fun mergeYTItemsPreservingOrder(primary: List<YTItem>, guest: List<YTItem>): List<YTItem> {
@@ -553,11 +639,12 @@ object YouTube {
                 val guestPageSongs = guestAlbumDeferred?.await()?.let { AlbumPage.getSongs(it, albumItem) }.orEmpty()
                 val combinedPageSongs = mergeSongsPreservingOrder(primaryPageSongs, guestPageSongs)
                 val fetched = albumSongs(playlistId, albumItem).getOrNull().orEmpty()
-                when {
+                val merged = when {
                     fetched.isEmpty() -> combinedPageSongs
                     combinedPageSongs.isEmpty() -> fetched
                     else -> mergeSongsPreservingOrder(combinedPageSongs, fetched)
                 }
+                resolveAlbumAudioSongs(merged, albumItem)
             } else emptyList()
             val resolvedAlbumItem = if (albumSongList.isNotEmpty() && albumSongList.all { it.isPremiumOnly || it.id.startsWith("ytp_") }) {
                 albumItem.copy(isPremiumOnly = true)
@@ -669,7 +756,8 @@ object YouTube {
             }
 
             val guestSongs = guestDeferred?.await().orEmpty()
-            mergeSongsPreservingOrder(songs, guestSongs)
+            val merged = mergeSongsPreservingOrder(songs, guestSongs)
+            resolveAlbumAudioSongs(merged, album)
         }
     }
 

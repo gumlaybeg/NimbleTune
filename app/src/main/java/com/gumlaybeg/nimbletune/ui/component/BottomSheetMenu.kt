@@ -92,10 +92,10 @@ fun BottomSheetMenu(
             onDismissRequest = animatedDismiss,
             sheetState = sheetState,
             shape = sheetShape,
-            containerColor = if (useGlass) background.copy(alpha = 0.88f) else background,
+            containerColor = if (useGlass) background.copy(alpha = 0.94f) else background,
             dragHandle = { BottomSheetDefaults.DragHandle() },
             contentWindowInsets = { BottomSheetDefaults.windowInsets },
-            modifier = modifier.liquidGlassRim(sheetShape),
+            modifier = modifier,
         ) {
             Column(
                 modifier = Modifier

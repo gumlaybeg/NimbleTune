@@ -211,9 +211,8 @@ fun ListDialog(
         sheetState = sheetState,
         shape = sheetShape,
         dragHandle = { BottomSheetDefaults.DragHandle() },
-        containerColor = if (useGlass) MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.88f) else MaterialTheme.colorScheme.surfaceContainerLow,
+        containerColor = if (useGlass) MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceContainerLow,
         contentWindowInsets = { BottomSheetDefaults.windowInsets },
-        modifier = Modifier.liquidGlassRim(sheetShape),
     ) {
         LazyColumn(
             modifier = modifier

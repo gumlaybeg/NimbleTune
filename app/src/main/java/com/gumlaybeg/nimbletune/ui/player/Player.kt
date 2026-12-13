@@ -127,6 +127,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -354,13 +355,16 @@ fun ImmersiveArtworkBackground(
         ) { artworkSource ->
             if (artworkSource != null) {
                 val isLocal = mediaMetadata?.isLocal == true
+                val highResArtwork = remember(artworkSource, isLocal) {
+                    if (isLocal) artworkSource else artworkSource.resize(1200, 1200)
+                }
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (isLandscape) {
-                        val blurredRequest = remember(artworkSource, isLocal) {
+                        val blurredRequest = remember(highResArtwork, isLocal) {
                             if (!isLocal) {
                                 ImageRequest.Builder(context)
-                                    .data(artworkSource)
-                                    .size(96, 96)
+                                    .data(highResArtwork)
+                                    .size(384, 384)
                                     .crossfade(600)
                                     .allowHardware(true)
                                     .build()
@@ -559,7 +563,7 @@ fun ImmersiveArtworkBackground(
                             } else {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
-                                        .data(artworkSource)
+                                        .data(highResArtwork)
                                         .crossfade(600)
                                         .allowHardware(true)
                                         .build(),
@@ -588,8 +592,8 @@ fun ImmersiveArtworkBackground(
                         } else {
                             AsyncImage(
                                 model = ImageRequest.Builder(context)
-                                    .data(artworkSource)
-                                    .size(128, 128)
+                                    .data(highResArtwork)
+                                    .size(384, 384)
                                     .crossfade(600)
                                     .allowHardware(false)
                                     .build(),
@@ -660,7 +664,7 @@ fun ImmersiveArtworkBackground(
                             } else {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
-                                        .data(artworkSource)
+                                        .data(highResArtwork)
                                         .crossfade(600)
                                         .allowHardware(true)
                                         .build(),
@@ -904,24 +908,36 @@ fun BottomSheetPlayer(
         duration = if (rawDuration == C.TIME_UNSET || rawDuration <= 0L) fallbackDuration else rawDuration
     }
 
+    val isLightGradient = playerBackground == PlayerBackgroundStyle.GRADIENT &&
+        gradientColors.size >= 2 &&
+        (gradientColors.take(2).map { it.luminance() }.average() > 0.52)
+    val useLightInk = when {
+        playerBackground == PlayerBackgroundStyle.DEFAULT -> useDarkTheme
+        isLightGradient -> false
+        else -> true
+    }
+
     val adaptivePrimary by animateColorAsState(
-        targetValue = when (playerBackground) {
-            PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurface
-            else -> Color.White
+        targetValue = when {
+            playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurface
+            useLightInk -> Color.White
+            else -> Color(0xFF16161A)
         },
         label = "adaptivePrimary"
     )
     val adaptiveSecondary by animateColorAsState(
-        targetValue = when (playerBackground) {
-            PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurfaceVariant
-            else -> Color.White.copy(alpha = 0.7f)
+        targetValue = when {
+            playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurfaceVariant
+            useLightInk -> Color.White.copy(alpha = 0.72f)
+            else -> Color(0xFF16161A).copy(alpha = 0.70f)
         },
         label = "adaptiveSecondary"
     )
     val adaptiveSurface by animateColorAsState(
-        targetValue = when (playerBackground) {
-            PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surfaceVariant
-            else -> Color.White.copy(alpha = 0.2f)
+        targetValue = when {
+            playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.surfaceVariant
+            useLightInk -> Color.White.copy(alpha = 0.2f)
+            else -> Color.Black.copy(alpha = 0.12f)
         },
         label = "adaptiveSurface"
     )
@@ -937,9 +953,9 @@ fun BottomSheetPlayer(
         modifier = modifier,
         backgroundColor = if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
             Color.Black
-        } else if (useDarkTheme || playerBackground == PlayerBackgroundStyle.DEFAULT) {
+        } else if (useDarkTheme || playerBackground == PlayerBackgroundStyle.DEFAULT || isLightGradient) {
             MaterialTheme.colorScheme.surfaceColorAtElevation(NavigationBarDefaults.Elevation)
-        } else MaterialTheme.colorScheme.onSurfaceVariant,
+        } else Color(0xFF0E0E13),
         onDismiss = {
             playerConnection.player.stop()
             playerConnection.player.clearMediaItems()
@@ -1860,6 +1876,7 @@ private fun PlayerV2Landscape(
                         QueueV2(
                             navController = navController,
                             playerBottomSheetState = state,
+                            lightInkOverride = adaptivePrimary.luminance() > 0.5f,
                             modifier = Modifier.fillMaxSize()
                         )
                     }
@@ -2293,6 +2310,7 @@ private fun PlayerV2Portrait(
                                     QueueV2(
                                         navController = navController,
                                         playerBottomSheetState = state,
+                                        lightInkOverride = adaptivePrimary.luminance() > 0.5f,
                                         modifier = Modifier.fillMaxSize()
                                     )
                                 }
@@ -2601,28 +2619,34 @@ internal fun PlayerVideoStage(
     }
 
     DisposableEffect(playerConnection.player, textureView, isSheetExpandedOrVisible) {
+        var attached = textureView.isAttachedToWindow
+        fun syncBinding() {
+            if (isSheetExpandedOrVisible && attached) {
+                playerConnection.player.setVideoTextureView(textureView)
+                if (!playerConnection.isPlaying.value &&
+                    playerConnection.playbackState.value == STATE_READY &&
+                    videoSize.width > 0 &&
+                    !hasRenderedVideoFrame
+                ) {
+                    playerConnection.player.seekTo(playerConnection.player.currentPosition)
+                }
+            } else {
+                playerConnection.player.clearVideoTextureView(textureView)
+            }
+        }
         val attachListener = object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
-                if (isSheetExpandedOrVisible) {
-                    playerConnection.player.setVideoTextureView(textureView)
-                }
+                attached = true
+                syncBinding()
             }
 
-            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                attached = false
+                playerConnection.player.clearVideoTextureView(textureView)
+            }
         }
         textureView.addOnAttachStateChangeListener(attachListener)
-        if (isSheetExpandedOrVisible) {
-            playerConnection.player.setVideoTextureView(textureView)
-            if (!playerConnection.isPlaying.value &&
-                playerConnection.playbackState.value == STATE_READY &&
-                videoSize.width > 0 &&
-                !hasRenderedVideoFrame
-            ) {
-                playerConnection.player.seekTo(playerConnection.player.currentPosition)
-            }
-        } else {
-            playerConnection.player.clearVideoTextureView(textureView)
-        }
+        syncBinding()
         onDispose {
             textureView.removeOnAttachStateChangeListener(attachListener)
             playerConnection.player.clearVideoTextureView(textureView)
@@ -2641,11 +2665,6 @@ internal fun PlayerVideoStage(
     ) {
         AndroidView(
             factory = { textureView },
-            update = { view ->
-                if (isSheetExpandedOrVisible && view.isAttachedToWindow) {
-                    playerConnection.player.setVideoTextureView(view)
-                }
-            },
             modifier = Modifier.fillMaxSize(),
         )
         AnimatedVisibility(

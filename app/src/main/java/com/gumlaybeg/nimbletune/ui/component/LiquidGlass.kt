@@ -94,13 +94,13 @@ fun glassIndicatorColor(): Color =
 
 /**
  * Applies the Liquid Glass interactive lift & asymmetric X/Y squash-and-stretch physics
- * (matching the GlassSelectionPill spring feel) to any clickable or selectable surface.
+ * (matching the GlassSelectionPill spring feel): lifts & expands on touch-down, squashes briskly on release.
  */
 fun Modifier.glassLiftSquash(
     interactionSource: InteractionSource,
     selected: Boolean = false,
     enabled: Boolean = true,
-    liftScale: Float = 1.035f,
+    liftScale: Float = 1.055f,
     pressScale: Float = 0.945f,
     squashStrength: Float = 0.055f,
 ): Modifier = composed {
@@ -108,59 +108,92 @@ fun Modifier.glassLiftSquash(
 
     val isPressed by interactionSource.collectIsPressedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val density = LocalDensity.current
 
-    var pulsePhase by remember { mutableIntStateOf(0) }
+    var wasPressed by remember { mutableStateOf(false) }
+    var releasePulse by remember { mutableIntStateOf(0) }
     var initializedSelection by remember { mutableIntStateOf(if (selected) 1 else 0) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            wasPressed = true
+            releasePulse = 0
+        } else if (wasPressed) {
+            wasPressed = false
+            releasePulse = 1
+            delay(105L)
+            releasePulse = 0
+        }
+    }
+
     LaunchedEffect(selected) {
         val targetState = if (selected) 1 else 0
         if (initializedSelection != targetState) {
             initializedSelection = targetState
-            pulsePhase = 1
-            delay(130L)
-            pulsePhase = 0
+            if (!isPressed) {
+                releasePulse = 2
+                delay(120L)
+                releasePulse = 0
+            }
         }
     }
 
-    val baseScale = when {
-        isPressed -> pressScale
-        pulsePhase == 1 -> liftScale
-        isHovered -> (liftScale + 1f) * 0.5f
+    val effectiveLift = liftScale.coerceAtLeast(1.022f)
+    val squashDip = pressScale.coerceIn(0.88f, 0.975f)
+    val restLift = (1f + effectiveLift) * 0.5f
+
+    val targetScaleX = when {
+        isPressed -> (effectiveLift + squashStrength * 0.25f).coerceAtMost(1.12f)
+        releasePulse == 1 -> (1f + squashStrength * 0.9f).coerceAtMost(1.10f)
+        releasePulse == 2 -> effectiveLift
+        isHovered -> restLift
         else -> 1f
     }
-
-    // Asymmetric squash: wider and slightly flatter when pressed; taller & lifted on release/select pulse.
-    val targetScaleX = when {
-        isPressed -> (baseScale + squashStrength).coerceAtLeast(0.86f)
-        pulsePhase == 1 -> liftScale + squashStrength * 0.7f
-        else -> baseScale
-    }
     val targetScaleY = when {
-        isPressed -> (baseScale - squashStrength * 0.85f).coerceAtLeast(0.84f)
-        pulsePhase == 1 -> liftScale - squashStrength * 0.3f
-        else -> baseScale
+        isPressed -> effectiveLift
+        releasePulse == 1 -> (squashDip - squashStrength * 0.35f).coerceAtLeast(0.86f)
+        releasePulse == 2 -> (1f - squashStrength * 0.45f).coerceAtLeast(0.90f)
+        isHovered -> restLift
+        else -> 1f
+    }
+    val targetLiftYPx = with(density) {
+        when {
+            isPressed -> (-2.5).dp.toPx()
+            isHovered -> (-1.0).dp.toPx()
+            releasePulse == 1 -> 0.5.dp.toPx()
+            else -> 0f
+        }
     }
 
-    // Distinct X/Y spring constants match GlassSelectionPill's LIFT_DAMPING_X vs LIFT_DAMPING_Y.
     val scaleX by animateFloatAsState(
         targetValue = targetScaleX,
         animationSpec = spring(
-            dampingRatio = 0.46f,
-            stiffness = 260f,
+            dampingRatio = 0.52f,
+            stiffness = 280f,
         ),
         label = "glassLiftSquashX",
     )
     val scaleY by animateFloatAsState(
         targetValue = targetScaleY,
         animationSpec = spring(
-            dampingRatio = 0.54f,
+            dampingRatio = 0.58f,
             stiffness = 320f,
         ),
         label = "glassLiftSquashY",
+    )
+    val translationY by animateFloatAsState(
+        targetValue = targetLiftYPx,
+        animationSpec = spring(
+            dampingRatio = 0.60f,
+            stiffness = 300f,
+        ),
+        label = "glassLiftTranslateY",
     )
 
     graphicsLayer {
         this.scaleX = scaleX
         this.scaleY = scaleY
+        this.translationY = translationY
     }
 }
 
@@ -171,14 +204,15 @@ fun Modifier.glassLiftSquash(
 fun Modifier.pointerGlassLiftSquash(
     selected: Boolean = false,
     enabled: Boolean = true,
-    liftScale: Float = 1.03f,
-    pressScale: Float = 0.96f,
-    squashStrength: Float = 0.04f,
+    liftScale: Float = 1.048f,
+    pressScale: Float = 0.955f,
+    squashStrength: Float = 0.048f,
 ): Modifier = composed {
     if (!enabled || !LocalLiquidGlassEnabled.current || LocalReduceAnimation.current) {
         return@composed this
     }
 
+    val density = LocalDensity.current
     var isPressed by remember { mutableStateOf(false) }
     var releasePulse by remember { mutableIntStateOf(0) }
     var initializedSelection by remember { mutableIntStateOf(if (selected) 1 else 0) }
@@ -186,43 +220,57 @@ fun Modifier.pointerGlassLiftSquash(
         val target = if (selected) 1 else 0
         if (initializedSelection != target) {
             initializedSelection = target
-            releasePulse = 1
-            delay(120L)
-            releasePulse = 0
+            if (!isPressed) {
+                releasePulse = 1
+                delay(115L)
+                releasePulse = 0
+            }
         }
     }
     LaunchedEffect(isPressed) {
         if (!isPressed && releasePulse == 2) {
-            delay(110L)
+            delay(100L)
             releasePulse = 0
         }
     }
 
-    val baseScale = when {
-        isPressed -> pressScale
-        releasePulse != 0 -> liftScale
+    val effectiveLift = liftScale.coerceAtLeast(1.018f)
+    val squashDip = pressScale.coerceIn(0.89f, 0.98f)
+
+    val targetScaleX = when {
+        isPressed -> (effectiveLift + squashStrength * 0.22f).coerceAtMost(1.10f)
+        releasePulse == 2 -> (1f + squashStrength * 0.85f).coerceAtMost(1.09f)
+        releasePulse == 1 -> effectiveLift
         else -> 1f
     }
-    val targetScaleX = when {
-        isPressed -> (baseScale + squashStrength).coerceAtLeast(0.88f)
-        releasePulse != 0 -> liftScale + squashStrength * 0.55f
-        else -> baseScale
-    }
     val targetScaleY = when {
-        isPressed -> (baseScale - squashStrength * 0.8f).coerceAtLeast(0.86f)
-        releasePulse != 0 -> liftScale - squashStrength * 0.25f
-        else -> baseScale
+        isPressed -> effectiveLift
+        releasePulse == 2 -> (squashDip - squashStrength * 0.30f).coerceAtLeast(0.87f)
+        releasePulse == 1 -> (1f - squashStrength * 0.45f).coerceAtLeast(0.91f)
+        else -> 1f
+    }
+    val targetLiftYPx = with(density) {
+        when {
+            isPressed -> (-2.0).dp.toPx()
+            releasePulse == 2 -> 0.5.dp.toPx()
+            else -> 0f
+        }
     }
 
     val scaleX by animateFloatAsState(
         targetValue = targetScaleX,
-        animationSpec = spring(dampingRatio = 0.46f, stiffness = 260f),
+        animationSpec = spring(dampingRatio = 0.52f, stiffness = 280f),
         label = "pointerLiftSquashX",
     )
     val scaleY by animateFloatAsState(
         targetValue = targetScaleY,
-        animationSpec = spring(dampingRatio = 0.54f, stiffness = 320f),
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 320f),
         label = "pointerLiftSquashY",
+    )
+    val translationY by animateFloatAsState(
+        targetValue = targetLiftYPx,
+        animationSpec = spring(dampingRatio = 0.60f, stiffness = 300f),
+        label = "pointerLiftTranslateY",
     )
 
     pointerInput(Unit) {
@@ -230,6 +278,7 @@ fun Modifier.pointerGlassLiftSquash(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             isPressed = true
+            releasePulse = 0
             var cancelledByMove = false
             while (true) {
                 val event = awaitPointerEvent(pass = PointerEventPass.Initial)
@@ -250,6 +299,7 @@ fun Modifier.pointerGlassLiftSquash(
     }.graphicsLayer {
         this.scaleX = scaleX
         this.scaleY = scaleY
+        this.translationY = translationY
     }
 }
 

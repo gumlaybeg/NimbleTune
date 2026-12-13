@@ -1851,6 +1851,9 @@ private fun StudioInlineQueuePanel(
                                     isSelected = false,
                                     isActive = isActive,
                                     isPlaying = isPlaying && isActive,
+                                    titleColor = primaryText,
+                                    subtitleColor = secondaryText,
+                                    activeContainerColor = Color.Transparent,
                                     trailingContent = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             IconButton(

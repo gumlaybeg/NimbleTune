@@ -1,0 +1,10 @@
+{
+  "name": "nimbletune",
+  "version": "1.0.0",
+  "private": true,
+  "description": "NimbleTune - Material 3 Jetpack Compose YouTube Music client with Liquid Glass and Studio Player",
+  "scripts": {
+    "dev": "node server.js",
+    "start": "node server.js"
+  }
+}

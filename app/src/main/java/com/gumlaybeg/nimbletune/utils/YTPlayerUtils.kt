@@ -1128,25 +1128,25 @@ object YTPlayerUtils {
         }
         val videoFormats = standardFormats.ifEmpty { rawVideoFormats }
 
-        val hdOrHigher = videoFormats.filter { (it.height ?: 0) >= 1080 }
-        val pool = if (hdOrHigher.isNotEmpty()) hdOrHigher else videoFormats
+        val nonAv1Pool = videoFormats.filter { !it.mimeType.lowercase().contains("av01") }
+        val pool = nonAv1Pool.ifEmpty { videoFormats }
 
         return pool.maxByOrNull { format ->
             val height = format.height ?: 0
             val mime = format.mimeType.lowercase()
-            // Strongly prefer 1080p+ hardware-accelerated H.264/VP9 over software-heavy AV1 to guarantee zero-lag playback
+            // Strongly prefer hardware-accelerated H.264/VP9 over AV1 to avoid frozen/dropped video frames.
             val codecScore = when {
                 mime.contains("avc1") -> 3_000_000L
-                mime.contains("vp9") -> 2_000_000L
-                mime.contains("mp4") -> 1_500_000L
-                else -> 500_000L
+                mime.contains("vp9") -> 2_400_000L
+                !mime.contains("av01") && mime.contains("mp4") -> 1_600_000L
+                else -> 400_000L
             }
-            // Prefer 1080p..1440p sweet spot for mobile smooth decoding (still >= 1080p), plus 60fps bonus
             val heightScore = when {
-                height == 1080 -> 1_000_000L
-                height in 1081..1440 -> 950_000L
-                height > 1440 -> 850_000L
-                else -> height * 500L
+                height == 1080 -> 1_200_000L
+                height in 1081..1440 -> 1_100_000L
+                height in 720..1079 -> 950_000L + (height - 720) * 400L
+                height > 1440 -> 900_000L
+                else -> height * 800L
             }
             val fpsScore = (format.fps ?: 30) * 1_000L
             codecScore + heightScore + fpsScore + (format.bitrate / 1000L)

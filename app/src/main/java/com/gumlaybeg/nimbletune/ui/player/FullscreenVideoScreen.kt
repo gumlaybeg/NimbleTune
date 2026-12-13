@@ -308,28 +308,34 @@ fun FullscreenVideoScreen(
 
     val textureView = remember { TextureView(context) }
     DisposableEffect(playerConnection.player, textureView, isFullscreenActive) {
+        var attached = textureView.isAttachedToWindow
+        fun syncBinding() {
+            if (isFullscreenActive && attached) {
+                playerConnection.player.setVideoTextureView(textureView)
+                if (!playerConnection.isPlaying.value &&
+                    playerConnection.playbackState.value == Player.STATE_READY &&
+                    videoSize.width > 0 &&
+                    !hasRenderedVideoFrame
+                ) {
+                    playerConnection.player.seekTo(playerConnection.player.currentPosition)
+                }
+            } else {
+                playerConnection.player.clearVideoTextureView(textureView)
+            }
+        }
         val attachListener = object : android.view.View.OnAttachStateChangeListener {
             override fun onViewAttachedToWindow(v: android.view.View) {
-                if (isFullscreenActive) {
-                    playerConnection.player.setVideoTextureView(textureView)
-                }
+                attached = true
+                syncBinding()
             }
 
-            override fun onViewDetachedFromWindow(v: android.view.View) = Unit
+            override fun onViewDetachedFromWindow(v: android.view.View) {
+                attached = false
+                playerConnection.player.clearVideoTextureView(textureView)
+            }
         }
         textureView.addOnAttachStateChangeListener(attachListener)
-        if (isFullscreenActive) {
-            playerConnection.player.setVideoTextureView(textureView)
-            if (!playerConnection.isPlaying.value &&
-                playerConnection.playbackState.value == Player.STATE_READY &&
-                videoSize.width > 0 &&
-                !hasRenderedVideoFrame
-            ) {
-                playerConnection.player.seekTo(playerConnection.player.currentPosition)
-            }
-        } else {
-            playerConnection.player.clearVideoTextureView(textureView)
-        }
+        syncBinding()
         onDispose {
             textureView.removeOnAttachStateChangeListener(attachListener)
             playerConnection.player.clearVideoTextureView(textureView)
@@ -438,11 +444,6 @@ fun FullscreenVideoScreen(
         ) {
             AndroidView(
                 factory = { textureView },
-                update = { view ->
-                    if (isFullscreenActive && view.isAttachedToWindow) {
-                        playerConnection.player.setVideoTextureView(view)
-                    }
-                },
                 modifier = Modifier.fillMaxSize(),
             )
 
