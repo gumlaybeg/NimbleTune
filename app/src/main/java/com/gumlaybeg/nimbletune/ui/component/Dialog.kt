@@ -34,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTextSelectionHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -161,28 +163,31 @@ fun TextFieldDialog(
             }
         }
     ) {
-        TextField(
-            value = textFieldValue,
-            onValueChange = onTextFieldValueChange,
-            placeholder = placeholder,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            colors = OutlinedTextFieldDefaults.colors(),
-            keyboardOptions = KeyboardOptions(
-                imeAction = if (singleLine) ImeAction.Done else ImeAction.None,
-                keyboardType = keyboardType
-            ),
-            keyboardActions = KeyboardActions(
-                onDone = {
-                    onDone(textFieldValue.text)
-                    onDismiss()
-                }
-            ),
+        GlasmioTextSelectionHost(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(weight = 1f, fill = false)
-                .focusRequester(focusRequester)
-        )
+        ) {
+            GlasmioEditableText(
+                value = textFieldValue,
+                onValueChange = onTextFieldValueChange,
+                placeholderContent = placeholder,
+                singleLine = singleLine,
+                maxLines = maxLines,
+                keyboardOptions = KeyboardOptions(
+                    imeAction = if (singleLine) ImeAction.Done else ImeAction.None,
+                    keyboardType = keyboardType
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        onDone(textFieldValue.text)
+                        onDismiss()
+                    }
+                ),
+                focusRequester = focusRequester,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
 
         extraContent?.invoke()
     }

@@ -197,6 +197,7 @@ import com.gumlaybeg.nimbletune.ui.component.rememberBottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.player.BottomSheetPlayer
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTextSelectionHost
 import com.gumlaybeg.nimbletune.ui.player.FullscreenVideoScreen
 import com.gumlaybeg.nimbletune.ui.screens.AccountScreen
 import com.gumlaybeg.nimbletune.ui.screens.AlbumScreen
@@ -865,7 +866,8 @@ class MainActivity : ComponentActivity() {
                         LocalReduceDynamicBlur provides reduceDynamicBlur,
                         LocalClassicItemsDesign provides classicItemsDesign,
                     ) {
-                        Scaffold(
+                        GlasmioTextSelectionHost(modifier = Modifier.fillMaxSize()) {
+                            Scaffold(
                             topBar = {
                                 AnimatedVisibility(
                                     visible = shouldShowSearchBar,
@@ -1657,6 +1659,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 }
+            }
             }
         }
     }
