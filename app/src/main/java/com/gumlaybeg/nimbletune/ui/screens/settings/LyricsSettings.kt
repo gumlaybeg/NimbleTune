@@ -27,26 +27,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.LowPriority
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton as M3IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -63,7 +59,9 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -83,34 +81,30 @@ import com.gumlaybeg.nimbletune.constants.LyricSourcePrefKey
 import com.gumlaybeg.nimbletune.constants.LyricTrimKey
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyle
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyleKey
+import com.gumlaybeg.nimbletune.constants.LyricsFont
+import com.gumlaybeg.nimbletune.constants.LyricsFontKey
 import com.gumlaybeg.nimbletune.constants.LyricsProviderId
 import com.gumlaybeg.nimbletune.constants.LyricsProviderPriorityKey
 import com.gumlaybeg.nimbletune.constants.LyricsTextPositionKey
 import com.gumlaybeg.nimbletune.constants.MultilineLrcKey
-import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.constants.decodeLyricsProviderPriority
 import com.gumlaybeg.nimbletune.constants.encodeLyricsProviderPriority
 import com.gumlaybeg.nimbletune.extensions.move
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.component.MorphingButton
-import com.gumlaybeg.nimbletune.ui.component.MorphingOutlinedButton
-import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
@@ -132,6 +126,7 @@ fun LyricsSettings(
     val (multilineLrc, onMultilineLrcChange) = rememberPreference(MultilineLrcKey, defaultValue = true)
     val (lyricTrim, onLyricTrimChange) = rememberPreference(LyricTrimKey, defaultValue = false)
     val (lyricFontSize, onLyricFontSizeChange) = rememberPreference(LyricFontSizeKey, defaultValue = 24)
+    val (lyricsFont, onLyricsFontChange) = rememberEnumPreference(LyricsFontKey, defaultValue = LyricsFont.INTER)
     val (preferLocalLyric, onPreferLocalLyric) = rememberPreference(LyricSourcePrefKey, defaultValue = true)
     val (priorityRaw, onPriorityRawChange) = rememberPreference(
         LyricsProviderPriorityKey,
@@ -140,6 +135,7 @@ fun LyricsSettings(
     val currentPriority = remember(priorityRaw) { decodeLyricsProviderPriority(priorityRaw) }
 
     var showFontSizeDialog by rememberSaveable { mutableStateOf(false) }
+    var showLyricsFontDialog by rememberSaveable { mutableStateOf(false) }
     var showPositionDialog by rememberSaveable { mutableStateOf(false) }
     var showAnimationStyleDialog by rememberSaveable { mutableStateOf(false) }
     var showPriorityDialog by rememberSaveable { mutableStateOf(false) }
@@ -176,6 +172,26 @@ fun LyricsSettings(
             },
             onReset = { onLyricFontSizeChange(24) },
             onCancel = { showFontSizeDialog = false }
+        )
+    }
+
+    if (showLyricsFontDialog) {
+        EnumDialog(
+            onDismiss = { showLyricsFontDialog = false },
+            onSelect = {
+                onLyricsFontChange(it)
+                showLyricsFontDialog = false
+            },
+            title = stringResource(R.string.lyrics_font),
+            current = lyricsFont,
+            values = LyricsFont.entries.toList(),
+            valueText = {
+                when (it) {
+                    LyricsFont.SYSTEM -> stringResource(R.string.lyrics_font_system)
+                    LyricsFont.ROBOTO -> stringResource(R.string.lyrics_font_roboto)
+                    LyricsFont.INTER -> stringResource(R.string.lyrics_font_inter)
+                }
+            }
         )
     }
 
@@ -240,9 +256,10 @@ fun LyricsSettings(
             }
         }
 
-        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        val sheetColors = GlasmioTheme.colors
+        GlasmioModalBottomSheet(
             onDismissRequest = { showPriorityDialog = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = sheetColors.elevatedBackground,
             modifier = Modifier.testTag("lyrics_priority_sheet")
         ) {
             Column(
@@ -255,22 +272,19 @@ fun LyricsSettings(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(44.dp)
-                            .pointerGlassLiftSquash()
-                            .interactiveGlassSurface(shape = RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(sheetColors.accent.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.LowPriority,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.LowPriority,
+                            contentDescription = null,
+                            tint = sheetColors.accent,
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -278,13 +292,14 @@ fun LyricsSettings(
                             text = stringResource(R.string.lyrics_provider_priority),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = sheetColors.content,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = stringResource(R.string.lyrics_provider_priority_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = sheetColors.secondaryContent,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -308,19 +323,23 @@ fun LyricsSettings(
                             LyricsProviderId.KUGOU -> enableKugou
                         }
                         ReorderableItem(state = priorityReorderState, key = provider.id) { isDragging ->
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = when {
-                                    isDragging -> MaterialTheme.colorScheme.surfaceContainerHighest
-                                    index == 0 -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                                    else -> glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh)
-                                },
-                                tonalElevation = if (isDragging) 6.dp else 0.dp,
+                            val rowBg = when {
+                                isDragging -> sheetColors.systemGray5
+                                index == 0 -> sheetColors.accent.copy(alpha = if (sheetColors.isDark) 0.18f else 0.11f)
+                                else -> sheetColors.groupedBackground
+                            }
+                            val rowShape = RoundedCornerShape(16.dp)
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .alpha(if (isEnabled) 1f else 0.55f)
-                                    .pointerGlassLiftSquash()
-                                    .interactiveGlassSurface(shape = RoundedCornerShape(18.dp))
+                                    .clip(rowShape)
+                                    .background(rowBg, rowShape)
+                                    .border(
+                                        0.5.dp,
+                                        if (index == 0) sheetColors.accent.copy(alpha = 0.45f) else sheetColors.separator,
+                                        rowShape
+                                    )
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -330,25 +349,15 @@ fun LyricsSettings(
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = if (index == 0) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.secondaryContainer
-                                        },
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .liquidGlassRim(CircleShape)
+                                        color = if (index == 0) sheetColors.accent else sheetColors.systemGray5,
+                                        modifier = Modifier.size(30.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
                                             Text(
                                                 text = "${index + 1}",
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (index == 0) {
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                                }
+                                                color = if (index == 0) Color.White else sheetColors.content
                                             )
                                         }
                                     }
@@ -362,6 +371,7 @@ fun LyricsSettings(
                                                 text = provider.displayName,
                                                 style = MaterialTheme.typography.titleMedium,
                                                 fontWeight = FontWeight.SemiBold,
+                                                color = sheetColors.content,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                                 modifier = Modifier.weight(1f, fill = false)
@@ -369,12 +379,12 @@ fun LyricsSettings(
                                             if (!isEnabled) {
                                                 Surface(
                                                     shape = RoundedCornerShape(8.dp),
-                                                    color = MaterialTheme.colorScheme.surfaceVariant
+                                                    color = sheetColors.systemGray5
                                                 ) {
                                                     Text(
                                                         text = stringResource(R.string.disabled),
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        color = sheetColors.secondaryContent,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -384,48 +394,49 @@ fun LyricsSettings(
                                         Text(
                                             text = provider.description,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = sheetColors.secondaryContent,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                     Spacer(Modifier.width(4.dp))
-                                    M3IconButton(
+                                    GlasmioIconButton(
                                         onClick = {
                                             if (index > 0) mutablePriority.move(index, index - 1)
                                         },
                                         enabled = index > 0,
-                                        modifier = Modifier.size(38.dp)
+                                        size = 36.dp,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ArrowUpward,
                                             contentDescription = stringResource(R.string.move_up),
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
-                                    M3IconButton(
+                                    Spacer(Modifier.width(4.dp))
+                                    GlasmioIconButton(
                                         onClick = {
                                             if (index < mutablePriority.lastIndex) mutablePriority.move(index, index + 1)
                                         },
                                         enabled = index < mutablePriority.lastIndex,
-                                        modifier = Modifier.size(38.dp)
+                                        size = 36.dp,
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ArrowDownward,
                                             contentDescription = stringResource(R.string.move_down),
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(18.dp)
                                         )
                                     }
                                     Box(
                                         contentAlignment = Alignment.Center,
                                         modifier = Modifier
-                                            .size(40.dp)
+                                            .size(36.dp)
                                             .draggableHandle()
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.DragHandle,
                                             contentDescription = stringResource(R.string.reorder),
-                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            tint = sheetColors.secondaryContent
                                         )
                                     }
                                 }
@@ -441,7 +452,8 @@ fun LyricsSettings(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    MorphingOutlinedButton(
+                    GlasmioButton(
+                        size = GlasmioButtonSize.Small,
                         onClick = {
                             mutablePriority.clear()
                             mutablePriority.addAll(DEFAULT_LYRICS_PROVIDER_PRIORITY)
@@ -451,13 +463,16 @@ fun LyricsSettings(
                         Text(stringResource(R.string.reset))
                     }
                     Spacer(Modifier.weight(1f))
-                    MorphingTextButton(
+                    GlasmioButton(
+                        size = GlasmioButtonSize.Small,
                         onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("lyrics_priority_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                    MorphingButton(
+                    GlasmioButton(
+                        emphasis = GlassEmphasis.Prominent,
+                        size = GlasmioButtonSize.Small,
                         onClick = {
                             animateDismiss {
                                 onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
@@ -472,23 +487,31 @@ fun LyricsSettings(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        Spacer(modifier = Modifier.height(52.dp))
+
         Text(
             text = stringResource(R.string.lyrics_settings_title),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = glasmioColors.content,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
         ExpressiveSettingGroup(
@@ -631,6 +654,21 @@ fun LyricsSettings(
                     title = { Text(stringResource(R.string.lyrics_font_Size)) },
                     description = { Text("$lyricFontSize sp") },
                     onClick = { showFontSizeDialog = true }
+                ),
+                Material3SettingsItem(
+                    icon = rememberVectorPainter(Icons.Rounded.FontDownload),
+                    title = { Text(stringResource(R.string.lyrics_font)) },
+                    description = {
+                        Text(
+                            when (lyricsFont) {
+                                LyricsFont.SYSTEM -> stringResource(R.string.lyrics_font_system)
+                                LyricsFont.ROBOTO -> stringResource(R.string.lyrics_font_roboto)
+                                LyricsFont.INTER -> stringResource(R.string.lyrics_font_inter)
+                            }
+                        )
+                    },
+                    onClick = { showLyricsFontDialog = true },
+                    modifier = Modifier.testTag("lyrics_font_setting")
                 )
             )
         )
@@ -638,22 +676,11 @@ fun LyricsSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.lyrics_settings_title),
+            titleAlpha = titleAlpha,
         )
     }
 }

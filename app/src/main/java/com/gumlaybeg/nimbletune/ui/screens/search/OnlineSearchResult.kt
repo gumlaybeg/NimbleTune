@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune.ui.screens.search
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
@@ -66,16 +66,13 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.viewmodels.OnlineSearchViewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_ALBUM
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_ARTIST
 import com.music.innertube.YouTube.SearchFilter.Companion.FILTER_COMMUNITY_PLAYLIST
@@ -107,6 +104,7 @@ fun OnlineSearchResult(
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val glasmioColors = GlasmioTheme.colors
 
     val searchFilter by viewModel.filter.collectAsState()
     val searchSummary = viewModel.summaryPage
@@ -129,27 +127,101 @@ fun OnlineSearchResult(
 
     val ytItemContent: @Composable LazyItemScope.(YTItem, List<YTItem>, Int, Int) -> Unit =
         { item: YTItem, collection: List<YTItem>, index: Int, total: Int ->
+            val isFirst = index == 0
+            val isLast = index == total - 1
+            val rowShape = RoundedCornerShape(
+                topStart = if (isFirst) 18.dp else 0.dp,
+                topEnd = if (isFirst) 18.dp else 0.dp,
+                bottomStart = if (isLast) 18.dp else 0.dp,
+                bottomEnd = if (isLast) 18.dp else 0.dp,
+            )
             val content: @Composable () -> Unit = {
                 Surface(
-                    shape = listItemShape(index = index, total = total),
-                    color = glassContainerColor(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 1.5.dp)
-                        .interactiveGlassSurface(shape = listItemShape(index = index, total = total))
+                    shape = rowShape,
+                    color = glasmioColors.elevatedBackground,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    YouTubeListItem(
-                        item = item,
-                        isActive = when (item) {
-                            is SongItem -> mediaMetadata?.id == item.id
-                            is AlbumItem -> mediaMetadata?.album?.id == item.id
-                            else -> false
-                        },
-                        isPlaying = isPlaying,
-                        trailingContent = {
-                            if (!item.isPremiumLocked) {
-                                IconButton(
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        YouTubeListItem(
+                            item = item,
+                            isActive = when (item) {
+                                is SongItem -> mediaMetadata?.id == item.id
+                                is AlbumItem -> mediaMetadata?.album?.id == item.id
+                                else -> false
+                            },
+                            isPlaying = isPlaying,
+                            trailingContent = {
+                                if (!item.isPremiumLocked) {
+                                    IconButton(
+                                        onClick = {
+                                            menuState.show {
+                                                when (item) {
+                                                    is SongItem -> YouTubeSongMenu(
+                                                        song = item,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss
+                                                    )
+
+                                                    is AlbumItem -> YouTubeAlbumMenu(
+                                                        albumItem = item,
+                                                        navController = navController,
+                                                        onDismiss = menuState::dismiss
+                                                    )
+
+                                                    is ArtistItem -> YouTubeArtistMenu(
+                                                        artist = item,
+                                                        onDismiss = menuState::dismiss
+                                                    )
+
+                                                    is PlaylistItem -> YouTubePlaylistMenu(
+                                                        playlist = item,
+                                                        coroutineScope = coroutineScope,
+                                                        onDismiss = menuState::dismiss
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Rounded.MoreVert,
+                                            contentDescription = stringResource(R.string.more_options)
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .combinedClickable(
+                                    enabled = !item.isPremiumLocked,
                                     onClick = {
+                                        if (item.isPremiumLocked) return@combinedClickable
+                                        when (item) {
+                                            is SongItem -> {
+                                                if (item.id == mediaMetadata?.id) {
+                                                    playerConnection.player.togglePlayPause()
+                                                } else {
+                                                    val songSuggestions = collection
+                                                        .filterIsInstance<SongItem>()
+                                                        .filterNot { it.isPremiumLocked }
+                                                    if (songSuggestions.isNotEmpty()) {
+                                                        playerConnection.playQueue(
+                                                            ListQueue(
+                                                                title = "${context.getString(R.string.queue_searched_songs_ot)} ${viewModel.query}",
+                                                                items = songSuggestions.map { it.toMediaMetadata() },
+                                                                startIndex = songSuggestions.indexOf(item).coerceAtLeast(0)
+                                                            ),
+                                                            replace = true,
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            is AlbumItem -> navController.navigate("album/${item.id}")
+                                            is ArtistItem -> navController.navigate("artist/${item.id}")
+                                            is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
+                                        }
+                                    },
+                                    onLongClick = {
+                                        if (item.isPremiumLocked) return@combinedClickable
                                         menuState.show {
                                             when (item) {
                                                 is SongItem -> YouTubeSongMenu(
@@ -158,81 +230,17 @@ fun OnlineSearchResult(
                                                     onDismiss = menuState::dismiss
                                                 )
 
-                                                is AlbumItem -> YouTubeAlbumMenu(
-                                                    albumItem = item,
-                                                    navController = navController,
-                                                    onDismiss = menuState::dismiss
-                                                )
-
-                                                is ArtistItem -> YouTubeArtistMenu(
-                                                    artist = item,
-                                                    onDismiss = menuState::dismiss
-                                                )
-
-                                                is PlaylistItem -> YouTubePlaylistMenu(
-                                                    playlist = item,
-                                                    coroutineScope = coroutineScope,
-                                                    onDismiss = menuState::dismiss
-                                                )
+                                                else -> {}
                                             }
                                         }
                                     }
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.MoreVert,
-                                        contentDescription = stringResource(R.string.more_options)
-                                    )
-                                }
-                            }
-                        },
-                        modifier = Modifier
-                            .combinedClickable(
-                                enabled = !item.isPremiumLocked,
-                                onClick = {
-                                    if (item.isPremiumLocked) return@combinedClickable
-                                    when (item) {
-                                        is SongItem -> {
-                                            if (item.id == mediaMetadata?.id) {
-                                                playerConnection.player.togglePlayPause()
-                                            } else {
-                                                val songSuggestions = collection
-                                                    .filterIsInstance<SongItem>()
-                                                    .filterNot { it.isPremiumLocked }
-                                                if (songSuggestions.isNotEmpty()) {
-                                                    playerConnection.playQueue(
-                                                        ListQueue(
-                                                            title = "${context.getString(R.string.queue_searched_songs_ot)} ${viewModel.query}",
-                                                            items = songSuggestions.map { it.toMediaMetadata() },
-                                                            startIndex = songSuggestions.indexOf(item).coerceAtLeast(0)
-                                                        ),
-                                                        replace = true,
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        is AlbumItem -> navController.navigate("album/${item.id}")
-                                        is ArtistItem -> navController.navigate("artist/${item.id}")
-                                        is PlaylistItem -> navController.navigate("online_playlist/${item.id}")
-                                    }
-                                },
-                                onLongClick = {
-                                    if (item.isPremiumLocked) return@combinedClickable
-                                    menuState.show {
-                                        when (item) {
-                                            is SongItem -> YouTubeSongMenu(
-                                                song = item,
-                                                navController = navController,
-                                                onDismiss = menuState::dismiss
-                                            )
-
-                                            else -> {}
-                                        }
-                                    }
-                                }
-                            )
-                            .animateItem()
-                    )
+                                )
+                                .animateItem()
+                        )
+                        if (!isLast) {
+                            GlasmioHairlineDivider(insetStart = 72.dp)
+                        }
+                    }
                 }
             }
 
@@ -246,12 +254,11 @@ fun OnlineSearchResult(
         }
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(glasmioColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -261,9 +268,7 @@ fun OnlineSearchResult(
                 top = awareInsets.calculateTopPadding() + SearchFilterHeight + 12.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (searchFilter == null) {
                 searchSummary?.summaries?.forEach { summary ->
@@ -283,14 +288,15 @@ fun OnlineSearchResult(
 
                 if (searchSummary != null && (searchSummary.summaries.isEmpty() || searchSummary.summaries.all { it.items.isEmpty() })) {
                     item {
+                        val cardShape = RoundedCornerShape(20.dp)
                         Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = glassContainerColor(),
+                            shape = cardShape,
+                            color = glasmioColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
+                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -302,14 +308,15 @@ fun OnlineSearchResult(
 
                 if (viewModel.isSummaryError) {
                     item {
+                        val cardShape = RoundedCornerShape(20.dp)
                         Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = glassContainerColor(),
+                            shape = cardShape,
+                            color = glasmioColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
+                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -342,14 +349,15 @@ fun OnlineSearchResult(
 
                 if (itemsPage?.items?.isEmpty() == true) {
                     item {
+                        val cardShape = RoundedCornerShape(20.dp)
                         Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = glassContainerColor(),
+                            shape = cardShape,
+                            color = glasmioColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
+                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -364,13 +372,14 @@ fun OnlineSearchResult(
             val showFilterShimmer = searchFilter != null && itemsPage == null
             if (showSummaryShimmer || showFilterShimmer) {
                 item {
+                    val cardShape = RoundedCornerShape(20.dp)
                     Surface(
-                        shape = RoundedCornerShape(32.dp),
-                        color = glassContainerColor(),
+                        shape = cardShape,
+                        color = glasmioColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
-                            .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
+                            .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -379,12 +388,12 @@ fun OnlineSearchResult(
                                 .fillMaxWidth()
                                 .padding(vertical = 64.dp, horizontal = 24.dp)
                         ) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
                             Text(
                                 text = stringResource(R.string.please_wait),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = glasmioColors.secondaryContent
                             )
                         }
                     }
@@ -399,37 +408,29 @@ fun OnlineSearchResult(
                 .align(Alignment.BottomCenter)
         )
 
-        Surface(
-            shape = CircleShape,
-            color = glassContainerColor(),
+        ChipsRow(
+            chips = listOf(
+                null to stringResource(R.string.filter_all),
+                FILTER_SONG to stringResource(R.string.filter_songs),
+                FILTER_VIDEO to stringResource(R.string.filter_videos),
+                FILTER_ALBUM to stringResource(R.string.filter_albums),
+                FILTER_ARTIST to stringResource(R.string.filter_artists),
+                FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
+                FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists)
+            ),
+            currentValue = searchFilter,
+            onValueUpdate = {
+                if (viewModel.filter.value != it) {
+                    viewModel.filter.value = it
+                }
+                coroutineScope.launch {
+                    lazyListState.animateScrollToItem(0)
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top))
-                .padding(top = AppBarHeight + 4.dp, start = 16.dp, end = 16.dp)
-                .interactiveGlassSurface(shape = CircleShape, backdropOverride = screenBackdrop)
-        ) {
-            ChipsRow(
-                chips = listOf(
-                    null to stringResource(R.string.filter_all),
-                    FILTER_SONG to stringResource(R.string.filter_songs),
-                    FILTER_VIDEO to stringResource(R.string.filter_videos),
-                    FILTER_ALBUM to stringResource(R.string.filter_albums),
-                    FILTER_ARTIST to stringResource(R.string.filter_artists),
-                    FILTER_COMMUNITY_PLAYLIST to stringResource(R.string.filter_community_playlists),
-                    FILTER_FEATURED_PLAYLIST to stringResource(R.string.filter_featured_playlists)
-                ),
-                currentValue = searchFilter,
-                onValueUpdate = {
-                    if (viewModel.filter.value != it) {
-                        viewModel.filter.value = it
-                    }
-                    coroutineScope.launch {
-                        lazyListState.animateScrollToItem(0)
-                    }
-                },
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
-        }
+                .padding(top = AppBarHeight + 6.dp)
+        )
     }
 }
-

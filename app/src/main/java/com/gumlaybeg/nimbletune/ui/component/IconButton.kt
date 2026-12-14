@@ -9,15 +9,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButtonColors
 import androidx.compose.material3.IconButtonDefaults
@@ -32,15 +29,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 
-// IconButtonTokens.StateLayerSize
 val stateLayerSize = 40.0.dp
 
 @Composable
@@ -55,7 +51,7 @@ fun ResizableIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else 20.dp,
+        targetValue = if (isPressed) 10.dp else 20.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -64,30 +60,27 @@ fun ResizableIconButton(
     )
     val shape = RoundedCornerShape(cornerRadius)
 
-    val useGlass = LocalLiquidGlassEnabled.current
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .glassLiftSquash(
+            .glasmioInteractiveSurface(
+                shape = shape,
                 interactionSource = interactionSource,
-                enabled = enabled && useGlass,
+                enabled = enabled,
+                surfaceTint = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
+                fallbackColor = Color.Transparent,
                 liftScale = 1.07f,
-                pressScale = 0.88f,
-                squashStrength = 0.065f,
+                pressScale = 0.90f,
+                squashStrength = 0.06f,
+                drawBorder = isPressed,
             )
-            .clip(shape)
-            .background(
-                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else Color.Transparent,
-                shape = shape
-            )
-            .then(if (isPressed) Modifier.liquidGlassRim(shape) else Modifier)
             .clickable(
                 indication = indication ?: ripple(bounded = false),
                 interactionSource = interactionSource,
                 enabled = enabled,
                 onClick = onClick
             )
-            .alpha(if (enabled) 1f else 0.5f)
+            .alpha(if (enabled) 1f else 0.45f)
             .then(modifier)
     ) {
         Image(
@@ -110,7 +103,7 @@ fun ResizableIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val cornerRadius by animateDpAsState(
-        targetValue = if (isPressed) 8.dp else 20.dp,
+        targetValue = if (isPressed) 10.dp else 20.dp,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -118,31 +111,28 @@ fun ResizableIconButton(
         label = "resizableIconMorphVector"
     )
     val shape = RoundedCornerShape(cornerRadius)
-    val useGlass = LocalLiquidGlassEnabled.current
 
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .glassLiftSquash(
+            .glasmioInteractiveSurface(
+                shape = shape,
                 interactionSource = interactionSource,
-                enabled = enabled && useGlass,
+                enabled = enabled,
+                surfaceTint = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
+                fallbackColor = Color.Transparent,
                 liftScale = 1.07f,
-                pressScale = 0.88f,
-                squashStrength = 0.065f,
+                pressScale = 0.90f,
+                squashStrength = 0.06f,
+                drawBorder = isPressed,
             )
-            .clip(shape)
-            .background(
-                color = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f) else Color.Transparent,
-                shape = shape
-            )
-            .then(if (isPressed) Modifier.liquidGlassRim(shape) else Modifier)
             .clickable(
                 indication = indication ?: ripple(bounded = false),
                 interactionSource = interactionSource,
                 enabled = enabled,
                 onClick = onClick
             )
-            .alpha(if (enabled) 1f else 0.5f)
+            .alpha(if (enabled) 1f else 0.45f)
             .then(modifier)
     ) {
         Image(
@@ -174,29 +164,28 @@ fun IconButton(
         label = "iconButtonShapeMorph"
     )
     val shape = RoundedCornerShape(cornerRadius)
-    val useGlass = LocalLiquidGlassEnabled.current
+    val hasContainer = colors.containerColor != Color.Transparent
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(stateLayerSize)
-            .glassLiftSquash(
+            .glasmioInteractiveSurface(
+                shape = shape,
                 interactionSource = interactionSource,
-                enabled = enabled && useGlass,
-                liftScale = 1.07f,
-                pressScale = 0.88f,
-                squashStrength = 0.065f,
-            )
-            .clip(shape)
-            .background(
-                color = when {
+                enabled = enabled,
+                surfaceTint = when {
                     !enabled -> colors.disabledContainerColor
-                    isPressed && colors.containerColor == Color.Transparent -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-                    else -> colors.containerColor
+                    hasContainer -> colors.containerColor
+                    isPressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+                    else -> Color.Transparent
                 },
-                shape = shape
+                fallbackColor = if (hasContainer) colors.containerColor else Color.Transparent,
+                liftScale = 1.07f,
+                pressScale = 0.90f,
+                squashStrength = 0.06f,
+                drawBorder = hasContainer || isPressed,
             )
-            .then(if (isPressed || colors.containerColor != Color.Transparent) Modifier.liquidGlassRim(shape) else Modifier)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

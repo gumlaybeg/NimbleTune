@@ -10,40 +10,34 @@ import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.WarningAmber
-import com.gumlaybeg.nimbletune.ui.component.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -59,11 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat.requestPermissions
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalDatabase
@@ -84,12 +77,15 @@ import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSwitch
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.DEFAULT_SCAN_PATH
 import com.gumlaybeg.nimbletune.ui.utils.MEDIA_PERMISSION_LEVEL
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
@@ -97,9 +93,6 @@ import com.gumlaybeg.nimbletune.ui.utils.imageCache
 import com.gumlaybeg.nimbletune.utils.isPackageInstalled
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner.Companion.destroyScanner
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner.Companion.getScanner
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner.Companion.scannerActive
@@ -225,7 +218,7 @@ fun LocalPlayerSettings(
                     style = MaterialTheme.typography.titleLarge
                 )
                 Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    Switch(
+                    GlasmioSwitch(
                         checked = showAddFolderDialog!!,
                         onCheckedChange = {
                             showAddFolderDialog = !showAddFolderDialog!!
@@ -281,7 +274,7 @@ fun LocalPlayerSettings(
                                 .weight(1f)
                                 .align(Alignment.CenterVertically)
                         )
-                        IconButton(
+                        GlasmioIconButton(
                             onClick = {
                                 tempScanPaths = if (tempScanPaths.substringAfter("\n").contains("\n")) {
                                     tempScanPaths.replace("$path\n", "")
@@ -289,16 +282,19 @@ fun LocalPlayerSettings(
                                     " "
                                 }
                             },
-                            onLongClick = {}
+                            size = 36.dp,
                         ) {
-                            Icon(imageVector = Icons.Rounded.Close, contentDescription = null)
+                            Icon(imageVector = Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = { dirPickerLauncher.launch(null) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GlasmioButton(
+                    size = GlasmioButtonSize.Small,
+                    onClick = { dirPickerLauncher.launch(null) },
+                ) {
                     Text(stringResource(R.string.scan_paths_add_folder))
                 }
                 InfoLabel(text = stringResource(R.string.scan_paths_tooltip))
@@ -306,23 +302,31 @@ fun LocalPlayerSettings(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        Spacer(modifier = Modifier.height(52.dp))
+
         Text(
             text = stringResource(R.string.local_player_settings_title),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = glasmioColors.content,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
         ExpressiveSettingGroup(
@@ -505,22 +509,11 @@ fun LocalPlayerSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.local_player_settings_title),
+            titleAlpha = titleAlpha,
         )
     }
 }

@@ -10,8 +10,10 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
@@ -48,15 +49,8 @@ import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import com.gumlaybeg.nimbletune.ui.component.Button
-import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
-import com.gumlaybeg.nimbletune.ui.component.IconButton
-import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -65,8 +59,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -97,12 +89,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import com.gumlaybeg.nimbletune.ui.component.glassContentColor
-import com.gumlaybeg.nimbletune.ui.component.liquidGlass
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
@@ -136,31 +122,29 @@ import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.ExoDownloadService
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
+import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.PlayingIndicator
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
-import com.gumlaybeg.nimbletune.ui.utils.resize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.theme.extractGradientColors
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
+import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.utils.makeTimeString
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
 import com.gumlaybeg.nimbletune.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -263,34 +247,23 @@ fun AlbumScreen(
 
     val showTopBarTitle by remember {
         derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 460
         }
     }
-    val topBarContainerColor by animateColorAsState(
-        targetValue = if (showTopBarTitle) {
-            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(220),
-        label = "albumTopBarBg"
-    )
 
+    val glasmioColors = GlasmioTheme.colors
     val playerAwareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(glasmioColors.groupedBackground)
     ) {
         LazyColumn(
             state = listState,
             contentPadding = PaddingValues(bottom = playerAwareBottom + 24.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             val albumData = albumWithSongs
             if (albumData != null && albumData.songs.isNotEmpty()) {
@@ -298,7 +271,6 @@ fun AlbumScreen(
                 val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
 
                 item(key = "apple_music_hero") {
-                    val heroBackdrop = rememberLayerBackdrop()
                     Box(
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -307,12 +279,11 @@ fun AlbumScreen(
                                 .matchParentSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        0.0f to heroTintPrimary.copy(alpha = 0.44f),
-                                        0.58f to heroTintSecondary.copy(alpha = 0.16f),
+                                        0.0f to heroTintPrimary.copy(alpha = 0.42f),
+                                        0.58f to heroTintSecondary.copy(alpha = 0.14f),
                                         1.0f to Color.Transparent,
                                     )
                                 )
-                                .layerBackdrop(heroBackdrop)
                         )
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -525,80 +496,87 @@ fun AlbumScreen(
                     val isActiveTrack = mediaMetadata?.id == song.id
                     val isSelected = selection.contains(song.id)
                     val trackDownloadState = downloadsMap[song.id]?.state
+                    val isFirst = index == 0
+                    val isLast = index == albumData.songs.lastIndex
                     val itemShape = listItemShape(
                         index = index,
                         total = albumData.songs.size,
-                        cornerRadius = 24.dp,
-                        innerRadius = 6.dp
+                        cornerRadius = 18.dp,
+                        innerRadius = 0.dp
                     )
 
-                    AppleMusicTrackRow(
-                        trackNumber = index + 1,
-                        song = song,
-                        albumArtistIds = albumArtistIds,
-                        isActive = isActiveTrack,
-                        isPlaying = isPlaying,
-                        isPremiumTrack = isPremiumTrack,
-                        inSelectMode = inSelectMode,
-                        isSelected = isSelected,
-                        downloadState = trackDownloadState,
-                        shape = itemShape,
-                        snackbarHostState = snackbarHostState,
-                        onPlay = {
-                            if (isPremiumTrack) return@AppleMusicTrackRow
-                            if (inSelectMode) {
-                                if (isSelected) selection.remove(song.id) else selection.add(song.id)
-                            } else if (isActiveTrack) {
-                                playerConnection.player.togglePlayPause()
-                            } else {
-                                val startIdx = playableSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
-                                playerConnection.playQueue(
-                                    ListQueue(
-                                        title = albumData.album.title,
-                                        items = playableSongs.map { it.toMediaMetadata() },
-                                        startIndex = startIdx,
-                                        playlistId = albumData.album.playlistId
-                                    )
-                                )
-                            }
-                        },
-                        onLongClick = {
-                            if (isPremiumTrack) return@AppleMusicTrackRow
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            if (!inSelectMode) {
-                                inSelectMode = true
-                                selection.add(song.id)
-                            } else if (isSelected) {
-                                selection.remove(song.id)
-                            } else {
-                                selection.add(song.id)
-                            }
-                        },
-                        onSelectedChange = { checked ->
-                            if (isPremiumTrack) return@AppleMusicTrackRow
-                            inSelectMode = true
-                            if (checked) {
-                                if (!selection.contains(song.id)) selection.add(song.id)
-                            } else {
-                                selection.remove(song.id)
-                            }
-                        },
-                        onOpenMenu = {
-                            if (isPremiumTrack) return@AppleMusicTrackRow
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                            menuState.show {
-                                SongMenu(
-                                    originalSong = song,
-                                    navController = navController,
-                                    onDismiss = menuState::dismiss
-                                )
-                            }
-                        },
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 1.5.dp)
+                            .padding(horizontal = 16.dp)
                             .animateItem()
-                    )
+                    ) {
+                        AppleMusicTrackRow(
+                            trackNumber = index + 1,
+                            song = song,
+                            albumArtistIds = albumArtistIds,
+                            isActive = isActiveTrack,
+                            isPlaying = isPlaying,
+                            isPremiumTrack = isPremiumTrack,
+                            inSelectMode = inSelectMode,
+                            isSelected = isSelected,
+                            downloadState = trackDownloadState,
+                            shape = itemShape,
+                            showDivider = !isLast,
+                            snackbarHostState = snackbarHostState,
+                            onPlay = {
+                                if (isPremiumTrack) return@AppleMusicTrackRow
+                                if (inSelectMode) {
+                                    if (isSelected) selection.remove(song.id) else selection.add(song.id)
+                                } else if (isActiveTrack) {
+                                    playerConnection.player.togglePlayPause()
+                                } else {
+                                    val startIdx = playableSongs.indexOfFirst { it.id == song.id }.coerceAtLeast(0)
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = albumData.album.title,
+                                            items = playableSongs.map { it.toMediaMetadata() },
+                                            startIndex = startIdx,
+                                            playlistId = albumData.album.playlistId
+                                        )
+                                    )
+                                }
+                            },
+                            onLongClick = {
+                                if (isPremiumTrack) return@AppleMusicTrackRow
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                if (!inSelectMode) {
+                                    inSelectMode = true
+                                    selection.add(song.id)
+                                } else if (isSelected) {
+                                    selection.remove(song.id)
+                                } else {
+                                    selection.add(song.id)
+                                }
+                            },
+                            onSelectedChange = { checked ->
+                                if (isPremiumTrack) return@AppleMusicTrackRow
+                                inSelectMode = true
+                                if (checked) {
+                                    if (!selection.contains(song.id)) selection.add(song.id)
+                                } else {
+                                    selection.remove(song.id)
+                                }
+                            },
+                            onOpenMenu = {
+                                if (isPremiumTrack) return@AppleMusicTrackRow
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                menuState.show {
+                                    SongMenu(
+                                        originalSong = song,
+                                        navController = navController,
+                                        onDismiss = menuState::dismiss
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
 
                 item(key = "album_footer_metadata") {
@@ -606,14 +584,14 @@ fun AlbumScreen(
                         val summed = albumData.songs.sumOf { it.song.duration.coerceAtLeast(0) }
                         (if (summed > 0) summed else albumData.album.duration.coerceAtLeast(0)) * 1000L
                     }
-                    val footerShape = RoundedCornerShape(20.dp)
+                    val footerShape = RoundedCornerShape(18.dp)
                     Surface(
                         shape = footerShape,
-                        color = glassContainerColor(),
+                        color = glasmioColors.elevatedBackground,
+                        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 16.dp)
-                            .interactiveGlassSurface(shape = footerShape)
                     ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -626,13 +604,13 @@ fun AlbumScreen(
                             Text(
                                 text = songsLabel + durationText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = glasmioColors.secondaryContent
                             )
                             albumData.album.year?.let { year ->
                                 Text(
                                     text = stringResource(R.string.album_released, year.toString()),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = glasmioColors.secondaryContent
                                 )
                             }
                         }
@@ -688,10 +666,11 @@ fun AlbumScreen(
                 }
             } else {
                 item(key = "album_loading_expressive") {
-                    val loadingShape = RoundedCornerShape(32.dp)
+                    val loadingShape = RoundedCornerShape(24.dp)
                     Surface(
                         shape = loadingShape,
-                        color = glassContainerColor(),
+                        color = glasmioColors.elevatedBackground,
+                        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -700,7 +679,6 @@ fun AlbumScreen(
                                 end = 16.dp,
                                 bottom = 20.dp
                             )
-                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -709,12 +687,16 @@ fun AlbumScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 72.dp, horizontal = 24.dp)
                         ) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            CircularProgressIndicator(
+                                strokeWidth = 2.5.dp,
+                                color = glasmioColors.accent,
+                                modifier = Modifier.size(40.dp)
+                            )
                             Text(
                                 text = stringResource(R.string.please_wait),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = glasmioColors.secondaryContent
                             )
                         }
                     }
@@ -722,188 +704,112 @@ fun AlbumScreen(
             }
         }
 
-        TopAppBar(
-            title = {
-                AnimatedVisibility(
-                    visible = showTopBarTitle && albumWithSongs != null,
-                    enter = fadeIn(tween(180)),
-                    exit = fadeOut(tween(150))
-                ) {
-                    Text(
-                        text = albumWithSongs?.album?.title.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            },
-            navigationIcon = {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.padding(start = 6.dp)
-                ) {
-                    val backInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (showTopBarTitle) {
-                            Color.Transparent
-                        } else {
-                            glassContainerColor(MaterialTheme.colorScheme.surface.copy(alpha = 0.45f))
-                        },
-                        modifier = Modifier
-                            .size(40.dp)
-                            .then(
-                                if (showTopBarTitle) {
-                                    Modifier.glassLiftSquash(interactionSource = backInteractionSource)
-                                } else {
-                                    Modifier.interactiveGlassSurface(
-                                        shape = CircleShape,
-                                        interactionSource = backInteractionSource,
-                                        fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.45f),
-                                    )
-                                }
-                            )
-                            .clip(CircleShape)
-                            .combinedClickable(
-                                interactionSource = backInteractionSource,
-                                indication = androidx.compose.material3.ripple(),
-                                onClick = { navController.navigateUp() },
-                                onLongClick = { navController.backToMain() }
-                            )
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = stringResource(R.string.action_back)
-                            )
-                        }
-                    }
-                }
-            },
-            actions = {
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = albumWithSongs?.album?.title,
+            titleAlpha = if (showTopBarTitle && albumWithSongs != null) 1f else 0f,
+            trailingContent = {
                 val albumData = albumWithSongs
                 if (albumData != null && albumData.songs.isNotEmpty()) {
-                    val pillColor = if (showTopBarTitle) {
-                        Color.Transparent
-                    } else {
-                        MaterialTheme.colorScheme.surface.copy(alpha = 0.45f)
+                    GlasmioIconButton(
+                        onClick = {
+                            database.query {
+                                update(albumData.album.toggleLike())
+                            }
+                        },
+                        size = 40.dp,
+                        modifier = Modifier
+                            .semantics {
+                                contentDescription = context.getString(R.string.album_favorite)
+                            }
+                            .testTag("album_favorite_button")
+                    ) {
+                        Icon(
+                            imageVector = if (albumData.album.bookmarkedAt != null) {
+                                Icons.Rounded.Favorite
+                            } else {
+                                Icons.Rounded.FavoriteBorder
+                            },
+                            contentDescription = stringResource(R.string.album_favorite),
+                            tint = if (albumData.album.bookmarkedAt != null) {
+                                glasmioColors.accent
+                            } else {
+                                glasmioColors.content
+                            },
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
 
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(end = 10.dp)
-                    ) {
-                        AppleMusicTopPillButton(
-                            backgroundColor = pillColor,
-                            contentDescription = stringResource(R.string.album_favorite),
-                            onClick = {
-                                database.query {
-                                    update(albumData.album.toggleLike())
-                                }
-                            },
-                            testTag = "album_favorite_button"
-                        ) {
-                            Icon(
-                                imageVector = if (albumData.album.bookmarkedAt != null) {
-                                    Icons.Rounded.Favorite
-                                } else {
-                                    Icons.Rounded.FavoriteBorder
-                                },
-                                contentDescription = null,
-                                tint = if (albumData.album.bookmarkedAt != null) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-
-                        AppleMusicTopPillButton(
-                            backgroundColor = pillColor,
-                            contentDescription = stringResource(
-                                if (downloadState == Download.STATE_COMPLETED) R.string.album_remove_download
-                                else R.string.album_download
-                            ),
-                            onClick = {
-                                val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
-                                if (downloadState == Download.STATE_COMPLETED ||
-                                    downloadState == Download.STATE_DOWNLOADING
-                                ) {
-                                    playableSongs.forEach { song ->
-                                        DownloadService.sendRemoveDownload(
-                                            context,
-                                            ExoDownloadService::class.java,
-                                            song.id,
-                                            false
-                                        )
-                                    }
-                                } else if (playableSongs.isNotEmpty()) {
-                                    downloadUtil.download(playableSongs.map { it.toMediaMetadata() })
-                                }
-                            },
-                            testTag = "album_download_button"
-                        ) {
-                            when (downloadState) {
-                                Download.STATE_COMPLETED -> Icon(
-                                    imageVector = Icons.Rounded.OfflinePin,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Download.STATE_DOWNLOADING -> CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                else -> Icon(
-                                    imageVector = Icons.Rounded.ArrowDownward,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        AppleMusicTopPillButton(
-                            backgroundColor = pillColor,
-                            contentDescription = stringResource(R.string.album_more_options),
-                            onClick = {
-                                menuState.show {
-                                    AlbumMenu(
-                                        originalAlbum = Album(
-                                            albumData.album,
-                                            albumData.downloadCount,
-                                            albumData.artists
-                                        ),
-                                        navController = navController,
-                                        onDismiss = menuState::dismiss,
+                    GlasmioIconButton(
+                        onClick = {
+                            val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
+                            if (downloadState == Download.STATE_COMPLETED ||
+                                downloadState == Download.STATE_DOWNLOADING
+                            ) {
+                                playableSongs.forEach { song ->
+                                    DownloadService.sendRemoveDownload(
+                                        context,
+                                        ExoDownloadService::class.java,
+                                        song.id,
+                                        false
                                     )
                                 }
-                            },
-                            testTag = "album_more_button"
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MoreHoriz,
-                                contentDescription = null,
+                            } else if (playableSongs.isNotEmpty()) {
+                                downloadUtil.download(playableSongs.map { it.toMediaMetadata() })
+                            }
+                        },
+                        size = 40.dp,
+                        modifier = Modifier.testTag("album_download_button")
+                    ) {
+                        when (downloadState) {
+                            Download.STATE_COMPLETED -> Icon(
+                                imageVector = Icons.Rounded.OfflinePin,
+                                contentDescription = stringResource(R.string.album_remove_download),
+                                tint = glasmioColors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Download.STATE_DOWNLOADING -> CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = glasmioColors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            else -> Icon(
+                                imageVector = Icons.Rounded.ArrowDownward,
+                                contentDescription = stringResource(R.string.album_download),
+                                tint = glasmioColors.content,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
+                    }
+
+                    GlasmioIconButton(
+                        onClick = {
+                            menuState.show {
+                                AlbumMenu(
+                                    originalAlbum = Album(
+                                        albumData.album,
+                                        albumData.downloadCount,
+                                        albumData.artists
+                                    ),
+                                    navController = navController,
+                                    onDismiss = menuState::dismiss,
+                                )
+                            }
+                        },
+                        size = 40.dp,
+                        modifier = Modifier.testTag("album_more_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MoreHoriz,
+                            contentDescription = stringResource(R.string.album_more_options),
+                            tint = glasmioColors.content,
+                            modifier = Modifier.size(20.dp)
+                        )
                     }
                 }
             },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            ),
-            scrollBehavior = scrollBehavior,
-            modifier = Modifier.then(
-                if (showTopBarTitle) {
-                    Modifier.glassTopBarSurface(screenBackdrop)
-                } else {
-                    Modifier.background(topBarContainerColor)
-                }
-            ),
+            modifier = Modifier.align(Alignment.TopCenter),
         )
 
         SnackbarHost(
@@ -912,47 +818,6 @@ fun AlbumScreen(
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
                 .align(Alignment.BottomCenter)
         )
-    }
-}
-
-@Composable
-private fun AppleMusicTopPillButton(
-    backgroundColor: Color,
-    contentDescription: String,
-    testTag: String,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit,
-) {
-    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val shape = rememberMorphingShape(interactionSource, defaultCorner = 20.dp, pressedCorner = 8.dp)
-    val isFloatingPill = backgroundColor != Color.Transparent
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = shape,
-        color = if (isFloatingPill) glassContainerColor(backgroundColor) else backgroundColor,
-        modifier = Modifier
-            .size(40.dp)
-            .then(
-                if (isFloatingPill) {
-                    Modifier.interactiveGlassSurface(
-                        shape = shape,
-                        interactionSource = interactionSource,
-                        fallbackColor = backgroundColor,
-                    )
-                } else {
-                    Modifier.glassLiftSquash(interactionSource = interactionSource)
-                }
-            )
-            .semantics { this.contentDescription = contentDescription }
-            .testTag(testTag)
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.fillMaxSize()
-        ) {
-            icon()
-        }
     }
 }
 
@@ -969,6 +834,7 @@ private fun AppleMusicTrackRow(
     isSelected: Boolean,
     downloadState: Int?,
     shape: androidx.compose.foundation.shape.CornerBasedShape,
+    showDivider: Boolean,
     snackbarHostState: SnackbarHostState,
     onPlay: () -> Unit,
     onLongClick: () -> Unit,
@@ -976,10 +842,11 @@ private fun AppleMusicTrackRow(
     onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val glasmioColors = GlasmioTheme.colors
     val rowBackground = when {
-        inSelectMode && isSelected -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
-        isActive -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
+        inSelectMode && isSelected -> glasmioColors.accent.copy(alpha = 0.14f)
+        isActive -> glasmioColors.accent.copy(alpha = 0.10f)
+        else -> glasmioColors.elevatedBackground
     }
 
     val showArtistSubtitle = remember(song.artists, albumArtistIds) {
@@ -992,33 +859,22 @@ private fun AppleMusicTrackRow(
         enabled = !isPremiumTrack,
         modifier = modifier,
         content = {
-            Surface(
-                shape = shape,
-                color = glassContainerColor(rowBackground),
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .alpha(if (isPremiumTrack) 0.42f else 1f)
-                    .pointerGlassLiftSquash(
-                        selected = isActive || (inSelectMode && isSelected),
-                        enabled = !isPremiumTrack,
-                    )
-                    .interactiveGlassSurface(
-                        shape = shape,
-                        selected = isActive || (inSelectMode && isSelected),
-                        surfaceTint = if (isActive || (inSelectMode && isSelected)) rowBackground else null,
-                        fallbackColor = rowBackground,
-                    )
                     .clip(shape)
-                    .combinedClickable(
-                        enabled = !isPremiumTrack,
-                        onClick = onPlay,
-                        onLongClick = onLongClick
-                    )
+                    .background(rowBackground, shape)
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .alpha(if (isPremiumTrack) 0.42f else 1f)
+                        .combinedClickable(
+                            enabled = !isPremiumTrack,
+                            onClick = onPlay,
+                            onLongClick = onLongClick
+                        )
                         .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp)
                 ) {
                     Box(
@@ -1032,7 +888,7 @@ private fun AppleMusicTrackRow(
                             )
                         } else if (isActive) {
                             PlayingIndicator(
-                                color = MaterialTheme.colorScheme.primary,
+                                color = glasmioColors.accent,
                                 bars = 3,
                                 barWidth = 3.dp,
                                 isPlaying = isPlaying,
@@ -1044,7 +900,7 @@ private fun AppleMusicTrackRow(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = glasmioColors.secondaryContent,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -1064,7 +920,7 @@ private fun AppleMusicTrackRow(
                                 text = song.song.title,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                color = if (isActive) glasmioColors.accent else glasmioColors.content,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -1088,7 +944,7 @@ private fun AppleMusicTrackRow(
                             Text(
                                 text = song.artists.joinToString(", ") { it.name },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = glasmioColors.secondaryContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1103,7 +959,7 @@ private fun AppleMusicTrackRow(
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = glasmioColors.accent,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -1111,7 +967,7 @@ private fun AppleMusicTrackRow(
                             Icon(
                                 imageVector = Icons.Rounded.OfflinePin,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = glasmioColors.secondaryContent,
                                 modifier = Modifier.size(14.dp)
                             )
                         } else if (downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED) {
@@ -1126,7 +982,7 @@ private fun AppleMusicTrackRow(
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = glasmioColors.secondaryContent
                             )
                         }
                         if (!isPremiumTrack) {
@@ -1137,7 +993,7 @@ private fun AppleMusicTrackRow(
                                 Icon(
                                     imageVector = Icons.Rounded.MoreHoriz,
                                     contentDescription = stringResource(R.string.track_more_options),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = glasmioColors.secondaryContent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1145,6 +1001,9 @@ private fun AppleMusicTrackRow(
                             Spacer(Modifier.width(10.dp))
                         }
                     }
+                }
+                if (showDivider) {
+                    GlasmioHairlineDivider(insetStart = 56.dp)
                 }
             }
         }

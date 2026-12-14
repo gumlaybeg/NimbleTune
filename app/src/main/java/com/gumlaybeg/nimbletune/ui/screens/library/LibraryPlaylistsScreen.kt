@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.screens.library
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -20,7 +22,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -73,18 +74,13 @@ import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.CreatePlaylistDialog
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LibraryPlaylistsViewModel
@@ -98,6 +94,8 @@ fun LibraryPlaylistsScreen(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val coroutineScope = rememberCoroutineScope()
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     var filter by rememberEnumPreference(PlaylistFilterKey, PlaylistFilter.LIBRARY)
     libraryFilterContent?.let { filter = PlaylistFilter.LIBRARY }
@@ -142,80 +140,62 @@ fun LibraryPlaylistsScreen(
     }
 
     val filterContent = @Composable {
-        Surface(
-            shape = CircleShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = CircleShape)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
-            ) {
-                ChipsRow(
-                    chips = listOf(
-                        PlaylistFilter.LIBRARY to stringResource(R.string.filter_library),
-                        PlaylistFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
-                    ),
-                    currentValue = filter,
-                    onValueUpdate = {
-                        filter = it
-                        if (context.isSyncEnabled()) {
-                            if (it == PlaylistFilter.LIBRARY) viewModel.syncPlaylists()
-                        }
-                    },
-                    isLoading = { itemFilter ->
-                        itemFilter == PlaylistFilter.LIBRARY && isSyncingRemotePlaylists
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-
-                Spacer(Modifier.width(4.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-                    modifier = Modifier
-                        .pointerGlassLiftSquash()
-                        .interactiveGlassSurface(
-                            shape = CircleShape,
-                            fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                        )
-                ) {
-                    IconButton(
-                        onClick = {
-                            playlistViewType = playlistViewType.toggle()
-                        },
-                    ) {
-                        Icon(
-                            imageVector = when (playlistViewType) {
-                                LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                                LibraryViewType.GRID -> Icons.Rounded.GridView
-                            },
-                            contentDescription = stringResource(R.string.playlists)
-                        )
+            ChipsRow(
+                chips = listOf(
+                    PlaylistFilter.LIBRARY to stringResource(R.string.filter_library),
+                    PlaylistFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
+                ),
+                currentValue = filter,
+                onValueUpdate = {
+                    filter = it
+                    if (context.isSyncEnabled()) {
+                        if (it == PlaylistFilter.LIBRARY) viewModel.syncPlaylists()
                     }
-                }
+                },
+                isLoading = { itemFilter ->
+                    itemFilter == PlaylistFilter.LIBRARY && isSyncingRemotePlaylists
+                },
+                modifier = Modifier.weight(1f)
+            )
+
+            Spacer(Modifier.width(6.dp))
+            GlasmioIconButton(
+                onClick = { playlistViewType = playlistViewType.toggle() },
+                size = 38.dp,
+            ) {
+                Icon(
+                    imageVector = when (playlistViewType) {
+                        LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
+                        LibraryViewType.GRID -> Icons.Rounded.GridView
+                    },
+                    contentDescription = stringResource(R.string.playlists),
+                    modifier = Modifier.size(19.dp),
+                )
             }
         }
     }
 
     val headerContent = @Composable {
-        val headerShape = RoundedCornerShape(24.dp)
+        val headerShape = RoundedCornerShape(16.dp)
         Surface(
             shape = headerShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+            color = colors.elevatedBackground,
+            border = cardBorder,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = headerShape)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
             ) {
                 SortHeader(
                     sortType = sortType,
@@ -234,19 +214,13 @@ fun LibraryPlaylistsScreen(
                 Spacer(Modifier.weight(1f))
 
                 playlists?.let { list ->
-                    Surface(
-                        shape = CircleShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
-                        modifier = Modifier.liquidGlassRim(CircleShape)
-                    ) {
-                        Text(
-                            text = pluralStringResource(R.plurals.n_playlist, list.size, list.size),
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                        )
-                    }
+                    Text(
+                        text = pluralStringResource(R.plurals.n_playlist, list.size, list.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = colors.secondaryContent,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
                 }
             }
         }
@@ -256,12 +230,10 @@ fun LibraryPlaylistsScreen(
     val prefixCount = if (showLikedAndDownloadedPlaylist) 2 else 0
     val totalListCount = prefixCount + (playlists?.size ?: 0)
 
-    val fabBackdrop = rememberLayerBackdrop()
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         when (viewType) {
             LibraryViewType.LIST -> {
@@ -273,9 +245,7 @@ fun LibraryPlaylistsScreen(
                         top = awareInsets.calculateTopPadding() + 4.dp,
                         bottom = awareInsets.calculateBottomPadding() + 24.dp,
                     ),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(fabBackdrop)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     item(
                         key = "filter",
@@ -299,12 +269,11 @@ fun LibraryPlaylistsScreen(
                             val likedShape = listItemShape(index = 0, total = totalListCount)
                             Surface(
                                 shape = likedShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 1.5.dp)
-                                    .interactiveGlassSurface(shape = likedShape)
-                                    .pointerGlassLiftSquash()
                                     .animateItem()
                             ) {
                                 AutoPlaylistListItem(
@@ -326,12 +295,11 @@ fun LibraryPlaylistsScreen(
                             val downloadedShape = listItemShape(index = 1, total = totalListCount)
                             Surface(
                                 shape = downloadedShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 1.5.dp)
-                                    .interactiveGlassSurface(shape = downloadedShape)
-                                    .pointerGlassLiftSquash()
                                     .animateItem()
                             ) {
                                 AutoPlaylistListItem(
@@ -350,14 +318,14 @@ fun LibraryPlaylistsScreen(
                     playlists?.let { list ->
                         if (list.isEmpty() && !showLikedAndDownloadedPlaylist) {
                             item {
-                                val emptyShape = RoundedCornerShape(28.dp)
+                                val emptyShape = RoundedCornerShape(22.dp)
                                 Surface(
                                     shape = emptyShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                    color = colors.elevatedBackground,
+                                    border = cardBorder,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 12.dp)
-                                        .interactiveGlassSurface(shape = emptyShape)
                                         .animateItem()
                                 ) {
                                     EmptyPlaceholder(
@@ -375,11 +343,11 @@ fun LibraryPlaylistsScreen(
                             val rowShape = listItemShape(index = prefixCount + index, total = totalListCount)
                             Surface(
                                 shape = rowShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 1.5.dp)
-                                    .interactiveGlassSurface(shape = rowShape)
                                     .animateItem()
                             ) {
                                 LibraryPlaylistListItem(
@@ -396,7 +364,6 @@ fun LibraryPlaylistsScreen(
                 HideOnScrollFAB(
                     lazyListState = lazyListState,
                     icon = Icons.Rounded.Add,
-                    backdrop = fabBackdrop,
                     onClick = {
                         showCreatePlaylistDialog = true
                     }
@@ -415,9 +382,7 @@ fun LibraryPlaylistsScreen(
                         top = awareInsets.calculateTopPadding() + 4.dp,
                         bottom = awareInsets.calculateBottomPadding() + 24.dp,
                     ),
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(fabBackdrop)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     item(
                         key = "filter",
@@ -440,14 +405,12 @@ fun LibraryPlaylistsScreen(
                             key = likedPlaylist.id,
                             contentType = { CONTENT_TYPE_PLAYLIST }
                         ) {
-                            val likedGridShape = RoundedCornerShape(22.dp)
+                            val likedGridShape = RoundedCornerShape(18.dp)
                             Surface(
                                 shape = likedGridShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                modifier = Modifier
-                                    .interactiveGlassSurface(shape = likedGridShape)
-                                    .pointerGlassLiftSquash()
-                                    .animateItem()
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
+                                modifier = Modifier.animateItem()
                             ) {
                                 AutoPlaylistGridItem(
                                     playlist = likedPlaylist,
@@ -466,14 +429,12 @@ fun LibraryPlaylistsScreen(
                             key = downloadedPlaylist.id,
                             contentType = { CONTENT_TYPE_PLAYLIST }
                         ) {
-                            val downloadedGridShape = RoundedCornerShape(22.dp)
+                            val downloadedGridShape = RoundedCornerShape(18.dp)
                             Surface(
                                 shape = downloadedGridShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                modifier = Modifier
-                                    .interactiveGlassSurface(shape = downloadedGridShape)
-                                    .pointerGlassLiftSquash()
-                                    .animateItem()
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
+                                modifier = Modifier.animateItem()
                             ) {
                                 AutoPlaylistGridItem(
                                     playlist = downloadedPlaylist,
@@ -492,14 +453,14 @@ fun LibraryPlaylistsScreen(
                     playlists?.let { list ->
                         if (list.isEmpty() && !showLikedAndDownloadedPlaylist) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
-                                val emptyShape = RoundedCornerShape(28.dp)
+                                val emptyShape = RoundedCornerShape(22.dp)
                                 Surface(
                                     shape = emptyShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                    color = colors.elevatedBackground,
+                                    border = cardBorder,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 12.dp)
-                                        .interactiveGlassSurface(shape = emptyShape)
                                         .animateItem()
                                 ) {
                                     EmptyPlaceholder(
@@ -514,13 +475,12 @@ fun LibraryPlaylistsScreen(
                             key = { it.id },
                             contentType = { CONTENT_TYPE_PLAYLIST }
                         ) { playlist ->
-                            val gridShape = RoundedCornerShape(22.dp)
+                            val gridShape = RoundedCornerShape(18.dp)
                             Surface(
                                 shape = gridShape,
-                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                modifier = Modifier
-                                    .interactiveGlassSurface(shape = gridShape)
-                                    .animateItem()
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
+                                modifier = Modifier.animateItem()
                             ) {
                                 LibraryPlaylistGridItem(
                                     navController = navController,
@@ -536,7 +496,6 @@ fun LibraryPlaylistsScreen(
                 HideOnScrollFAB(
                     lazyListState = lazyGridState,
                     icon = Icons.Rounded.Add,
-                    backdrop = fabBackdrop,
                     onClick = {
                         showCreatePlaylistDialog = true
                     }

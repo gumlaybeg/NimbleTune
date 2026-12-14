@@ -1,17 +1,16 @@
 package com.gumlaybeg.nimbletune.ui.screens.playlist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,10 +19,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -34,23 +31,14 @@ import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Sync
-import com.gumlaybeg.nimbletune.ui.component.Button
-import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import com.gumlaybeg.nimbletune.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -119,12 +107,16 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
+import com.gumlaybeg.nimbletune.ui.component.TextButton
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -132,8 +124,6 @@ import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LocalPlaylistViewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.utils.completed
@@ -143,7 +133,7 @@ import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LocalPlaylistScreen(
     navController: NavController,
@@ -381,17 +371,17 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             playlist?.let { playlist ->
                 if (playlist.songCount == 0) {
@@ -481,11 +471,12 @@ fun LocalPlaylistScreen(
                 items = mutableSongs,
                 key = { _, song -> song.map.id }
             ) { index, song ->
+                val isLast = index == mutableSongs.lastIndex
                 val itemShape = listItemShape(
                     index = index,
                     total = mutableSongs.size,
-                    cornerRadius = 24.dp,
-                    innerRadius = 6.dp
+                    cornerRadius = 18.dp,
+                    innerRadius = 0.dp
                 )
                 ReorderableItem(
                     state = reorderableState,
@@ -493,70 +484,61 @@ fun LocalPlaylistScreen(
                 ) {
                     Surface(
                         shape = itemShape,
-                        color = glassContainerColor(),
+                        color = glasmioColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 1.5.dp)
-                            .interactiveGlassSurface(shape = itemShape)
+                            .padding(horizontal = 16.dp)
                     ) {
-                        SongListItem(
-                            song = song.song,
-                            onPlay = {
-                                if (playableSongs.isNotEmpty()) {
-                                    val startIdx = playableSongs
-                                        .indexOfFirst { it.song.id == song.song.id }
-                                        .coerceAtLeast(0)
-                                    playerConnection.playQueue(
-                                        ListQueue(
-                                            title = playlist!!.playlist.name,
-                                            items = playableSongs.map { it.song.toMediaMetadata() },
-                                            startIndex = startIdx,
-                                            playlistId = playlist?.playlist?.browseId
+                        Column {
+                            SongListItem(
+                                song = song.song,
+                                onPlay = {
+                                    if (playableSongs.isNotEmpty()) {
+                                        val startIdx = playableSongs
+                                            .indexOfFirst { it.song.id == song.song.id }
+                                            .coerceAtLeast(0)
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = playlist!!.playlist.name,
+                                                items = playableSongs.map { it.song.toMediaMetadata() },
+                                                startIndex = startIdx,
+                                                playlistId = playlist?.playlist?.browseId
+                                            )
                                         )
-                                    )
-                                }
-                            },
-                            showDragHandle = sortType == PlaylistSongSortType.CUSTOM && !locked && editable,
-                            dragHandleModifier = Modifier.draggableHandle(),
-                            onSelectedChange = {
-                                inSelectMode = true
-                                if (it) {
-                                    selection.add(song.song.id)
-                                } else {
-                                    selection.remove(song.song.id)
-                                }
-                            },
-                            inSelectMode = inSelectMode,
-                            isSelected = selection.contains(song.song.id),
-                            navController = navController,
-                            modifier = Modifier.fillMaxWidth(),
-                            playlistSong = song,
-                            playlistBrowseId = playlist?.id,
-                        )
+                                    }
+                                },
+                                showDragHandle = sortType == PlaylistSongSortType.CUSTOM && !locked && editable,
+                                dragHandleModifier = Modifier.draggableHandle(),
+                                onSelectedChange = {
+                                    inSelectMode = true
+                                    if (it) {
+                                        selection.add(song.song.id)
+                                    } else {
+                                        selection.remove(song.song.id)
+                                    }
+                                },
+                                inSelectMode = inSelectMode,
+                                isSelected = selection.contains(song.song.id),
+                                navController = navController,
+                                modifier = Modifier.fillMaxWidth(),
+                                playlistSong = song,
+                                playlistBrowseId = playlist?.id,
+                            )
+                            if (!isLast) {
+                                GlasmioHairlineDivider(insetStart = 68.dp)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        TopAppBar(
-            title = { if (showTopBarTitle) Text(playlist?.playlist?.name.orEmpty()) },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
-                }
-            },
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = if (showTopBarTitle) glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f)) else Color.Transparent,
-                scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f))
-            ),
-            modifier = if (showTopBarTitle) Modifier.glassTopBarSurface(screenBackdrop) else Modifier,
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = navController::navigateUp,
+            onBackLongClick = navController::backToMain,
+            title = playlist?.playlist?.name,
+            titleAlpha = if (showTopBarTitle) 1f else 0f,
+            modifier = Modifier.align(Alignment.TopCenter),
         )
 
         SnackbarHost(
@@ -569,7 +551,6 @@ fun LocalPlaylistScreen(
 }
 
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LocalPlaylistHeader(
     playlist: Playlist,
@@ -611,14 +592,14 @@ fun LocalPlaylistHeader(
         }
     }
 
+    val glasmioColors = GlasmioTheme.colors
     Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-        tonalElevation = 2.dp,
+        shape = RoundedCornerShape(24.dp),
+        color = glasmioColors.elevatedBackground,
+        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -725,149 +706,136 @@ fun LocalPlaylistHeader(
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                    modifier = Modifier.pointerGlassLiftSquash()
-                ) {
-                    IconButton(onClick = onShowEditDialog) {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null
-                        )
-                    }
+                GlasmioIconButton(onClick = onShowEditDialog, size = 40.dp) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
                 if (playlist.playlist.browseId != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                        modifier = Modifier.pointerGlassLiftSquash()
-                    ) {
-                        IconButton(
-                            onClick = {
-                                scope.launch(Dispatchers.IO) {
-                                    val playlistPage =
-                                        YouTube.playlist(playlist.playlist.browseId).completed().getOrNull()
-                                            ?: return@launch
-                                    database.transaction {
-                                        clearPlaylist(playlist.id)
-                                        playlistPage.songs
-                                            .map(SongItem::toMediaMetadata)
-                                            .onEach(::insert)
-                                            .mapIndexed { position, song ->
-                                                PlaylistSongMap(
-                                                    songId = song.id,
-                                                    playlistId = playlist.id,
-                                                    position = position
-                                                )
-                                            }
-                                            .forEach(::insert)
-                                    }
-                                    snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
-                                }
-                            }
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Sync,
-                                contentDescription = null
-                            )
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                    modifier = Modifier.pointerGlassLiftSquash()
-                ) {
-                    when (downloadState) {
-                        Download.STATE_COMPLETED -> {
-                            IconButton(onClick = onShowRemoveDownloadDialog) {
-                                Icon(
-                                    imageVector = Icons.Rounded.OfflinePin,
-                                    contentDescription = null
-                                )
-                            }
-                        }
-
-                        Download.STATE_DOWNLOADING -> {
-                            IconButton(
-                                onClick = {
-                                    playableSongs.forEach { song ->
-                                        DownloadService.sendRemoveDownload(
-                                            context,
-                                            ExoDownloadService::class.java,
-                                            song.song.id,
-                                            false
-                                        )
-                                    }
-                                }
-                            ) {
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-
-                        else -> {
-                            IconButton(
-                                enabled = playableSongs.isNotEmpty(),
-                                onClick = {
-                                    playableSongs.forEach { song ->
-                                        val downloadRequest =
-                                            DownloadRequest.Builder(song.song.id, song.song.id.toUri())
-                                                .setCustomCacheKey(song.song.id)
-                                                .setData(song.song.song.title.toByteArray())
-                                                .build()
-                                        DownloadService.sendAddDownload(
-                                            context,
-                                            ExoDownloadService::class.java,
-                                            downloadRequest,
-                                            false
-                                        )
-                                    }
-                                }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Download,
-                                    contentDescription = null
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.78f),
-                    modifier = Modifier.pointerGlassLiftSquash()
-                ) {
-                    IconButton(
-                        enabled = playableSongs.isNotEmpty(),
+                    GlasmioIconButton(
                         onClick = {
-                            playerConnection.enqueueEnd(
-                                items = playableSongs.map { it.song.toMediaItem() }
-                            )
-                        }
+                            scope.launch(Dispatchers.IO) {
+                                val playlistPage =
+                                    YouTube.playlist(playlist.playlist.browseId).completed().getOrNull()
+                                        ?: return@launch
+                                database.transaction {
+                                    clearPlaylist(playlist.id)
+                                    playlistPage.songs
+                                        .map(SongItem::toMediaMetadata)
+                                        .onEach(::insert)
+                                        .mapIndexed { position, song ->
+                                            PlaylistSongMap(
+                                                songId = song.id,
+                                                playlistId = playlist.id,
+                                                position = position
+                                            )
+                                        }
+                                        .forEach(::insert)
+                                }
+                                snackbarHostState.showSnackbar(context.getString(R.string.playlist_synced))
+                            }
+                        },
+                        size = 40.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
-                            contentDescription = null
+                            imageVector = Icons.Rounded.Sync,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
+                }
+
+                when (downloadState) {
+                    Download.STATE_COMPLETED -> {
+                        GlasmioIconButton(onClick = onShowRemoveDownloadDialog, size = 40.dp) {
+                            Icon(
+                                imageVector = Icons.Rounded.OfflinePin,
+                                contentDescription = null,
+                                tint = glasmioColors.accent,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
+                    Download.STATE_DOWNLOADING -> {
+                        GlasmioIconButton(
+                            onClick = {
+                                playableSongs.forEach { song ->
+                                    DownloadService.sendRemoveDownload(
+                                        context,
+                                        ExoDownloadService::class.java,
+                                        song.song.id,
+                                        false
+                                    )
+                                }
+                            },
+                            size = 40.dp,
+                        ) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = glasmioColors.accent,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+
+                    else -> {
+                        GlasmioIconButton(
+                            enabled = playableSongs.isNotEmpty(),
+                            onClick = {
+                                playableSongs.forEach { song ->
+                                    val downloadRequest =
+                                        DownloadRequest.Builder(song.song.id, song.song.id.toUri())
+                                            .setCustomCacheKey(song.song.id)
+                                            .setData(song.song.song.title.toByteArray())
+                                            .build()
+                                    DownloadService.sendAddDownload(
+                                        context,
+                                        ExoDownloadService::class.java,
+                                        downloadRequest,
+                                        false
+                                    )
+                                }
+                            },
+                            size = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+
+                GlasmioIconButton(
+                    enabled = playableSongs.isNotEmpty(),
+                    onClick = {
+                        playerConnection.enqueueEnd(
+                            items = playableSongs.map { it.song.toMediaItem() }
+                        )
+                    },
+                    size = 40.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Button(
+                GlasmioButton(
                     enabled = playableSongs.isNotEmpty(),
                     onClick = {
                         playerConnection.playQueue(
@@ -877,31 +845,22 @@ fun LocalPlaylistHeader(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        bottomStart = 24.dp,
-                        topEnd = 8.dp,
-                        bottomEnd = 8.dp
-                    ),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .pointerGlassLiftSquash()
+                    emphasis = GlassEmphasis.Prominent,
+                    size = GlasmioButtonSize.Large,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize)
+                        modifier = Modifier.size(22.dp)
                     )
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(
                         text = stringResource(R.string.play),
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                FilledTonalButton(
+                GlasmioButton(
                     enabled = playableSongs.isNotEmpty(),
                     onClick = {
                         playerConnection.playQueue(
@@ -912,24 +871,15 @@ fun LocalPlaylistHeader(
                             )
                         )
                     },
-                    shape = RoundedCornerShape(
-                        topStart = 8.dp,
-                        bottomStart = 8.dp,
-                        topEnd = 24.dp,
-                        bottomEnd = 24.dp
-                    ),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
-                        .pointerGlassLiftSquash()
+                    emphasis = GlassEmphasis.Regular,
+                    size = GlasmioButtonSize.Large,
+                    modifier = Modifier.weight(1f),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Shuffle,
                         contentDescription = null,
-                        modifier = Modifier.size(ButtonDefaults.IconSize)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(Modifier.size(ButtonDefaults.IconSpacing))
                     Text(
                         text = stringResource(R.string.shuffle),
                         fontWeight = FontWeight.Bold

@@ -1,19 +1,18 @@
 package com.gumlaybeg.nimbletune.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,26 +30,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.CloudQueue
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,7 +55,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -93,19 +82,17 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -117,7 +104,6 @@ import java.time.format.DateTimeFormatter
 @OptIn(
     ExperimentalMaterial3Api::class,
     ExperimentalFoundationApi::class,
-    ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
 fun HistoryScreen(
@@ -151,7 +137,6 @@ fun HistoryScreen(
         }
     }
 
-
     var inSelectMode by rememberSaveable { mutableStateOf(false) }
     val selection = rememberSaveable(
         saver = listSaver<MutableList<Long>, Long>(
@@ -167,7 +152,7 @@ fun HistoryScreen(
         BackHandler(onBack = onExitSelectionMode)
     }
 
-    // no multiselect for remote hisory (yet)
+    // no multiselect for remote history (yet)
     val historyPage by viewModel.historyPage
 
     val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
@@ -211,9 +196,25 @@ fun HistoryScreen(
     }
 
     val lazyListState = rememberLazyListState()
-    val shuffleBackdrop = rememberLayerBackdrop()
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(
+        width = 0.5.dp,
+        color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+    )
+    val localHistoryLabel = stringResource(R.string.local_history)
+    val remoteHistoryLabel = stringResource(R.string.remote_history)
+    val historySources = remember(localHistoryLabel, remoteHistoryLabel) {
+        listOf(
+            HistorySource.LOCAL to localHistoryLabel,
+            HistorySource.REMOTE to remoteHistoryLabel,
+        )
+    }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.groupedBackground)
+    ) {
         LazyColumn(
             state = lazyListState,
             contentPadding = LocalPlayerAwareWindowInsets.current
@@ -221,37 +222,39 @@ fun HistoryScreen(
                 .union(WindowInsets.ime)
                 .asPaddingValues(),
             modifier = Modifier
+                .fillMaxSize()
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current
                         .only(WindowInsetsSides.Top)
                 )
-                .layerBackdrop(shuffleBackdrop)
         ) {
             stickyHeader(
                 key = "searchbar"
             ) {
                 if (isSearching) {
-                    Surface(
-                        shape = CircleShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(colors.groupedBackground)
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .interactiveGlassSurface(
+                            .glasmioInteractiveSurface(
                                 shape = CircleShape,
-                                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                enabled = false,
+                                fallbackColor = colors.container,
                             )
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
-                            IconButton(
+                            GlasmioIconButton(
+                                size = 36.dp,
                                 onClick = { isSearching = true }
                             ) {
                                 Icon(
                                     Icons.Rounded.Search,
-                                    contentDescription = null
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                             TextField(
@@ -285,63 +288,28 @@ fun HistoryScreen(
 
             if (isLoggedIn) {
                 item(key = "history_source_selector") {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                        verticalAlignment = Alignment.CenterVertically,
+                    GlasmioSegmentedControl(
+                        items = historySources,
+                        selectedKey = historySource,
+                        onSelected = { selected ->
+                            viewModel.historySource.value = selected
+                            if (selected == HistorySource.REMOTE) {
+                                viewModel.fetchRemoteHistory()
+                            }
+                        },
+                        itemModifier = { _, source ->
+                            Modifier.testTag(
+                                if (source == HistorySource.LOCAL) {
+                                    "history_source_local"
+                                } else {
+                                    "history_source_remote"
+                                }
+                            )
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        ToggleButton(
-                            checked = historySource == HistorySource.LOCAL,
-                            onCheckedChange = { if (it) viewModel.historySource.value = HistorySource.LOCAL },
-                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp)
-                                .pointerGlassLiftSquash(selected = historySource == HistorySource.LOCAL)
-                                .testTag("history_source_local")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.History,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.local_history),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                        ToggleButton(
-                            checked = historySource == HistorySource.REMOTE,
-                            onCheckedChange = {
-                                if (it) {
-                                    viewModel.historySource.value = HistorySource.REMOTE
-                                    viewModel.fetchRemoteHistory()
-                                }
-                            },
-                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 48.dp)
-                                .pointerGlassLiftSquash(selected = historySource == HistorySource.REMOTE)
-                                .testTag("history_source_remote")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CloudQueue,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.remote_history),
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                    }
+                    )
                 }
             }
 
@@ -349,14 +317,13 @@ fun HistoryScreen(
                 val page = historyPage
                 if (page == null) {
                     item(key = "remote_history_loading") {
-                        val loadingShape = RoundedCornerShape(32.dp)
                         Surface(
-                            shape = loadingShape,
-                            color = glassContainerColor(),
+                            shape = RoundedCornerShape(18.dp),
+                            color = colors.elevatedBackground,
+                            border = cardBorder,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 16.dp)
-                                .interactiveGlassSurface(shape = loadingShape)
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -365,12 +332,15 @@ fun HistoryScreen(
                                     .fillMaxWidth()
                                     .padding(vertical = 56.dp, horizontal = 24.dp)
                             ) {
-                                ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(36.dp),
+                                    color = colors.accent,
+                                )
                                 Text(
                                     text = stringResource(R.string.remote_history),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = colors.secondaryContent
                                 )
                             }
                         }
@@ -382,7 +352,7 @@ fun HistoryScreen(
                                 title = section.title,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(MaterialTheme.colorScheme.background)
+                                    .background(colors.groupedBackground)
                             )
                         }
 
@@ -392,31 +362,34 @@ fun HistoryScreen(
                             key = { _, song -> "${section.title}_${song.id}" }
                         ) { index, song ->
                             val isPremium = song.isPremiumLocked
+                            val isActive = song.id == mediaMetadata?.id
                             val itemShape = listItemShape(
                                 index = index,
                                 total = section.songs.size,
-                                cornerRadius = 24.dp,
-                                innerRadius = 6.dp
+                                cornerRadius = 18.dp,
+                                innerRadius = 4.dp
                             )
                             val content: @Composable () -> Unit = {
                                 Surface(
                                     shape = itemShape,
-                                    color = glassContainerColor(),
+                                    color = colors.elevatedBackground,
+                                    border = if (isActive) {
+                                        BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f))
+                                    } else {
+                                        cardBorder
+                                    },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp, vertical = 1.5.dp)
-                                        .interactiveGlassSurface(
-                                            shape = itemShape,
-                                            selected = song.id == mediaMetadata?.id,
-                                        )
                                 ) {
                                     YouTubeListItem(
                                         item = song,
-                                        isActive = song.id == mediaMetadata?.id,
+                                        isActive = isActive,
                                         isPlaying = isPlaying,
                                         trailingContent = {
                                             if (!isPremium) {
-                                                IconButton(
+                                                GlasmioIconButton(
+                                                    size = 36.dp,
                                                     onClick = {
                                                         menuState.show {
                                                             YouTubeSongMenu(
@@ -429,7 +402,8 @@ fun HistoryScreen(
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.MoreVert,
-                                                        contentDescription = null
+                                                        contentDescription = null,
+                                                        modifier = Modifier.size(18.dp),
                                                     )
                                                 }
                                             }
@@ -485,13 +459,13 @@ fun HistoryScreen(
                             title = dateAgoToString(dateAgo),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
+                                .background(colors.groupedBackground)
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .background(MaterialTheme.colorScheme.background)
+                                .background(colors.groupedBackground)
                         ) {
                             Spacer(modifier = Modifier.width(16.dp))
 
@@ -536,20 +510,22 @@ fun HistoryScreen(
                         val itemShape = listItemShape(
                             index = index,
                             total = eventsGroup.size,
-                            cornerRadius = 24.dp,
-                            innerRadius = 6.dp
+                            cornerRadius = 18.dp,
+                            innerRadius = 4.dp
                         )
                         val isSelected = selection.contains(event.event.id)
+                        val isActive = isSelected || event.song.id == mediaMetadata?.id
                         Surface(
                             shape = itemShape,
-                            color = glassContainerColor(),
+                            color = colors.elevatedBackground,
+                            border = if (isActive) {
+                                BorderStroke(1.dp, colors.accent.copy(alpha = 0.65f))
+                            } else {
+                                cardBorder
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 1.5.dp)
-                                .interactiveGlassSurface(
-                                    shape = itemShape,
-                                    selected = isSelected || event.song.id == mediaMetadata?.id,
-                                )
                                 .animateItem()
                         ) {
                             SongListItem(
@@ -583,7 +559,7 @@ fun HistoryScreen(
                                     }
                                 },
                                 inSelectMode = inSelectMode,
-                                isSelected = selection.contains(event.event.id),
+                                isSelected = isSelected,
                                 navController = navController,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -598,7 +574,6 @@ fun HistoryScreen(
             visible = playableFilteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = R.drawable.shuffle,
-            backdrop = shuffleBackdrop,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(
@@ -609,47 +584,40 @@ fun HistoryScreen(
                 )
             }
         )
-        TopAppBar(
-            title = { Text(stringResource(R.string.history)) },
-            navigationIcon = {
-                IconButton(
-                    onClick = {
-                        if (isSearching) {
-                            isSearching = false
-                            query = TextFieldValue()
-                        } else {
-                            navController.navigateUp()
-                        }
-                    },
-                    onLongClick = {
-                        if (!isSearching) {
-                            navController.backToMain()
-                        }
-                    }
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
+
+        GlasmioTopBar(
+            onBack = {
+                if (isSearching) {
+                    isSearching = false
+                    query = TextFieldValue()
+                } else {
+                    navController.navigateUp()
                 }
             },
-            actions = {
+            onBackLongClick = {
                 if (!isSearching) {
-                    IconButton(
+                    navController.backToMain()
+                }
+            },
+            title = stringResource(R.string.history),
+            titleAlpha = 1f,
+            trailingContent = if (!isSearching) {
+                {
+                    GlasmioIconButton(
+                        size = 40.dp,
                         onClick = { isSearching = true }
                     ) {
                         Icon(
                             Icons.Rounded.Search,
-                            contentDescription = null
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
+            } else {
+                null
             },
-            colors = glassTopAppBarColors(
-                fallbackColor = Color.Transparent,
-                scrolledFallbackColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
-            ),
-            modifier = Modifier.glassTopBarSurface(shuffleBackdrop),
+            modifier = Modifier.align(Alignment.TopCenter),
         )
     }
 }

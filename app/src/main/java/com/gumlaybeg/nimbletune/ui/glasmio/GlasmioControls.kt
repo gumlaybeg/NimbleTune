@@ -16,20 +16,30 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -496,12 +506,17 @@ fun GlasmioIconButton(
     enabled: Boolean = true,
     size: Dp = 44.dp,
     surfaceTint: Color? = null,
+    contentColor: Color = Color.Unspecified,
     onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = GlasmioTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val contentColor = if (enabled) colors.content else colors.tertiaryContent
+    val resolvedContentColor = when {
+        !enabled -> colors.tertiaryContent
+        contentColor != Color.Unspecified -> contentColor
+        else -> colors.content
+    }
 
     Box(
         modifier = modifier
@@ -526,7 +541,122 @@ fun GlasmioIconButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(LocalContentColor provides contentColor) {
+        CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+            content()
+        }
+    }
+}
+
+/**
+ * Floating Glasmio capsule filter chip for Home / Browse / Search chrome.
+ */
+@Composable
+fun GlasmioChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val colors = GlasmioTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val tint = if (selected) {
+        colors.accent.copy(alpha = if (colors.isDark) 0.88f else 0.92f)
+    } else {
+        null
+    }
+    val textColor = when {
+        !enabled -> colors.tertiaryContent
+        selected -> if (colors.accent.luminance() > 0.50f) Color(0xFF121216) else Color.White
+        else -> colors.content
+    }
+
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .glasmioInteractiveSurface(
+                shape = CircleShape,
+                interactionSource = interactionSource,
+                selected = selected,
+                enabled = enabled,
+                surfaceTint = tint,
+                fallbackColor = if (selected) colors.accent else colors.systemGray5,
+                liftScale = 1.05f,
+                pressScale = 0.94f,
+                squashStrength = 0.055f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Tab,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                ),
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            trailingContent?.invoke()
+        }
+    }
+}
+
+/**
+ * Floating Glasmio liquid glass circular/squircle FAB.
+ */
+@Composable
+fun GlasmioFab(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp,
+    prominent: Boolean = true,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val colors = GlasmioTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
+    val tint = if (prominent) colors.accent.copy(alpha = 0.92f) else colors.container
+    val iconColor = if (prominent) {
+        if (colors.accent.luminance() > 0.50f) Color(0xFF121216) else Color.White
+    } else {
+        colors.content
+    }
+
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(elevation = 8.dp, shape = CircleShape, clip = false)
+            .glasmioInteractiveSurface(
+                shape = CircleShape,
+                interactionSource = interactionSource,
+                surfaceTint = tint,
+                fallbackColor = if (prominent) colors.accent else colors.elevatedBackground,
+                liftScale = 1.07f,
+                pressScale = 0.91f,
+                squashStrength = 0.07f,
+            )
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        CompositionLocalProvider(LocalContentColor provides iconColor) {
             content()
         }
     }
@@ -542,13 +672,13 @@ fun <T> GlasmioSegmentedControl(
     onSelected: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    itemModifier: (Int, T) -> Modifier = { _, _ -> Modifier },
 ) {
     if (items.isEmpty()) return
     val colors = GlasmioTheme.colors
     val appearance = GlasmioTheme.appearance
     val selectedIndex = items.indexOfFirst { it.first == selectedKey }.coerceAtLeast(0)
     val ltr = LocalLayoutDirection.current == LayoutDirection.Ltr
-    val scope = rememberCoroutineScope()
 
     val indicatorColor = if (colors.isDark) {
         Color(0xFF3A3A3E)
@@ -603,7 +733,7 @@ fun <T> GlasmioSegmentedControl(
                 )
                 val interactionSource = remember { MutableInteractionSource() }
                 Box(
-                    modifier = Modifier
+                    modifier = itemModifier(index, key)
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(CircleShape)
@@ -634,13 +764,14 @@ fun <T> GlasmioSegmentedControl(
 }
 
 /**
- * 1:1 Glasmio Inset Grouped Section container with rounded continuous outer corners and hairline inset dividers.
+ * Clean Apple Music / iOS Inset Grouped Section container with solid elevated backing
+ * (no frosted glass blur on content containers) and crisp hairline borders.
  */
 @Composable
 fun GlasmioGroupedSection(
     modifier: Modifier = Modifier,
     title: String? = null,
-    cornerRadius: Dp = 22.dp,
+    cornerRadius: Dp = 18.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = GlasmioTheme.colors
@@ -649,27 +780,20 @@ fun GlasmioGroupedSection(
         if (!title.isNullOrBlank()) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelLarge.copy(
+                style = MaterialTheme.typography.titleSmall.copy(
                     fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.2.sp,
+                    fontSize = 13.5.sp,
                 ),
-                color = colors.accent,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp),
+                color = colors.secondaryContent,
+                modifier = Modifier.padding(start = 16.dp, bottom = 7.dp, top = 6.dp),
             )
         }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
-                .background(
-                    if (GlasmioTheme.appearance.liquidGlassEnabled && !GlasmioTheme.appearance.reduceTransparency) {
-                        colors.elevatedBackground.copy(alpha = if (colors.isDark) 0.68f else 0.86f)
-                    } else {
-                        colors.elevatedBackground
-                    },
-                    shape,
-                )
-                .border(0.75.dp, colors.subtleStroke.copy(alpha = 0.55f), shape),
+                .background(colors.elevatedBackground, shape)
+                .border(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f), shape),
             content = content,
         )
     }
@@ -678,11 +802,88 @@ fun GlasmioGroupedSection(
 @Composable
 fun GlasmioHairlineDivider(
     modifier: Modifier = Modifier,
-    insetStart: Dp = 56.dp,
+    insetStart: Dp = 54.dp,
 ) {
     HorizontalDivider(
         modifier = modifier.padding(start = insetStart),
         thickness = 0.5.dp,
-        color = GlasmioTheme.colors.separator,
+        color = GlasmioTheme.colors.separator.copy(alpha = 0.65f),
     )
+}
+
+/**
+ * Floating Apple Music / iOS 26 Glasmio top navigation chrome with pill back button,
+ * collapsible floating title pill, and optional trailing floating action pills.
+ */
+@Composable
+fun GlasmioTopBar(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    backButtonModifier: Modifier = Modifier,
+    onBackLongClick: (() -> Unit)? = null,
+    title: String? = null,
+    titleAlpha: Float = 1f,
+    trailingContent: (@Composable RowScope.() -> Unit)? = null,
+) {
+    val colors = GlasmioTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        GlasmioIconButton(
+            onClick = onBack,
+            onLongClick = onBackLongClick,
+            size = 40.dp,
+            modifier = backButtonModifier,
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+
+        if (!title.isNullOrBlank() && titleAlpha > 0.02f) {
+            Box(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .padding(horizontal = 12.dp)
+                    .graphicsLayer { alpha = titleAlpha.coerceIn(0f, 1f) }
+                    .glasmioInteractiveSurface(
+                        shape = CircleShape,
+                        enabled = false,
+                        fallbackColor = colors.container,
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                    ),
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
+
+        if (trailingContent != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = trailingContent,
+            )
+        } else {
+            Spacer(Modifier.size(40.dp))
+        }
+    }
 }

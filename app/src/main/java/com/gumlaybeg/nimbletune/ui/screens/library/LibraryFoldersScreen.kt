@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune.ui.screens.library
 
 import android.annotation.SuppressLint
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -20,12 +21,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.DividerDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -73,13 +71,9 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongFolderItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.utils.uninitializedDirectoryTree
 import com.gumlaybeg.nimbletune.utils.numberToAlpha
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -101,6 +95,8 @@ fun LibraryFoldersScreen(
     val database = LocalDatabase.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val snackbarHostState = remember { SnackbarHostState() }
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     val songs by viewModel.localSongDirectoryTree.collectAsState()
 
@@ -208,12 +204,10 @@ fun LibraryFoldersScreen(
     val folderPrefixCount = if (folderStack.size > 1) 1 else 0
     val totalFolderCount = folderPrefixCount + currDir.subdirs.size
 
-    val shuffleBackdrop = rememberLayerBackdrop()
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -223,9 +217,7 @@ fun LibraryFoldersScreen(
                 top = awareInsets.calculateTopPadding() + 4.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(shuffleBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             item(
                 key = "header",
@@ -234,20 +226,20 @@ fun LibraryFoldersScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     filterContent?.let { it() }
 
-                    val headerShape = RoundedCornerShape(24.dp)
+                    val headerShape = RoundedCornerShape(16.dp)
                     Surface(
                         shape = headerShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                        color = colors.elevatedBackground,
+                        border = cardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 4.dp)
-                            .interactiveGlassSurface(shape = headerShape)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .padding(horizontal = 14.dp, vertical = 4.dp)
                         ) {
                             if (inSelectMode) {
                                 SelectHeader(
@@ -284,21 +276,15 @@ fun LibraryFoldersScreen(
 
                                 Spacer(Modifier.weight(1f))
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
-                                    modifier = Modifier.liquidGlassRim(CircleShape)
-                                ) {
-                                    Text(
-                                        text = pluralStringResource(
-                                            R.plurals.n_song, currDir.toList().size, currDir.toList().size
-                                        ),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                                    )
-                                }
+                                Text(
+                                    text = pluralStringResource(
+                                        R.plurals.n_song, currDir.toList().size, currDir.toList().size
+                                    ),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.secondaryContent,
+                                    modifier = Modifier.padding(end = 4.dp)
+                                )
                             }
                         }
                     }
@@ -313,12 +299,11 @@ fun LibraryFoldersScreen(
                     val prevShape = listItemShape(index = 0, total = totalFolderCount)
                     Surface(
                         shape = prevShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                        color = colors.elevatedBackground,
+                        border = cardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.5.dp)
-                            .interactiveGlassSurface(shape = prevShape)
-                            .pointerGlassLiftSquash()
                             .animateItem()
                     ) {
                         SongFolderItem(
@@ -343,12 +328,11 @@ fun LibraryFoldersScreen(
                 val folderShape = listItemShape(index = folderPrefixCount + index, total = totalFolderCount)
                 Surface(
                     shape = folderShape,
-                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                    color = colors.elevatedBackground,
+                    border = cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.5.dp)
-                        .interactiveGlassSurface(shape = folderShape)
-                        .pointerGlassLiftSquash()
                         .animateItem()
                 ) {
                     SongFolderItem(
@@ -367,10 +351,9 @@ fun LibraryFoldersScreen(
                 item(
                     key = "folder_songs_divider",
                 ) {
-                    HorizontalDivider(
-                        thickness = DividerDefaults.Thickness,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)
+                    GlasmioHairlineDivider(
+                        insetStart = 8.dp,
+                        modifier = Modifier.padding(end = 8.dp, top = 12.dp, bottom = 12.dp)
                     )
                 }
             }
@@ -384,11 +367,11 @@ fun LibraryFoldersScreen(
                 val songShape = listItemShape(index = index, total = mutableSongs.size)
                 Surface(
                     shape = songShape,
-                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                    color = colors.elevatedBackground,
+                    border = cardBorder,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 1.5.dp)
-                        .interactiveGlassSurface(shape = songShape)
                         .animateItem()
                 ) {
                     SongListItem(
@@ -426,7 +409,6 @@ fun LibraryFoldersScreen(
             visible = currDir.toList().any { !it.id.startsWith("ytp_") },
             lazyListState = lazyListState,
             icon = Icons.Rounded.Shuffle,
-            backdrop = shuffleBackdrop,
             onClick = {
                 val items = currDir.toSortedList(sortType, sortDescending)
                     .filterNot { it.id.startsWith("ytp_") }

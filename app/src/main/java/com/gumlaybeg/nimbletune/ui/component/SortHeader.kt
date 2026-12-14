@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -11,14 +12,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.RadioButtonChecked
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,12 +25,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gumlaybeg.nimbletune.constants.PlaylistSongSortType
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 
 @Composable
 inline fun <reified T : Enum<T>> SortHeader(
@@ -44,67 +45,67 @@ inline fun <reified T : Enum<T>> SortHeader(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val labelInteraction = remember { MutableInteractionSource() }
-    val useGlass = LocalLiquidGlassEnabled.current
+    val colors = GlasmioTheme.colors
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier
-            .padding(vertical = 4.dp)
-            .then(
-                if (useGlass) {
-                    Modifier.interactiveGlassSurface(
-                        shape = CircleShape,
-                        fallbackColor = Color.Transparent,
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .padding(horizontal = if (useGlass) 10.dp else 0.dp, vertical = 2.dp)
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.padding(vertical = 4.dp),
     ) {
-        Text(
-            text = stringResource(sortTypeText(sortType)),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .glassLiftSquash(
+                .glasmioInteractiveSurface(
+                    shape = CircleShape,
                     interactionSource = labelInteraction,
-                    enabled = useGlass,
-                    liftScale = 1.05f,
-                    pressScale = 0.93f,
+                    fallbackColor = colors.container,
+                    liftScale = 1.045f,
+                    pressScale = 0.945f,
                     squashStrength = 0.05f,
                 )
                 .clickable(
                     interactionSource = labelInteraction,
-                    indication = ripple(bounded = false)
-                ) {
-                    menuExpanded = !menuExpanded
-                }
-                .padding(horizontal = 4.dp, vertical = 6.dp)
-        )
+                    indication = null,
+                    onClick = { menuExpanded = !menuExpanded },
+                )
+                .padding(horizontal = 12.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = stringResource(sortTypeText(sortType)),
+                color = colors.accent,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+            )
+        }
 
         DropdownMenu(
             expanded = menuExpanded,
             onDismissRequest = { menuExpanded = false },
             shape = RoundedCornerShape(18.dp),
-            modifier = Modifier
-                .widthIn(min = 172.dp)
-                .liquidGlassRim(RoundedCornerShape(18.dp))
+            modifier = Modifier.widthIn(min = 180.dp),
         ) {
             enumValues<T>().forEach { type ->
+                val isSelected = sortType == type
                 DropdownMenuItem(
                     text = {
                         Text(
                             text = stringResource(sortTypeText(type)),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Normal
+                            fontSize = 15.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (isSelected) colors.accent else colors.content,
                         )
                     },
                     trailingIcon = {
-                        Icon(
-                            imageVector = if (sortType == type) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = null
-                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     },
                     onClick = {
                         onSortTypeChange(type)
@@ -115,14 +116,17 @@ inline fun <reified T : Enum<T>> SortHeader(
         }
 
         if (sortType != PlaylistSongSortType.CUSTOM) {
-            ResizableIconButton(
-                icon = if (sortDescending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(32.dp)
-                    .padding(6.dp),
-                onClick = { onSortDescendingChange(!sortDescending) }
-            )
+            GlasmioIconButton(
+                onClick = { onSortDescendingChange(!sortDescending) },
+                size = 32.dp,
+                contentColor = colors.accent,
+            ) {
+                Icon(
+                    imageVector = if (sortDescending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                )
+            }
         }
     }
 }

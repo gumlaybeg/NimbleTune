@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -134,14 +135,11 @@ import com.gumlaybeg.nimbletune.ui.component.SongGridItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
-import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.shimmer.GridItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.ArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
@@ -201,12 +199,17 @@ fun DailyDiscoverCard(
 
     val song = dailyDiscover.recommendation as? SongItem
 
+    val glasmioColors = GlasmioTheme.colors
+    val cardShape = RoundedCornerShape(16.dp)
     Card(
         modifier = modifier
             .fillMaxSize()
-            .pointerGlassLiftSquash()
-            .liquidGlassRim(RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .border(
+                width = 0.5.dp,
+                color = glasmioColors.separator.copy(alpha = 0.45f),
+                shape = cardShape,
+            )
+            .clip(cardShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = {
@@ -223,9 +226,9 @@ fun DailyDiscoverCard(
                 }
             ),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+            containerColor = glasmioColors.elevatedBackground,
         ),
-        shape = RoundedCornerShape(16.dp)
+        shape = cardShape
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             var currentThumbnailUrl by remember(dailyDiscover.recommendation.thumbnail) {
@@ -705,6 +708,7 @@ fun HomeScreen(
         state = pullRefreshState,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
+        modifier = Modifier.background(GlasmioTheme.colors.groupedBackground),
         indicator = {
             if (animatedFraction > 0.001f) {
                 val yOffset = lerp(-indicatorHeightPx, topInsetPx, animatedFraction)
@@ -726,7 +730,9 @@ fun HomeScreen(
         }
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(GlasmioTheme.colors.groupedBackground),
             contentAlignment = Alignment.TopStart
         ) {
             val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
@@ -794,23 +800,22 @@ fun HomeScreen(
                 }
 
                 item(key = "trending_shortcut_card") {
-                    val trendingShape = RoundedCornerShape(20.dp)
-                    val trendingFallback = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
+                    val colors = GlasmioTheme.colors
+                    val trendingShape = RoundedCornerShape(18.dp)
                     Card(
                         onClick = { navController.navigate("trending") },
                         shape = trendingShape,
                         colors = CardDefaults.cardColors(
-                            containerColor = glassContainerColor(trendingFallback),
+                            containerColor = colors.elevatedBackground,
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
                             .animateItem()
-                            .pointerGlassLiftSquash()
-                            .interactiveGlassSurface(
+                            .border(
+                                width = 0.5.dp,
+                                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
                                 shape = trendingShape,
-                                surfaceTint = trendingFallback,
-                                fallbackColor = trendingFallback,
                             )
                             .testTag("home_trending_card"),
                     ) {
@@ -821,15 +826,15 @@ fun HomeScreen(
                                 .padding(horizontal = 16.dp, vertical = 14.dp)
                         ) {
                             Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(40.dp)
+                                shape = RoundedCornerShape(12.dp),
+                                color = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.12f),
+                                modifier = Modifier.size(42.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                                         contentDescription = stringResource(R.string.trending),
-                                        tint = MaterialTheme.colorScheme.onPrimary,
+                                        tint = colors.accent,
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
@@ -840,18 +845,18 @@ fun HomeScreen(
                                     text = stringResource(R.string.trending),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    color = colors.content,
                                 )
                                 Text(
                                     text = stringResource(R.string.trending_apple_music_subtitle),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f),
+                                    color = colors.secondaryContent,
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = stringResource(R.string.trending),
-                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                tint = colors.tertiaryContent,
                             )
                         }
                     }
@@ -1085,14 +1090,10 @@ fun HomeScreen(
                                             val song by database.song(originalSong.id).collectAsState(initial = originalSong)
                                             val resolvedSong = song ?: originalSong
 
-                                            val rowShape = listItemShape(index = index % 4, total = 4)
-                                            Surface(
-                                                shape = rowShape,
-                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                            Box(
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    .interactiveGlassSurface(shape = rowShape)
+                                                    .padding(horizontal = 4.dp)
                                             ) {
                                                 SongListItem(
                                                     song = resolvedSong,
@@ -1109,6 +1110,12 @@ fun HomeScreen(
                                                     navController = navController,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
+                                                if (index % 4 < 3) {
+                                                    GlasmioHairlineDivider(
+                                                        insetStart = 64.dp,
+                                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1151,14 +1158,10 @@ fun HomeScreen(
                                             items = mixSongs.distinctBy { it.id },
                                             key = { _, it -> it.id }
                                         ) { index, song ->
-                                            val rowShape = listItemShape(index = index % 4, total = 4)
-                                            Surface(
-                                                shape = rowShape,
-                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                            Box(
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    .interactiveGlassSurface(shape = rowShape)
+                                                    .padding(horizontal = 4.dp)
                                             ) {
                                                 YouTubeListItem(
                                                     item = song,
@@ -1207,6 +1210,12 @@ fun HomeScreen(
                                                             }
                                                         )
                                                 )
+                                                if (index % 4 < 3) {
+                                                    GlasmioHairlineDivider(
+                                                        insetStart = 64.dp,
+                                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1427,14 +1436,10 @@ fun HomeScreen(
                                             val song by database.song(originalSong.id).collectAsState(initial = originalSong)
                                             val resolvedSong = song ?: originalSong
 
-                                            val rowShape = listItemShape(index = index % rows, total = rows)
-                                            Surface(
-                                                shape = rowShape,
-                                                color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                            Box(
                                                 modifier = Modifier
                                                     .width(horizontalLazyGridItemWidth)
-                                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                                                    .interactiveGlassSurface(shape = rowShape)
+                                                    .padding(horizontal = 4.dp)
                                             ) {
                                                 SongListItem(
                                                     song = resolvedSong,
@@ -1451,6 +1456,12 @@ fun HomeScreen(
                                                     navController = navController,
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
+                                                if (index % rows < rows - 1) {
+                                                    GlasmioHairlineDivider(
+                                                        insetStart = 64.dp,
+                                                        modifier = Modifier.align(Alignment.BottomCenter)
+                                                    )
+                                                }
                                             }
                                         }
                                     }
@@ -1572,14 +1583,10 @@ fun HomeScreen(
                                                 items = sectionSongs.distinctBy { it.id },
                                                 key = { _, it -> it.id }
                                             ) { index, song ->
-                                                val rowShape = listItemShape(index = index % 4, total = 4)
-                                                Surface(
-                                                    shape = rowShape,
-                                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                                Box(
                                                     modifier = Modifier
                                                         .width(horizontalLazyGridItemWidth)
-                                                        .padding(horizontal = 4.dp, vertical = 1.dp)
-                                                        .interactiveGlassSurface(shape = rowShape)
+                                                        .padding(horizontal = 4.dp)
                                                 ) {
                                                     YouTubeListItem(
                                                         item = song,
@@ -1628,6 +1635,12 @@ fun HomeScreen(
                                                                 }
                                                             )
                                                     )
+                                                    if (index % 4 < 3) {
+                                                        GlasmioHairlineDivider(
+                                                            insetStart = 64.dp,
+                                                            modifier = Modifier.align(Alignment.BottomCenter)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -1845,14 +1858,18 @@ fun SpeedDialGridItem(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(16.dp)
+    val colors = GlasmioTheme.colors
+    val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
             .fillMaxSize()
-            .pointerGlassLiftSquash(selected = isActive)
-            .liquidGlassRim(shape)
+            .border(
+                width = 0.5.dp,
+                color = colors.separator.copy(alpha = 0.45f),
+                shape = shape,
+            )
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(colors.elevatedBackground)
     ) {
         AsyncImage(
             model = item.thumbnail?.resize(544, 544),
@@ -1938,20 +1955,19 @@ fun RandomizeGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
-    val cardFallback = MaterialTheme.colorScheme.secondaryContainer
+    val colors = GlasmioTheme.colors
+    val cardShape = RoundedCornerShape(14.dp)
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
             .fillMaxSize()
-            .pointerGlassLiftSquash()
-            .interactiveGlassSurface(
+            .border(
+                width = 0.5.dp,
+                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
                 shape = cardShape,
-                surfaceTint = cardFallback,
-                fallbackColor = cardFallback,
             )
             .clip(cardShape)
-            .background(glassContainerColor(cardFallback))
+            .background(colors.elevatedBackground)
             .combinedClickable(onClick = onClick)
     ) {
         if (isLoading) {
@@ -1965,15 +1981,15 @@ fun RandomizeGridItem(
                 Icon(
                     imageVector = Icons.Rounded.Casino,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(32.dp)
+                    tint = colors.accent,
+                    modifier = Modifier.size(30.dp)
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "Randomize",
                     style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

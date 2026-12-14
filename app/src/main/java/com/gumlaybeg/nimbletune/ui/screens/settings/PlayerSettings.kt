@@ -1,6 +1,9 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,11 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
@@ -31,16 +35,10 @@ import androidx.compose.material.icons.rounded.NoCell
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Waves
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -53,7 +51,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -82,22 +82,20 @@ import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.component.MorphingButton
-import com.gumlaybeg.nimbletune.ui.component.MorphingTextButton
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -214,9 +212,10 @@ fun PlayerSettings(
         }
         val selectedTenths = (sliderTenths * 10f).roundToInt().coerceIn(0, 120)
 
-        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        val glasmioColors = GlasmioTheme.colors
+        GlasmioModalBottomSheet(
             onDismissRequest = { showCrossfadeSheet = false },
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            containerColor = glasmioColors.elevatedBackground,
             modifier = Modifier.testTag("crossfade_sheet")
         ) {
             Column(
@@ -229,21 +228,20 @@ fun PlayerSettings(
                 Text(
                     text = stringResource(R.string.crossfade),
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontWeight = FontWeight.Bold,
+                    color = glasmioColors.content
                 )
                 Text(
                     text = stringResource(R.string.crossfade_desc),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = glasmioColors.secondaryContent
                 )
-                Surface(
-                    shape = MaterialTheme.shapes.large,
-                    color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerGlassLiftSquash()
-                        .interactiveGlassSurface(shape = MaterialTheme.shapes.large)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(glasmioColors.groupedBackground, RoundedCornerShape(16.dp))
+                        .border(0.5.dp, glasmioColors.separator, RoundedCornerShape(16.dp))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -260,25 +258,27 @@ fun PlayerSettings(
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                            color = glasmioColors.accent,
                         )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            IconButton(
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GlasmioIconButton(
                                 onClick = { sliderTenths = ((selectedTenths - 1).coerceAtLeast(0)) / 10f },
                                 enabled = selectedTenths > 0,
+                                size = 38.dp,
                             ) {
-                                Icon(Icons.Rounded.Remove, contentDescription = "-0.1s")
+                                Icon(Icons.Rounded.Remove, contentDescription = "-0.1s", modifier = Modifier.size(18.dp))
                             }
-                            IconButton(
+                            GlasmioIconButton(
                                 onClick = { sliderTenths = ((selectedTenths + 1).coerceAtMost(120)) / 10f },
                                 enabled = selectedTenths < 120,
+                                size = 38.dp,
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "+0.1s")
+                                Icon(Icons.Rounded.Add, contentDescription = "+0.1s", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
                 }
-                Slider(
+                GlasmioSlider(
                     value = sliderTenths,
                     onValueChange = { raw ->
                         sliderTenths = ((raw * 10f).roundToInt().coerceIn(0, 120)) / 10f
@@ -294,21 +294,15 @@ fun PlayerSettings(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     presetsTenths.forEach { presetTenths ->
-                        FilterChip(
+                        GlasmioChip(
+                            label = if (presetTenths == 0) {
+                                stringResource(R.string.crossfade_off)
+                            } else {
+                                formatCrossfadeTenths(presetTenths)
+                            },
                             selected = selectedTenths == presetTenths,
                             onClick = { sliderTenths = presetTenths / 10f },
-                            label = {
-                                Text(
-                                    text = if (presetTenths == 0) {
-                                        stringResource(R.string.crossfade_off)
-                                    } else {
-                                        formatCrossfadeTenths(presetTenths)
-                                    }
-                                )
-                            },
-                            modifier = Modifier
-                                .pointerGlassLiftSquash(selected = selectedTenths == presetTenths)
-                                .testTag("crossfade_chip_$presetTenths")
+                            modifier = Modifier.testTag("crossfade_chip_$presetTenths")
                         )
                     }
                 }
@@ -317,13 +311,14 @@ fun PlayerSettings(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    MorphingTextButton(
+                    GlasmioButton(
                         onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("crossfade_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                    MorphingButton(
+                    GlasmioButton(
+                        emphasis = GlassEmphasis.Prominent,
                         onClick = {
                             animateDismiss {
                                 val ms = selectedTenths * 100
@@ -340,23 +335,31 @@ fun PlayerSettings(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        Spacer(modifier = Modifier.height(52.dp))
+
         Text(
             text = stringResource(R.string.player_and_audio),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = glasmioColors.content,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
         ExpressiveSettingGroup(
@@ -556,22 +559,11 @@ fun PlayerSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.player_and_audio),
+            titleAlpha = titleAlpha,
         )
     }
 }

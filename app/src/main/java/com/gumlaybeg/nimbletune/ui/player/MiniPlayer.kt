@@ -62,10 +62,8 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -118,8 +116,8 @@ import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
-import com.gumlaybeg.nimbletune.ui.component.LocalAppBackdrop
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -312,18 +310,18 @@ fun MiniPlayer(
                 )
             }
             MiniPlayerStyle.DEFAULT -> {
-                val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
-                val defaultBg = if (isLiveMesh) Color.Black else MaterialTheme.colorScheme.surfaceContainer
+                val glasmioColors = GlasmioTheme.colors
+                val defaultBg = if (isLiveMesh) Color.Black else glasmioColors.container
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
                         .offset { IntOffset(offsetX.roundToInt(), 0) }
-                        .interactiveGlassSurface(
+                        .glasmioInteractiveSurface(
                             shape = RoundedCornerShape(32.dp),
+                            enabled = false,
                             surfaceTint = if (isLiveMesh) Color.Black else null,
                             fallbackColor = defaultBg,
-                            backdropOverride = miniBackdrop,
                         )
                 ) {
                     if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
@@ -397,18 +395,17 @@ fun ModernMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
-    val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp)
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .interactiveGlassSurface(
+            .glasmioInteractiveSurface(
                 shape = RoundedCornerShape(32.dp),
+                enabled = false,
                 surfaceTint = if (isLiveMesh) Color.Black else null,
                 fallbackColor = backgroundColor,
-                backdropOverride = miniBackdrop,
             )
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
@@ -544,7 +541,7 @@ fun ModernMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .interactiveGlassSurface(
+                    .glasmioInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = modernPlayInteraction,
                         surfaceTint = modernPlayTint.copy(alpha = 0.72f),
@@ -612,17 +609,16 @@ fun AppleMiniPlayerContent(
     val onSurfaceColor = if (isLiveMesh) Color.White else MaterialTheme.colorScheme.onSurface
     val errorColor = MaterialTheme.colorScheme.error
 
-    val miniBackdrop = if (isLiveMesh) null else LocalAppBackdrop.current
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .interactiveGlassSurface(
-                shape = RoundedCornerShape(14.dp),
+            .glasmioInteractiveSurface(
+                shape = RoundedCornerShape(16.dp),
+                enabled = false,
                 surfaceTint = if (isLiveMesh) Color.Black else null,
                 fallbackColor = backgroundColor,
-                backdropOverride = miniBackdrop,
             )
     ) {
         if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
@@ -674,12 +670,12 @@ fun AppleMiniPlayerContent(
                 .fillMaxSize()
                 .padding(horizontal = 8.dp, vertical = 5.dp),
         ) {
-            // Cookie 4-Sided Thumbnail
+            // Clean Apple Music Rounded Artwork
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(54.dp)
-                    .clip(MaterialShapes.Cookie4Sided.toShape())
+                    .clip(RoundedCornerShape(8.dp))
                     .background(color = outlineColor.copy(alpha = 0.2f))
             ) {
                 mediaMetadata?.let { metadata ->
@@ -772,7 +768,7 @@ fun AppleMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .interactiveGlassSurface(
+                    .glasmioInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = applePlayInteraction,
                         surfaceTint = outlineColor.copy(alpha = 0.14f),
@@ -806,7 +802,7 @@ fun AppleMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .interactiveGlassSurface(
+                    .glasmioInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = appleNextInteraction,
                         surfaceTint = outlineColor.copy(alpha = 0.12f),
@@ -1125,7 +1121,7 @@ private fun MiniPlayerTransportButton(
         modifier = Modifier
             .then(modifier)
             .size(if (isPrimary) 40.dp else 36.dp)
-            .interactiveGlassSurface(
+            .glasmioInteractiveSurface(
                 shape = CircleShape,
                 interactionSource = interactionSource,
                 surfaceTint = if (isPrimary) containerColor.copy(alpha = 0.72f) else containerColorPrimary.copy(alpha = 0.16f),

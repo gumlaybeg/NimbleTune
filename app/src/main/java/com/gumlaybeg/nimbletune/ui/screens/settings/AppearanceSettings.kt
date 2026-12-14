@@ -55,19 +55,12 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material.icons.rounded.WaterDrop
-import androidx.compose.material3.AlertDialog
-import com.gumlaybeg.nimbletune.ui.component.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import com.gumlaybeg.nimbletune.ui.component.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,6 +77,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -132,15 +126,17 @@ import com.gumlaybeg.nimbletune.extensions.move
 import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioAlertDialog
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.theme.DefaultThemeColor
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.decodeTabString
 import com.gumlaybeg.nimbletune.utils.encodeTabString
@@ -286,43 +282,19 @@ fun AppearanceSettings(
 
     if (showContrastDialog) {
         var tempContrast by remember(customThemeContrast) { mutableFloatStateOf(customThemeContrast) }
-        AlertDialog(
+        GlasmioAlertDialog(
             onDismissRequest = { showContrastDialog = false },
             title = { Text(stringResource(R.string.custom_theme_contrast)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        text = when {
-                            tempContrast < -0.2f -> "Reduced (${String.format("%.2f", tempContrast)})"
-                            tempContrast > 0.7f -> "High (${String.format("%.2f", tempContrast)})"
-                            tempContrast > 0.2f -> "Medium (${String.format("%.2f", tempContrast)})"
-                            else -> "Standard (${String.format("%.2f", tempContrast)})"
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Slider(
-                        value = tempContrast,
-                        onValueChange = { tempContrast = it },
-                        valueRange = -1f..1f
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        listOf("Standard" to 0f, "Medium" to 0.5f, "High" to 1f).forEach { (label, preset) ->
-                            TextButton(
-                                onClick = { tempContrast = preset },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(label)
-                            }
-                        }
-                    }
+            buttons = {
+                GlasmioButton(
+                    size = GlasmioButtonSize.Small,
+                    onClick = { showContrastDialog = false }
+                ) {
+                    Text(stringResource(android.R.string.cancel))
                 }
-            },
-            confirmButton = {
-                Button(
+                GlasmioButton(
+                    emphasis = GlassEmphasis.Prominent,
+                    size = GlasmioButtonSize.Small,
                     onClick = {
                         onCustomThemeContrastChange(tempContrast)
                         showContrastDialog = false
@@ -330,13 +302,40 @@ fun AppearanceSettings(
                 ) {
                     Text(stringResource(android.R.string.ok))
                 }
-            },
-            dismissButton = {
-                TextButton(onClick = { showContrastDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
+            }
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = when {
+                        tempContrast < -0.2f -> "Reduced (${String.format("%.2f", tempContrast)})"
+                        tempContrast > 0.7f -> "High (${String.format("%.2f", tempContrast)})"
+                        tempContrast > 0.2f -> "Medium (${String.format("%.2f", tempContrast)})"
+                        else -> "Standard (${String.format("%.2f", tempContrast)})"
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                GlasmioSlider(
+                    value = tempContrast,
+                    onValueChange = { tempContrast = it },
+                    valueRange = -1f..1f
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    listOf("Standard" to 0f, "Medium" to 0.5f, "High" to 1f).forEach { (label, preset) ->
+                        GlasmioButton(
+                            onClick = { tempContrast = preset },
+                            size = GlasmioButtonSize.Small,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(label)
+                        }
+                    }
                 }
             }
-        )
+        }
     }
 
     activeColorTarget?.let { target ->
@@ -531,23 +530,31 @@ fun AppearanceSettings(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+        Spacer(modifier = Modifier.height(52.dp))
+
         Text(
             text = stringResource(R.string.appearance),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
+            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+            color = glasmioColors.content,
+            modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
         ExpressiveSettingGroup(
@@ -610,13 +617,12 @@ fun AppearanceSettings(
         )
 
         if (!dynamicTheme) {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(glasmioColors.elevatedBackground, RoundedCornerShape(18.dp))
+                    .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                     .testTag("custom_theme_preview_card")
             ) {
                 Column(
@@ -1050,22 +1056,11 @@ fun AppearanceSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.appearance),
+            titleAlpha = titleAlpha,
         )
     }
 }
@@ -1133,111 +1128,116 @@ private fun CustomColorPickerDialog(
         )
     }
 
-    AlertDialog(
+    GlasmioAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
-        text = {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+        buttons = {
+            if (canResetToAuto) {
+                GlasmioButton(
+                    size = GlasmioButtonSize.Small,
+                    onClick = onResetToAuto,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(selectedColor)
-                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-                    )
-                    OutlinedTextField(
-                        value = hexInput,
-                        onValueChange = { raw ->
-                            hexInput = raw
-                            val cleaned = raw.trim().removePrefix("#")
-                            if (cleaned.length == 6) {
-                                val parsed = cleaned.toLongOrNull(16)
-                                if (parsed != null) {
-                                    hexError = false
-                                    val newHsv = FloatArray(3)
-                                    android.graphics.Color.colorToHSV((0xFF000000L or parsed).toInt(), newHsv)
-                                    hue = newHsv[0]
-                                    sat = newHsv[1]
-                                    value = newHsv[2]
-                                } else {
-                                    hexError = true
-                                }
-                            } else {
-                                hexError = raw.isNotEmpty()
-                            }
-                        },
-                        label = { Text("Hex (#RRGGBB)") },
-                        singleLine = true,
-                        isError = hexError,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    presets.forEach { preset ->
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(preset)
-                                .border(
-                                    width = if (preset.toArgb() == selectedColor.toArgb()) 2.5.dp else 1.dp,
-                                    color = if (preset.toArgb() == selectedColor.toArgb()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                                    shape = CircleShape
-                                )
-                                .clickable {
-                                    val newHsv = FloatArray(3)
-                                    android.graphics.Color.colorToHSV(preset.toArgb(), newHsv)
-                                    hue = newHsv[0]
-                                    sat = newHsv[1]
-                                    value = newHsv[2]
-                                }
-                        )
-                    }
-                }
-
-                Column {
-                    Text("Hue (${hue.roundToInt()}°)", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
-                }
-                Column {
-                    Text("Saturation (${(sat * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
-                }
-                Column {
-                    Text("Brightness (${(value * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
-                    Slider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
+                    Text(stringResource(R.string.custom_theme_auto_from_seed))
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = { onConfirm(selectedColor) }) {
+            GlasmioButton(
+                size = GlasmioButtonSize.Small,
+                onClick = onDismiss,
+            ) {
+                Text(stringResource(android.R.string.cancel))
+            }
+            GlasmioButton(
+                emphasis = GlassEmphasis.Prominent,
+                size = GlasmioButtonSize.Small,
+                onClick = { onConfirm(selectedColor) },
+            ) {
                 Text(stringResource(android.R.string.ok))
             }
         },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (canResetToAuto) {
-                    TextButton(onClick = onResetToAuto) {
-                        Text(stringResource(R.string.custom_theme_auto_from_seed))
-                    }
-                }
-                TextButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel))
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.verticalScroll(rememberScrollState())
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(selectedColor)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
+                )
+                OutlinedTextField(
+                    value = hexInput,
+                    onValueChange = { raw ->
+                        hexInput = raw
+                        val cleaned = raw.trim().removePrefix("#")
+                        if (cleaned.length == 6) {
+                            val parsed = cleaned.toLongOrNull(16)
+                            if (parsed != null) {
+                                hexError = false
+                                val newHsv = FloatArray(3)
+                                android.graphics.Color.colorToHSV((0xFF000000L or parsed).toInt(), newHsv)
+                                hue = newHsv[0]
+                                sat = newHsv[1]
+                                value = newHsv[2]
+                            } else {
+                                hexError = true
+                            }
+                        } else {
+                            hexError = raw.isNotEmpty()
+                        }
+                    },
+                    label = { Text("Hex (#RRGGBB)") },
+                    singleLine = true,
+                    isError = hexError,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                presets.forEach { preset ->
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(preset)
+                            .border(
+                                width = if (preset.toArgb() == selectedColor.toArgb()) 2.5.dp else 1.dp,
+                                color = if (preset.toArgb() == selectedColor.toArgb()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                shape = CircleShape
+                            )
+                            .clickable {
+                                val newHsv = FloatArray(3)
+                                android.graphics.Color.colorToHSV(preset.toArgb(), newHsv)
+                                hue = newHsv[0]
+                                sat = newHsv[1]
+                                value = newHsv[2]
+                            }
+                    )
                 }
             }
+
+            Column {
+                Text("Hue (${hue.roundToInt()}°)", style = MaterialTheme.typography.labelMedium)
+                GlasmioSlider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+            }
+            Column {
+                Text("Saturation (${(sat * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
+                GlasmioSlider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+            }
+            Column {
+                Text("Brightness (${(value * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
+                GlasmioSlider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
+            }
         }
-    )
+    }
 }

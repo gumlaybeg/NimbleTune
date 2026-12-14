@@ -41,10 +41,14 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gumlaybeg.nimbletune.constants.LyricsFont
 import com.gumlaybeg.nimbletune.lyrics.LyricsEntry
 import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
+import com.gumlaybeg.nimbletune.ui.theme.lyricsFontFamily
+import com.gumlaybeg.nimbletune.ui.theme.sfProLetterSpacing
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -136,6 +140,7 @@ fun MetroLyricsLine(
     lyricsTextSize: Float = 24f,
     lyricsLineSpacing: Float = 1.3f,
     compactMode: Boolean = false,
+    lyricsFont: LyricsFont = LyricsFont.INTER,
     modifier: Modifier = Modifier,
 ) {
     val romanizedTextState by entry.romanizedTextFlow.collectAsState()
@@ -238,13 +243,20 @@ fun MetroLyricsLine(
         }
     }
 
-    val lyricStyle = remember(entry.isBackground, agentTextAlign, metroTextSize, lineSpacingFactor) {
+    val fontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) }
+    val effectiveMainSize = if (entry.isBackground) metroTextSize * 0.7f else metroTextSize
+    val lyricStyle = remember(entry.isBackground, agentTextAlign, metroTextSize, lineSpacingFactor, lyricsFont) {
         TextStyle(
-            fontSize = if (entry.isBackground) (metroTextSize * 0.7f).sp else metroTextSize.sp,
+            fontFamily = fontFamily,
+            fontSize = effectiveMainSize.sp,
             fontWeight = FontWeight.Bold,
             fontStyle = if (entry.isBackground) FontStyle.Italic else FontStyle.Normal,
-            lineHeight = if (entry.isBackground) (metroTextSize * 0.7f * lineSpacingFactor).sp else (metroTextSize * lineSpacingFactor).sp,
-            letterSpacing = (-0.5).sp,
+            lineHeight = (effectiveMainSize * lineSpacingFactor).sp,
+            letterSpacing = if (lyricsFont == LyricsFont.INTER) {
+                sfProLetterSpacing(effectiveMainSize)
+            } else {
+                TextUnit.Unspecified
+            },
             textAlign = agentTextAlign,
             platformStyle = PlatformTextStyle(includeFontPadding = false),
             lineHeightStyle = LineHeightStyle(
@@ -326,7 +338,9 @@ fun MetroLyricsLine(
                 val subTextSize = (metroTextSize * 0.5f).coerceIn(11f, 26f)
                 Text(
                     text = subText,
+                    fontFamily = fontFamily,
                     fontSize = subTextSize.sp,
+                    letterSpacing = if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(subTextSize) else TextUnit.Unspecified,
                     color = baseLineColor.copy(alpha = 0.6f),
                     textAlign = agentTextAlign,
                     fontWeight = FontWeight.SemiBold,
@@ -343,7 +357,9 @@ fun MetroLyricsLine(
                 translatedText?.let { translated ->
                     Text(
                         text = translated,
+                        fontFamily = fontFamily,
                         fontSize = translatedSize.sp,
+                        letterSpacing = if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(translatedSize) else TextUnit.Unspecified,
                         color = expressiveAccent.copy(alpha = 0.8f),
                         textAlign = agentTextAlign,
                         fontWeight = FontWeight.Medium,

@@ -1,36 +1,44 @@
 package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioGroupedSection
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 
-fun listItemShape(index: Int, total: Int, cornerRadius: Dp = 24.dp, innerRadius: Dp = 6.dp): CornerBasedShape = when {
+fun listItemShape(index: Int, total: Int, cornerRadius: Dp = 18.dp, innerRadius: Dp = 4.dp): CornerBasedShape = when {
     total <= 1 -> RoundedCornerShape(cornerRadius)
     index == 0 -> RoundedCornerShape(topStart = cornerRadius, topEnd = cornerRadius, bottomStart = innerRadius, bottomEnd = innerRadius)
     index == total - 1 -> RoundedCornerShape(topStart = innerRadius, topEnd = innerRadius, bottomStart = cornerRadius, bottomEnd = cornerRadius)
@@ -54,120 +62,101 @@ fun ExpressiveSettingGroup(
     modifier: Modifier = Modifier,
     title: String? = null,
 ) {
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val fallbackContainer = if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+    val colors = GlasmioTheme.colors
+    GlasmioGroupedSection(
+        title = title,
+        cornerRadius = 18.dp,
+        modifier = modifier,
     ) {
-        title?.let {
-            Text(
-                text = it,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp, top = 8.dp)
-            )
-        }
         items.forEachIndexed { index, item ->
-            val shape = listItemShape(index, items.size)
+            val hasLeading = item.leadingContent != null || item.icon != null
+            val dividerInset = if (hasLeading) 54.dp else 16.dp
             val interactionSource = remember { MutableInteractionSource() }
 
-            Surface(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = item.modifier
                     .fillMaxWidth()
                     .animateContentSize()
-                    .then(
-                        if (useGlass) {
-                            Modifier.interactiveGlassSurface(
-                                shape = shape,
-                                interactionSource = interactionSource,
-                                surfaceTint = if (isSystemInDarkTheme()) {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.44f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.72f)
-                                },
-                                fallbackColor = fallbackContainer,
-                                liftScale = 1.015f,
-                                pressScale = 0.982f,
-                                squashStrength = 0.015f,
-                            )
-                        } else {
-                            Modifier
-                        }
-                    ),
-                shape = shape,
-                color = if (useGlass) Color.Transparent else fallbackContainer
-            ) {
-                ListItem(
-                    modifier = Modifier.clickable(
+                    .clickable(
                         interactionSource = interactionSource,
-                        indication = ripple(),
+                        indication = ripple(color = colors.content.copy(alpha = 0.08f)),
                         enabled = item.enabled && item.onClick != null,
-                        onClick = { item.onClick?.invoke() }
-                    ),
-                    leadingContent = item.leadingContent ?: item.icon?.let { icon ->
-                        {
-                            Icon(
-                                painter = icon,
-                                contentDescription = null,
-                                tint = if (!item.enabled) {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
-                            )
-                        }
-                    },
-                    headlineContent = {
+                        onClick = { item.onClick?.invoke() },
+                    )
+                    .alpha(if (item.enabled) 1f else 0.42f)
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+            ) {
+                if (item.leadingContent != null) {
+                    Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                        item.leadingContent.invoke()
+                    }
+                    Spacer(Modifier.width(12.dp))
+                } else if (item.icon != null) {
+                    Box(
+                        modifier = Modifier.size(28.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = item.icon,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                }
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    ProvideTextStyle(
+                        MaterialTheme.typography.bodyLarge.copy(
+                            color = colors.content,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 16.sp,
+                            lineHeight = 21.sp,
+                        )
+                    ) {
+                        item.title()
+                    }
+
+                    item.description?.let { desc ->
                         ProvideTextStyle(
-                            MaterialTheme.typography.bodyLarge.copy(
-                                color = if (!item.enabled) {
-                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                }
+                            MaterialTheme.typography.bodySmall.copy(
+                                color = colors.secondaryContent,
+                                fontSize = 13.sp,
+                                lineHeight = 17.sp,
                             )
                         ) {
-                            item.title()
+                            desc()
                         }
-                    },
-                    supportingContent = item.description?.let { desc ->
-                        {
-                            ProvideTextStyle(
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    color = if (!item.enabled) {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            ) {
-                                desc()
-                            }
-                        }
-                    },
-                    trailingContent = item.trailingContent?.let { trailing ->
-                        {
-                            ProvideTextStyle(
-                                MaterialTheme.typography.bodyMedium.copy(
-                                    color = if (!item.enabled) {
-                                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    }
-                                )
-                            ) {
-                                trailing()
-                            }
-                        }
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                )
+                    }
+                }
+
+                if (item.trailingContent != null) {
+                    Spacer(Modifier.width(12.dp))
+                    ProvideTextStyle(
+                        MaterialTheme.typography.bodyMedium.copy(
+                            color = colors.secondaryContent,
+                        )
+                    ) {
+                        item.trailingContent.invoke()
+                    }
+                } else if (item.onClick != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = colors.tertiaryContent,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            if (index < items.lastIndex) {
+                GlasmioHairlineDivider(insetStart = dividerInset)
             }
         }
     }
@@ -183,67 +172,58 @@ fun <T> EnumDialog(
     valueText: @Composable (T) -> String,
     modifier: Modifier = Modifier,
 ) {
-    val useGlass = LocalLiquidGlassEnabled.current
+    val colors = GlasmioTheme.colors
     ListDialog(
         onDismiss = onDismiss,
-        modifier = modifier
+        modifier = modifier,
     ) {
         item {
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = colors.content,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
             )
         }
         items(values.size) { index ->
             val value = values[index]
             val isSelected = value == current
             val interactionSource = remember { MutableInteractionSource() }
-            val rowShape = RoundedCornerShape(16.dp)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .then(
-                        if (useGlass) {
-                            Modifier.interactiveGlassSurface(
-                                shape = rowShape,
-                                interactionSource = interactionSource,
-                                selected = isSelected,
-                                surfaceTint = if (isSelected) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
-                                } else {
-                                    Color.Transparent
-                                },
-                                fallbackColor = Color.Transparent,
-                                liftScale = 1.02f,
-                                pressScale = 0.975f,
-                                squashStrength = 0.02f,
-                            )
-                        } else {
-                            Modifier.clip(rowShape)
-                        }
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (isSelected) colors.accent.copy(alpha = 0.08f) else Color.Transparent
+                        )
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = ripple(color = colors.content.copy(alpha = 0.08f)),
+                            onClick = { onSelect(value) },
+                        )
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                ) {
+                    Text(
+                        text = valueText(value),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                        color = if (isSelected) colors.accent else colors.content,
+                        modifier = Modifier.weight(1f),
                     )
-                    .clickable(
-                        interactionSource = interactionSource,
-                        indication = ripple(),
-                        onClick = { onSelect(value) },
-                    )
-                    .padding(horizontal = 12.dp, vertical = 12.dp)
-            ) {
-                AnimatedRadioButton(
-                    selected = isSelected,
-                    onClick = null
-                )
-                Text(
-                    text = valueText(value),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    modifier = Modifier.padding(start = 16.dp)
-                )
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (index < values.lastIndex) {
+                    GlasmioHairlineDivider(insetStart = 20.dp)
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,12 +9,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -23,9 +27,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSwitch
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 
 @Composable
 fun PreferenceEntry(
@@ -38,6 +48,7 @@ fun PreferenceEntry(
     onClick: () -> Unit,
     isEnabled: Boolean = true,
 ) {
+    val colors = GlasmioTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -46,12 +57,13 @@ fun PreferenceEntry(
                 enabled = isEnabled,
                 onClick = onClick
             )
-            .alpha(if (isEnabled) 1f else 0.5f)
-            .padding(horizontal = 16.dp, vertical = 16.dp)
+            .alpha(if (isEnabled) 1f else 0.45f)
+            .padding(horizontal = 16.dp, vertical = 13.dp)
     ) {
         if (icon != null) {
             Box(
-                modifier = Modifier.padding(horizontal = 4.dp)
+                modifier = Modifier.size(28.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 icon()
             }
@@ -60,18 +72,24 @@ fun PreferenceEntry(
         }
 
         Column(
-            verticalArrangement = Arrangement.Center,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.weight(1f)
         ) {
-            ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+            ProvideTextStyle(
+                MaterialTheme.typography.bodyLarge.copy(
+                    color = colors.content,
+                    fontWeight = FontWeight.Normal,
+                    fontSize = 16.sp,
+                )
+            ) {
                 title()
             }
 
             if (description != null) {
                 Text(
                     text = description,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.secondaryContent
                 )
             }
 
@@ -80,8 +98,15 @@ fun PreferenceEntry(
 
         if (trailingContent != null) {
             Spacer(Modifier.width(12.dp))
-
             trailingContent()
+        } else {
+            Spacer(Modifier.width(8.dp))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.tertiaryContent,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -102,34 +127,48 @@ fun <T> ListPreference(
         mutableStateOf(false)
     }
     if (showDialog) {
+        val colors = GlasmioTheme.colors
         ListDialog(
             onDismiss = { showDialog = false }
         ) {
-            items(values) { value ->
+            itemsIndexed(values) { index, value ->
                 val isDisabled = disabled(value)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !isDisabled) {
-                            showDialog = false
-                            onValueSelected(value)
-                        }
-                        .padding(horizontal = 16.dp, vertical = 12.dp)
-                ) {
-                    RadioButton(
-                        selected = value == selectedValue,
-                        onClick = null,
-                        enabled = !isDisabled
-                    )
-
-                    Text(
-                        text = valueText(value),
-                        style = MaterialTheme.typography.bodyLarge,
+                val isSelected = value == selectedValue
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .padding(start = 16.dp)
-                            .alpha(if (isDisabled) 0.5f else 1f)
-                    )
+                            .fillMaxWidth()
+                            .background(
+                                if (isSelected) colors.accent.copy(alpha = 0.08f) else Color.Transparent
+                            )
+                            .clickable(enabled = !isDisabled) {
+                                showDialog = false
+                                onValueSelected(value)
+                            }
+                            .alpha(if (isDisabled) 0.45f else 1f)
+                            .padding(horizontal = 20.dp, vertical = 14.dp)
+                    ) {
+                        Text(
+                            text = valueText(value),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal
+                            ),
+                            color = if (isSelected) colors.accent else colors.content,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Rounded.Check,
+                                contentDescription = null,
+                                tint = colors.accent,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                    if (index < values.lastIndex) {
+                        GlasmioHairlineDivider(insetStart = 20.dp)
+                    }
                 }
             }
         }
@@ -186,7 +225,7 @@ fun SwitchPreference(
         description = description,
         icon = icon,
         trailingContent = {
-            Switch(
+            GlasmioSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = isEnabled
@@ -241,9 +280,12 @@ fun PreferenceGroupTitle(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = title.uppercase(),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(16.dp)
+        text = title,
+        style = MaterialTheme.typography.titleSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.5.sp,
+        ),
+        color = GlasmioTheme.colors.secondaryContent,
+        modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp)
     )
 }

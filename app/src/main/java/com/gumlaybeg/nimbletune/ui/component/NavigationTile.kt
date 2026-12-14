@@ -12,16 +12,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
-import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 
 @Composable
 fun NavigationTile(
@@ -30,39 +31,42 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = GlasmioTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.padding(6.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .interactiveGlassSurface(
+                .glasmioInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = interactionSource,
-                    fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                    fallbackColor = colors.elevatedBackground,
                     liftScale = 1.07f,
                     pressScale = 0.90f,
                     squashStrength = 0.065f,
                 )
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(),
+                    indication = null,
                     onClick = onClick,
                 )
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null
+                contentDescription = null,
+                tint = colors.accent,
             )
         }
 
         Text(
             text = title,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = colors.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -76,39 +80,42 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = GlasmioTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier.padding(6.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .interactiveGlassSurface(
+                .glasmioInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = interactionSource,
-                    fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
+                    fallbackColor = colors.elevatedBackground,
                     liftScale = 1.07f,
                     pressScale = 0.90f,
                     squashStrength = 0.065f,
                 )
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = ripple(),
+                    indication = null,
                     onClick = onClick,
                 )
         ) {
             Icon(
                 icon,
-                contentDescription = null
+                contentDescription = null,
+                tint = colors.accent,
             )
         }
 
         Text(
             text = title,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = colors.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )

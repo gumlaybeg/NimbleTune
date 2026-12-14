@@ -11,6 +11,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -124,10 +125,11 @@ import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
 import com.gumlaybeg.nimbletune.ui.component.glassContentColor
 import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.gumlaybeg.nimbletune.ui.component.liquidGlass
 import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ListItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
@@ -679,27 +681,12 @@ fun ArtistScreen(
                                 }
                             }
 
-                            val followInteraction = remember { MutableInteractionSource() }
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .interactiveGlassSurface(
-                                        shape = CircleShape,
-                                        interactionSource = followInteraction,
-                                        selected = isSubscribed,
-                                        surfaceTint = if (isSubscribed) {
-                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
-                                        } else null,
-                                        backdropOverride = actionsBackdrop,
-                                        liftScale = 1.08f,
-                                    )
-                                    .semantics { role = Role.Button }
-                                    .clickable(
-                                        interactionSource = followInteraction,
-                                        indication = null,
-                                        onClick = onToggleSubscribe,
-                                    )
+                            GlasmioIconButton(
+                                onClick = onToggleSubscribe,
+                                size = 48.dp,
+                                surfaceTint = if (isSubscribed) {
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                                } else null,
                             ) {
                                 Icon(
                                     imageVector = if (isSubscribed) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
@@ -710,29 +697,15 @@ fun ArtistScreen(
                             }
 
                             radioEndpoint?.let { endpoint ->
-                                val radioInteraction = remember { MutableInteractionSource() }
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .interactiveGlassSurface(
-                                            shape = CircleShape,
-                                            interactionSource = radioInteraction,
-                                            backdropOverride = actionsBackdrop,
-                                            liftScale = 1.08f,
+                                GlasmioIconButton(
+                                    onClick = {
+                                        playerConnection.playQueue(
+                                            YouTubeQueue(endpoint),
+                                            isRadio = true,
+                                            title = "Radio: $artistName",
                                         )
-                                        .semantics { role = Role.Button }
-                                        .clickable(
-                                            interactionSource = radioInteraction,
-                                            indication = null,
-                                            onClick = {
-                                                playerConnection.playQueue(
-                                                    YouTubeQueue(endpoint),
-                                                    isRadio = true,
-                                                    title = "Radio: $artistName",
-                                                )
-                                            },
-                                        )
+                                    },
+                                    size = 48.dp,
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Radio,
@@ -760,16 +733,13 @@ fun ArtistScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(18.dp),
+                                color = GlasmioTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
-                                    .pointerGlassLiftSquash(liftScale = 1.035f)
-                                    .interactiveGlassSurface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        fallbackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    )
+                                    .clip(RoundedCornerShape(18.dp))
                                     .combinedClickable(
                                         onClick = { navController.navigate("album/${latestAlbumItem.id}") },
                                         onLongClick = {
@@ -849,16 +819,13 @@ fun ArtistScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(18.dp),
+                                color = GlasmioTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
-                                    .pointerGlassLiftSquash(liftScale = 1.035f)
-                                    .interactiveGlassSurface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        fallbackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    )
+                                    .clip(RoundedCornerShape(18.dp))
                                     .combinedClickable(
                                         onClick = { navController.navigate("album/${localLatestAlbum.id}") },
                                         onLongClick = {
@@ -1251,15 +1218,12 @@ fun ArtistScreen(
                             AppleSectionHeader(title = "About $artistName")
                             Spacer(Modifier.height(10.dp))
                             Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = if (useGlass) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLow,
+                                shape = RoundedCornerShape(18.dp),
+                                color = GlasmioTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .pointerGlassLiftSquash(liftScale = 1.02f)
-                                    .interactiveGlassSurface(
-                                        shape = RoundedCornerShape(20.dp),
-                                        fallbackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    )
+                                    .clip(RoundedCornerShape(18.dp))
                                     .animateContentSize()
                                     .clickable { isDescriptionExpanded = !isDescriptionExpanded },
                             ) {
@@ -1309,35 +1273,24 @@ fun ArtistScreen(
                     .fillMaxWidth()
                     .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .pointerGlassLiftSquash(liftScale = 1.08f)
-                        .interactiveGlassSurface(
-                            shape = CircleShape,
-                            backdropOverride = screenBackdrop,
-                            surfaceTint = if (useGlass) null else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                        ),
+                GlasmioIconButton(
+                    onClick = navController::navigateUp,
+                    onLongClick = navController::backToMain,
+                    size = 42.dp,
                 ) {
-                    IconButton(
-                        onClick = navController::navigateUp,
-                        onLongClick = navController::backToMain,
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = GlasmioTheme.colors.content,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
 
                 Text(
                     text = artistName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = GlasmioTheme.colors.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -1349,32 +1302,21 @@ fun ArtistScreen(
 
                 val shareLink = artistPage?.artist?.shareLink
                 if (shareLink != null) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .size(42.dp)
-                            .pointerGlassLiftSquash(liftScale = 1.08f)
-                            .interactiveGlassSurface(
-                                shape = CircleShape,
-                                backdropOverride = screenBackdrop,
-                                surfaceTint = if (useGlass) null else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-                            ),
+                    GlasmioIconButton(
+                        onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            val clip = ClipData.newPlainText("Artist Link", shareLink)
+                            clipboard.setPrimaryClip(clip)
+                            Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                        },
+                        size = 42.dp,
                     ) {
-                        IconButton(
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = ClipData.newPlainText("Artist Link", shareLink)
-                                clipboard.setPrimaryClip(clip)
-                                Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                            },
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Link,
-                                contentDescription = stringResource(R.string.share),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Rounded.Link,
+                            contentDescription = stringResource(R.string.share),
+                            tint = GlasmioTheme.colors.content,
+                            modifier = Modifier.size(20.dp),
+                        )
                     }
                 } else {
                     Spacer(Modifier.size(42.dp))

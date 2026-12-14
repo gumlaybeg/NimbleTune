@@ -63,9 +63,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material3.BasicAlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -122,6 +119,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -133,6 +131,8 @@ import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.LyricFontSizeKey
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyle
 import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyleKey
+import com.gumlaybeg.nimbletune.constants.LyricsFont
+import com.gumlaybeg.nimbletune.constants.LyricsFontKey
 import com.gumlaybeg.nimbletune.constants.LyricsGlowEffectKey
 import com.gumlaybeg.nimbletune.constants.LyricsLineSpacingKey
 import com.gumlaybeg.nimbletune.constants.LyricsRomanizeAsMainKey
@@ -146,9 +146,18 @@ import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.findCurrentLineIndex
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.parseLyrics
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioAlertDialog
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
+import com.gumlaybeg.nimbletune.ui.theme.lyricsFontFamily
+import com.gumlaybeg.nimbletune.ui.theme.sfProLetterSpacing
 import com.gumlaybeg.nimbletune.ui.utils.fadingEdge
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -207,6 +216,11 @@ fun Lyrics(
     val lyricsTextSizeInt by rememberPreference(LyricFontSizeKey, 24)
     val lyricsTextSize = lyricsTextSizeInt.toFloat()
     val lyricsLineSpacing by rememberPreference(LyricsLineSpacingKey, 1.3f)
+    val lyricsFont by rememberEnumPreference(LyricsFontKey, LyricsFont.INTER)
+    val activeLyricsFontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) }
+    val activeLyricsLetterSpacing = remember(lyricsFont, lyricsTextSize) {
+        if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(lyricsTextSize) else TextUnit.Unspecified
+    }
 
     val scope = rememberCoroutineScope()
 
@@ -741,6 +755,7 @@ fun Lyrics(
                 lyricsTextPosition = lyricsTextPosition,
                 lyricsTextSize = lyricsTextSize,
                 lyricsLineSpacing = lyricsLineSpacing,
+                lyricsFont = lyricsFont,
                 activeLineIndices = activeLineIndices,
                 isSelectionModeActive = isSelectionModeActive,
                 selectedIndices = selectedIndices,
@@ -817,6 +832,7 @@ fun Lyrics(
                     item {
                         Text(
                             text = "Lyrics from $currentProvider",
+                            fontFamily = activeLyricsFontFamily,
                             fontSize = 12.sp,
                             color = providerTextColor.copy(alpha = 0.6f),
                             fontWeight = FontWeight.Medium,
@@ -981,7 +997,9 @@ fun Lyrics(
                             }
                             Text(
                                 text = styledText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 textAlign = agentTextAlign,
                                 lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp
                             )
@@ -1030,7 +1048,9 @@ fun Lyrics(
                             }
                             Text(
                                 text = styledText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 textAlign = agentTextAlign,
                                 lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp
                             )
@@ -1072,7 +1092,9 @@ fun Lyrics(
                             }
                             Text(
                                 text = styledText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 textAlign = agentTextAlign,
                                 lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp
                             )
@@ -1121,7 +1143,7 @@ fun Lyrics(
                                     if (wordIndex < (item.words?.size ?: 0) - 1) append(" ")
                                 }
                             }
-                            Text(text = styledText, fontSize = lyricsTextSize.sp, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing).sp)
+                            Text(text = styledText, fontFamily = activeLyricsFontFamily, fontSize = lyricsTextSize.sp, letterSpacing = activeLyricsLetterSpacing, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing).sp)
                         } else if (hasWordTimings && lyricsAnimationStyle == LyricsAnimationStyle.KARAOKE) {
                             val styledText = buildAnnotatedString {
                                 item.words?.forEachIndexed { wordIndex, word ->
@@ -1167,7 +1189,7 @@ fun Lyrics(
                                     if (wordIndex < (item.words?.size ?: 0) - 1) append(" ")
                                 }
                             }
-                            Text(text = styledText, fontSize = lyricsTextSize.sp, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
+                            Text(text = styledText, fontFamily = activeLyricsFontFamily, fontSize = lyricsTextSize.sp, letterSpacing = activeLyricsLetterSpacing, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
                         } else if (hasWordTimings && lyricsAnimationStyle == LyricsAnimationStyle.APPLE) {
                             val styledText = buildAnnotatedString {
                                 item.words?.forEachIndexed { wordIndex, word ->
@@ -1212,7 +1234,7 @@ fun Lyrics(
                                     if (wordIndex < (item.words?.size ?: 0) - 1) append(" ")
                                 }
                             }
-                            Text(text = styledText, fontSize = lyricsTextSize.sp, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
+                            Text(text = styledText, fontFamily = activeLyricsFontFamily, fontSize = lyricsTextSize.sp, letterSpacing = activeLyricsLetterSpacing, textAlign = agentTextAlign, lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp)
                         } else if (isActiveLine && lyricsGlowEffect) {
                             val fillProgress = remember { Animatable(0f) }
                             val pulseProgress = remember { Animatable(0f) }
@@ -1254,7 +1276,9 @@ fun Lyrics(
                             } else 1f
                             Text(
                                 text = styledText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 textAlign = agentTextAlign,
                                 fontWeight = FontWeight.ExtraBold,
                                 lineHeight = (lyricsTextSize * lyricsLineSpacing.coerceAtMost(1.3f)).sp,
@@ -1266,7 +1290,9 @@ fun Lyrics(
                         } else if (isActiveLine) {
                             Text(
                                 text = mainText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 color = expressiveAccent,
                                 textAlign = agentTextAlign,
                                 fontWeight = FontWeight.ExtraBold,
@@ -1275,7 +1301,9 @@ fun Lyrics(
                         } else {
                             Text(
                                 text = mainText,
+                                fontFamily = activeLyricsFontFamily,
                                 fontSize = lyricsTextSize.sp,
+                                letterSpacing = activeLyricsLetterSpacing,
                                 color = lineColor,
                                 textAlign = agentTextAlign,
                                 fontWeight = FontWeight.Bold,
@@ -1298,7 +1326,9 @@ fun Lyrics(
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut()
             ) {
-                FilledTonalButton(
+                GlasmioButton(
+                    emphasis = GlassEmphasis.Regular,
+                    size = GlasmioButtonSize.Medium,
                     onClick = {
                         if (lyricsAnimationStyle == LyricsAnimationStyle.METRO_LYRICS) {
                             scrollTargetIndex = currentLineIndex
@@ -1313,9 +1343,8 @@ fun Lyrics(
                     Icon(
                         imageVector = Icons.Rounded.Sync,
                         contentDescription = null,
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
                     Text(text = "Sync")
                 }
             }
@@ -1329,7 +1358,8 @@ fun Lyrics(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilledTonalButton(
+                    GlasmioIconButton(
+                        size = 40.dp,
                         onClick = {
                             isSelectionModeActive = false
                             selectedIndices.clear()
@@ -1341,7 +1371,9 @@ fun Lyrics(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    FilledTonalButton(
+                    GlasmioButton(
+                        emphasis = GlassEmphasis.Prominent,
+                        size = GlasmioButtonSize.Medium,
                         onClick = {
                             if (selectedIndices.isNotEmpty()) {
                                 val sortedIndices = selectedIndices.sorted()
@@ -1365,9 +1397,8 @@ fun Lyrics(
                         Icon(
                             imageVector = Icons.Rounded.Share,
                             contentDescription = stringResource(R.string.share),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
                         Text(text = stringResource(R.string.share))
                     }
                 }
@@ -1378,11 +1409,14 @@ fun Lyrics(
             // NimbleTune bottom-end Close & More buttons
             mediaMetadata?.let { meta ->
                 Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(end = 16.dp + bottomEndReservedPadding, bottom = 12.dp)
                 ) {
-                    IconButton(
+                    GlasmioIconButton(
+                        size = 40.dp,
+                        contentColor = providerTextColor,
                         onClick = {
                             if (onClose != null) onClose() else showLyricsPref = false
                         }
@@ -1390,10 +1424,12 @@ fun Lyrics(
                         Icon(
                             imageVector = Icons.Rounded.Close,
                             contentDescription = null,
-                            tint = providerTextColor
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    IconButton(
+                    GlasmioIconButton(
+                        size = 40.dp,
+                        contentColor = providerTextColor,
                         onClick = {
                             menuState.show {
                                 LyricsMenu(
@@ -1407,7 +1443,7 @@ fun Lyrics(
                         Icon(
                             imageVector = Icons.Rounded.MoreHoriz,
                             contentDescription = null,
-                            tint = providerTextColor
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -1417,95 +1453,86 @@ fun Lyrics(
 
     if (showShareDialog && shareDialogData != null) {
         val (lyricsText, songTitle, artists) = shareDialogData!!
-        BasicAlertDialog(onDismissRequest = { showShareDialog = false }) {
-            Card(
-                shape = MaterialTheme.shapes.medium,
-                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier
-                    .padding(16.dp)
-                    .fillMaxWidth(0.85f)
-            ) {
-                Column(modifier = Modifier.padding(20.dp)) {
-                    Text(
-                        text = stringResource(R.string.share),
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 20.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+        GlasmioAlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.share),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = GlasmioTheme.colors.content,
+                )
+            },
+            buttons = {
+                GlasmioButton(
+                    emphasis = GlassEmphasis.Regular,
+                    size = GlasmioButtonSize.Medium,
+                    destructive = true,
+                    onClick = { showShareDialog = false }
+                ) {
+                    Text(text = stringResource(android.R.string.cancel))
+                }
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val clip = ClipData.newPlainText("Lyrics", lyricsText)
+                            (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
+                                .setPrimaryClip(clip)
+                            Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+                            showShareDialog = false
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        tint = GlasmioTheme.colors.accent
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val clip = ClipData.newPlainText("Lyrics", lyricsText)
-                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager)
-                                    .setPrimaryClip(clip)
-                                Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                                showShareDialog = false
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "Copy to clipboard",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = GlasmioTheme.colors.content
+                    )
+                }
+                GlasmioHairlineDivider(insetStart = 36.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable {
+                            val shareIntent = Intent().apply {
+                                action = Intent.ACTION_SEND
+                                type = "text/plain"
+                                val songLink = "https://music.youtube.com/watch?v=${mediaMetadata?.id}"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "\"$lyricsText\"\n\n$songTitle - $artists\n$songLink"
+                                )
                             }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Copy to clipboard",
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                val shareIntent = Intent().apply {
-                                    action = Intent.ACTION_SEND
-                                    type = "text/plain"
-                                    val songLink = "https://music.youtube.com/watch?v=${mediaMetadata?.id}"
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        "\"$lyricsText\"\n\n$songTitle - $artists\n$songLink"
-                                    )
-                                }
-                                context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share)))
-                                showShareDialog = false
-                            }
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(12.dp))
-                        Text(
-                            text = "Share as text",
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        Text(
-                            text = stringResource(android.R.string.cancel),
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.error,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier
-                                .clickable { showShareDialog = false }
-                                .padding(vertical = 8.dp, horizontal = 12.dp)
-                        )
-                    }
+                            context.startActivity(Intent.createChooser(shareIntent, context.getString(R.string.share)))
+                            showShareDialog = false
+                        }
+                        .padding(vertical = 12.dp, horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Share,
+                        contentDescription = null,
+                        tint = GlasmioTheme.colors.accent
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = "Share as text",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = GlasmioTheme.colors.content
+                    )
                 }
             }
         }
@@ -1534,6 +1561,7 @@ private fun MetroLyricsContent(
     lyricsTextPosition: LyricsPosition,
     lyricsTextSize: Float,
     lyricsLineSpacing: Float,
+    lyricsFont: LyricsFont,
     activeLineIndices: Set<Int>,
     isSelectionModeActive: Boolean,
     selectedIndices: SnapshotStateList<Int>,
@@ -1801,6 +1829,7 @@ private fun MetroLyricsContent(
             )
             Text(
                 text = "Lyrics from $currentProvider",
+                fontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) },
                 fontSize = (lyricsTextSize * 0.5f).coerceIn(11f, 18f).sp,
                 color = providerTextColor.copy(alpha = if (isInitialLayout) 0f else 0.6f),
                 modifier = Modifier
@@ -1900,6 +1929,7 @@ private fun MetroLyricsContent(
                                 romanizeAsMain = romanizeAsMain,
                                 lyricsTextSize = lyricsTextSize,
                                 lyricsLineSpacing = lyricsLineSpacing,
+                                lyricsFont = lyricsFont,
                                 onClick = {
                                     if (isSelectionModeActive) {
                                         onToggleSelection(index)

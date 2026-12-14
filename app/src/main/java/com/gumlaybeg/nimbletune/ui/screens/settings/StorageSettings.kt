@@ -1,7 +1,9 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
 import android.annotation.SuppressLint
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,19 +12,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -34,8 +34,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -54,15 +57,12 @@ import com.gumlaybeg.nimbletune.playback.ExoDownloadService
 import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.formatFileSize
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -180,95 +180,96 @@ fun StorageSettings(
         )
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        Text(
-            text = stringResource(R.string.storage),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
-        )
+            Spacer(modifier = Modifier.height(52.dp))
 
-        ExpressiveSettingGroup(
-            title = stringResource(R.string.downloaded_songs),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Storage),
-                    title = { Text(stringResource(R.string.downloaded_songs)) },
-                    description = {
-                        Text(stringResource(R.string.size_used, formatFileSize(downloadCacheSize)))
-                    }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Delete),
-                    title = { Text(stringResource(R.string.clear_all_downloads)) },
-                    onClick = { showClearDownloadsDialog = true }
-                )
+            Text(
+                text = stringResource(R.string.storage),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                color = glasmioColors.content,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
-        )
 
-        ExpressiveSettingGroup(
-            title = stringResource(R.string.image_cache),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Image),
-                    title = { Text(stringResource(R.string.image_cache)) },
-                    description = {
-                        Column {
-                            if (maxImageCacheSize > 0) {
-                                LinearProgressIndicator(
-                                    progress = { (imageCacheSize.toFloat() / imageDiskCache.maxSize).coerceIn(0f, 1f) },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(vertical = 4.dp)
-                                )
-                                Text(
-                                    text = "${formatFileSize(imageCacheSize)} / ${formatFileSize(imageDiskCache.maxSize)}"
-                                )
-                            } else {
-                                Text(stringResource(androidx.compose.ui.R.string.state_off))
-                            }
+            ExpressiveSettingGroup(
+                title = stringResource(R.string.downloaded_songs),
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.Storage),
+                        title = { Text(stringResource(R.string.downloaded_songs)) },
+                        description = {
+                            Text(stringResource(R.string.size_used, formatFileSize(downloadCacheSize)))
                         }
-                    },
-                    onClick = { showMaxImageCacheDialog = true }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.ClearAll),
-                    title = { Text(stringResource(R.string.clear_image_cache)) },
-                    onClick = { showClearImageCacheDialog = true }
+                    ),
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.Delete),
+                        title = { Text(stringResource(R.string.clear_all_downloads)) },
+                        onClick = { showClearDownloadsDialog = true }
+                    )
                 )
             )
-        )
 
-        Spacer(modifier = Modifier.height(48.dp))
-    }
-
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
+            ExpressiveSettingGroup(
+                title = stringResource(R.string.image_cache),
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.Image),
+                        title = { Text(stringResource(R.string.image_cache)) },
+                        description = {
+                            Column {
+                                if (maxImageCacheSize > 0) {
+                                    LinearProgressIndicator(
+                                        progress = { (imageCacheSize.toFloat() / imageDiskCache.maxSize).coerceIn(0f, 1f) },
+                                        color = glasmioColors.accent,
+                                        trackColor = glasmioColors.systemGray5,
+                                        strokeCap = StrokeCap.Round,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp)
+                                            .clip(CircleShape)
+                                    )
+                                    Text(
+                                        text = "${formatFileSize(imageCacheSize)} / ${formatFileSize(imageDiskCache.maxSize)}"
+                                    )
+                                } else {
+                                    Text(stringResource(androidx.compose.ui.R.string.state_off))
+                                }
+                            }
+                        },
+                        onClick = { showMaxImageCacheDialog = true }
+                    ),
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.ClearAll),
+                        title = { Text(stringResource(R.string.clear_image_cache)) },
+                        onClick = { showClearImageCacheDialog = true }
                     )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+                )
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+        }
+
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.storage),
+            titleAlpha = titleAlpha,
         )
     }
 }

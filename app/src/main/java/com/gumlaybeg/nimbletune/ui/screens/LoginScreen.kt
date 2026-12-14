@@ -6,21 +6,14 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.navigation.NavController
@@ -42,23 +34,18 @@ import com.gumlaybeg.nimbletune.constants.AccountNameKey
 import com.gumlaybeg.nimbletune.constants.DataSyncIdKey
 import com.gumlaybeg.nimbletune.constants.InnerTubeCookieKey
 import com.gumlaybeg.nimbletune.constants.VisitorDataKey
-import com.gumlaybeg.nimbletune.ui.component.IconButton
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.utils.reportException
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.YouTube
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
 
 @SuppressLint("SetJavaScriptEnabled")
-@OptIn(ExperimentalMaterial3Api::class, DelicateCoroutinesApi::class)
+@OptIn(DelicateCoroutinesApi::class)
 @Composable
 fun LoginScreen(
     navController: NavController,
@@ -72,27 +59,30 @@ fun LoginScreen(
 
     var webView by remember { mutableStateOf<WebView?>(null) }
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val screenBackdrop = rememberLayerBackdrop()
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(
+        width = 0.5.dp,
+        color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+    )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
-        val webShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val webShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
         Surface(
             shape = webShape,
-            color = glassContainerColor(),
+            color = colors.elevatedBackground,
+            border = cardBorder,
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
                 .padding(
                     top = awareInsets.calculateTopPadding() + 4.dp,
                     bottom = awareInsets.calculateBottomPadding(),
                     start = 8.dp,
                     end = 8.dp
                 )
-                .interactiveGlassSurface(shape = webShape)
         ) {
             AndroidView(
                 modifier = Modifier
@@ -145,30 +135,12 @@ fun LoginScreen(
             )
         }
 
-        TopAppBar(
-            title = {
-                Text(
-                    text = stringResource(R.string.login),
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                    modifier = Modifier.testTag("login_back")
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(
-                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            ),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+        GlasmioTopBar(
+            onBack = navController::navigateUp,
+            onBackLongClick = navController::backToMain,
+            backButtonModifier = Modifier.testTag("login_back"),
+            title = stringResource(R.string.login),
+            titleAlpha = 1f,
         )
     }
 

@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.screens.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -21,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.List
@@ -29,7 +30,6 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,7 +71,6 @@ import com.gumlaybeg.nimbletune.ui.component.AutoPlaylistGridItem
 import com.gumlaybeg.nimbletune.ui.component.AutoPlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.ChipsLazyRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumListItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryArtistGridItem
@@ -80,10 +79,9 @@ import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistGridItem
 import com.gumlaybeg.nimbletune.ui.component.LibraryPlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.ui.screens.settings.DEFAULT_ENABLED_TABS
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -97,6 +95,8 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
@@ -178,84 +178,66 @@ fun LibraryScreen(
     }
 
     val filterContent = @Composable {
-        Surface(
-            shape = CircleShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = CircleShape)
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp)
-            ) {
-                ChipsLazyRow(
-                    chips = chips,
-                    currentValue = filter,
-                    onValueUpdate = {
-                        filter = if (filter == LibraryFilter.ALL) {
-                            it
-                        } else {
-                            LibraryFilter.ALL
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    selected = { it == filterSelected },
-                    isLoading = { itemFilter ->
-                        (itemFilter == LibraryFilter.PLAYLISTS && isSyncingRemotePlaylists)
-                            || (itemFilter == LibraryFilter.ALBUMS && isSyncingRemoteAlbums)
-                            || (itemFilter == LibraryFilter.ARTISTS && isSyncingRemoteArtists)
-                            || (itemFilter == LibraryFilter.SONGS && (isSyncingRemoteSongs || isSyncingRemoteLikedSongs))
+            ChipsLazyRow(
+                chips = chips,
+                currentValue = filter,
+                onValueUpdate = {
+                    filter = if (filter == LibraryFilter.ALL) {
+                        it
+                    } else {
+                        LibraryFilter.ALL
                     }
-                )
+                },
+                modifier = Modifier.weight(1f),
+                selected = { it == filterSelected },
+                isLoading = { itemFilter ->
+                    (itemFilter == LibraryFilter.PLAYLISTS && isSyncingRemotePlaylists)
+                        || (itemFilter == LibraryFilter.ALBUMS && isSyncingRemoteAlbums)
+                        || (itemFilter == LibraryFilter.ARTISTS && isSyncingRemoteArtists)
+                        || (itemFilter == LibraryFilter.SONGS && (isSyncingRemoteSongs || isSyncingRemoteLikedSongs))
+                }
+            )
 
-                if (filter != LibraryFilter.SONGS) {
-                    Spacer(Modifier.width(4.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        modifier = Modifier
-                            .pointerGlassLiftSquash()
-                            .interactiveGlassSurface(
-                                shape = CircleShape,
-                                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                            )
-                    ) {
-                        IconButton(
-                            onClick = {
-                                viewType = viewType.toggle()
-                            },
-                        ) {
-                            Icon(
-                                imageVector = when (viewType) {
-                                    LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                                    LibraryViewType.GRID -> Icons.Rounded.GridView
-                                },
-                                contentDescription = stringResource(R.string.library)
-                            )
-                        }
-                    }
+            if (filter != LibraryFilter.SONGS) {
+                Spacer(Modifier.width(6.dp))
+                GlasmioIconButton(
+                    onClick = { viewType = viewType.toggle() },
+                    size = 38.dp,
+                ) {
+                    Icon(
+                        imageVector = when (viewType) {
+                            LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
+                            LibraryViewType.GRID -> Icons.Rounded.GridView
+                        },
+                        contentDescription = stringResource(R.string.library),
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
             }
         }
     }
 
     val headerContent = @Composable {
-        val headerShape = RoundedCornerShape(24.dp)
+        val headerShape = RoundedCornerShape(16.dp)
         Surface(
             shape = headerShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+            color = colors.elevatedBackground,
+            border = cardBorder,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = headerShape)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
             ) {
                 SortHeader(
                     sortType = sortType,
@@ -294,7 +276,7 @@ fun LibraryScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         when (filter) {
             LibraryFilter.ALBUMS ->
@@ -366,12 +348,11 @@ fun LibraryScreen(
                                     val likedShape = listItemShape(index = 0, total = totalCount)
                                     Surface(
                                         shape = likedShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 1.5.dp)
-                                            .interactiveGlassSurface(shape = likedShape)
-                                            .pointerGlassLiftSquash()
                                             .animateItem()
                                     ) {
                                         AutoPlaylistListItem(
@@ -393,12 +374,11 @@ fun LibraryScreen(
                                     val downloadedShape = listItemShape(index = 1, total = totalCount)
                                     Surface(
                                         shape = downloadedShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 1.5.dp)
-                                            .interactiveGlassSurface(shape = downloadedShape)
-                                            .pointerGlassLiftSquash()
                                             .animateItem()
                                     ) {
                                         AutoPlaylistListItem(
@@ -416,14 +396,14 @@ fun LibraryScreen(
 
                             if (distinctItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
                                 item {
-                                    val emptyShape = RoundedCornerShape(28.dp)
+                                    val emptyShape = RoundedCornerShape(22.dp)
                                     Surface(
                                         shape = emptyShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 12.dp)
-                                            .interactiveGlassSurface(shape = emptyShape)
                                             .animateItem()
                                     ) {
                                         EmptyPlaceholder(
@@ -442,11 +422,11 @@ fun LibraryScreen(
                                 val itemShape = listItemShape(index = prefixCount + index, total = totalCount)
                                 Surface(
                                     shape = itemShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                    color = colors.elevatedBackground,
+                                    border = cardBorder,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = 1.5.dp)
-                                        .interactiveGlassSurface(shape = itemShape)
                                         .animateItem()
                                 ) {
                                     when (item) {
@@ -520,14 +500,12 @@ fun LibraryScreen(
                                     key = likedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    val likedGridShape = RoundedCornerShape(22.dp)
+                                    val likedGridShape = RoundedCornerShape(18.dp)
                                     Surface(
                                         shape = likedGridShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                        modifier = Modifier
-                                            .interactiveGlassSurface(shape = likedGridShape)
-                                            .pointerGlassLiftSquash()
-                                            .animateItem()
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
+                                        modifier = Modifier.animateItem()
                                     ) {
                                         AutoPlaylistGridItem(
                                             playlist = likedPlaylist,
@@ -546,14 +524,12 @@ fun LibraryScreen(
                                     key = downloadedPlaylist.id,
                                     contentType = { CONTENT_TYPE_PLAYLIST }
                                 ) {
-                                    val downloadedGridShape = RoundedCornerShape(22.dp)
+                                    val downloadedGridShape = RoundedCornerShape(18.dp)
                                     Surface(
                                         shape = downloadedGridShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                        modifier = Modifier
-                                            .interactiveGlassSurface(shape = downloadedGridShape)
-                                            .pointerGlassLiftSquash()
-                                            .animateItem()
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
+                                        modifier = Modifier.animateItem()
                                     ) {
                                         AutoPlaylistGridItem(
                                             playlist = downloadedPlaylist,
@@ -571,14 +547,14 @@ fun LibraryScreen(
 
                             if (distinctItems.isEmpty() && !showLikedAndDownloadedPlaylist) {
                                 item(span = { GridItemSpan(maxLineSpan) }) {
-                                    val emptyShape = RoundedCornerShape(28.dp)
+                                    val emptyShape = RoundedCornerShape(22.dp)
                                     Surface(
                                         shape = emptyShape,
-                                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                                        color = colors.elevatedBackground,
+                                        border = cardBorder,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 12.dp)
-                                            .interactiveGlassSurface(shape = emptyShape)
                                             .animateItem()
                                     ) {
                                         EmptyPlaceholder(
@@ -594,13 +570,12 @@ fun LibraryScreen(
                                 key = { it.hashCode() },
                                 contentType = { CONTENT_TYPE_LIST }
                             ) { item ->
-                                val gridShape = RoundedCornerShape(22.dp)
+                                val gridShape = RoundedCornerShape(18.dp)
                                 Surface(
                                     shape = gridShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                    modifier = Modifier
-                                        .interactiveGlassSurface(shape = gridShape)
-                                        .animateItem()
+                                    color = colors.elevatedBackground,
+                                    border = cardBorder,
+                                    modifier = Modifier.animateItem()
                                 ) {
                                     when (item) {
                                         is Album -> {

@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,16 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -37,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -47,36 +42,31 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.rememberMorphingShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.MoodAndGenresViewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-@OptIn(
-    ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoodAndGenresScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
+    @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior,
     viewModel: MoodAndGenresViewModel = hiltViewModel(),
 ) {
     val moodAndGenresList by viewModel.moodAndGenres.collectAsState()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val screenBackdrop = rememberLayerBackdrop()
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(
+        width = 0.5.dp,
+        color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+    )
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         val itemsPerRow = if (maxWidth >= 600.dp) 3 else 2
 
@@ -85,20 +75,17 @@ fun MoodAndGenresScreen(
                 top = awareInsets.calculateTopPadding() + 6.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(screenBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             if (moodAndGenresList == null) {
                 item(key = "loading") {
-                    val loadingShape = RoundedCornerShape(32.dp)
                     Surface(
-                        shape = loadingShape,
-                        color = glassContainerColor(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.elevatedBackground,
+                        border = cardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
-                            .interactiveGlassSurface(shape = loadingShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -107,12 +94,15 @@ fun MoodAndGenresScreen(
                                 .fillMaxWidth()
                                 .padding(vertical = 64.dp, horizontal = 24.dp)
                         ) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(36.dp),
+                                color = colors.accent,
+                            )
                             Text(
                                 text = stringResource(R.string.please_wait),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = colors.secondaryContent
                             )
                         }
                     }
@@ -156,33 +146,13 @@ fun MoodAndGenresScreen(
             }
         }
 
-        TopAppBar(
-            title = {
-                Text(
-                    text = stringResource(R.string.mood_and_genres),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                    modifier = Modifier.testTag("mood_and_genres_back")
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(
-                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            ),
-            scrollBehavior = scrollBehavior,
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+        GlasmioTopBar(
+            onBack = navController::navigateUp,
+            onBackLongClick = navController::backToMain,
+            backButtonModifier = Modifier.testTag("mood_and_genres_back"),
+            title = stringResource(R.string.mood_and_genres),
+            titleAlpha = 1f,
+            modifier = Modifier.align(Alignment.TopCenter),
         )
     }
 }
@@ -193,22 +163,18 @@ fun MoodAndGenresButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val colors = GlasmioTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = rememberMorphingShape(
-        interactionSource = interactionSource,
-        defaultCorner = 20.dp,
-        pressedCorner = 10.dp
-    )
+    val shape = RoundedCornerShape(14.dp)
     Surface(
         shape = shape,
-        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+        color = colors.elevatedBackground,
+        border = BorderStroke(
+            width = 0.5.dp,
+            color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+        ),
         modifier = modifier
             .height(MoodAndGenresButtonHeight)
-            .interactiveGlassSurface(
-                shape = shape,
-                interactionSource = interactionSource,
-                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            )
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -226,7 +192,7 @@ fun MoodAndGenresButton(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = colors.content,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

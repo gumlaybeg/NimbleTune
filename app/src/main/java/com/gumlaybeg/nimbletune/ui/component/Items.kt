@@ -133,6 +133,8 @@ import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import kotlinx.coroutines.CoroutineScope
 
 const val ActiveBoxAlpha = 0.6f
@@ -174,41 +176,32 @@ fun ListItem(
 ) {
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
+    val glasmioColors = GlasmioTheme.colors
     val rowCorner = if (classicDesign) 10.dp else 12.dp
     val rowShape = RoundedCornerShape(rowCorner)
     val thumbShape = RoundedCornerShape(listThumbCornerRadius())
     val highlightedTint = when {
         activeContainerColor != Color.Unspecified -> activeContainerColor
         isSelected == true -> {
-            if (isActive) MaterialTheme.colorScheme.primary.copy(alpha = 0.36f)
-            else MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.36f)
+            if (isActive) glasmioColors.accent.copy(alpha = 0.20f)
+            else glasmioColors.accent.copy(alpha = 0.14f)
         }
-        else -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = if (useGlass) 0.72f else 1f)
+        else -> glasmioColors.elevatedBackground
     }
 
     val resolvedTitleColor = when {
         titleColor != Color.Unspecified -> titleColor
+        isActive -> glasmioColors.accent
         else -> LocalContentColor.current.takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.onSurface
     }
 
     val containerModifier = when {
         (isActive || isSelected == true) && highlightedTint.alpha > 0f -> {
-            if (useGlass && !classicDesign) {
-                Modifier
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                    .interactiveGlassSurface(
-                        shape = rowShape,
-                        selected = true,
-                        surfaceTint = highlightedTint,
-                        fallbackColor = highlightedTint,
-                    )
-                    .padding(horizontal = 4.dp)
-            } else {
-                Modifier
-                    .padding(horizontal = 8.dp)
-                    .clip(rowShape)
-                    .background(color = highlightedTint)
-            }
+            Modifier
+                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .clip(rowShape)
+                .background(color = highlightedTint, shape = rowShape)
+                .padding(horizontal = 4.dp)
         }
         else -> Modifier.padding(horizontal = if (classicDesign) 8.dp else 12.dp)
     }
@@ -1424,8 +1417,19 @@ fun YouTubeCardItem(
     val screenWidthDp = configuration.screenWidthDp
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
+    val glasmioColors = GlasmioTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
-    val cardShape = RoundedCornerShape(if (classicDesign) 6.dp else 12.dp)
+    val cardShape = RoundedCornerShape(if (classicDesign) 6.dp else 10.dp)
+    val cardBackground = if (isActive) {
+        glasmioColors.accent.copy(alpha = if (glasmioColors.isDark) 0.22f else 0.14f)
+    } else {
+        glasmioColors.elevatedBackground
+    }
+    val cardBorder = if (isActive) {
+        glasmioColors.accent.copy(alpha = 0.45f)
+    } else {
+        glasmioColors.separator.copy(alpha = 0.55f)
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -1433,28 +1437,16 @@ fun YouTubeCardItem(
             .height(60.dp)
             .width((screenWidthDp.dp - 12.dp) / 2)
             .padding(6.dp)
-            .then(
-                if (useGlass) {
-                    Modifier.interactiveGlassSurface(
-                        shape = cardShape,
-                        interactionSource = interactionSource,
-                        selected = isActive,
-                        surfaceTint = if (isActive) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = 0.78f)
-                        },
-                        fallbackColor = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp),
-                        liftScale = 1.035f,
-                        pressScale = 0.945f,
-                        squashStrength = 0.045f,
-                    )
-                } else {
-                    Modifier
-                        .clip(cardShape)
-                        .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
-                }
+            .pointerGlassLiftSquash(
+                selected = isActive,
+                enabled = useGlass,
+                liftScale = 1.03f,
+                pressScale = 0.955f,
+                squashStrength = 0.04f,
             )
+            .clip(cardShape)
+            .background(cardBackground, cardShape)
+            .border(0.5.dp, cardBorder, cardShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
@@ -1701,31 +1693,22 @@ fun BoxScope.AlbumPlayButton(
             .padding(8.dp)
     ) {
         val interactionSource = remember { MutableInteractionSource() }
-        val useGlass = LocalLiquidGlassEnabled.current
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
-                .then(
-                    if (useGlass) {
-                        Modifier.interactiveGlassSurface(
-                            shape = CircleShape,
-                            interactionSource = interactionSource,
-                            surfaceTint = Color.Black.copy(alpha = 0.56f),
-                            fallbackColor = Color.Black.copy(alpha = ActiveBoxAlpha),
-                            liftScale = 1.08f,
-                            pressScale = 0.88f,
-                            squashStrength = 0.07f,
-                        )
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = ActiveBoxAlpha))
-                    }
+                .glasmioInteractiveSurface(
+                    shape = CircleShape,
+                    interactionSource = interactionSource,
+                    surfaceTint = Color.Black.copy(alpha = 0.56f),
+                    fallbackColor = Color.Black.copy(alpha = ActiveBoxAlpha),
+                    liftScale = 1.08f,
+                    pressScale = 0.88f,
+                    squashStrength = 0.07f,
                 )
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = androidx.compose.material3.ripple(),
+                    indication = null,
                     onClick = onClick,
                 )
         ) {

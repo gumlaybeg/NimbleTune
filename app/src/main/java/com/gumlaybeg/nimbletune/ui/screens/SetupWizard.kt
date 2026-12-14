@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune.ui.screens
 
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -53,19 +54,15 @@ import androidx.compose.material.icons.rounded.SdCard
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toShape
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -129,12 +126,13 @@ import com.gumlaybeg.nimbletune.ui.component.ResizableIconButton
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwitchPreference
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioFab
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -144,7 +142,6 @@ import com.music.innertube.utils.parseCookieString
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SetupWizard(
     navController: NavController,
@@ -153,6 +150,11 @@ fun SetupWizard(
     val haptic = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val uriHandler = LocalUriHandler.current
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(
+        width = 0.5.dp,
+        color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+    )
 
     val (firstSetupPassed, onFirstSetupPassedChange) = rememberPreference(FirstSetupPassed, defaultValue = false)
 
@@ -195,86 +197,75 @@ fun SetupWizard(
     }
 
     val navBar = @Composable {
-        Surface(
-            shape = CircleShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
-                .interactiveGlassSurface(
+                .glasmioInteractiveSurface(
                     shape = CircleShape,
-                    fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    enabled = false,
+                    fallbackColor = colors.container,
                 )
         ) {
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .pointerGlassLiftSquash()
-                        .clip(CircleShape)
-                        .clickable {
-                            if (position > 0) {
-                                position -= 1
-                            }
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                GlasmioButton(
+                    onClick = {
+                        if (position > 0) {
+                            position -= 1
                         }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    },
+                    emphasis = GlassEmphasis.Regular,
+                    size = GlasmioButtonSize.Small,
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.NavigateBefore,
-                        contentDescription = stringResource(R.string.action_back)
+                        contentDescription = stringResource(R.string.action_back),
+                        modifier = Modifier.size(18.dp),
                     )
                     Text(
                         text = stringResource(R.string.action_back),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = 4.dp)
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
 
                 LinearProgressIndicator(
                     progress = { position.toFloat() / MAX_POS },
+                    color = colors.accent,
+                    trackColor = colors.separator.copy(alpha = 0.4f),
                     strokeCap = StrokeCap.Round,
                     drawStopIndicator = {},
                     modifier = Modifier
                         .weight(1f)
                         .padding(horizontal = 12.dp)
-                        .height(8.dp),
+                        .height(6.dp),
                 )
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .pointerGlassLiftSquash()
-                        .clip(CircleShape)
-                        .clickable {
-                            if (position == 1) {
-                                filter = LibraryFilter.ALL // hax
-                            }
-
-                            if (position < MAX_POS) {
-                                position += 1
-                            }
-
-                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                GlasmioButton(
+                    onClick = {
+                        if (position == 1) {
+                            filter = LibraryFilter.ALL // hax
                         }
-                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        if (position < MAX_POS) {
+                            position += 1
+                        }
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    },
+                    emphasis = GlassEmphasis.Prominent,
+                    size = GlasmioButtonSize.Small,
                 ) {
                     Text(
                         text = stringResource(R.string.action_next),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 4.dp)
+                        fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
                         contentDescription = stringResource(R.string.action_next),
-                        tint = MaterialTheme.colorScheme.primary
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }
@@ -282,6 +273,7 @@ fun SetupWizard(
     }
 
     Scaffold(
+        containerColor = colors.groupedBackground,
         bottomBar = {
             if (position > 0 && position < MAX_POS) {
                 Box(
@@ -324,16 +316,17 @@ fun SetupWizard(
                 when (position) {
                     0 -> { // landing page
                         Surface(
-                            shape = MaterialShapes.Cookie9Sided.toShape(),
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(112.dp)
+                            shape = RoundedCornerShape(28.dp),
+                            color = colors.accent.copy(alpha = 0.14f),
+                            border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.35f)),
+                            modifier = Modifier.size(104.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Image(
                                     painter = painterResource(R.drawable.launcher_monochrome),
                                     contentDescription = null,
-                                    colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onPrimaryContainer, BlendMode.SrcIn),
-                                    modifier = Modifier.size(72.dp)
+                                    colorFilter = ColorFilter.tint(colors.accent, BlendMode.SrcIn),
+                                    modifier = Modifier.size(66.dp)
                                 )
                             }
                         }
@@ -343,7 +336,8 @@ fun SetupWizard(
                         Text(
                             text = stringResource(R.string.oobe_welcome_message),
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.content,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 24.dp, vertical = 8.dp)
@@ -368,10 +362,9 @@ fun SetupWizard(
                                 val itemShape = listItemShape(idx, welcomeHighlights.size)
                                 Surface(
                                     shape = itemShape,
-                                    color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .interactiveGlassSurface(shape = itemShape)
+                                    color = colors.elevatedBackground,
+                                    border = cardBorder,
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -396,6 +389,7 @@ fun SetupWizard(
                                             text = labelText,
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold,
+                                            color = colors.content,
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -895,20 +889,7 @@ fun SetupWizard(
             }
 
             if (position == 0 || position == MAX_POS) {
-                val fabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                val fabShape = com.gumlaybeg.nimbletune.ui.component.rememberMorphingPercentageShape(
-                    interactionSource = fabInteractionSource,
-                    defaultPercent = 28,
-                    pressedPercent = 50
-                )
-                FloatingActionButton(
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .align(Alignment.BottomEnd)
-                        .glassLiftSquash(interactionSource = fabInteractionSource)
-                        .liquidGlassRim(fabShape),
-                    interactionSource = fabInteractionSource,
-                    shape = fabShape,
+                GlasmioFab(
                     onClick = {
                         if (position == 0) {
                             position += 1
@@ -917,7 +898,10 @@ fun SetupWizard(
                             navController.navigateUp()
                         }
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    }
+                    },
+                    modifier = Modifier
+                        .padding(16.dp)
+                        .align(Alignment.BottomEnd),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,

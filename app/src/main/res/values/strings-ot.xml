@@ -458,5 +458,9 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="classic_items_design_desc">Revert song rows and grid cards back to the original compact NimbleTune style</string>
     <string name="use_system_font">Use system font</string>
     <string name="use_system_font_desc">Use the device system typeface instead of Inter</string>
+    <string name="lyrics_font">Lyrics font</string>
+    <string name="lyrics_font_system">System</string>
+    <string name="lyrics_font_roboto">Roboto</string>
+    <string name="lyrics_font_inter">Inter</string>
 
 </resources>

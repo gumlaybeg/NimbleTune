@@ -164,8 +164,8 @@ import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.playback.PlaybackClientInfo
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
 import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.utils.fadingEdge
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import kotlinx.coroutines.delay
@@ -1018,8 +1018,9 @@ private fun StudioPill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .interactiveGlassSurface(
+            .glasmioInteractiveSurface(
                 shape = CircleShape,
+                enabled = false,
                 surfaceTint = pillTint,
                 fallbackColor = pillTint,
             )
@@ -1683,8 +1684,9 @@ internal fun StudioPlayerDrawer(
                     .fillMaxWidth()
                     .onSizeChanged { height = it.height }
                     .offset { IntOffset(0, offset.roundToInt()) }
-                    .interactiveGlassSurface(
+                    .glasmioInteractiveSurface(
                         shape = DRAWER_SHAPE,
+                        enabled = false,
                         surfaceTint = Color(0xCC18181E),
                         fallbackColor = Color(0xEE18181E),
                     )
@@ -1794,12 +1796,14 @@ internal fun StudioAudioOutputSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .interactiveGlassSurface(
-                            shape = ROW_SHAPE,
-                            interactionSource = rowInteraction,
-                            selected = active,
-                            surfaceTint = Color.White.copy(alpha = if (active) 0.14f else 0.06f),
-                            fallbackColor = Color.White.copy(alpha = if (active) 0.12f else 0.05f),
+                        .clip(ROW_SHAPE)
+                        .background(Color.White.copy(alpha = if (active) 0.14f else 0.06f), ROW_SHAPE)
+                        .then(
+                            if (active) {
+                                Modifier.border(0.75.dp, Color.White.copy(alpha = 0.28f), ROW_SHAPE)
+                            } else {
+                                Modifier
+                            }
                         )
                         .clickable(interactionSource = rowInteraction, indication = null) {
                             onSelectDevice(device)

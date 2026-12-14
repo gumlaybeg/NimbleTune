@@ -54,29 +54,27 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Translate
-import com.gumlaybeg.nimbletune.ui.component.Button
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.CardDefaults
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SearchBar
 import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBarDefaults
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -498,135 +496,46 @@ fun ChangelogScreen(
     var refreshTrigger by remember { mutableIntStateOf(0) }
     var isSearchActive by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     BackHandler(enabled = isSearchActive) {
         isSearchActive = false
         searchQuery = ""
     }
 
-    Scaffold(
+    val glasmioColors = GlasmioTheme.colors
+    val topBarInset = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
-        containerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLowest),
-        topBar = {
-            AnimatedContent(
-                targetState = isSearchActive,
-                transitionSpec = {
-                    fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
-                        fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
-                },
-                label = "changelogTopBar"
-            ) { searching ->
-                if (searching) {
-                    SearchBar(
-                        inputField = {
-                            SearchBarDefaults.InputField(
-                                query = searchQuery,
-                                onQueryChange = { searchQuery = it },
-                                onSearch = { isSearchActive = false },
-                                expanded = false,
-                                onExpandedChange = {},
-                                placeholder = {
-                                    Text(text = stringResource(R.string.search))
-                                },
-                                leadingIcon = {
-                                    IconButton(
-                                        onClick = {
-                                            searchQuery = ""
-                                            isSearchActive = false
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                            contentDescription = stringResource(R.string.action_back)
-                                        )
-                                    }
-                                },
-                                trailingIcon = if (searchQuery.isNotEmpty()) {
-                                    {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Close,
-                                                contentDescription = stringResource(R.string.clear)
-                                            )
-                                        }
-                                    }
-                                } else null
-                            )
-                        },
-                        expanded = false,
-                        onExpandedChange = {},
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 8.dp, bottom = 4.dp)
-                    ) {}
-                } else {
-                    LargeTopAppBar(
-                        title = {
-                            Text(
-                                text = stringResource(R.string.Changelog),
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onDismiss) {
-                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { isSearchActive = true }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Search,
-                                    contentDescription = stringResource(R.string.search)
-                                )
-                            }
-                            IconButton(onClick = { refreshTrigger++ }) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Sync,
-                                    contentDescription = stringResource(R.string.action_retry)
-                                )
-                            }
-                        },
-                        colors = TopAppBarDefaults.largeTopAppBarColors(
-                            containerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLowest),
-                            scrolledContainerColor = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
-                        ),
-                        modifier = Modifier.glassTopBarSurface(null),
-                        scrollBehavior = scrollBehavior
-                    )
-                }
-            }
-        }
-    ) { paddingValues ->
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = topBarInset + if (isSearchActive) 74.dp else 64.dp)
         ) {
-            TabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
-            ) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text(stringResource(R.string.tab_releases), fontWeight = FontWeight.SemiBold) }
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text(stringResource(R.string.beta_releases), fontWeight = FontWeight.SemiBold) }
-                )
-                Tab(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    text = { Text(stringResource(R.string.tab_commits), fontWeight = FontWeight.SemiBold) }
+            if (!isSearchActive) {
+                Text(
+                    text = stringResource(R.string.Changelog),
+                    style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                    color = glasmioColors.content,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             }
+
+            GlasmioSegmentedControl(
+                items = listOf(
+                    0 to stringResource(R.string.tab_releases),
+                    1 to stringResource(R.string.beta_releases),
+                    2 to stringResource(R.string.tab_commits),
+                ),
+                selectedKey = selectedTab,
+                onSelected = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
 
             if (selectedTab == 0 || selectedTab == 1) {
                 ReleasesContent(
@@ -639,6 +548,95 @@ fun ChangelogScreen(
                 CommitsContent(
                     refreshTrigger = refreshTrigger,
                     searchQuery = searchQuery
+                )
+            }
+        }
+
+        AnimatedContent(
+            targetState = isSearchActive,
+            transitionSpec = {
+                fadeIn(spring(stiffness = Spring.StiffnessMediumLow)) togetherWith
+                    fadeOut(spring(stiffness = Spring.StiffnessMediumLow))
+            },
+            label = "changelogTopBar",
+            modifier = Modifier.align(Alignment.TopCenter)
+        ) { searching ->
+            if (searching) {
+                SearchBar(
+                    inputField = {
+                        SearchBarDefaults.InputField(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            onSearch = { isSearchActive = false },
+                            expanded = false,
+                            onExpandedChange = {},
+                            placeholder = {
+                                Text(text = stringResource(R.string.search))
+                            },
+                            leadingIcon = {
+                                GlasmioIconButton(
+                                    onClick = {
+                                        searchQuery = ""
+                                        isSearchActive = false
+                                    },
+                                    size = 36.dp,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        contentDescription = stringResource(R.string.action_back),
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            },
+                            trailingIcon = if (searchQuery.isNotEmpty()) {
+                                {
+                                    GlasmioIconButton(
+                                        onClick = { searchQuery = "" },
+                                        size = 36.dp,
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Close,
+                                            contentDescription = stringResource(R.string.clear),
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
+                            } else null
+                        )
+                    },
+                    expanded = false,
+                    onExpandedChange = {},
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                ) {}
+            } else {
+                GlasmioTopBar(
+                    onBack = onDismiss,
+                    title = stringResource(R.string.Changelog),
+                    trailingContent = {
+                        GlasmioIconButton(
+                            onClick = { isSearchActive = true },
+                            size = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Search,
+                                contentDescription = stringResource(R.string.search),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                        GlasmioIconButton(
+                            onClick = { refreshTrigger++ },
+                            size = 40.dp,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = stringResource(R.string.action_retry),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 )
             }
         }
@@ -1042,29 +1040,19 @@ fun ReleasesContent(
                         modifier = Modifier
                             .weight(1f)
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        searchFilteredReleases.forEachIndexed { index, release ->
-                            ToggleButton(
-                                checked = currentVersionTag == release.tagName,
-                                onCheckedChange = {
+                        searchFilteredReleases.forEach { release ->
+                            GlasmioChip(
+                                label = release.tagName,
+                                selected = currentVersionTag == release.tagName,
+                                onClick = {
                                     if (currentVersionTag != release.tagName) {
                                         currentVersionTag = release.tagName
                                     }
                                 },
-                                shapes = when {
-                                    searchFilteredReleases.size == 1 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    index == searchFilteredReleases.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                }
-                            ) {
-                                Text(
-                                    text = release.tagName,
-                                    style = MaterialTheme.typography.labelLarge
-                                )
-                            }
+                            )
                         }
                     }
                     if (currentIsLoading) {
@@ -1073,7 +1061,7 @@ fun ReleasesContent(
                                 .padding(start = 8.dp)
                                 .size(24.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary
+                            color = GlasmioTheme.colors.accent
                         )
                     }
                 }
@@ -1196,18 +1184,24 @@ fun ReleasesContent(
                         }
 
                         Spacer(Modifier.height(24.dp))
-                        Button(onClick = {
-                            fetchOldReleases(bypassCache = true)
-                            if (currentVersionTag.isNotBlank()) {
-                                val rel = availableReleases.find { it.tagName == currentVersionTag }
-                                ensureChangelogFetched(currentVersionTag, rel, bypassCache = true)
-                            }
-                        }) {
+                        GlasmioButton(
+                            onClick = {
+                                fetchOldReleases(bypassCache = true)
+                                if (currentVersionTag.isNotBlank()) {
+                                    val rel = availableReleases.find { it.tagName == currentVersionTag }
+                                    ensureChangelogFetched(currentVersionTag, rel, bypassCache = true)
+                                }
+                            },
+                            emphasis = GlassEmphasis.Prominent,
+                        ) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
                 }
             } else if (searchFilteredReleases.isNotEmpty() && currentChangelog != null) {
+                val glasmioColors = GlasmioTheme.colors
+                val sectionShape = RoundedCornerShape(18.dp)
+                val borderCol = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1215,13 +1209,12 @@ fun ReleasesContent(
                 ) {
                     updateImage?.let { imageUrl ->
                         Spacer(modifier = Modifier.height(8.dp))
-                        ElevatedCard(
-                            shape = MaterialTheme.shapes.extraLarge,
-                            colors = CardDefaults.elevatedCardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(sectionShape)
+                                .background(glasmioColors.elevatedBackground, sectionShape)
+                                .border(0.5.dp, borderCol, sectionShape)
                         ) {
                             AsyncImage(
                                 model = imageUrl,
@@ -1242,20 +1235,19 @@ fun ReleasesContent(
                                 Text(
                                     text = annotatedDesc,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = glasmioColors.secondaryContent,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
                         }
                     } ?: updateDescription?.let { desc ->
                         Spacer(Modifier.height(8.dp))
-                        ElevatedCard(
-                            shape = MaterialTheme.shapes.extraLarge,
-                            colors = CardDefaults.elevatedCardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            ),
-                            elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(sectionShape)
+                                .background(glasmioColors.elevatedBackground, sectionShape)
+                                .border(0.5.dp, borderCol, sectionShape)
                         ) {
                             val annotatedDesc = buildAnnotatedString {
                                 append(desc)
@@ -1269,7 +1261,7 @@ fun ReleasesContent(
                             Text(
                                 text = annotatedDesc,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = glasmioColors.secondaryContent,
                                 modifier = Modifier.padding(16.dp)
                             )
                         }
@@ -1277,16 +1269,15 @@ fun ReleasesContent(
 
                     if (changelogSections.isNotEmpty()) {
                         changelogSections.forEach { section ->
-                            Spacer(Modifier.height(16.dp))
-                            ElevatedCard(
-                                shape = MaterialTheme.shapes.extraLarge,
-                                colors = CardDefaults.elevatedCardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                ),
-                                elevation = CardDefaults.elevatedCardElevation(defaultElevation = 2.dp),
-                                modifier = Modifier.fillMaxWidth()
+                            Spacer(Modifier.height(14.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(sectionShape)
+                                    .background(glasmioColors.elevatedBackground, sectionShape)
+                                    .border(0.5.dp, borderCol, sectionShape)
+                                    .padding(18.dp)
                             ) {
-                                Column(modifier = Modifier.padding(20.dp)) {
                                     if (section.title.isNotBlank()) {
                                         val annotatedTitle = buildAnnotatedString {
                                             append(section.title)
@@ -1345,7 +1336,6 @@ fun ReleasesContent(
                                             )
                                         }
                                     }
-                                }
                             }
                         }
                     }
@@ -1582,7 +1572,10 @@ fun CommitsContent(
                         }
 
                         Spacer(Modifier.height(24.dp))
-                        Button(onClick = { fetchCommits(bypassCache = true) }) {
+                        GlasmioButton(
+                            onClick = { fetchCommits(bypassCache = true) },
+                            emphasis = GlassEmphasis.Prominent,
+                        ) {
                             Text(stringResource(R.string.action_retry))
                         }
                     }
@@ -1590,33 +1583,41 @@ fun CommitsContent(
             }
 
             filteredCommits.isNotEmpty() -> {
+                val glasmioColors = GlasmioTheme.colors
+                val listShape = RoundedCornerShape(18.dp)
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    filteredCommits.forEachIndexed { index, commit ->
-                        CommitItem(
-                            commit = commit,
-                            onClick = {
-                                ContextCompat.startActivity(
-                                    context,
-                                    Intent(Intent.ACTION_VIEW, Uri.parse(commit.htmlUrl)),
-                                    null
-                                )
-                            },
-                            searchQuery = searchQuery,
-                            highlightColor = highlightColor,
-                            highlightTextColor = highlightTextColor
-                        )
-                        if (index < filteredCommits.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 72.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(listShape)
+                            .background(glasmioColors.elevatedBackground, listShape)
+                            .border(0.5.dp, glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f), listShape)
+                    ) {
+                        filteredCommits.forEachIndexed { index, commit ->
+                            CommitItem(
+                                commit = commit,
+                                onClick = {
+                                    ContextCompat.startActivity(
+                                        context,
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(commit.htmlUrl)),
+                                        null
+                                    )
+                                },
+                                searchQuery = searchQuery,
+                                highlightColor = highlightColor,
+                                highlightTextColor = highlightTextColor
                             )
+                            if (index < filteredCommits.lastIndex) {
+                                GlasmioHairlineDivider(insetStart = 68.dp)
+                            }
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(24.dp))
                 }
             }
 

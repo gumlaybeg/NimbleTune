@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.screens.library
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
@@ -63,17 +63,13 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LibrarySongsViewModel
@@ -88,6 +84,8 @@ fun LibrarySongsScreen(
     val menuState = LocalMenuState.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val snackbarHostState = remember { SnackbarHostState() }
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     var filter by rememberEnumPreference(SongFilterKey, SongFilter.LIKED)
     libraryFilterContent?.let { filter = SongFilter.LIBRARY }
@@ -152,52 +150,43 @@ fun LibrarySongsScreen(
     }
 
     val filterContent = @Composable {
-        Surface(
-            shape = CircleShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = CircleShape)
-        ) {
-            ChipsRow(
-                chips = listOf(
-                    SongFilter.LIKED to stringResource(R.string.filter_liked),
-                    SongFilter.LIBRARY to stringResource(R.string.filter_library),
-                    SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
-                ),
-                currentValue = filter,
-                onValueUpdate = {
-                    filter = it
-                    if (context.isSyncEnabled()) {
-                        if (it == SongFilter.LIKED) viewModel.syncLikedSongs()
-                        else if (it == SongFilter.LIBRARY) viewModel.syncLibrarySongs()
-                    }
-                },
-                isLoading = { itemFilter ->
-                    (itemFilter == SongFilter.LIKED && isSyncingRemoteLikedSongs) ||
-                        (itemFilter == SongFilter.LIBRARY && isSyncingRemoteSongs)
-                },
-                modifier = Modifier.padding(vertical = 2.dp)
-            )
-        }
+        ChipsRow(
+            chips = listOf(
+                SongFilter.LIKED to stringResource(R.string.filter_liked),
+                SongFilter.LIBRARY to stringResource(R.string.filter_library),
+                SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded)
+            ),
+            currentValue = filter,
+            onValueUpdate = {
+                filter = it
+                if (context.isSyncEnabled()) {
+                    if (it == SongFilter.LIKED) viewModel.syncLikedSongs()
+                    else if (it == SongFilter.LIBRARY) viewModel.syncLibrarySongs()
+                }
+            },
+            isLoading = { itemFilter ->
+                (itemFilter == SongFilter.LIKED && isSyncingRemoteLikedSongs) ||
+                    (itemFilter == SongFilter.LIBRARY && isSyncingRemoteSongs)
+            },
+            modifier = Modifier.padding(vertical = 4.dp)
+        )
     }
 
     val headerContent = @Composable {
-        val headerShape = RoundedCornerShape(24.dp)
+        val headerShape = RoundedCornerShape(16.dp)
         Surface(
             shape = headerShape,
-            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+            color = colors.elevatedBackground,
+            border = cardBorder,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 4.dp)
-                .interactiveGlassSurface(shape = headerShape)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .padding(horizontal = 14.dp, vertical = 4.dp)
             ) {
                 if (inSelectMode && songs != null) {
                     SelectHeader(
@@ -235,19 +224,13 @@ fun LibrarySongsScreen(
                     Spacer(Modifier.weight(1f))
 
                     songs?.let { list ->
-                        Surface(
-                            shape = CircleShape,
-                            color = glassContainerColor(MaterialTheme.colorScheme.secondaryContainer),
-                            modifier = Modifier.liquidGlassRim(CircleShape)
-                        ) {
-                            Text(
-                                text = pluralStringResource(R.plurals.n_song, list.size, list.size),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                            )
-                        }
+                        Text(
+                            text = pluralStringResource(R.plurals.n_song, list.size, list.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.secondaryContent,
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
                     }
                 }
             }
@@ -256,12 +239,10 @@ fun LibrarySongsScreen(
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
-    val shuffleBackdrop = rememberLayerBackdrop()
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -271,9 +252,7 @@ fun LibrarySongsScreen(
                 top = awareInsets.calculateTopPadding() + 4.dp,
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(shuffleBackdrop)
+            modifier = Modifier.fillMaxSize()
         ) {
             item(
                 key = "header",
@@ -288,14 +267,14 @@ fun LibrarySongsScreen(
             songs?.let { list ->
                 if (list.isEmpty()) {
                     item {
-                        val emptyShape = RoundedCornerShape(28.dp)
+                        val emptyShape = RoundedCornerShape(22.dp)
                         Surface(
                             shape = emptyShape,
-                            color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                            color = colors.elevatedBackground,
+                            border = cardBorder,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
-                                .interactiveGlassSurface(shape = emptyShape)
                                 .animateItem()
                         ) {
                             EmptyPlaceholder(
@@ -314,11 +293,11 @@ fun LibrarySongsScreen(
                     val rowShape = listItemShape(index = index, total = list.size)
                     Surface(
                         shape = rowShape,
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerLow),
+                        color = colors.elevatedBackground,
+                        border = cardBorder,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 1.5.dp)
-                            .interactiveGlassSurface(shape = rowShape)
                             .animateItem()
                     ) {
                         SongListItem(
@@ -358,7 +337,6 @@ fun LibrarySongsScreen(
             visible = playableSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = Icons.Rounded.Shuffle,
-            backdrop = shuffleBackdrop,
             onClick = {
                 playerConnection.playQueue(
                     ListQueue(

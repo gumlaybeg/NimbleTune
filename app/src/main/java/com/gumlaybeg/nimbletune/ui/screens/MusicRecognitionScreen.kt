@@ -18,30 +18,36 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
@@ -50,26 +56,18 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,17 +77,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -102,26 +102,23 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.recognition.RecognitionSource
 import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
-import com.gumlaybeg.nimbletune.ui.component.Button
-import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
-import com.gumlaybeg.nimbletune.ui.component.IconButton
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
-import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionMode
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
 import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.WatchEndpoint
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MusicRecognitionScreen(
     navController: NavController,
@@ -238,164 +235,133 @@ fun MusicRecognitionScreen(
         }
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val lazyListState = rememberLazyListState()
+    val titleAlpha by remember {
+        derivedStateOf {
+            when {
+                lazyListState.firstVisibleItemIndex > 0 -> 1f
+                lazyListState.firstVisibleItemScrollOffset > 70 -> 1f
+                else -> (lazyListState.firstVisibleItemScrollOffset / 70f).coerceIn(0f, 1f)
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(glasmioColors.groupedBackground)
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(screenBackdrop),
+            state = lazyListState,
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 20.dp,
-                end = 20.dp,
-                top = awareInsets.calculateTopPadding() + 12.dp,
-                bottom = awareInsets.calculateBottomPadding() + 24.dp
+                start = 16.dp,
+                end = 16.dp,
+                top = statusBarTop + 62.dp,
+                bottom = awareInsets.calculateBottomPadding() + 28.dp
             ),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            item {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            item(key = "recognition_title") {
+                Text(
+                    text = stringResource(R.string.music_recognition),
+                    style = MaterialTheme.typography.displaySmall.copy(
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp,
+                    ),
+                    color = glasmioColors.content,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
-                ) {
-                    ToggleButton(
-                        checked = uiState.mode == MusicRecognitionMode.MATCH_AUDIO,
-                        onCheckedChange = {
-                            speechRecognizer?.cancel()
-                            viewModel.selectMode(MusicRecognitionMode.MATCH_AUDIO)
-                        },
-                        shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.MATCH_AUDIO)
-                            .testTag("mode_match_audio_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.GraphicEq,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.recognition_mode_shazam),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (uiState.mode == MusicRecognitionMode.MATCH_AUDIO) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-
-                    ToggleButton(
-                        checked = uiState.mode == MusicRecognitionMode.SING,
-                        onCheckedChange = {
-                            speechRecognizer?.cancel()
-                            viewModel.selectMode(MusicRecognitionMode.SING)
-                        },
-                        shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.SING)
-                            .testTag("mode_sing_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Mic,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.recognition_mode_sing),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (uiState.mode == MusicRecognitionMode.SING) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-
-                    ToggleButton(
-                        checked = uiState.mode == MusicRecognitionMode.HUM,
-                        onCheckedChange = {
-                            speechRecognizer?.cancel()
-                            viewModel.selectMode(MusicRecognitionMode.HUM)
-                        },
-                        shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
-                            .pointerGlassLiftSquash(selected = uiState.mode == MusicRecognitionMode.HUM)
-                            .testTag("mode_hum_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.MusicNote,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.recognition_mode_hum),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = if (uiState.mode == MusicRecognitionMode.HUM) FontWeight.Bold else FontWeight.Medium
-                        )
-                    }
-                }
+                        .padding(horizontal = 4.dp)
+                )
             }
 
-            item {
+            item(key = "recognition_mode_switch") {
+                GlasmioSegmentedControl(
+                    items = listOf(
+                        MusicRecognitionMode.MATCH_AUDIO to stringResource(R.string.recognition_mode_shazam),
+                        MusicRecognitionMode.SING to stringResource(R.string.recognition_mode_sing),
+                        MusicRecognitionMode.HUM to stringResource(R.string.recognition_mode_hum),
+                    ),
+                    selectedKey = uiState.mode,
+                    onSelected = { mode ->
+                        speechRecognizer?.cancel()
+                        viewModel.selectMode(mode)
+                    },
+                    itemModifier = { _, mode ->
+                        Modifier.testTag(
+                            when (mode) {
+                                MusicRecognitionMode.MATCH_AUDIO -> "mode_match_audio_button"
+                                MusicRecognitionMode.SING -> "mode_sing_button"
+                                MusicRecognitionMode.HUM -> "mode_hum_button"
+                            }
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 520.dp)
+                )
+            }
+
+            item(key = "recognition_hero") {
                 if (!hasMicPermission) {
-                    val cardShape = RoundedCornerShape(32.dp)
+                    val cardShape = RoundedCornerShape(22.dp)
                     Surface(
                         shape = cardShape,
-                        color = glassContainerColor(),
+                        color = glasmioColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
-                            .interactiveGlassSurface(shape = cardShape)
+                            .border(
+                                width = 0.5.dp,
+                                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                shape = cardShape,
+                            )
                     ) {
                         Column(
                             modifier = Modifier.padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Surface(
-                                shape = MaterialShapes.Cookie9Sided.toShape(),
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(64.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(glasmioColors.accent.copy(alpha = if (glasmioColors.isDark) 0.22f else 0.12f))
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Mic,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Rounded.Mic,
+                                    contentDescription = null,
+                                    tint = glasmioColors.accent,
+                                    modifier = Modifier.size(30.dp)
+                                )
                             }
                             Text(
                                 text = stringResource(R.string.recognition_mic_permission_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
+                                color = glasmioColors.content,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = stringResource(R.string.recognition_mic_permission_desc),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = glasmioColors.secondaryContent,
                                 textAlign = TextAlign.Center
                             )
-                            Button(
+                            GlasmioButton(
                                 onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                emphasis = GlassEmphasis.Prominent,
+                                size = GlasmioButtonSize.Large,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .defaultMinSize(minHeight = 48.dp)
                                     .testTag("grant_mic_permission_button")
                             ) {
                                 Text(
@@ -436,83 +402,101 @@ fun MusicRecognitionScreen(
             }
 
             if (uiState.mode == MusicRecognitionMode.SING) {
-                item {
-                    Column(
+                item(key = "sing_lyrics_input") {
+                    OutlinedTextField(
+                        value = uiState.editableLyricsQuery,
+                        onValueChange = viewModel::onEditableLyricsChange,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.recognition_search_lyrics_hint),
+                                color = glasmioColors.secondaryContent,
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = glasmioColors.elevatedBackground,
+                            unfocusedContainerColor = glasmioColors.elevatedBackground,
+                            focusedBorderColor = glasmioColors.accent,
+                            unfocusedBorderColor = glasmioColors.separator.copy(alpha = 0.6f),
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) }
+                        ),
+                        trailingIcon = {
+                            GlasmioIconButton(
+                                onClick = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) },
+                                enabled = uiState.editableLyricsQuery.isNotBlank(),
+                                size = 36.dp,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .testTag("search_sung_lyrics_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = stringResource(R.string.recognition_search_lyrics_action),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 520.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.editableLyricsQuery,
-                            onValueChange = viewModel::onEditableLyricsChange,
-                            placeholder = { Text(stringResource(R.string.recognition_search_lyrics_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) }
-                            ),
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) },
-                                    enabled = uiState.editableLyricsQuery.isNotBlank(),
-                                    modifier = Modifier.testTag("search_sung_lyrics_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = stringResource(R.string.recognition_search_lyrics_action)
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("sung_lyrics_input")
-                        )
-                    }
+                            .widthIn(max = 520.dp)
+                            .testTag("sung_lyrics_input")
+                    )
                 }
             } else if (uiState.mode == MusicRecognitionMode.HUM &&
                 (uiState.noteHistory.isNotEmpty() || uiState.phase == RecognitionPhase.NO_MATCH)
             ) {
-                item {
-                    Column(
+                item(key = "hum_hint_input_item") {
+                    OutlinedTextField(
+                        value = uiState.humHintQuery,
+                        onValueChange = viewModel::onHumHintChange,
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.recognition_hum_hint),
+                                color = glasmioColors.secondaryContent,
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = glasmioColors.elevatedBackground,
+                            unfocusedContainerColor = glasmioColors.elevatedBackground,
+                            focusedBorderColor = glasmioColors.accent,
+                            unfocusedBorderColor = glasmioColors.separator.copy(alpha = 0.6f),
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(
+                            onSearch = { viewModel.identifyHumWithHint(uiState.humHintQuery) }
+                        ),
+                        trailingIcon = {
+                            GlasmioIconButton(
+                                onClick = { viewModel.identifyHumWithHint(uiState.humHintQuery) },
+                                enabled = uiState.humHintQuery.isNotBlank(),
+                                size = 36.dp,
+                                modifier = Modifier
+                                    .padding(end = 6.dp)
+                                    .testTag("search_hum_hint_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Search,
+                                    contentDescription = stringResource(R.string.search),
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .widthIn(max = 520.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = uiState.humHintQuery,
-                            onValueChange = viewModel::onHumHintChange,
-                            placeholder = { Text(stringResource(R.string.recognition_hum_hint)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(16.dp),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = { viewModel.identifyHumWithHint(uiState.humHintQuery) }
-                            ),
-                            trailingIcon = {
-                                IconButton(
-                                    onClick = { viewModel.identifyHumWithHint(uiState.humHintQuery) },
-                                    enabled = uiState.humHintQuery.isNotBlank(),
-                                    modifier = Modifier.testTag("search_hum_hint_button")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = stringResource(R.string.search)
-                                    )
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("hum_hint_input")
-                        )
-                    }
+                            .widthIn(max = 520.dp)
+                            .testTag("hum_hint_input")
+                    )
                 }
             }
 
             if (uiState.phase == RecognitionPhase.NO_MATCH || uiState.phase == RecognitionPhase.ERROR) {
-                item {
+                item(key = "recognition_error_card") {
                     val noMatchText = when (uiState.mode) {
                         MusicRecognitionMode.SING -> stringResource(R.string.recognition_sing_no_match)
                         MusicRecognitionMode.HUM -> {
@@ -525,14 +509,15 @@ fun MusicRecognitionScreen(
                     }
                     val errorCardShape = RoundedCornerShape(20.dp)
                     Surface(
-                        color = glassContainerColor(MaterialTheme.colorScheme.surfaceContainerHigh),
+                        color = glasmioColors.elevatedBackground,
                         shape = errorCardShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
-                            .interactiveGlassSurface(
+                            .border(
+                                width = 0.5.dp,
+                                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
                                 shape = errorCardShape,
-                                fallbackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                             )
                     ) {
                         Column(
@@ -543,20 +528,19 @@ fun MusicRecognitionScreen(
                             Text(
                                 text = uiState.errorMessage ?: noMatchText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = glasmioColors.secondaryContent,
                                 textAlign = TextAlign.Center
                             )
-                            FilledTonalButton(
+                            GlasmioButton(
                                 onClick = {
                                     if (hasMicPermission) beginListeningSession()
                                     else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 },
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 48.dp)
-                                    .testTag("recognition_retry_button")
+                                emphasis = GlassEmphasis.Regular,
+                                size = GlasmioButtonSize.Medium,
+                                modifier = Modifier.testTag("recognition_retry_button")
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.recognition_try_again))
                             }
                         }
@@ -566,7 +550,7 @@ fun MusicRecognitionScreen(
 
             val primaryMatch = uiState.primaryMatch
             if (primaryMatch != null) {
-                item {
+                item(key = "primary_match") {
                     PrimaryMatchCard(
                         track = primaryMatch,
                         onPlayNow = { playTrack(primaryMatch) },
@@ -585,73 +569,61 @@ fun MusicRecognitionScreen(
             }
 
             if (uiState.otherMatches.isNotEmpty()) {
-                item {
+                item(key = "other_matches_header") {
                     Text(
                         text = stringResource(R.string.recognition_other_matches),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = glasmioColors.content,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
+                            .padding(horizontal = 4.dp)
                     )
                 }
                 itemsIndexed(uiState.otherMatches) { index, track ->
                     MatchListRow(
                         track = track,
-                        shape = listItemShape(index = index, total = uiState.otherMatches.size),
+                        isFirst = index == 0,
+                        isLast = index == uiState.otherMatches.lastIndex,
                         onClick = { playTrack(track) }
                     )
                 }
             }
 
             if (uiState.recentDiscoveries.isNotEmpty() && uiState.primaryMatch == null) {
-                item {
+                item(key = "recent_discoveries_header") {
                     Text(
                         text = stringResource(R.string.recognition_recent),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        color = glasmioColors.content,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
+                            .padding(horizontal = 4.dp)
                     )
                 }
                 itemsIndexed(uiState.recentDiscoveries) { index, track ->
                     MatchListRow(
                         track = track,
-                        shape = listItemShape(index = index, total = uiState.recentDiscoveries.size),
+                        isFirst = index == 0,
+                        isLast = index == uiState.recentDiscoveries.lastIndex,
                         onClick = { playTrack(track) }
                     )
                 }
             }
         }
 
-        TopAppBar(
-            title = {
-                Text(
-                    text = stringResource(R.string.music_recognition),
-                    fontWeight = FontWeight.Bold
-                )
+        GlasmioTopBar(
+            onBack = {
+                speechRecognizer?.cancel()
+                viewModel.stopListening()
+                navController.navigateUp()
             },
-            navigationIcon = {
-                IconButton(
-                    onClick = {
-                        speechRecognizer?.cancel()
-                        viewModel.stopListening()
-                        navController.navigateUp()
-                    },
-                    modifier = Modifier.testTag("recognize_back_button")
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(
-                fallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-                scrolledFallbackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-            ),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
+            backButtonModifier = Modifier.testTag("recognize_back_button"),
+            title = stringResource(R.string.music_recognition),
+            titleAlpha = titleAlpha,
         )
     }
 }
@@ -670,6 +642,7 @@ private fun RecognitionOrbHero(
     elapsedSeconds: Int,
     onToggleListen: () -> Unit,
 ) {
+    val colors = GlasmioTheme.colors
     val isListening = phase == RecognitionPhase.LISTENING || phase == RecognitionPhase.IDENTIFYING
     val infiniteTransition = rememberInfiniteTransition(label = "orbPulse")
     val pulse by infiniteTransition.animateFloat(
@@ -687,20 +660,23 @@ private fun RecognitionOrbHero(
         label = "micLevel"
     )
 
-    val auraShape = MaterialShapes.Cookie9Sided.toShape()
-    val heroShape = RoundedCornerShape(32.dp)
+    val heroShape = RoundedCornerShape(24.dp)
     Surface(
         shape = heroShape,
-        color = glassContainerColor(),
+        color = colors.elevatedBackground,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .interactiveGlassSurface(shape = heroShape, selected = isListening)
+            .border(
+                width = 0.5.dp,
+                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                shape = heroShape,
+            )
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -713,58 +689,64 @@ private fun RecognitionOrbHero(
                         modifier = Modifier
                             .size(204.dp)
                             .scale(0.88f + smoothLevel * 0.24f)
-                            .clip(auraShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f))
+                            .clip(CircleShape)
+                            .background(colors.accent.copy(alpha = 0.12f))
                     )
                     Box(
                         modifier = Modifier
                             .size(168.dp)
                             .scale(pulse * (0.94f + smoothLevel * 0.14f))
-                            .clip(auraShape)
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.24f))
+                            .clip(CircleShape)
+                            .background(colors.accent.copy(alpha = 0.22f))
                     )
                 } else {
                     Box(
                         modifier = Modifier
-                            .size(168.dp)
-                            .clip(auraShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                            .size(164.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.09f))
                     )
                 }
 
-                val orbInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                Surface(
-                    onClick = onToggleListen,
-                    interactionSource = orbInteractionSource,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
-                    tonalElevation = 6.dp,
-                    shadowElevation = 10.dp,
+                val orbInteractionSource = remember { MutableInteractionSource() }
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(128.dp)
-                        .glassLiftSquash(
+                        .size(130.dp)
+                        .glasmioInteractiveSurface(
+                            shape = CircleShape,
                             interactionSource = orbInteractionSource,
                             selected = isListening,
-                            liftScale = 1.05f,
+                            surfaceTint = colors.accent,
+                            fallbackColor = colors.accent,
+                            liftScale = 1.06f,
                             pressScale = 0.92f,
                             squashStrength = 0.06f,
                         )
-                        .liquidGlassRim(CircleShape)
+                        .clickable(
+                            interactionSource = orbInteractionSource,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onToggleListen,
+                        )
                         .testTag("recognition_listen_button")
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
-                        modifier = Modifier.background(
-                            Brush.linearGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.tertiary,
-                                )
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    colors = listOf(
+                                        colors.accent,
+                                        colors.accent.copy(alpha = 0.82f),
+                                    )
+                                ),
+                                CircleShape
                             )
-                        )
                     ) {
                         if (phase == RecognitionPhase.IDENTIFYING) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                            ContainedLoadingIndicator(modifier = Modifier.size(52.dp))
                         } else {
                             Icon(
                                 imageVector = when {
@@ -776,111 +758,100 @@ private fun RecognitionOrbHero(
                                 contentDescription = stringResource(
                                     if (isListening) R.string.recognition_stop else R.string.music_recognition
                                 ),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(48.dp)
+                                tint = Color.White,
+                                modifier = Modifier.size(46.dp)
                             )
                         }
                     }
                 }
             }
 
-        Text(
-            text = when (phase) {
-                RecognitionPhase.IDENTIFYING -> stringResource(R.string.recognition_identifying)
-                RecognitionPhase.LISTENING -> when (mode) {
-                    MusicRecognitionMode.HUM -> "${stringResource(R.string.recognition_listening_hum)} (${elapsedSeconds}s)"
-                    MusicRecognitionMode.SING -> stringResource(R.string.recognition_listening_sing)
-                    MusicRecognitionMode.MATCH_AUDIO -> "${stringResource(R.string.recognition_listening)} (${elapsedSeconds}s)"
-                }
-                else -> when (mode) {
-                    MusicRecognitionMode.MATCH_AUDIO -> stringResource(R.string.recognition_tap_to_listen)
-                    MusicRecognitionMode.SING -> stringResource(R.string.recognition_tap_to_sing)
-                    MusicRecognitionMode.HUM -> stringResource(R.string.recognition_tap_to_hum)
-                }
-            },
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center
-        )
+            Text(
+                text = when (phase) {
+                    RecognitionPhase.IDENTIFYING -> stringResource(R.string.recognition_identifying)
+                    RecognitionPhase.LISTENING -> when (mode) {
+                        MusicRecognitionMode.HUM -> "${stringResource(R.string.recognition_listening_hum)} (${elapsedSeconds}s)"
+                        MusicRecognitionMode.SING -> stringResource(R.string.recognition_listening_sing)
+                        MusicRecognitionMode.MATCH_AUDIO -> "${stringResource(R.string.recognition_listening)} (${elapsedSeconds}s)"
+                    }
+                    else -> when (mode) {
+                        MusicRecognitionMode.MATCH_AUDIO -> stringResource(R.string.recognition_tap_to_listen)
+                        MusicRecognitionMode.SING -> stringResource(R.string.recognition_tap_to_sing)
+                        MusicRecognitionMode.HUM -> stringResource(R.string.recognition_tap_to_hum)
+                    }
+                },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.content,
+                textAlign = TextAlign.Center
+            )
 
-        AnimatedVisibility(
-            visible = (isListening || mode == MusicRecognitionMode.HUM) &&
-                (detectedNote != null || noteHistory.isNotEmpty() || humContour.isNotEmpty())
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            AnimatedVisibility(
+                visible = (isListening || mode == MusicRecognitionMode.HUM) &&
+                    (detectedNote != null || noteHistory.isNotEmpty() || humContour.isNotEmpty())
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (detectedNote != null) {
-                        FilterChip(
-                            selected = true,
-                            onClick = {},
-                            label = {
-                                Text(
-                                    text = if (detectedFreqHz != null) {
-                                        "$detectedNote · ${detectedFreqHz.toInt()} Hz"
-                                    } else detectedNote
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.MusicNote,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        )
-                    }
-                    if (noteHistory.size > 1) {
-                        Text(
-                            text = noteHistory.takeLast(5).joinToString(" → "),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                if (humContour.length > 1) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(12.dp)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${stringResource(R.string.recognition_hum_contour_label)}: $humContour",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontFamily = FontFamily.Monospace,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        if (detectedNote != null) {
+                            GlasmioChip(
+                                label = if (detectedFreqHz != null) {
+                                    "$detectedNote · ${detectedFreqHz.toInt()} Hz"
+                                } else detectedNote,
+                                selected = true,
+                                onClick = {},
+                            )
+                        }
+                        if (noteHistory.size > 1) {
+                            Text(
+                                text = noteHistory.takeLast(5).joinToString(" → "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.secondaryContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (humContour.length > 1) {
+                        Surface(
+                            color = colors.systemGray5,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text(
+                                text = "${stringResource(R.string.recognition_hum_contour_label)}: $humContour",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontFamily = FontFamily.Monospace,
+                                color = colors.content,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        AnimatedVisibility(visible = heardLyrics.isNotBlank() && mode == MusicRecognitionMode.SING) {
-            Surface(
-                color = MaterialTheme.colorScheme.secondaryContainer,
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(
-                    text = "\"$heardLyrics\"",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                    textAlign = TextAlign.Center
-                )
+            AnimatedVisibility(visible = heardLyrics.isNotBlank() && mode == MusicRecognitionMode.SING) {
+                Surface(
+                    color = colors.systemGray5,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        text = "\"$heardLyrics\"",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.content,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
-        }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun PrimaryMatchCard(
     track: RecognizedTrack,
@@ -888,36 +859,41 @@ private fun PrimaryMatchCard(
     onPlayNext: () -> Unit,
     onSearchTrack: () -> Unit,
 ) {
-    val matchShape = RoundedCornerShape(32.dp)
+    val colors = GlasmioTheme.colors
+    val matchShape = RoundedCornerShape(22.dp)
     Surface(
         shape = matchShape,
-        color = glassContainerColor(),
+        color = colors.elevatedBackground,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .interactiveGlassSurface(shape = matchShape, selected = true)
+            .border(
+                width = 0.5.dp,
+                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                shape = matchShape,
+            )
             .testTag("recognition_result_card")
     ) {
         Column(
-            modifier = Modifier.padding(20.dp),
+            modifier = Modifier.padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 AsyncImage(
                     model = track.coverUrl,
                     contentDescription = track.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(88.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                        .size(86.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.systemGray5)
                 )
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
                         text = stringResource(
@@ -928,13 +904,14 @@ private fun PrimaryMatchCard(
                             }
                         ),
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = colors.accent,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = track.title,
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
+                        color = colors.content,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -942,7 +919,7 @@ private fun PrimaryMatchCard(
                         Text(
                             text = track.artist,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.secondaryContent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -951,7 +928,7 @@ private fun PrimaryMatchCard(
                         Text(
                             text = track.album,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.tertiaryContent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -963,7 +940,7 @@ private fun PrimaryMatchCard(
                 Text(
                     text = track.lyricsSnippet,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.secondaryContent,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -971,64 +948,58 @@ private fun PrimaryMatchCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                GlasmioButton(
                     onClick = onPlayNow,
-                    shape = RoundedCornerShape(
-                        topStart = 24.dp,
-                        bottomStart = 24.dp,
-                        topEnd = 8.dp,
-                        bottomEnd = 8.dp
-                    ),
-                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                    emphasis = GlassEmphasis.Prominent,
+                    size = GlasmioButtonSize.Large,
                     modifier = Modifier
                         .weight(1f)
-                        .defaultMinSize(minHeight = 48.dp)
                         .testTag("recognition_play_now_button")
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.recognition_play_now), fontWeight = FontWeight.Bold)
                 }
                 if (track.youtubeSong?.isPremiumLocked == false) {
-                    FilledTonalButton(
+                    GlasmioButton(
                         onClick = onPlayNext,
-                        shape = RoundedCornerShape(
-                            topStart = 8.dp,
-                            bottomStart = 8.dp,
-                            topEnd = 24.dp,
-                            bottomEnd = 24.dp
-                        ),
+                        emphasis = GlassEmphasis.Regular,
+                        size = GlasmioButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
                             .testTag("recognition_play_next_button")
                     ) {
                         Icon(
                             Icons.AutoMirrored.Rounded.PlaylistAdd,
                             contentDescription = null,
+                            tint = colors.accent,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.recognition_play_next), fontWeight = FontWeight.Bold)
+                        Text(
+                            stringResource(R.string.recognition_play_next),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.accent
+                        )
                     }
                 } else {
-                    FilledTonalButton(
+                    GlasmioButton(
                         onClick = onSearchTrack,
-                        shape = RoundedCornerShape(
-                            topStart = 8.dp,
-                            bottomStart = 8.dp,
-                            topEnd = 24.dp,
-                            bottomEnd = 24.dp
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .defaultMinSize(minHeight = 48.dp)
+                        emphasis = GlassEmphasis.Regular,
+                        size = GlasmioButtonSize.Large,
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(Icons.Rounded.Search, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.search), fontWeight = FontWeight.Bold)
+                        Icon(
+                            Icons.Rounded.Search,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            stringResource(R.string.search),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.accent
+                        )
                     }
                 }
             }
@@ -1039,75 +1010,87 @@ private fun PrimaryMatchCard(
 @Composable
 private fun MatchListRow(
     track: RecognizedTrack,
-    shape: androidx.compose.foundation.shape.CornerBasedShape,
+    isFirst: Boolean,
+    isLast: Boolean,
     onClick: () -> Unit,
 ) {
+    val colors = GlasmioTheme.colors
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) 18.dp else 0.dp,
+        topEnd = if (isFirst) 18.dp else 0.dp,
+        bottomStart = if (isLast) 18.dp else 0.dp,
+        bottomEnd = if (isLast) 18.dp else 0.dp,
+    )
     Surface(
         shape = shape,
-        color = glassContainerColor(),
+        color = colors.elevatedBackground,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 520.dp)
-            .pointerGlassLiftSquash()
-            .interactiveGlassSurface(shape = shape)
             .clip(shape)
             .clickable(onClick = onClick)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .defaultMinSize(minHeight = 56.dp)
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AsyncImage(
-                model = track.coverUrl,
-                contentDescription = track.title,
-                contentScale = ContentScale.Crop,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
                 modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = track.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 60.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                AsyncImage(
+                    model = track.coverUrl,
+                    contentDescription = track.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(colors.systemGray5)
                 )
-                Text(
-                    text = track.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!track.lyricsSnippet.isNullOrBlank()) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = track.lyricsSnippet,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = track.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Text(
+                        text = track.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.secondaryContent,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (!track.lyricsSnippet.isNullOrBlank()) {
+                        Text(
+                            text = track.lyricsSnippet,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
-            }
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f))
+                ) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(R.string.recognition_play_now),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp)
+                        tint = colors.accent,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
+            }
+            if (!isLast) {
+                GlasmioHairlineDivider(insetStart = 74.dp)
             }
         }
     }

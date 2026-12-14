@@ -155,6 +155,11 @@ val LyricsGlowEffectKey = booleanPreferencesKey("lyricsGlowEffect")
 val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
 val LyricsProviderPriorityKey = stringPreferencesKey("lyricsProviderPriority")
+val LyricsFontKey = stringPreferencesKey("lyricsFont")
+
+enum class LyricsFont {
+    SYSTEM, ROBOTO, INTER
+}
 
 enum class LyricsProviderId(
     val id: String,

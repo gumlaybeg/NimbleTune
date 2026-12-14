@@ -169,8 +169,7 @@ import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.PlayerSliderTrack
-import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
@@ -1491,7 +1490,7 @@ private fun PlayerV2Landscape(
                             color = Color.Transparent,
                             modifier = Modifier
                                 .size(56.dp)
-                                .interactiveGlassSurface(
+                                .glasmioInteractiveSurface(
                                     shape = CircleShape,
                                     interactionSource = landscapePlayInteraction,
                                     surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
@@ -1824,7 +1823,7 @@ private fun PlayerV2Landscape(
                             color = Color.Transparent,
                             modifier = Modifier
                                 .size(48.dp)
-                                .interactiveGlassSurface(
+                                .glasmioInteractiveSurface(
                                     shape = CircleShape,
                                     interactionSource = landscapeDrawerPlayInteraction,
                                     surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
@@ -2105,7 +2104,7 @@ private fun PlayerV2Portrait(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .interactiveGlassSurface(
+                                            .glasmioInteractiveSurface(
                                                 shape = CircleShape,
                                                 selected = isLiked,
                                                 surfaceTint = adaptivePrimary.copy(alpha = if (isLiked) 0.18f else 0.10f),
@@ -2127,7 +2126,7 @@ private fun PlayerV2Portrait(
                                     Box(
                                         modifier = Modifier
                                             .size(40.dp)
-                                            .interactiveGlassSurface(
+                                            .glasmioInteractiveSurface(
                                                 shape = CircleShape,
                                                 surfaceTint = adaptivePrimary.copy(alpha = 0.10f),
                                                 fallbackColor = adaptivePrimary.copy(alpha = 0.1f),
@@ -2289,7 +2288,7 @@ private fun PlayerV2Portrait(
                                                 .align(Alignment.BottomEnd)
                                                 .padding(16.dp)
                                                 .size(40.dp)
-                                                .interactiveGlassSurface(
+                                                .glasmioInteractiveSurface(
                                                     shape = CircleShape,
                                                     interactionSource = v2ToggleInteraction,
                                                     surfaceTint = adaptivePrimary.copy(alpha = 0.16f),
@@ -2760,7 +2759,7 @@ internal fun PlayerVideoStage(
                         color = Color.Transparent,
                         shape = CircleShape,
                         modifier = Modifier
-                            .interactiveGlassSurface(
+                            .glasmioInteractiveSurface(
                                 shape = CircleShape,
                                 interactionSource = audioOnlyInteraction,
                                 surfaceTint = Color.Black.copy(alpha = 0.45f),
@@ -2805,7 +2804,7 @@ internal fun PlayerVideoStage(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .size(52.dp)
-                        .interactiveGlassSurface(
+                        .glasmioInteractiveSurface(
                             shape = CircleShape,
                             interactionSource = stagePlayInteraction,
                             surfaceTint = Color.Black.copy(alpha = 0.45f),
@@ -2839,7 +2838,7 @@ internal fun PlayerVideoStage(
                 .align(Alignment.BottomEnd)
                 .padding(8.dp)
                 .minimumInteractiveComponentSize()
-                .interactiveGlassSurface(
+                .glasmioInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = stageFsInteraction,
                     surfaceTint = Color.Black.copy(alpha = 0.45f),

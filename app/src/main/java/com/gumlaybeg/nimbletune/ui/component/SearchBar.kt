@@ -38,7 +38,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarColors
@@ -80,6 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.gumlaybeg.nimbletune.constants.AppBarHeight
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -164,12 +166,13 @@ fun SearchBar(
         }
     }
 
+    val glasmioColors = GlasmioTheme.colors
     BoxWithConstraints(
         modifier = modifier
             .offset {
                 IntOffset(x = 0, y = scrollBehavior.state.heightOffset.roundToInt())
             }
-            .background(MaterialTheme.colorScheme.background),
+            .background(glasmioColors.groupedBackground),
         propagateMinConstraints = true
     ) {
         val height: Dp
@@ -190,13 +193,13 @@ fun SearchBar(
             endPadding = lerp((SearchBarHorizontalPadding + endInset).roundToPx().toFloat(), 0f, animationProgress).toDp()
         }
 
-        val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported() && animationProgress < 0.5f
+        val isCollapsedPill = animationProgress < 0.5f
         val glassCornerShape = (animatedShape as? CornerBasedShape) ?: RoundedCornerShape(SearchBarCornerRadius)
         Surface(
             shape = animatedShape,
-            color = if (useGlass) Color.Transparent else colors.containerColor,
-            contentColor = contentColorFor(colors.containerColor),
-            tonalElevation = if (useGlass) 0.dp else tonalElevation,
+            color = if (isCollapsedPill) Color.Transparent else glasmioColors.groupedBackground,
+            contentColor = glasmioColors.content,
+            tonalElevation = 0.dp,
             modifier = Modifier
                 .padding(
                     top = animatedSurfaceTopPadding,
@@ -205,13 +208,12 @@ fun SearchBar(
                 )
                 .size(width = width, height = height)
                 .then(
-                    if (useGlass) {
-                        Modifier.interactiveGlassSurface(
+                    if (isCollapsedPill) {
+                        Modifier.glasmioInteractiveSurface(
                             shape = glassCornerShape,
                             interactionSource = interactionSource,
-                            surfaceTint = colors.containerColor.copy(alpha = 0.72f),
-                            fallbackColor = colors.containerColor,
-                            liftScale = 1.015f,
+                            fallbackColor = glasmioColors.container,
+                            liftScale = 1.02f,
                             pressScale = 0.985f,
                             squashStrength = 0.015f,
                         )
@@ -239,7 +241,7 @@ fun SearchBar(
 
                 if (animationProgress > 0) {
                     Column(Modifier.alpha(animationProgress)) {
-                        HorizontalDivider(color = colors.dividerColor)
+                        GlasmioHairlineDivider(insetStart = 0.dp)
                         content()
                     }
                 }

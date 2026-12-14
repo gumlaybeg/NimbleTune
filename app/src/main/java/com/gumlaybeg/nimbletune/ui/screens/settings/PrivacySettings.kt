@@ -1,6 +1,8 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,25 +12,22 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ManageSearch
 import androidx.compose.material.icons.rounded.ClearAll
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,15 +40,12 @@ import com.gumlaybeg.nimbletune.constants.PauseRemoteListenHistoryKey
 import com.gumlaybeg.nimbletune.constants.PauseSearchHistoryKey
 import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,101 +99,98 @@ fun PrivacySettings(
         )
     }
 
-    val screenBackdrop = rememberLayerBackdrop()
+    val glasmioColors = GlasmioTheme.colors
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
+    val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
 
-    androidx.compose.foundation.layout.Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(glasmioColors.groupedBackground)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(LocalPlayerAwareWindowInsets.current)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .layerBackdrop(screenBackdrop),
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-        Text(
-            text = stringResource(R.string.privacy),
-            style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.SemiBold),
-            color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp)
-        )
+            Spacer(modifier = Modifier.height(52.dp))
 
-        ExpressiveSettingGroup(
-            title = stringResource(R.string.history),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.History),
-                    title = { Text(stringResource(R.string.pause_listen_history)) },
-                    trailingContent = {
-                        ModernSwitch(
-                            checked = pauseListenHistory,
-                            onCheckedChange = onPauseListenHistoryChange
-                        )
-                    },
-                    onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.History),
-                    title = { Text(stringResource(R.string.pause_remote_listen_history)) },
-                    enabled = !pauseListenHistory,
-                    trailingContent = {
-                        ModernSwitch(
-                            checked = pauseRemoteListenHistory,
-                            onCheckedChange = onPauseRemoteListenHistoryChange,
-                            enabled = !pauseListenHistory
-                        )
-                    },
-                    onClick = { if (!pauseListenHistory) onPauseRemoteListenHistoryChange(!pauseRemoteListenHistory) }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.ClearAll),
-                    title = { Text(stringResource(R.string.clear_listen_history)) },
-                    onClick = { showClearListenHistoryDialog = true }
-                )
+            Text(
+                text = stringResource(R.string.privacy),
+                style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
+                color = glasmioColors.content,
+                modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
-        )
 
-        ExpressiveSettingGroup(
-            title = stringResource(R.string.search),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.SearchOff),
-                    title = { Text(stringResource(R.string.pause_search_history)) },
-                    trailingContent = {
-                        ModernSwitch(
-                            checked = pauseSearchHistory,
-                            onCheckedChange = onPauseSearchHistoryChange
-                        )
-                    },
-                    onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
-                ),
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.ManageSearch),
-                    title = { Text(stringResource(R.string.clear_search_history)) },
-                    onClick = { showClearSearchHistoryDialog = true }
-                )
-            )
-        )
-
-        Spacer(modifier = Modifier.height(48.dp))
-    }
-
-        TopAppBar(
-            title = { },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = null
+            ExpressiveSettingGroup(
+                title = stringResource(R.string.history),
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.History),
+                        title = { Text(stringResource(R.string.pause_listen_history)) },
+                        trailingContent = {
+                            ModernSwitch(
+                                checked = pauseListenHistory,
+                                onCheckedChange = onPauseListenHistoryChange
+                            )
+                        },
+                        onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
+                    ),
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.History),
+                        title = { Text(stringResource(R.string.pause_remote_listen_history)) },
+                        enabled = !pauseListenHistory,
+                        trailingContent = {
+                            ModernSwitch(
+                                checked = pauseRemoteListenHistory,
+                                onCheckedChange = onPauseRemoteListenHistoryChange,
+                                enabled = !pauseListenHistory
+                            )
+                        },
+                        onClick = { if (!pauseListenHistory) onPauseRemoteListenHistoryChange(!pauseRemoteListenHistory) }
+                    ),
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.ClearAll),
+                        title = { Text(stringResource(R.string.clear_listen_history)) },
+                        onClick = { showClearListenHistoryDialog = true }
                     )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+                )
+            )
+
+            ExpressiveSettingGroup(
+                title = stringResource(R.string.search),
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.SearchOff),
+                        title = { Text(stringResource(R.string.pause_search_history)) },
+                        trailingContent = {
+                            ModernSwitch(
+                                checked = pauseSearchHistory,
+                                onCheckedChange = onPauseSearchHistoryChange
+                            )
+                        },
+                        onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
+                    ),
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.ManageSearch),
+                        title = { Text(stringResource(R.string.clear_search_history)) },
+                        onClick = { showClearSearchHistoryDialog = true }
+                    )
+                )
+            )
+
+            Spacer(modifier = Modifier.height(48.dp))
+        }
+
+        GlasmioTopBar(
+            onBack = { navController.navigateUp() },
+            onBackLongClick = { navController.backToMain() },
+            title = stringResource(R.string.privacy),
+            titleAlpha = titleAlpha,
         )
     }
 }

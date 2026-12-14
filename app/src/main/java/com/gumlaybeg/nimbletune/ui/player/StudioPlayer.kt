@@ -126,6 +126,8 @@ import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
+import com.gumlaybeg.nimbletune.constants.LyricsFont
+import com.gumlaybeg.nimbletune.constants.LyricsFontKey
 import com.gumlaybeg.nimbletune.constants.PlaylistEditLockKey
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
@@ -145,14 +147,14 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.MediaMetadataListItem
 import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
-import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
 import com.gumlaybeg.nimbletune.ui.utils.fadingEdge
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
 import com.gumlaybeg.nimbletune.ui.utils.resize
+import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
@@ -203,6 +205,7 @@ internal fun StudioNowPlayingScreen(
     val queueTitle by playerConnection.queueTitle.collectAsState()
     val isLoading by playerConnection.isLoading.collectAsState()
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(AutoLoadMoreKey, defaultValue = true)
+    val lyricsFont by rememberEnumPreference(LyricsFontKey, defaultValue = LyricsFont.INTER)
 
     val (audioOutputs, onSelectAudioOutput) = rememberStudioAudioOutputs(playerConnection.player as? ExoPlayer)
     val activeOutput = remember(audioOutputs) { audioOutputs.firstOrNull { it.isActive } }
@@ -370,6 +373,7 @@ internal fun StudioNowPlayingScreen(
                     currentLyricLine = currentLyricLine,
                     currentLyricEntry = currentLyricEntry,
                     nextLyricEntryTime = nextLyricEntryTime,
+                    lyricsFont = lyricsFont,
                     playerBackground = playerBackground,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
@@ -421,6 +425,7 @@ internal fun StudioNowPlayingScreen(
                     currentLyricLine = currentLyricLine,
                     currentLyricEntry = currentLyricEntry,
                     nextLyricEntryTime = nextLyricEntryTime,
+                    lyricsFont = lyricsFont,
                     playerBackground = playerBackground,
                     coverResolution = coverResolution,
                     isFullscreenVideo = isFullscreenVideo,
@@ -489,6 +494,7 @@ private fun StudioPortraitPlayer(
     currentLyricLine: String?,
     currentLyricEntry: LyricsEntry?,
     nextLyricEntryTime: Long?,
+    lyricsFont: LyricsFont,
     playerBackground: PlayerBackgroundStyle,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
@@ -687,6 +693,7 @@ private fun StudioPortraitPlayer(
                                         isLightBackground = !lightInk,
                                         lyricsTextSize = 14.5f,
                                         compactMode = true,
+                                        lyricsFont = lyricsFont,
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(top = 6.dp)
@@ -756,7 +763,7 @@ private fun StudioPortraitPlayer(
                                                 .align(Alignment.BottomEnd)
                                                 .padding(14.dp)
                                                 .size(44.dp)
-                                                .interactiveGlassSurface(
+                                                .glasmioInteractiveSurface(
                                                     shape = CircleShape,
                                                     interactionSource = deckToggleInteraction,
                                                     surfaceTint = if (lightInk) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
@@ -922,6 +929,7 @@ private fun StudioLandscapePlayer(
     currentLyricLine: String?,
     currentLyricEntry: LyricsEntry?,
     nextLyricEntryTime: Long?,
+    lyricsFont: LyricsFont,
     playerBackground: PlayerBackgroundStyle,
     coverResolution: CoverResolution,
     isFullscreenVideo: Boolean,
@@ -1166,6 +1174,7 @@ private fun StudioLandscapePlayer(
                                                  isLightBackground = !lightInk,
                                                  lyricsTextSize = 14f,
                                                  compactMode = true,
+                                                 lyricsFont = lyricsFont,
                                                  modifier = Modifier
                                                      .fillMaxWidth()
                                                      .padding(top = 6.dp)
@@ -1839,12 +1848,8 @@ private fun StudioInlineQueuePanel(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 2.dp)
-                                    .interactiveGlassSurface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        selected = isActive,
-                                        surfaceTint = rowSurface,
-                                        fallbackColor = rowSurface,
-                                    ),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(rowSurface),
                             ) {
                                 MediaMetadataListItem(
                                     mediaMetadata = metadata,

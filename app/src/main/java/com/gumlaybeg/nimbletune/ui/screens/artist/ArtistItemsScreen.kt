@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.screens.artist
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -25,20 +26,16 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +58,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -74,25 +70,21 @@ import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
-import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.glassTopAppBarColors
-import com.gumlaybeg.nimbletune.ui.component.glassTopBarSurface
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.ArtistItemsViewModel
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
@@ -101,12 +93,11 @@ import com.music.innertube.models.SongItem
 @OptIn(
     ExperimentalFoundationApi::class,
     ExperimentalMaterial3Api::class,
-    ExperimentalMaterial3ExpressiveApi::class,
 )
 @Composable
 fun ArtistItemsScreen(
     navController: NavController,
-    scrollBehavior: TopAppBarScrollBehavior,
+    @Suppress("UNUSED_PARAMETER") scrollBehavior: TopAppBarScrollBehavior,
     viewModel: ArtistItemsViewModel = hiltViewModel(),
 ) {
     val haptic = LocalHapticFeedback.current
@@ -114,6 +105,8 @@ fun ArtistItemsScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val colors = GlasmioTheme.colors
+    val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     val lazyListState = rememberLazyListState()
     val lazyGridState = rememberLazyGridState()
@@ -173,12 +166,11 @@ fun ArtistItemsScreen(
     }
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val screenBackdrop = rememberLayerBackdrop()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(colors.groupedBackground)
     ) {
         if (itemsPage == null) {
             Box(
@@ -189,11 +181,10 @@ fun ArtistItemsScreen(
                 contentAlignment = Alignment.TopCenter
             ) {
                 Surface(
-                    shape = RoundedCornerShape(32.dp),
-                    color = glassContainerColor(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .interactiveGlassSurface(shape = RoundedCornerShape(32.dp))
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.elevatedBackground,
+                    border = cardBorder,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -202,12 +193,16 @@ fun ArtistItemsScreen(
                             .fillMaxWidth()
                             .padding(vertical = 64.dp, horizontal = 24.dp)
                     ) {
-                        ContainedLoadingIndicator(modifier = Modifier.size(56.dp))
+                        CircularProgressIndicator(
+                            color = colors.accent,
+                            strokeWidth = 3.dp,
+                            modifier = Modifier.size(36.dp)
+                        )
                         Text(
                             text = stringResource(R.string.please_wait),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = colors.secondaryContent
                         )
                     }
                 }
@@ -216,12 +211,10 @@ fun ArtistItemsScreen(
             LazyColumn(
                 state = lazyListState,
                 contentPadding = PaddingValues(
-                    top = awareInsets.calculateTopPadding() + 4.dp,
+                    top = awareInsets.calculateTopPadding() + 8.dp,
                     bottom = awareInsets.calculateBottomPadding() + 24.dp,
                 ),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(screenBackdrop)
+                modifier = Modifier.fillMaxSize()
             ) {
                 item(
                     key = "header",
@@ -277,10 +270,9 @@ fun ArtistItemsScreen(
                         content = {
                             Surface(
                                 shape = cardShape,
-                                color = glassContainerColor(),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .interactiveGlassSurface(shape = cardShape)
+                                color = colors.elevatedBackground,
+                                border = cardBorder,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 YouTubeListItem(
                                     item = song,
@@ -294,7 +286,7 @@ fun ArtistItemsScreen(
                                                     onCheckedChange = onCheckedChange
                                                 )
                                             } else {
-                                                IconButton(
+                                                GlasmioIconButton(
                                                     onClick = {
                                                         menuState.show {
                                                             YouTubeSongMenu(
@@ -303,11 +295,14 @@ fun ArtistItemsScreen(
                                                                 onDismiss = menuState::dismiss
                                                             )
                                                         }
-                                                    }
+                                                    },
+                                                    size = 36.dp,
+                                                    contentColor = colors.secondaryContent,
                                                 ) {
                                                     Icon(
                                                         Icons.Rounded.MoreVert,
-                                                        contentDescription = stringResource(R.string.more_options)
+                                                        contentDescription = stringResource(R.string.more_options),
+                                                        modifier = Modifier.size(18.dp),
                                                     )
                                                 }
                                             }
@@ -355,7 +350,11 @@ fun ArtistItemsScreen(
                                 .padding(vertical = 20.dp)
                                 .animateItem()
                         ) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(44.dp))
+                            CircularProgressIndicator(
+                                color = colors.accent,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(30.dp)
+                            )
                         }
                     }
                 }
@@ -376,9 +375,7 @@ fun ArtistItemsScreen(
                     top = awareInsets.calculateTopPadding() + 8.dp,
                     bottom = awareInsets.calculateBottomPadding() + 24.dp,
                 ),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(screenBackdrop)
+                modifier = Modifier.fillMaxSize()
             ) {
                 itemsIndexed(
                     items = allItems,
@@ -386,11 +383,10 @@ fun ArtistItemsScreen(
                 ) { _, item ->
                     val isPremiumLocked = item.isPremiumLocked
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = glassContainerColor(),
-                        modifier = Modifier
-                            .animateItem()
-                            .interactiveGlassSurface(shape = RoundedCornerShape(22.dp))
+                        shape = RoundedCornerShape(18.dp),
+                        color = colors.elevatedBackground,
+                        border = cardBorder,
+                        modifier = Modifier.animateItem()
                     ) {
                         YouTubeGridItem(
                             item = item,
@@ -469,37 +465,24 @@ fun ArtistItemsScreen(
                                 .padding(vertical = 20.dp)
                                 .animateItem()
                         ) {
-                            ContainedLoadingIndicator(modifier = Modifier.size(44.dp))
+                            CircularProgressIndicator(
+                                color = colors.accent,
+                                strokeWidth = 2.5.dp,
+                                modifier = Modifier.size(30.dp)
+                            )
                         }
                     }
                 }
             }
         }
 
-        TopAppBar(
-            title = {
-                Text(
-                    text = title,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            navigationIcon = {
-                IconButton(
-                    onClick = navController::navigateUp,
-                    onLongClick = navController::backToMain,
-                    modifier = Modifier.testTag("artist_items_back")
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = stringResource(R.string.action_back)
-                    )
-                }
-            },
-            colors = glassTopAppBarColors(),
-            modifier = Modifier.glassTopBarSurface(screenBackdrop),
-            scrollBehavior = scrollBehavior
+        GlasmioTopBar(
+            onBack = navController::navigateUp,
+            onBackLongClick = navController::backToMain,
+            backButtonModifier = Modifier.testTag("artist_items_back"),
+            title = title.takeIf { it.isNotBlank() },
+            titleAlpha = 1f,
+            modifier = Modifier.align(Alignment.TopCenter),
         )
 
         SnackbarHost(

@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.screens.search
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,11 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.NavigateNext
@@ -56,11 +57,8 @@ import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
 import com.gumlaybeg.nimbletune.ui.component.PlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
-import com.gumlaybeg.nimbletune.ui.component.glassContainerColor
-import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
-import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
-import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
-import com.gumlaybeg.nimbletune.ui.component.listItemShape
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
 import com.gumlaybeg.nimbletune.viewmodels.LocalFilter
 import com.gumlaybeg.nimbletune.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
@@ -77,6 +75,7 @@ fun LocalSearchScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
+    val glasmioColors = GlasmioTheme.colors
 
     val searchFilter by viewModel.filter.collectAsState()
     val result by viewModel.result.collectAsState()
@@ -99,30 +98,23 @@ fun LocalSearchScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(glasmioColors.groupedBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Surface(
-                shape = CircleShape,
-                color = glassContainerColor(),
+            ChipsRow(
+                chips = listOf(
+                    LocalFilter.ALL to stringResource(R.string.filter_all),
+                    LocalFilter.SONG to stringResource(R.string.filter_songs),
+                    LocalFilter.ALBUM to stringResource(R.string.filter_albums),
+                    LocalFilter.ARTIST to stringResource(R.string.filter_artists),
+                    LocalFilter.PLAYLIST to stringResource(R.string.filter_playlists)
+                ),
+                currentValue = searchFilter,
+                onValueUpdate = { viewModel.filter.value = it },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .interactiveGlassSurface(shape = CircleShape)
-            ) {
-                ChipsRow(
-                    chips = listOf(
-                        LocalFilter.ALL to stringResource(R.string.filter_all),
-                        LocalFilter.SONG to stringResource(R.string.filter_songs),
-                        LocalFilter.ALBUM to stringResource(R.string.filter_albums),
-                        LocalFilter.ARTIST to stringResource(R.string.filter_artists),
-                        LocalFilter.PLAYLIST to stringResource(R.string.filter_playlists)
-                    ),
-                    currentValue = searchFilter,
-                    onValueUpdate = { viewModel.filter.value = it },
-                    modifier = Modifier.padding(vertical = 2.dp)
-                )
-            }
+                    .padding(vertical = 8.dp)
+            )
 
             LazyColumn(
                 state = lazyListState,
@@ -133,14 +125,13 @@ fun LocalSearchScreen(
                     if (result.filter == LocalFilter.ALL) {
                         item(key = filter) {
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(top = 12.dp, bottom = 6.dp)
-                                    .pointerGlassLiftSquash()
+                                    .padding(top = 14.dp, bottom = 6.dp)
                                     .clickable { viewModel.filter.value = filter }
-                                    .padding(horizontal = 4.dp, vertical = 6.dp)
+                                    .padding(horizontal = 4.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = stringResource(
@@ -154,21 +145,16 @@ fun LocalSearchScreen(
                                     ),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
+                                    color = glasmioColors.content,
                                     modifier = Modifier.weight(1f)
                                 )
 
-                                Surface(
-                                    shape = CircleShape,
-                                    color = MaterialTheme.colorScheme.secondaryContainer,
-                                    modifier = Modifier.liquidGlassRim(CircleShape)
-                                ) {
-                                    Icon(
-                                        Icons.AutoMirrored.Rounded.NavigateNext,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.padding(6.dp)
-                                    )
-                                }
+                                Icon(
+                                    Icons.AutoMirrored.Rounded.NavigateNext,
+                                    contentDescription = null,
+                                    tint = glasmioColors.tertiaryContent,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
                     }
@@ -178,68 +164,79 @@ fun LocalSearchScreen(
                         key = { _, it -> it.id },
                         contentType = { _, _ -> CONTENT_TYPE_LIST }
                     ) { index, item ->
+                        val isFirst = index == 0
+                        val isLast = index == items.lastIndex
+                        val rowShape = RoundedCornerShape(
+                            topStart = if (isFirst) 18.dp else 0.dp,
+                            topEnd = if (isFirst) 18.dp else 0.dp,
+                            bottomStart = if (isLast) 18.dp else 0.dp,
+                            bottomEnd = if (isLast) 18.dp else 0.dp,
+                        )
                         Surface(
-                            shape = listItemShape(index = index, total = items.size),
-                            color = glassContainerColor(),
+                            shape = rowShape,
+                            color = glasmioColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 1.5.dp)
                                 .animateItem()
-                                .interactiveGlassSurface(shape = listItemShape(index = index, total = items.size))
                         ) {
-                            when (item) {
-                                is Song -> {
-                                    val isPremiumTrack = item.id.startsWith("ytp_")
-                                    SongListItem(
-                                        song = item,
-                                        onPlay = {
-                                            if (isPremiumTrack) return@SongListItem
-                                            val playableSongs = result.map
-                                                .getOrDefault(LocalFilter.SONG, emptyList())
-                                                .filterIsInstance<Song>()
-                                                .filterNot { it.id.startsWith("ytp_") }
-                                            if (playableSongs.isNotEmpty()) {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = "${context.getString(R.string.queue_searched_songs_ot)} $query",
-                                                        items = playableSongs.map { it.toMediaMetadata() },
-                                                        startIndex = playableSongs.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                when (item) {
+                                    is Song -> {
+                                        val isPremiumTrack = item.id.startsWith("ytp_")
+                                        SongListItem(
+                                            song = item,
+                                            onPlay = {
+                                                if (isPremiumTrack) return@SongListItem
+                                                val playableSongs = result.map
+                                                    .getOrDefault(LocalFilter.SONG, emptyList())
+                                                    .filterIsInstance<Song>()
+                                                    .filterNot { it.id.startsWith("ytp_") }
+                                                if (playableSongs.isNotEmpty()) {
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = "${context.getString(R.string.queue_searched_songs_ot)} $query",
+                                                            items = playableSongs.map { it.toMediaMetadata() },
+                                                            startIndex = playableSongs.indexOfFirst { it.id == item.id }.coerceAtLeast(0)
+                                                        )
                                                     )
-                                                )
-                                            }
-                                        },
-                                        onSelectedChange = { },
-                                        inSelectMode = false,
-                                        isSelected = false,
-                                        navController = navController,
+                                                }
+                                            },
+                                            onSelectedChange = { },
+                                            inSelectMode = false,
+                                            isSelected = false,
+                                            navController = navController,
+                                        )
+                                    }
+
+                                    is Album -> AlbumListItem(
+                                        album = item,
+                                        isActive = item.id == mediaMetadata?.album?.id,
+                                        isPlaying = isPlaying,
+                                        modifier = Modifier.clickable {
+                                            onDismiss()
+                                            navController.navigate("album/${item.id}")
+                                        }
+                                    )
+
+                                    is Artist -> ArtistListItem(
+                                        artist = item,
+                                        modifier = Modifier.clickable {
+                                            onDismiss()
+                                            navController.navigate("artist/${item.id}")
+                                        }
+                                    )
+
+                                    is Playlist -> PlaylistListItem(
+                                        playlist = item,
+                                        modifier = Modifier.clickable {
+                                            onDismiss()
+                                            navController.navigate("local_playlist/${item.id}")
+                                        }
                                     )
                                 }
-
-                                is Album -> AlbumListItem(
-                                    album = item,
-                                    isActive = item.id == mediaMetadata?.album?.id,
-                                    isPlaying = isPlaying,
-                                    modifier = Modifier.clickable {
-                                        onDismiss()
-                                        navController.navigate("album/${item.id}")
-                                    }
-                                )
-
-                                is Artist -> ArtistListItem(
-                                    artist = item,
-                                    modifier = Modifier.clickable {
-                                        onDismiss()
-                                        navController.navigate("artist/${item.id}")
-                                    }
-                                )
-
-                                is Playlist -> PlaylistListItem(
-                                    playlist = item,
-                                    modifier = Modifier.clickable {
-                                        onDismiss()
-                                        navController.navigate("local_playlist/${item.id}")
-                                    }
-                                )
+                                if (!isLast) {
+                                    GlasmioHairlineDivider(insetStart = 72.dp)
+                                }
                             }
                         }
                     }
@@ -247,14 +244,15 @@ fun LocalSearchScreen(
 
                 if (result.query.isNotEmpty() && result.map.isEmpty()) {
                     item(key = "no_result") {
+                        val cardShape = RoundedCornerShape(20.dp)
                         Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = glassContainerColor(),
+                            shape = cardShape,
+                            color = glasmioColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .interactiveGlassSurface(shape = RoundedCornerShape(28.dp))
+                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
