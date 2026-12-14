@@ -1,10 +1,15 @@
 package com.gumlaybeg.nimbletune.ui.menu
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,13 +20,18 @@ import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.FileDownload
+import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
+import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioCascadingMenu
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioMenuItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -234,99 +244,323 @@ fun YouTubeSongMenu(
         }
     )
 
-    HorizontalDivider()
+    val liquidGlassEnabled = LocalLiquidGlassEnabled.current
+    val playlists by database.editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
 
-    GridMenu(
-        contentPadding = PaddingValues(
-            start = 8.dp,
-            top = 8.dp,
-            end = 8.dp,
-            bottom = 16.dp
-        )
-    ) {
-        GridMenuItem(
-            icon = Icons.Rounded.Radio,
-            title = R.string.start_radio
-        ) {
-            playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
-            onDismiss()
-        }
-        GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-            title = R.string.play_next
-        ) {
-            playerConnection.enqueueNext(song.toMediaItem())
-            onDismiss()
-        }
-        GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
-            title = R.string.add_to_queue
-        ) {
-            showChooseQueueDialog = true
-        }
-        GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-            title = R.string.add_to_playlist
-        ) {
-            showChoosePlaylistDialog = true
-        }
-        DownloadGridMenu(
-            state = download?.state,
-            onDownload = {
-                database.transaction {
-                    insert(song.toMediaMetadata())
-                }
-                downloadUtil.download(song.toMediaMetadata())
-            },
-            onRemoveDownload = {
-                DownloadService.sendRemoveDownload(
-                    context,
-                    ExoDownloadService::class.java,
-                    song.id,
-                    false
+    if (liquidGlassEnabled) {
+        val cascadingMenuItems = remember(song, playlists, download, artists) {
+            val list = mutableListOf<GlasmioMenuItem>()
+
+            list.add(
+                GlasmioMenuItem(
+                    id = "start_radio",
+                    title = context.getString(R.string.start_radio),
+                    icon = Icons.Rounded.Radio,
+                    onClick = {
+                        playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
+                        onDismiss()
+                    }
+                )
+            )
+
+            list.add(
+                GlasmioMenuItem(
+                    id = "play_next",
+                    title = context.getString(R.string.play_next),
+                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    onClick = {
+                        playerConnection.enqueueNext(song.toMediaItem())
+                        onDismiss()
+                    }
+                )
+            )
+
+            list.add(
+                GlasmioMenuItem(
+                    id = "add_to_queue",
+                    title = context.getString(R.string.add_to_queue),
+                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    onClick = {
+                        showChooseQueueDialog = true
+                    }
+                )
+            )
+
+            // Cascading submenu for playlists
+            val playlistSubItems = playlists.map { pl ->
+                GlasmioMenuItem(
+                    id = "playlist_${pl.id}",
+                    title = pl.name,
+                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    onClick = {
+                        database.transaction {
+                            insert(song.toMediaMetadata())
+                        }
+                        coroutineScope.launch(Dispatchers.IO) {
+                            pl.playlist.browseId?.let { browseId ->
+                                YouTube.addToPlaylist(browseId, song.id)
+                            }
+                        }
+                        onDismiss()
+                    }
                 )
             }
-        )
-        GridMenuItem(
-            modifier = Modifier.testTag("youtube_song_menu_export_audio"),
-            icon = Icons.Rounded.FileDownload,
-            title = R.string.export_audio
-        ) {
-            showExportSheet = true
-        }
-        if (artists.isNotEmpty()) {
-            GridMenuItem(
-                icon = Icons.Rounded.Person,
-                title = R.string.view_artist
-            ) {
+            list.add(
+                GlasmioMenuItem(
+                    id = "add_to_playlist",
+                    title = context.getString(R.string.add_to_playlist),
+                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    subItems = playlistSubItems.ifEmpty { null },
+                    onClick = if (playlistSubItems.isEmpty()) { { showChoosePlaylistDialog = true } } else null
+                )
+            )
+
+            if (artists.isNotEmpty()) {
                 if (artists.size == 1) {
-                    navController.navigate("artist/${artists[0].id}")
-                    onDismiss()
+                    list.add(
+                        GlasmioMenuItem(
+                            id = "view_artist",
+                            title = context.getString(R.string.view_artist),
+                            secondaryText = artists[0].name,
+                            icon = Icons.Rounded.Person,
+                            onClick = {
+                                navController.navigate("artist/${artists[0].id}")
+                                onDismiss()
+                            }
+                        )
+                    )
                 } else {
-                    showSelectArtistDialog = true
+                    list.add(
+                        GlasmioMenuItem(
+                            id = "view_artist",
+                            title = context.getString(R.string.view_artist),
+                            icon = Icons.Rounded.Person,
+                            subItems = artists.map { a ->
+                                GlasmioMenuItem(
+                                    id = "artist_${a.id}",
+                                    title = a.name,
+                                    icon = Icons.Rounded.Person,
+                                    onClick = {
+                                        navController.navigate("artist/${a.id}")
+                                        onDismiss()
+                                    }
+                                )
+                            }
+                        )
+                    )
                 }
             }
+
+            song.album?.let { album ->
+                list.add(
+                    GlasmioMenuItem(
+                        id = "view_album",
+                        title = context.getString(R.string.view_album),
+                        secondaryText = album.name,
+                        icon = Icons.Rounded.Album,
+                        onClick = {
+                            navController.navigate("album/${album.id}")
+                            onDismiss()
+                        }
+                    )
+                )
+            }
+
+            // Cascading submenu for share
+            list.add(
+                GlasmioMenuItem(
+                    id = "share",
+                    title = context.getString(R.string.share),
+                    icon = Icons.Rounded.Share,
+                    subItems = listOf(
+                        GlasmioMenuItem(
+                            id = "share_link",
+                            title = "Share via...",
+                            icon = Icons.Rounded.Share,
+                            onClick = {
+                                val intent = Intent().apply {
+                                    action = Intent.ACTION_SEND
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, song.shareLink)
+                                }
+                                context.startActivity(Intent.createChooser(intent, null))
+                                onDismiss()
+                            }
+                        ),
+                        GlasmioMenuItem(
+                            id = "copy_link",
+                            title = "Copy Link",
+                            icon = Icons.Rounded.ContentCopy,
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("Song Link", song.shareLink)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                                onDismiss()
+                            }
+                        )
+                    )
+                )
+            )
+
+            // Download item
+            if (download?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) {
+                list.add(
+                    GlasmioMenuItem(
+                        id = "remove_download",
+                        title = context.getString(R.string.remove_download),
+                        icon = Icons.Rounded.OfflinePin,
+                        isDestructive = true,
+                        onClick = {
+                            DownloadService.sendRemoveDownload(
+                                context,
+                                ExoDownloadService::class.java,
+                                song.id,
+                                false
+                            )
+                            onDismiss()
+                        }
+                    )
+                )
+            } else {
+                list.add(
+                    GlasmioMenuItem(
+                        id = "download",
+                        title = context.getString(R.string.download),
+                        icon = Icons.Rounded.FileDownload,
+                        onClick = {
+                            database.transaction {
+                                insert(song.toMediaMetadata())
+                            }
+                            downloadUtil.download(song.toMediaMetadata())
+                            onDismiss()
+                        }
+                    )
+                )
+            }
+
+            list.add(
+                GlasmioMenuItem(
+                    id = "export_audio",
+                    title = context.getString(R.string.export_audio),
+                    icon = Icons.Rounded.FileDownload,
+                    onClick = {
+                        showExportSheet = true
+                    }
+                )
+            )
+
+            list
         }
-        song.album?.let { album ->
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            GlasmioCascadingMenu(
+                items = cascadingMenuItems,
+                title = song.title,
+                modifier = Modifier.fillMaxWidth(),
+                onDismissRequest = onDismiss,
+            )
+        }
+    } else {
+        HorizontalDivider()
+
+        GridMenu(
+            contentPadding = PaddingValues(
+                start = 8.dp,
+                top = 8.dp,
+                end = 8.dp,
+                bottom = 16.dp
+            )
+        ) {
             GridMenuItem(
-                icon = Icons.Rounded.Album,
-                title = R.string.view_album
+                icon = Icons.Rounded.Radio,
+                title = R.string.start_radio
             ) {
-                navController.navigate("album/${album.id}")
+                playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
                 onDismiss()
             }
-        }
-        GridMenuItem(
-            icon = Icons.Rounded.Share,
-            title = R.string.share
-        ) {
-            val intent = Intent().apply {
-                action = Intent.ACTION_SEND
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, song.shareLink)
+            GridMenuItem(
+                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                title = R.string.play_next
+            ) {
+                playerConnection.enqueueNext(song.toMediaItem())
+                onDismiss()
             }
-            context.startActivity(Intent.createChooser(intent, null))
-            onDismiss()
+            GridMenuItem(
+                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                title = R.string.add_to_queue
+            ) {
+                showChooseQueueDialog = true
+            }
+            GridMenuItem(
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                title = R.string.add_to_playlist
+            ) {
+                showChoosePlaylistDialog = true
+            }
+            DownloadGridMenu(
+                state = download?.state,
+                onDownload = {
+                    database.transaction {
+                        insert(song.toMediaMetadata())
+                    }
+                    downloadUtil.download(song.toMediaMetadata())
+                },
+                onRemoveDownload = {
+                    DownloadService.sendRemoveDownload(
+                        context,
+                        ExoDownloadService::class.java,
+                        song.id,
+                        false
+                    )
+                }
+            )
+            GridMenuItem(
+                modifier = Modifier.testTag("youtube_song_menu_export_audio"),
+                icon = Icons.Rounded.FileDownload,
+                title = R.string.export_audio
+            ) {
+                showExportSheet = true
+            }
+            if (artists.isNotEmpty()) {
+                GridMenuItem(
+                    icon = Icons.Rounded.Person,
+                    title = R.string.view_artist
+                ) {
+                    if (artists.size == 1) {
+                        navController.navigate("artist/${artists[0].id}")
+                        onDismiss()
+                    } else {
+                        showSelectArtistDialog = true
+                    }
+                }
+            }
+            song.album?.let { album ->
+                GridMenuItem(
+                    icon = Icons.Rounded.Album,
+                    title = R.string.view_album
+                ) {
+                    navController.navigate("album/${album.id}")
+                    onDismiss()
+                }
+            }
+            GridMenuItem(
+                icon = Icons.Rounded.Share,
+                title = R.string.share
+            ) {
+                val intent = Intent().apply {
+                    action = Intent.ACTION_SEND
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, song.shareLink)
+                }
+                context.startActivity(Intent.createChooser(intent, null))
+                onDismiss()
+            }
         }
     }
 }

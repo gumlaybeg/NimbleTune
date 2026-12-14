@@ -60,6 +60,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -403,23 +404,11 @@ fun MusicRecognitionScreen(
 
             if (uiState.mode == MusicRecognitionMode.SING) {
                 item(key = "sing_lyrics_input") {
-                    OutlinedTextField(
+                    GlasmioEditableText(
                         value = uiState.editableLyricsQuery,
                         onValueChange = viewModel::onEditableLyricsChange,
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.recognition_search_lyrics_hint),
-                                color = glasmioColors.secondaryContent,
-                            )
-                        },
+                        placeholder = stringResource(R.string.recognition_search_lyrics_hint),
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = glasmioColors.elevatedBackground,
-                            unfocusedContainerColor = glasmioColors.elevatedBackground,
-                            focusedBorderColor = glasmioColors.accent,
-                            unfocusedBorderColor = glasmioColors.separator.copy(alpha = 0.6f),
-                        ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
                             onSearch = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) }
@@ -450,23 +439,11 @@ fun MusicRecognitionScreen(
                 (uiState.noteHistory.isNotEmpty() || uiState.phase == RecognitionPhase.NO_MATCH)
             ) {
                 item(key = "hum_hint_input_item") {
-                    OutlinedTextField(
+                    GlasmioEditableText(
                         value = uiState.humHintQuery,
                         onValueChange = viewModel::onHumHintChange,
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.recognition_hum_hint),
-                                color = glasmioColors.secondaryContent,
-                            )
-                        },
+                        placeholder = stringResource(R.string.recognition_hum_hint),
                         singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = glasmioColors.elevatedBackground,
-                            unfocusedContainerColor = glasmioColors.elevatedBackground,
-                            focusedBorderColor = glasmioColors.accent,
-                            unfocusedBorderColor = glasmioColors.separator.copy(alpha = 0.6f),
-                        ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(
                             onSearch = { viewModel.identifyHumWithHint(uiState.humHintQuery) }

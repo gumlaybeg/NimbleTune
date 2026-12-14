@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -257,28 +258,15 @@ fun HistoryScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            TextField(
+                            GlasmioEditableText(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = {
-                                    Text(
-                                        text = stringResource(R.string.search),
-                                        style = MaterialTheme.typography.titleMedium
-                                    )
-                                },
+                                placeholder = stringResource(R.string.search),
                                 singleLine = true,
                                 textStyle = MaterialTheme.typography.titleMedium,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent,
-                                    disabledIndicatorColor = Color.Transparent,
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .focusRequester(focusRequester)
+                                focusRequester = focusRequester,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
