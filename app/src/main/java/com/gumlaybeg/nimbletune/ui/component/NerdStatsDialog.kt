@@ -269,12 +269,9 @@ fun NerdStatsDialog(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = animateDismiss,
-        sheetState = sheetState,
-        dragHandle = { androidx.compose.material3.BottomSheetDefaults.DragHandle() },
+    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentWindowInsets = { androidx.compose.material3.BottomSheetDefaults.windowInsets },
         modifier = Modifier.testTag("nerd_stats_dialog"),
     ) {
         Column(

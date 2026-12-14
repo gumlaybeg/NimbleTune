@@ -307,20 +307,46 @@ fun FullscreenVideoScreen(
     }
 
     val textureView = remember { TextureView(context) }
-    DisposableEffect(playerConnection.player, textureView, isFullscreenActive) {
+    var localSurfaceHasFrame by remember(mediaMetadata?.id, mediaMetadata?.isVideo) { mutableStateOf(false) }
+    val effectiveHasVideoFrame = hasRenderedVideoFrame || localSurfaceHasFrame
+    DisposableEffect(
+        playerConnection.player,
+        textureView,
+        isFullscreenActive,
+        mediaMetadata?.id,
+        mediaMetadata?.isVideo,
+    ) {
         var attached = textureView.isAttachedToWindow
         fun syncBinding() {
-            if (isFullscreenActive && attached) {
+            if (isFullscreenActive && attached && mediaMetadata?.isVideo == true) {
                 playerConnection.player.setVideoTextureView(textureView)
                 if (!playerConnection.isPlaying.value &&
                     playerConnection.playbackState.value == Player.STATE_READY &&
                     videoSize.width > 0 &&
-                    !hasRenderedVideoFrame
+                    !effectiveHasVideoFrame
                 ) {
                     playerConnection.player.seekTo(playerConnection.player.currentPosition)
                 }
             } else {
                 playerConnection.player.clearVideoTextureView(textureView)
+            }
+        }
+        val surfaceListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                syncBinding()
+            }
+
+            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {}
+
+            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                localSurfaceHasFrame = false
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
+                if (!localSurfaceHasFrame) {
+                    localSurfaceHasFrame = true
+                }
             }
         }
         val attachListener = object : android.view.View.OnAttachStateChangeListener {
@@ -334,10 +360,14 @@ fun FullscreenVideoScreen(
                 playerConnection.player.clearVideoTextureView(textureView)
             }
         }
+        textureView.surfaceTextureListener = surfaceListener
         textureView.addOnAttachStateChangeListener(attachListener)
         syncBinding()
         onDispose {
             textureView.removeOnAttachStateChangeListener(attachListener)
+            if (textureView.surfaceTextureListener === surfaceListener) {
+                textureView.surfaceTextureListener = null
+            }
             playerConnection.player.clearVideoTextureView(textureView)
         }
     }
@@ -448,7 +478,7 @@ fun FullscreenVideoScreen(
             )
 
             AnimatedVisibility(
-                visible = !hasRenderedVideoFrame || mediaMetadata?.isVideo != true,
+                visible = !effectiveHasVideoFrame || mediaMetadata?.isVideo != true,
                 enter = fadeIn(tween(150)),
                 exit = fadeOut(tween(240)),
                 modifier = Modifier.fillMaxSize(),
@@ -472,7 +502,7 @@ fun FullscreenVideoScreen(
         }
 
         // Buffering spinner when HUD is hidden or loading initial video frames
-        if (isBuffering && (!controlsVisible || !hasRenderedVideoFrame)) {
+        if (isBuffering && (!controlsVisible || !effectiveHasVideoFrame)) {
             Box(
                 modifier = Modifier
                     .size(58.dp)
@@ -987,13 +1017,9 @@ fun FullscreenVideoScreen(
     }
 
     if (showQueueSheet) {
-        val queueSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ModalBottomSheet(
+        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
-            sheetState = queueSheetState,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = { BottomSheetDefaults.windowInsets },
             modifier = Modifier.testTag("fullscreen_queue_sheet"),
         ) {
             Box(

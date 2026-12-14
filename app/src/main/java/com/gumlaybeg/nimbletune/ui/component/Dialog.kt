@@ -182,42 +182,21 @@ fun DefaultDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ListDialog(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val isDismissing = remember { mutableStateOf(false) }
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
-    val animateDismiss: () -> Unit = {
-        if (!isDismissing.value) {
-            isDismissing.value = true
-            coroutineScope.launch {
-                sheetState.hide()
-            }.invokeOnCompletion {
-                onDismiss()
-            }
-        }
-    }
-
-    ModalBottomSheet(
-        onDismissRequest = animateDismiss,
-        sheetState = sheetState,
-        shape = sheetShape,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        onDismissRequest = onDismiss,
         containerColor = if (useGlass) MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = { BottomSheetDefaults.windowInsets },
     ) {
         LazyColumn(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp, max = 520.dp),
+                .heightIn(min = 64.dp, max = 560.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
             content = content,
         )

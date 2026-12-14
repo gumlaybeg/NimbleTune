@@ -158,6 +158,9 @@ import com.gumlaybeg.nimbletune.ui.theme.extractGradientColors
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.utils.makeTimeString
+import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
 import com.gumlaybeg.nimbletune.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -416,13 +419,12 @@ fun AlbumScreen(
                             Spacer(Modifier.height(20.dp))
 
                             Row(
-                                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                val playInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                Button(
+                                GlasmioButton(
                                     onClick = {
-                                        if (playableSongs.isEmpty()) return@Button
+                                        if (playableSongs.isEmpty()) return@GlasmioButton
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = albumData.album.title,
@@ -432,17 +434,10 @@ fun AlbumScreen(
                                         )
                                     },
                                     enabled = playableSongs.isNotEmpty(),
-                                    interactionSource = playInteractionSource,
-                                    shape = RoundedCornerShape(
-                                        topStart = 24.dp,
-                                        bottomStart = 24.dp,
-                                        topEnd = 8.dp,
-                                        bottomEnd = 8.dp
-                                    ),
-                                    contentPadding = PaddingValues(vertical = 13.dp),
+                                    emphasis = GlassEmphasis.Prominent,
+                                    size = GlasmioButtonSize.Large,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(50.dp)
                                         .testTag("album_play_button")
                                 ) {
                                     Icon(
@@ -450,7 +445,6 @@ fun AlbumScreen(
                                         contentDescription = null,
                                         modifier = Modifier.size(22.dp)
                                     )
-                                    Spacer(Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.play),
                                         style = MaterialTheme.typography.titleSmall,
@@ -458,71 +452,34 @@ fun AlbumScreen(
                                     )
                                 }
 
-                                val shuffleInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                                val shuffleShape = RoundedCornerShape(
-                                    topStart = 8.dp,
-                                    bottomStart = 8.dp,
-                                    topEnd = 24.dp,
-                                    bottomEnd = 24.dp
-                                )
-                                val shuffleEnabled = playableSongs.isNotEmpty()
-                                val shuffleTint = MaterialTheme.colorScheme.secondaryContainer.copy(
-                                    alpha = if (shuffleEnabled) 0.52f else 0.25f
-                                )
-                                Box(
-                                    contentAlignment = Alignment.Center,
+                                GlasmioButton(
+                                    onClick = {
+                                        if (playableSongs.isEmpty()) return@GlasmioButton
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = albumData.album.title,
+                                                items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
+                                                playlistId = albumData.album.playlistId
+                                            )
+                                        )
+                                    },
+                                    enabled = playableSongs.isNotEmpty(),
+                                    emphasis = GlassEmphasis.Regular,
+                                    size = GlasmioButtonSize.Large,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(50.dp)
-                                        .alpha(if (shuffleEnabled) 1f else 0.48f)
-                                        .glassLiftSquash(
-                                            interactionSource = shuffleInteractionSource,
-                                            enabled = shuffleEnabled,
-                                        )
-                                        .clip(shuffleShape)
-                                        .liquidGlass(
-                                            shape = shuffleShape,
-                                            surfaceTint = shuffleTint,
-                                            backdropOverride = heroBackdrop,
-                                        )
-                                        .semantics { role = Role.Button }
-                                        .combinedClickable(
-                                            enabled = shuffleEnabled,
-                                            interactionSource = shuffleInteractionSource,
-                                            indication = androidx.compose.material3.ripple(),
-                                            onClick = {
-                                                if (playableSongs.isEmpty()) return@combinedClickable
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = albumData.album.title,
-                                                        items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
-                                                        playlistId = albumData.album.playlistId
-                                                    )
-                                                )
-                                            },
-                                        )
                                         .testTag("album_shuffle_button")
                                 ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center,
-                                        modifier = Modifier.padding(horizontal = 12.dp)
-                                    ) {
-                                        val contentTint = glassContentColor()
-                                        Icon(
-                                            imageVector = Icons.Rounded.Shuffle,
-                                            contentDescription = null,
-                                            tint = contentTint,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.shuffle),
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
-                                            color = contentTint,
-                                        )
-                                    }
+                                    Icon(
+                                        imageVector = Icons.Rounded.Shuffle,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.shuffle),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold
+                                    )
                                 }
                             }
                         }

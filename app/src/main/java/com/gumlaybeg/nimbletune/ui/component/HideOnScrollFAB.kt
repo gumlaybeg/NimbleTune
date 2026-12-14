@@ -100,8 +100,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -152,8 +152,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -204,8 +204,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -256,8 +256,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -308,8 +308,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(
@@ -360,8 +360,8 @@ fun BoxScope.HideOnScrollFAB(
 
     AnimatedVisibility(
         visible = visible && scrollState.isScrollingUp(),
-        enter = fadeIn(tween(220)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220)) + slideInVertically(tween(220)) { it / 4 },
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.92f, animationSpec = tween(180)) + slideOutVertically(tween(180)) { it / 4 },
+        enter = fadeIn(tween(300)),
+        exit = fadeOut(tween(260)),
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .windowInsetsPadding(

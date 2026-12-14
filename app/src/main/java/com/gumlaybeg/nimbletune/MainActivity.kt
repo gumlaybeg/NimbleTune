@@ -171,6 +171,7 @@ import com.gumlaybeg.nimbletune.constants.SearchSourceKey
 import com.gumlaybeg.nimbletune.constants.SlimNavBarKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
 import com.gumlaybeg.nimbletune.constants.SwipeToSkip
+import com.gumlaybeg.nimbletune.constants.UseSystemFontKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.SearchHistory
 import com.gumlaybeg.nimbletune.extensions.toEnum
@@ -351,7 +352,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     @SuppressLint(
         "UnusedMaterial3ScaffoldPaddingParameter", "CoroutineCreationDuringComposition",
         "StateFlowValueCalledInComposition", "UnusedBoxWithConstraintsScope"
@@ -389,6 +389,7 @@ class MainActivity : ComponentActivity() {
             val reduceAnimation by rememberPreference(ReduceAnimationKey, defaultValue = false)
             val reduceDynamicBlur by rememberPreference(ReduceDynamicBlurKey, defaultValue = false)
             val classicItemsDesign by rememberPreference(ClassicItemsDesignKey, defaultValue = false)
+            val useSystemFont by rememberPreference(UseSystemFontKey, defaultValue = false)
             val swipeToSkipEnabled by rememberPreference(SwipeToSkip, defaultValue = true)
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -550,6 +551,7 @@ class MainActivity : ComponentActivity() {
             NimbleTuneTheme(
                 darkTheme = useDarkTheme,
                 pureBlack = pureBlack,
+                useSystemFont = useSystemFont,
                 themeColor = themeColor,
                 customThemeConfig = customThemeConfig,
             ) {
@@ -564,6 +566,13 @@ class MainActivity : ComponentActivity() {
                     inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
                 )
 
+                com.gumlaybeg.nimbletune.ui.glasmio.ProvideGlasmioEnvironment(
+                    liquidGlassEnabled = liquidGlassEnabled,
+                    reduceTransparency = reduceDynamicBlur,
+                    reduceMotion = reduceAnimation,
+                    performanceMode = glassPerformance,
+                    isDark = useDarkTheme,
+                ) {
                 BoxWithConstraints(
                     modifier = Modifier.fillMaxSize()
                 ) {
@@ -1611,13 +1620,9 @@ class MainActivity : ComponentActivity() {
 
                         sharedSong?.let { song ->
                             playerConnection?.let {
-                                val sharedSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-                                ModalBottomSheet(
+                                com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
                                     onDismissRequest = { sharedSong = null },
-                                    sheetState = sharedSheetState,
-                                    dragHandle = { BottomSheetDefaults.DragHandle() },
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                    contentWindowInsets = { BottomSheetDefaults.windowInsets },
                                 ) {
                                     YouTubeSongMenu(
                                         song = song,
@@ -1650,6 +1655,7 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     }
+                }
                 }
             }
         }

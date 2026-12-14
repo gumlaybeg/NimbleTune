@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Autorenew
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.FastForward
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.NoCell
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.BottomSheetDefaults
@@ -66,6 +68,7 @@ import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeDurationMsKey
 import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
@@ -111,7 +114,13 @@ fun PlayerSettings(
     val (skipOnErrorKey, onSkipOnErrorChange) = rememberPreference(key = SkipOnErrorKey, defaultValue = true)
     val (audioNormalization, onAudioNormalizationChange) = rememberPreference(key = AudioNormalizationKey, defaultValue = true)
     val (gaplessPlayback, onGaplessPlaybackChange) = rememberPreference(key = GaplessPlaybackKey, defaultValue = true)
-    val (crossfadeDuration, onCrossfadeDurationChange) = rememberPreference(key = CrossfadeDurationKey, defaultValue = 0)
+    val (crossfadeDurationSec, onCrossfadeDurationSecChange) = rememberPreference(key = CrossfadeDurationKey, defaultValue = 0)
+    val (crossfadeDurationMsPref, onCrossfadeDurationMsChange) = rememberPreference(key = CrossfadeDurationMsKey, defaultValue = -1)
+    val effectiveCrossfadeMs = if (crossfadeDurationMsPref >= 0) {
+        crossfadeDurationMsPref.coerceIn(0, 12_000)
+    } else {
+        (crossfadeDurationSec * 1000).coerceIn(0, 12_000)
+    }
     val (autoLoadMore, onAutoLoadMoreChange) = rememberPreference(AutoLoadMoreKey, defaultValue = true)
     val (stopMusicOnTaskClear, onStopMusicOnTaskClearChange) = rememberPreference(key = StopMusicOnTaskClearKey, defaultValue = false)
     val (minPlaybackDur, onMinPlaybackDurChange) = rememberPreference(minPlaybackDurKey, defaultValue = 30)
@@ -176,7 +185,9 @@ fun PlayerSettings(
     }
 
     if (showCrossfadeSheet) {
-        var sliderValue by remember(crossfadeDuration) { mutableFloatStateOf(crossfadeDuration.toFloat()) }
+        var sliderTenths by remember(effectiveCrossfadeMs) {
+            mutableFloatStateOf(((effectiveCrossfadeMs / 100f).roundToInt().coerceIn(0, 120)) / 10f)
+        }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val coroutineScope = rememberCoroutineScope()
         var isDismissing by remember { mutableStateOf(false) }
@@ -193,11 +204,18 @@ fun PlayerSettings(
             }
         }
 
-        val presets = remember { listOf(0, 2, 4, 6, 8, 12) }
-        ModalBottomSheet(
-            onDismissRequest = { animateDismiss {} },
-            sheetState = sheetState,
-            contentWindowInsets = { BottomSheetDefaults.windowInsets },
+        val presetsTenths = remember { listOf(0, 5, 10, 18, 30, 60, 120) }
+        val formatCrossfadeTenths: (Int) -> String = { tenths ->
+            when {
+                tenths <= 0 -> "0s"
+                tenths % 10 == 0 -> "${tenths / 10}s"
+                else -> String.format(java.util.Locale.US, "%.1fs", tenths / 10f)
+            }
+        }
+        val selectedTenths = (sliderTenths * 10f).roundToInt().coerceIn(0, 120)
+
+        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+            onDismissRequest = { showCrossfadeSheet = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.testTag("crossfade_sheet")
         ) {
@@ -227,24 +245,45 @@ fun PlayerSettings(
                         .pointerGlassLiftSquash()
                         .interactiveGlassSurface(shape = MaterialTheme.shapes.large)
                 ) {
-                    val selectedSeconds = sliderValue.roundToInt()
-                    Text(
-                        text = if (selectedSeconds <= 0) {
-                            stringResource(R.string.crossfade_off)
-                        } else {
-                            stringResource(R.string.crossfade_seconds, selectedSeconds)
-                        },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                    ) {
+                        Text(
+                            text = if (selectedTenths <= 0) {
+                                stringResource(R.string.crossfade_off)
+                            } else {
+                                stringResource(R.string.crossfade_seconds_precise, formatCrossfadeTenths(selectedTenths).removeSuffix("s"))
+                            },
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            IconButton(
+                                onClick = { sliderTenths = ((selectedTenths - 1).coerceAtLeast(0)) / 10f },
+                                enabled = selectedTenths > 0,
+                            ) {
+                                Icon(Icons.Rounded.Remove, contentDescription = "-0.1s")
+                            }
+                            IconButton(
+                                onClick = { sliderTenths = ((selectedTenths + 1).coerceAtMost(120)) / 10f },
+                                enabled = selectedTenths < 120,
+                            ) {
+                                Icon(Icons.Rounded.Add, contentDescription = "+0.1s")
+                            }
+                        }
+                    }
                 }
                 Slider(
-                    value = sliderValue,
-                    onValueChange = { sliderValue = it.roundToInt().toFloat() },
+                    value = sliderTenths,
+                    onValueChange = { raw ->
+                        sliderTenths = ((raw * 10f).roundToInt().coerceIn(0, 120)) / 10f
+                    },
                     valueRange = 0f..12f,
-                    steps = 11,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("crossfade_slider")
@@ -254,22 +293,22 @@ fun PlayerSettings(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    presets.forEach { preset ->
+                    presetsTenths.forEach { presetTenths ->
                         FilterChip(
-                            selected = sliderValue.roundToInt() == preset,
-                            onClick = { sliderValue = preset.toFloat() },
+                            selected = selectedTenths == presetTenths,
+                            onClick = { sliderTenths = presetTenths / 10f },
                             label = {
                                 Text(
-                                    text = if (preset == 0) {
+                                    text = if (presetTenths == 0) {
                                         stringResource(R.string.crossfade_off)
                                     } else {
-                                        "${preset}s"
+                                        formatCrossfadeTenths(presetTenths)
                                     }
                                 )
                             },
                             modifier = Modifier
-                                .pointerGlassLiftSquash(selected = sliderValue.roundToInt() == preset)
-                                .testTag("crossfade_chip_$preset")
+                                .pointerGlassLiftSquash(selected = selectedTenths == presetTenths)
+                                .testTag("crossfade_chip_$presetTenths")
                         )
                     }
                 }
@@ -287,7 +326,9 @@ fun PlayerSettings(
                     MorphingButton(
                         onClick = {
                             animateDismiss {
-                                onCrossfadeDurationChange(sliderValue.roundToInt())
+                                val ms = selectedTenths * 100
+                                onCrossfadeDurationMsChange(ms)
+                                onCrossfadeDurationSecChange((ms / 1000f).roundToInt())
                             }
                         },
                         modifier = Modifier.testTag("crossfade_apply_button")
@@ -407,11 +448,13 @@ fun PlayerSettings(
                     icon = rememberVectorPainter(Icons.Rounded.Waves),
                     title = { Text(stringResource(R.string.crossfade)) },
                     description = {
+                        val tenths = (effectiveCrossfadeMs / 100f).roundToInt().coerceIn(0, 120)
                         Text(
-                            if (crossfadeDuration <= 0) {
+                            if (tenths <= 0) {
                                 stringResource(R.string.crossfade_off)
                             } else {
-                                stringResource(R.string.crossfade_seconds, crossfadeDuration)
+                                val formatted = if (tenths % 10 == 0) "${tenths / 10}" else String.format(java.util.Locale.US, "%.1f", tenths / 10f)
+                                stringResource(R.string.crossfade_seconds_precise, formatted)
                             }
                         )
                     },

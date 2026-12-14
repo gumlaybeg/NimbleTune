@@ -79,10 +79,8 @@ fun ExportAudioBottomSheet(
     val currentJobState = exportStates[mediaMetadata.id]
     val activeDownloading = currentJobState as? ExportAudioService.ExportJobState.Downloading
 
-    ModalBottomSheet(
-        onDismissRequest = { animateDismiss(onDismiss) },
-        sheetState = sheetState,
-        contentWindowInsets = { BottomSheetDefaults.windowInsets },
+    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("export_audio_sheet"),
     ) {

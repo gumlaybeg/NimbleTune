@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.FolderCopy
+import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.FormatColorFill
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Palette
@@ -126,6 +127,7 @@ import com.gumlaybeg.nimbletune.constants.StudioPlayerDesignKey
 import com.gumlaybeg.nimbletune.constants.SwipeToSkip
 import com.gumlaybeg.nimbletune.constants.SwipeToQueueKey
 import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
+import com.gumlaybeg.nimbletune.constants.UseSystemFontKey
 import com.gumlaybeg.nimbletune.extensions.move
 import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
@@ -178,6 +180,7 @@ fun AppearanceSettings(
     val (flatSubfolders, onFlatSubfoldersChange) = rememberPreference(FlatSubfoldersKey, defaultValue = true)
     val (studioPlayerDesign, onStudioPlayerDesignChange) = rememberPreference(StudioPlayerDesignKey, defaultValue = false)
     val (classicItemsDesign, onClassicItemsDesignChange) = rememberPreference(ClassicItemsDesignKey, defaultValue = false)
+    val (useSystemFont, onUseSystemFontChange) = rememberPreference(UseSystemFontKey, defaultValue = false)
 
     val defaultSeedArgb = remember { DefaultThemeColor.toArgb() }
     val (customUseSystemDynamic, onCustomUseSystemDynamicChange) = rememberPreference(CustomUseSystemDynamicKey, defaultValue = false)
@@ -874,6 +877,20 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onClassicItemsDesignChange(!classicItemsDesign) }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.FontDownload),
+                        title = { Text(stringResource(R.string.use_system_font)) },
+                        description = { Text(stringResource(R.string.use_system_font_desc)) },
+                        trailingContent = {
+                            ModernSwitch(
+                                checked = useSystemFont,
+                                onCheckedChange = onUseSystemFontChange
+                            )
+                        },
+                        onClick = { onUseSystemFontChange(!useSystemFont) }
                     )
                 )
                 add(

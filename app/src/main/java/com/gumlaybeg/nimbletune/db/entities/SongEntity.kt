@@ -42,6 +42,8 @@ data class SongEntity(
     val isLocal: Boolean = false,
     val localPath: String?,
     val dateDownload: LocalDateTime? = null, // doubles as "isDownloaded"
+    @ColumnInfo(name = "isVideo", defaultValue = "0")
+    val isVideo: Boolean = false,
 ) {
     val isLocalSong: Boolean
         get() = id.startsWith("LA")

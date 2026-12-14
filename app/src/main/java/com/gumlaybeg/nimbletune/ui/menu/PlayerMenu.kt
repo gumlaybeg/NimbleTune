@@ -528,10 +528,8 @@ fun PitchTempoDialog(
         playerConnection.player.playbackParameters = PlaybackParameters(tempo, 2f.pow(transposeValue.toFloat() / 12))
     }
 
-    ModalBottomSheet(
-        onDismissRequest = animateDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { BottomSheetDefaults.windowInsets },
+    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("pitch_tempo_sheet")
     ) {

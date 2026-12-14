@@ -82,11 +82,13 @@ private fun Color.blendWith(other: Color, ratio: Float): Color {
 fun NimbleTuneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
+    useSystemFont: Boolean = false,
     themeColor: Color = DefaultThemeColor,
     customThemeConfig: CustomThemeConfig? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val typography = remember(useSystemFont) { nimbleTuneTypography(useSystemFont) }
     val colorScheme = remember(darkTheme, pureBlack, themeColor, customThemeConfig) {
         if (customThemeConfig != null) {
             val baseScheme = if (customThemeConfig.useSystemDynamic && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -166,7 +168,7 @@ fun NimbleTuneTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = MaterialTheme.typography,
+        typography = typography,
         content = content
     )
 }

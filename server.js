@@ -2,10 +2,14 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
-const PORT = parseInt(process.env.PORT || '3000', 10);
+const rawPort =
+  process.env.DEV_PORT ||
+  process.env.DEFAULT_APP_PORT ||
+  (process.env.PORT && process.env.PORT !== '8080' ? process.env.PORT : '3000');
+const PORT = parseInt(rawPort, 10) || 3000;
 const APK_PATHS = [
-  path.join(__dirname, '.build-outputs', 'app-debug.apk'),
-  path.join(__dirname, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
+  path.join(__dirname, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk'),
+  path.join(__dirname, '.build-outputs', 'app-debug.apk')
 ];
 
 function getApkPath() {

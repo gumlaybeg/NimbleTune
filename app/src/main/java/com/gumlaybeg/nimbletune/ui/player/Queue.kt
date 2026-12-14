@@ -93,6 +93,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -735,12 +736,9 @@ fun SleepTimerDialog(
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = { animateDismiss(onDismiss) },
-        sheetState = sheetState,
-        dragHandle = { BottomSheetDefaults.DragHandle() },
+    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-        contentWindowInsets = { BottomSheetDefaults.windowInsets },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1160,6 +1158,11 @@ private fun QueueSongRow(
             )
             .semantics { customActions = accessibility }
     ) {
+        val isContainerDark = container.luminance() < 0.45f
+        val rowTitleColor = if (isContainerDark) Color.White else colors.onSurface
+        val rowSubtitleColor = if (isContainerDark) Color.White.copy(alpha = 0.72f) else colors.onSurfaceVariant
+        val rowBadgeColor = if (isContainerDark) colors.primary.copy(alpha = 0.95f) else colors.primary
+
         Row(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -1169,7 +1172,7 @@ private fun QueueSongRow(
                     modifier = handle.size(40.dp).semantics { contentDescription = reorderDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(imageVector = Icons.Rounded.DragHandle, null, Modifier.size(24.dp))
+                    Icon(imageVector = Icons.Rounded.DragHandle, null, tint = rowSubtitleColor, modifier = Modifier.size(24.dp))
                 }
             }
 
@@ -1185,20 +1188,21 @@ private fun QueueSongRow(
                         if (playing) "Playing" else "Paused",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = colors.primary
+                        color = rowBadgeColor
                     )
                 }
                 Text(
                     entry.title,
                     style = if (entry.current) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
                     fontWeight = if (entry.current) FontWeight.Bold else FontWeight.Medium,
+                    color = rowTitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     remember(entry.artists, entry.duration) { joinByBullet(entry.artists, entry.duration) },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
+                    color = rowSubtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1212,12 +1216,12 @@ private fun QueueSongRow(
                         Icon(
                             painter = painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
                             contentDescription = null,
-                            tint = if (liked) colors.error else colors.onSurface
+                            tint = if (liked) colors.error else rowTitleColor
                         )
                     }
                 }
                 IconButton(onClick = menu) {
-                    Icon(imageVector = Icons.Rounded.MoreVert, null)
+                    Icon(imageVector = Icons.Rounded.MoreVert, null, tint = rowSubtitleColor)
                 }
             }
         }
@@ -1394,11 +1398,11 @@ fun Queue(
     }
 
     if (state.isExpandedOrExpanding) {
-        ModalBottomSheet(
+        val sheetColor = if (pureBlack && backgroundColor == Color.Black) Color.Black else MaterialTheme.colorScheme.surface
+        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
             onDismissRequest = { state.collapseSoft() },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = if (pureBlack && backgroundColor == Color.Black) Color.Black else MaterialTheme.colorScheme.surface,
-            contentWindowInsets = { BottomSheetDefaults.windowInsets },
+            containerColor = sheetColor,
+            fillMaxHeight = true,
             modifier = modifier,
         ) {
             Box(Modifier.fillMaxSize()) {

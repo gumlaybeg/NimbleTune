@@ -189,6 +189,7 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao 
             )) == -1L
         ) return
         albumPage.songs.map(SongItem::toMediaMetadata)
+            .map { it.copy(isVideo = false) }
             .onEach(::insert)
             .mapIndexed { index, song ->
                 SongAlbumMap(
@@ -234,6 +235,7 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao 
         )
         deleteAlbumSongMap(albumPage.album.browseId)
         albumPage.songs.map(SongItem::toMediaMetadata)
+            .map { it.copy(isVideo = false) }
             .onEach(::insert)
             .mapIndexed { index, song ->
                 SongAlbumMap(

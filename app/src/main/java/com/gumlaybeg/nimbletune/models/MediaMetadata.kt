@@ -60,7 +60,8 @@ data class MediaMetadata(
         liked = liked,
         isLocal = isLocal,
         inLibrary = if (isLocal) LocalDateTime.now() else null,
-        localPath = localPath
+        localPath = localPath,
+        isVideo = isVideo
     )
 
     fun getDateString(): String? {
@@ -118,7 +119,8 @@ fun Song.toMediaMetadata() = MediaMetadata(
     inLibrary = song.inLibrary,
     liked = song.liked,
     isLocal = song.isLocal,
-    localPath = song.localPath
+    localPath = song.localPath,
+    isVideo = song.isVideo
 )
 
 fun SongItem.toMediaMetadata() = MediaMetadata(

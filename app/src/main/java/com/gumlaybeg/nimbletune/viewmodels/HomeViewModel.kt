@@ -81,6 +81,7 @@ data class PinnedSpeedDialEntry(
     val thumbnail: String? = null,
     val subtitle: String? = null,
     val playlistId: String? = null,
+    val isVideo: Boolean = false,
 ) {
     fun toYTItem(): YTItem = when (type) {
         "ALBUM" -> {
@@ -89,7 +90,8 @@ data class PinnedSpeedDialEntry(
                     id = id,
                     title = title,
                     artists = subtitle?.let { listOf(Artist(name = it, id = null)) } ?: emptyList(),
-                    thumbnail = thumbnail ?: ""
+                    thumbnail = thumbnail ?: "",
+                    musicVideoType = if (isVideo) "MUSIC_VIDEO_TYPE_OMV" else null
                 )
             } else {
                 AlbumItem(
@@ -122,7 +124,8 @@ data class PinnedSpeedDialEntry(
             id = id,
             title = title,
             artists = subtitle?.let { listOf(Artist(name = it, id = null)) } ?: emptyList(),
-            thumbnail = thumbnail ?: ""
+            thumbnail = thumbnail ?: "",
+            musicVideoType = if (isVideo) "MUSIC_VIDEO_TYPE_OMV" else null
         )
     }
 
@@ -133,7 +136,8 @@ data class PinnedSpeedDialEntry(
                 title = item.title,
                 type = typeOverride ?: "SONG",
                 thumbnail = item.thumbnail,
-                subtitle = item.artists.joinToString(", ") { it.name }
+                subtitle = item.artists.joinToString(", ") { it.name },
+                isVideo = item.isVideoSong
             )
             is AlbumItem -> PinnedSpeedDialEntry(
                 id = item.browseId,
@@ -224,6 +228,7 @@ class HomeViewModel @Inject constructor(
                                 title = item.title,
                                 artists = item.artists.map { Artist(name = it.name, id = it.id) },
                                 thumbnail = item.thumbnailUrl ?: "",
+                                musicVideoType = if (item.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
                                 explicit = false
                             )
                             is Album -> {
@@ -271,6 +276,7 @@ class HomeViewModel @Inject constructor(
                             title = song.title,
                             artists = song.artists.map { Artist(name = it.name, id = it.id) },
                             thumbnail = song.thumbnailUrl ?: "",
+                            musicVideoType = if (song.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
                             explicit = false
                         )
                     }
@@ -319,6 +325,7 @@ class HomeViewModel @Inject constructor(
                         title = song.title,
                         artists = song.artists.map { Artist(name = it.name, id = it.id) },
                         thumbnail = song.thumbnailUrl ?: "",
+                        musicVideoType = if (song.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
                         explicit = false
                     )
                 })
@@ -333,6 +340,7 @@ class HomeViewModel @Inject constructor(
                                 title = item.title,
                                 artists = item.artists.map { Artist(name = it.name, id = it.id) },
                                 thumbnail = item.thumbnailUrl ?: "",
+                                musicVideoType = if (item.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
                                 explicit = false
                             )
                         )

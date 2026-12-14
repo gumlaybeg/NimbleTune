@@ -240,12 +240,9 @@ fun LyricsSettings(
             }
         }
 
-        ModalBottomSheet(
-            onDismissRequest = { animateDismiss {} },
-            sheetState = prioritySheetState,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
+        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+            onDismissRequest = { showPriorityDialog = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentWindowInsets = { BottomSheetDefaults.windowInsets },
             modifier = Modifier.testTag("lyrics_priority_sheet")
         ) {
             Column(

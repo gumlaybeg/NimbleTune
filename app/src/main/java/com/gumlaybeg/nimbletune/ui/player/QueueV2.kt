@@ -365,7 +365,8 @@ fun QueueV2(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.MoreVert,
-                                                    contentDescription = "Options"
+                                                    contentDescription = "Options",
+                                                    tint = adaptiveSecondary
                                                 )
                                             }
 
@@ -376,7 +377,8 @@ fun QueueV2(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.DragHandle,
-                                                        contentDescription = "Reorder"
+                                                        contentDescription = "Reorder",
+                                                        tint = adaptiveSecondary
                                                     )
                                                 }
                                             }

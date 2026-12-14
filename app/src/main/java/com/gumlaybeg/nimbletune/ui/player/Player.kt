@@ -2610,6 +2610,8 @@ internal fun PlayerVideoStage(
     val playbackState by playerConnection.playbackState.collectAsState()
     val videoSize by playerConnection.videoSize.collectAsState()
     var overlayVisible by remember { mutableStateOf(true) }
+    var localSurfaceHasFrame by remember(mediaMetadata?.id, mediaMetadata?.isVideo) { mutableStateOf(false) }
+    val effectiveHasVideoFrame = hasRenderedVideoFrame || localSurfaceHasFrame
 
     LaunchedEffect(overlayVisible, isPlaying) {
         if (overlayVisible && isPlaying) {
@@ -2618,20 +2620,44 @@ internal fun PlayerVideoStage(
         }
     }
 
-    DisposableEffect(playerConnection.player, textureView, isSheetExpandedOrVisible) {
+    DisposableEffect(
+        playerConnection.player,
+        textureView,
+        isSheetExpandedOrVisible,
+        mediaMetadata?.id,
+        mediaMetadata?.isVideo,
+    ) {
         var attached = textureView.isAttachedToWindow
         fun syncBinding() {
-            if (isSheetExpandedOrVisible && attached) {
+            if (isSheetExpandedOrVisible && attached && mediaMetadata?.isVideo == true) {
                 playerConnection.player.setVideoTextureView(textureView)
                 if (!playerConnection.isPlaying.value &&
                     playerConnection.playbackState.value == STATE_READY &&
                     videoSize.width > 0 &&
-                    !hasRenderedVideoFrame
+                    !effectiveHasVideoFrame
                 ) {
                     playerConnection.player.seekTo(playerConnection.player.currentPosition)
                 }
             } else {
                 playerConnection.player.clearVideoTextureView(textureView)
+            }
+        }
+        val surfaceListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
+                syncBinding()
+            }
+
+            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {}
+
+            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
+                localSurfaceHasFrame = false
+                return true
+            }
+
+            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
+                if (!localSurfaceHasFrame) {
+                    localSurfaceHasFrame = true
+                }
             }
         }
         val attachListener = object : android.view.View.OnAttachStateChangeListener {
@@ -2645,10 +2671,14 @@ internal fun PlayerVideoStage(
                 playerConnection.player.clearVideoTextureView(textureView)
             }
         }
+        textureView.surfaceTextureListener = surfaceListener
         textureView.addOnAttachStateChangeListener(attachListener)
         syncBinding()
         onDispose {
             textureView.removeOnAttachStateChangeListener(attachListener)
+            if (textureView.surfaceTextureListener === surfaceListener) {
+                textureView.surfaceTextureListener = null
+            }
             playerConnection.player.clearVideoTextureView(textureView)
         }
     }
@@ -2668,7 +2698,7 @@ internal fun PlayerVideoStage(
             modifier = Modifier.fillMaxSize(),
         )
         AnimatedVisibility(
-            visible = !hasRenderedVideoFrame,
+            visible = !effectiveHasVideoFrame || mediaMetadata?.isVideo != true,
             enter = fadeIn(tween(120)),
             exit = fadeOut(tween(220)),
             modifier = Modifier.fillMaxSize(),
@@ -2681,7 +2711,7 @@ internal fun PlayerVideoStage(
             )
         }
 
-        if (playbackState == STATE_BUFFERING && !hasRenderedVideoFrame) {
+        if (playbackState == STATE_BUFFERING && !effectiveHasVideoFrame) {
             CircularProgressIndicator(
                 color = Color.White,
                 strokeWidth = 3.dp,

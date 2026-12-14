@@ -28,6 +28,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
+import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
+
 val LocalMenuState = compositionLocalOf { MenuState() }
 
 @Stable
@@ -54,7 +56,6 @@ class MenuState(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BottomSheetMenu(
     modifier: Modifier = Modifier,
@@ -62,55 +63,32 @@ fun BottomSheetMenu(
     background: Color = MaterialTheme.colorScheme.surfaceContainerLow,
 ) {
     val focusManager = LocalFocusManager.current
-    val coroutineScope = rememberCoroutineScope()
-    val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
 
     if (state.isVisible) {
-        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        var isDismissing by androidx.compose.runtime.remember { mutableStateOf(false) }
-
-        val animatedDismiss: () -> Unit = {
-            if (!isDismissing) {
-                isDismissing = true
-                coroutineScope.launch {
-                    sheetState.hide()
-                }.invokeOnCompletion {
-                    state.isVisible = false
+        GlasmioModalBottomSheet(
+            onDismissRequest = { state.isVisible = false },
+            containerColor = background,
+            modifier = modifier,
+        ) { dismissSheet ->
+            DisposableEffect(state, dismissSheet) {
+                state.dismissAction = dismissSheet
+                onDispose {
+                    state.dismissAction = null
                 }
             }
-        }
 
-        DisposableEffect(state, sheetState) {
-            state.dismissAction = animatedDismiss
-            onDispose {
-                state.dismissAction = null
+            LaunchedEffect(state.isVisible, state.content) {
+                focusManager.clearFocus()
             }
-        }
 
-        val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        ModalBottomSheet(
-            onDismissRequest = animatedDismiss,
-            sheetState = sheetState,
-            shape = sheetShape,
-            containerColor = if (useGlass) background.copy(alpha = 0.94f) else background,
-            dragHandle = { BottomSheetDefaults.DragHandle() },
-            contentWindowInsets = { BottomSheetDefaults.windowInsets },
-            modifier = modifier,
-        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .imePadding()
                     .padding(bottom = 12.dp)
             ) {
                 state.content(this)
             }
-        }
-
-        LaunchedEffect(state.isVisible, state.content) {
-            focusManager.clearFocus()
-            runCatching { sheetState.expand() }
         }
     }
 }
