@@ -80,12 +80,12 @@ import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSwitch
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.DEFAULT_SCAN_PATH
 import com.gumlaybeg.nimbletune.ui.utils.MEDIA_PERMISSION_LEVEL
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
@@ -218,7 +218,7 @@ fun LocalPlayerSettings(
                     style = MaterialTheme.typography.titleLarge
                 )
                 Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.End) {
-                    GlasmioSwitch(
+                    FresnelSwitch(
                         checked = showAddFolderDialog!!,
                         onCheckedChange = {
                             showAddFolderDialog = !showAddFolderDialog!!
@@ -274,7 +274,7 @@ fun LocalPlayerSettings(
                                 .weight(1f)
                                 .align(Alignment.CenterVertically)
                         )
-                        GlasmioIconButton(
+                        FresnelIconButton(
                             onClick = {
                                 tempScanPaths = if (tempScanPaths.substringAfter("\n").contains("\n")) {
                                     tempScanPaths.replace("$path\n", "")
@@ -291,8 +291,8 @@ fun LocalPlayerSettings(
             }
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GlasmioButton(
-                    size = GlasmioButtonSize.Small,
+                FresnelButton(
+                    size = FresnelButtonSize.Small,
                     onClick = { dirPickerLauncher.launch(null) },
                 ) {
                     Text(stringResource(R.string.scan_paths_add_folder))
@@ -302,7 +302,7 @@ fun LocalPlayerSettings(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -310,7 +310,7 @@ fun LocalPlayerSettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -325,7 +325,7 @@ fun LocalPlayerSettings(
         Text(
             text = stringResource(R.string.local_player_settings_title),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            color = glasmioColors.content,
+            color = fresnelColors.content,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
@@ -509,7 +509,7 @@ fun LocalPlayerSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.local_player_settings_title),

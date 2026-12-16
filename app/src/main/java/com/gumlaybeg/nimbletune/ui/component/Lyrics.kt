@@ -146,13 +146,13 @@ import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.findCurrentLineIndex
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.parseLyrics
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioAlertDialog
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertDialog
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
@@ -1326,9 +1326,9 @@ fun Lyrics(
                 enter = slideInVertically { it } + fadeIn(),
                 exit = slideOutVertically { it } + fadeOut()
             ) {
-                GlasmioButton(
+                FresnelButton(
                     emphasis = GlassEmphasis.Regular,
-                    size = GlasmioButtonSize.Medium,
+                    size = FresnelButtonSize.Medium,
                     onClick = {
                         if (lyricsAnimationStyle == LyricsAnimationStyle.METRO_LYRICS) {
                             scrollTargetIndex = currentLineIndex
@@ -1358,7 +1358,7 @@ fun Lyrics(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         size = 40.dp,
                         onClick = {
                             isSelectionModeActive = false
@@ -1371,9 +1371,9 @@ fun Lyrics(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    GlasmioButton(
+                    FresnelButton(
                         emphasis = GlassEmphasis.Prominent,
-                        size = GlasmioButtonSize.Medium,
+                        size = FresnelButtonSize.Medium,
                         onClick = {
                             if (selectedIndices.isNotEmpty()) {
                                 val sortedIndices = selectedIndices.sorted()
@@ -1414,7 +1414,7 @@ fun Lyrics(
                         .align(Alignment.BottomEnd)
                         .padding(end = 16.dp + bottomEndReservedPadding, bottom = 12.dp)
                 ) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         size = 40.dp,
                         contentColor = providerTextColor,
                         onClick = {
@@ -1427,7 +1427,7 @@ fun Lyrics(
                             modifier = Modifier.size(20.dp)
                         )
                     }
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         size = 40.dp,
                         contentColor = providerTextColor,
                         onClick = {
@@ -1453,20 +1453,20 @@ fun Lyrics(
 
     if (showShareDialog && shareDialogData != null) {
         val (lyricsText, songTitle, artists) = shareDialogData!!
-        GlasmioAlertDialog(
+        FresnelAlertDialog(
             onDismissRequest = { showShareDialog = false },
             title = {
                 Text(
                     text = stringResource(R.string.share),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = GlasmioTheme.colors.content,
+                    color = FresnelTheme.colors.content,
                 )
             },
             buttons = {
-                GlasmioButton(
+                FresnelButton(
                     emphasis = GlassEmphasis.Regular,
-                    size = GlasmioButtonSize.Medium,
+                    size = FresnelButtonSize.Medium,
                     destructive = true,
                     onClick = { showShareDialog = false }
                 ) {
@@ -1492,16 +1492,16 @@ fun Lyrics(
                     Icon(
                         imageVector = Icons.Rounded.Share,
                         contentDescription = null,
-                        tint = GlasmioTheme.colors.accent
+                        tint = FresnelTheme.colors.accent
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Copy to clipboard",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = GlasmioTheme.colors.content
+                        color = FresnelTheme.colors.content
                     )
                 }
-                GlasmioHairlineDivider(insetStart = 36.dp)
+                FresnelHairlineDivider(insetStart = 36.dp)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1525,13 +1525,13 @@ fun Lyrics(
                     Icon(
                         imageVector = Icons.Rounded.Share,
                         contentDescription = null,
-                        tint = GlasmioTheme.colors.accent
+                        tint = FresnelTheme.colors.accent
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Share as text",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = GlasmioTheme.colors.content
+                        color = FresnelTheme.colors.content
                     )
                 }
             }

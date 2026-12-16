@@ -57,8 +57,8 @@ import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.EmptyPlaceholder
 import com.gumlaybeg.nimbletune.ui.component.PlaylistListItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.viewmodels.LocalFilter
 import com.gumlaybeg.nimbletune.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
@@ -75,7 +75,7 @@ fun LocalSearchScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
 
     val searchFilter by viewModel.filter.collectAsState()
     val result by viewModel.result.collectAsState()
@@ -98,7 +98,7 @@ fun LocalSearchScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             ChipsRow(
@@ -145,14 +145,14 @@ fun LocalSearchScreen(
                                     ),
                                     style = MaterialTheme.typography.titleLarge,
                                     fontWeight = FontWeight.Bold,
-                                    color = glasmioColors.content,
+                                    color = fresnelColors.content,
                                     modifier = Modifier.weight(1f)
                                 )
 
                                 Icon(
                                     Icons.AutoMirrored.Rounded.NavigateNext,
                                     contentDescription = null,
-                                    tint = glasmioColors.tertiaryContent,
+                                    tint = fresnelColors.tertiaryContent,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -174,7 +174,7 @@ fun LocalSearchScreen(
                         )
                         Surface(
                             shape = rowShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .animateItem()
@@ -235,7 +235,7 @@ fun LocalSearchScreen(
                                     )
                                 }
                                 if (!isLast) {
-                                    GlasmioHairlineDivider(insetStart = 72.dp)
+                                    FresnelHairlineDivider(insetStart = 72.dp)
                                 }
                             }
                         }
@@ -247,12 +247,12 @@ fun LocalSearchScreen(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
+                                .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,

@@ -1,0 +1,214 @@
+package com.gumlaybeg.nimbletune.ui.fresnel
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.kyant.backdrop.Backdrop
+
+enum class FresnelAlertButtonLayout { SideBySide, Stacked }
+enum class FresnelAlertButtonRole { Default, Cancel, Destructive }
+
+data class FresnelAlertButtonSpec(
+    val label: String,
+    val onClick: () -> Unit,
+    val role: FresnelAlertButtonRole = FresnelAlertButtonRole.Default,
+    val enabled: Boolean = true,
+)
+
+/**
+ * 1:1 Fresnel Alert Dialog matching Apple Cupertino Alert geometry and spring presentation.
+ */
+@Composable
+fun FresnelAlertDialog(
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    buttons: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scale = remember { Animatable(0.85f) }
+    val opacity = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+    }
+    LaunchedEffect(Unit) {
+        opacity.animateTo(1f, spring(dampingRatio = 1f, stiffness = 500f))
+    }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        val colors = LocalGlassColors.current
+        val shape = ContinuousRoundedRectangle(26.dp)
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.35f * opacity.value))
+                .clickable(
+                    interactionSource = null,
+                    indication = null,
+                    onClick = onDismissRequest,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = modifier
+                    .width(310.dp)
+                    .graphicsLayer {
+                        scaleX = scale.value
+                        scaleY = scale.value
+                        alpha = opacity.value
+                    }
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = {},
+                    )
+                    .clip(shape)
+                    .background(colors.elevatedBackground, shape)
+                    .fresnelInteractiveSurface(
+                        shape = shape,
+                        fallbackColor = colors.elevatedBackground,
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 22.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (icon != null) {
+                            Box(
+                                modifier = Modifier.padding(bottom = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                icon()
+                            }
+                        }
+
+                        if (title != null) {
+                            CompositionLocalProvider(LocalContentColor provides colors.content) {
+                                ProvideTextStyle(
+                                    IosTypography.headline.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                ) {
+                                    title()
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+
+                        CompositionLocalProvider(LocalContentColor provides colors.secondaryContent) {
+                            ProvideTextStyle(
+                                IosTypography.subheadline.copy(
+                                    textAlign = TextAlign.Center,
+                                )
+                            ) {
+                                content()
+                            }
+                        }
+                    }
+
+                    if (buttons != null) {
+                        HorizontalDivider(
+                            thickness = 0.5.dp,
+                            color = colors.separator.copy(alpha = 0.55f),
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 50.dp)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = buttons,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FresnelAlertButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    role: FresnelAlertButtonRole = FresnelAlertButtonRole.Default,
+    enabled: Boolean = true,
+) {
+    val colors = LocalGlassColors.current
+    val textColor = when {
+        !enabled -> colors.tertiaryContent
+        role == FresnelAlertButtonRole.Destructive -> colors.destructive
+        role == FresnelAlertButtonRole.Cancel -> colors.secondaryContent
+        else -> colors.accent
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clickable(
+                enabled = enabled,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = IosTypography.body,
+            fontWeight = if (role == FresnelAlertButtonRole.Default) FontWeight.Bold else FontWeight.Normal,
+            color = textColor,
+        )
+    }
+}

@@ -41,7 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -89,11 +89,11 @@ import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -197,7 +197,7 @@ fun HistoryScreen(
     }
 
     val lazyListState = rememberLazyListState()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -238,7 +238,7 @@ fun HistoryScreen(
                             .fillMaxWidth()
                             .background(colors.groupedBackground)
                             .padding(horizontal = 16.dp, vertical = 6.dp)
-                            .glasmioInteractiveSurface(
+                            .fresnelInteractiveSurface(
                                 shape = CircleShape,
                                 enabled = false,
                                 fallbackColor = colors.container,
@@ -248,7 +248,7 @@ fun HistoryScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(horizontal = 8.dp)
                         ) {
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 size = 36.dp,
                                 onClick = { isSearching = true }
                             ) {
@@ -258,7 +258,7 @@ fun HistoryScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                             }
-                            GlasmioEditableText(
+                            FresnelEditableText(
                                 value = query,
                                 onValueChange = { query = it },
                                 placeholder = stringResource(R.string.search),
@@ -276,7 +276,7 @@ fun HistoryScreen(
 
             if (isLoggedIn) {
                 item(key = "history_source_selector") {
-                    GlasmioSegmentedControl(
+                    FresnelSegmentedControl(
                         items = historySources,
                         selectedKey = historySource,
                         onSelected = { selected ->
@@ -376,7 +376,7 @@ fun HistoryScreen(
                                         isPlaying = isPlaying,
                                         trailingContent = {
                                             if (!isPremium) {
-                                                GlasmioIconButton(
+                                                FresnelIconButton(
                                                     size = 36.dp,
                                                     onClick = {
                                                         menuState.show {
@@ -573,7 +573,7 @@ fun HistoryScreen(
             }
         )
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = {
                 if (isSearching) {
                     isSearching = false
@@ -591,7 +591,7 @@ fun HistoryScreen(
             titleAlpha = 1f,
             trailingContent = if (!isSearching) {
                 {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         size = 40.dp,
                         onClick = { isSearching = true }
                     ) {

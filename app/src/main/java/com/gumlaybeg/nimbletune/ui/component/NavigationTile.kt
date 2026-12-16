@@ -21,8 +21,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 @Composable
 fun NavigationTile(
@@ -31,7 +31,7 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -42,7 +42,7 @@ fun NavigationTile(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .glasmioInteractiveSurface(
+                .fresnelInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = interactionSource,
                     fallbackColor = colors.elevatedBackground,
@@ -80,7 +80,7 @@ fun NavigationTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -91,7 +91,7 @@ fun NavigationTile(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(56.dp)
-                .glasmioInteractiveSurface(
+                .fresnelInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = interactionSource,
                     fallbackColor = colors.elevatedBackground,

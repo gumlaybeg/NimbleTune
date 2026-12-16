@@ -44,8 +44,8 @@ import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.DebugLogLevel
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
@@ -56,7 +56,7 @@ fun SettingsScreen(
     navController: NavController,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -64,7 +64,7 @@ fun SettingsScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -79,7 +79,7 @@ fun SettingsScreen(
             Text(
                 text = stringResource(R.string.settings),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
 
@@ -184,7 +184,7 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(48.dp))
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.settings),

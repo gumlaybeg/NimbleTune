@@ -197,7 +197,7 @@ import com.gumlaybeg.nimbletune.ui.component.rememberBottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.player.BottomSheetPlayer
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTextSelectionHost
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTextSelectionHost
 import com.gumlaybeg.nimbletune.ui.player.FullscreenVideoScreen
 import com.gumlaybeg.nimbletune.ui.screens.AccountScreen
 import com.gumlaybeg.nimbletune.ui.screens.AlbumScreen
@@ -567,7 +567,7 @@ class MainActivity : ComponentActivity() {
                     inlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown,
                 )
 
-                com.gumlaybeg.nimbletune.ui.glasmio.ProvideGlasmioEnvironment(
+                com.gumlaybeg.nimbletune.ui.fresnel.ProvideFresnelEnvironment(
                     liquidGlassEnabled = liquidGlassEnabled,
                     reduceTransparency = reduceDynamicBlur,
                     reduceMotion = reduceAnimation,
@@ -866,7 +866,7 @@ class MainActivity : ComponentActivity() {
                         LocalReduceDynamicBlur provides reduceDynamicBlur,
                         LocalClassicItemsDesign provides classicItemsDesign,
                     ) {
-                        GlasmioTextSelectionHost(modifier = Modifier.fillMaxSize()) {
+                        FresnelTextSelectionHost(modifier = Modifier.fillMaxSize()) {
                             Scaffold(
                             topBar = {
                                 AnimatedVisibility(
@@ -1622,7 +1622,7 @@ class MainActivity : ComponentActivity() {
 
                         sharedSong?.let { song ->
                             playerConnection?.let {
-                                com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+                                com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
                                     onDismissRequest = { sharedSong = null },
                                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ) {

@@ -110,13 +110,13 @@ import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -371,12 +371,12 @@ fun LocalPlaylistScreen(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -484,7 +484,7 @@ fun LocalPlaylistScreen(
                 ) {
                     Surface(
                         shape = itemShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp)
@@ -525,7 +525,7 @@ fun LocalPlaylistScreen(
                                 playlistBrowseId = playlist?.id,
                             )
                             if (!isLast) {
-                                GlasmioHairlineDivider(insetStart = 68.dp)
+                                FresnelHairlineDivider(insetStart = 68.dp)
                             }
                         }
                     }
@@ -533,7 +533,7 @@ fun LocalPlaylistScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             title = playlist?.playlist?.name,
@@ -592,11 +592,11 @@ fun LocalPlaylistHeader(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = glasmioColors.elevatedBackground,
-        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+        color = fresnelColors.elevatedBackground,
+        border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -709,7 +709,7 @@ fun LocalPlaylistHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                GlasmioIconButton(onClick = onShowEditDialog, size = 40.dp) {
+                FresnelIconButton(onClick = onShowEditDialog, size = 40.dp) {
                     Icon(
                         imageVector = Icons.Rounded.Edit,
                         contentDescription = null,
@@ -718,7 +718,7 @@ fun LocalPlaylistHeader(
                 }
 
                 if (playlist.playlist.browseId != null) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             scope.launch(Dispatchers.IO) {
                                 val playlistPage =
@@ -753,18 +753,18 @@ fun LocalPlaylistHeader(
 
                 when (downloadState) {
                     Download.STATE_COMPLETED -> {
-                        GlasmioIconButton(onClick = onShowRemoveDownloadDialog, size = 40.dp) {
+                        FresnelIconButton(onClick = onShowRemoveDownloadDialog, size = 40.dp) {
                             Icon(
                                 imageVector = Icons.Rounded.OfflinePin,
                                 contentDescription = null,
-                                tint = glasmioColors.accent,
+                                tint = fresnelColors.accent,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
                     }
 
                     Download.STATE_DOWNLOADING -> {
-                        GlasmioIconButton(
+                        FresnelIconButton(
                             onClick = {
                                 playableSongs.forEach { song ->
                                     DownloadService.sendRemoveDownload(
@@ -779,14 +779,14 @@ fun LocalPlaylistHeader(
                         ) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                color = glasmioColors.accent,
+                                color = fresnelColors.accent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
                     else -> {
-                        GlasmioIconButton(
+                        FresnelIconButton(
                             enabled = playableSongs.isNotEmpty(),
                             onClick = {
                                 playableSongs.forEach { song ->
@@ -814,7 +814,7 @@ fun LocalPlaylistHeader(
                     }
                 }
 
-                GlasmioIconButton(
+                FresnelIconButton(
                     enabled = playableSongs.isNotEmpty(),
                     onClick = {
                         playerConnection.enqueueEnd(
@@ -835,7 +835,7 @@ fun LocalPlaylistHeader(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                GlasmioButton(
+                FresnelButton(
                     enabled = playableSongs.isNotEmpty(),
                     onClick = {
                         playerConnection.playQueue(
@@ -846,7 +846,7 @@ fun LocalPlaylistHeader(
                         )
                     },
                     emphasis = GlassEmphasis.Prominent,
-                    size = GlasmioButtonSize.Large,
+                    size = FresnelButtonSize.Large,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
@@ -860,7 +860,7 @@ fun LocalPlaylistHeader(
                     )
                 }
 
-                GlasmioButton(
+                FresnelButton(
                     enabled = playableSongs.isNotEmpty(),
                     onClick = {
                         playerConnection.playQueue(
@@ -872,7 +872,7 @@ fun LocalPlaylistHeader(
                         )
                     },
                     emphasis = GlassEmphasis.Regular,
-                    size = GlasmioButtonSize.Large,
+                    size = FresnelButtonSize.Large,
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(

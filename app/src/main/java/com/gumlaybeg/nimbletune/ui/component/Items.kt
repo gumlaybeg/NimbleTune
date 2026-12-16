@@ -133,8 +133,8 @@ import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import kotlinx.coroutines.CoroutineScope
 
 const val ActiveBoxAlpha = 0.6f
@@ -176,22 +176,22 @@ fun ListItem(
 ) {
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val rowCorner = if (classicDesign) 10.dp else 12.dp
     val rowShape = RoundedCornerShape(rowCorner)
     val thumbShape = RoundedCornerShape(listThumbCornerRadius())
     val highlightedTint = when {
         activeContainerColor != Color.Unspecified -> activeContainerColor
         isSelected == true -> {
-            if (isActive) glasmioColors.accent.copy(alpha = 0.20f)
-            else glasmioColors.accent.copy(alpha = 0.14f)
+            if (isActive) fresnelColors.accent.copy(alpha = 0.20f)
+            else fresnelColors.accent.copy(alpha = 0.14f)
         }
-        else -> glasmioColors.elevatedBackground
+        else -> fresnelColors.elevatedBackground
     }
 
     val resolvedTitleColor = when {
         titleColor != Color.Unspecified -> titleColor
-        isActive -> glasmioColors.accent
+        isActive -> fresnelColors.accent
         else -> LocalContentColor.current.takeIf { it != Color.Unspecified } ?: MaterialTheme.colorScheme.onSurface
     }
 
@@ -1417,18 +1417,18 @@ fun YouTubeCardItem(
     val screenWidthDp = configuration.screenWidthDp
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val cardShape = RoundedCornerShape(if (classicDesign) 6.dp else 10.dp)
     val cardBackground = if (isActive) {
-        glasmioColors.accent.copy(alpha = if (glasmioColors.isDark) 0.22f else 0.14f)
+        fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.22f else 0.14f)
     } else {
-        glasmioColors.elevatedBackground
+        fresnelColors.elevatedBackground
     }
     val cardBorder = if (isActive) {
-        glasmioColors.accent.copy(alpha = 0.45f)
+        fresnelColors.accent.copy(alpha = 0.45f)
     } else {
-        glasmioColors.separator.copy(alpha = 0.55f)
+        fresnelColors.separator.copy(alpha = 0.55f)
     }
 
     Row(
@@ -1697,7 +1697,7 @@ fun BoxScope.AlbumPlayButton(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .size(36.dp)
-                .glasmioInteractiveSurface(
+                .fresnelInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = interactionSource,
                     surfaceTint = Color.Black.copy(alpha = 0.56f),

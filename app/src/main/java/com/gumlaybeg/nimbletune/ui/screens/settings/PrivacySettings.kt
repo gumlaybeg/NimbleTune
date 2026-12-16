@@ -42,8 +42,8 @@ import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 
@@ -99,7 +99,7 @@ fun PrivacySettings(
         )
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -107,7 +107,7 @@ fun PrivacySettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -122,7 +122,7 @@ fun PrivacySettings(
             Text(
                 text = stringResource(R.string.privacy),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
 
@@ -186,7 +186,7 @@ fun PrivacySettings(
             Spacer(modifier = Modifier.height(48.dp))
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.privacy),

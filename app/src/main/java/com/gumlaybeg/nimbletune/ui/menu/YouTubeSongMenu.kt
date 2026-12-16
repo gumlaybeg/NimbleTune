@@ -30,8 +30,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioCascadingMenu
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioMenuItem
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -249,10 +249,10 @@ fun YouTubeSongMenu(
 
     if (liquidGlassEnabled) {
         val cascadingMenuItems = remember(song, playlists, download, artists) {
-            val list = mutableListOf<GlasmioMenuItem>()
+            val list = mutableListOf<FresnelMenuItem>()
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "start_radio",
                     title = context.getString(R.string.start_radio),
                     icon = Icons.Rounded.Radio,
@@ -264,7 +264,7 @@ fun YouTubeSongMenu(
             )
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "play_next",
                     title = context.getString(R.string.play_next),
                     icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
@@ -276,7 +276,7 @@ fun YouTubeSongMenu(
             )
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "add_to_queue",
                     title = context.getString(R.string.add_to_queue),
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
@@ -288,9 +288,9 @@ fun YouTubeSongMenu(
 
             // Cascading submenu for playlists
             val playlistSubItems = playlists.map { pl ->
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "playlist_${pl.id}",
-                    title = pl.name,
+                    title = pl.title,
                     icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                     onClick = {
                         database.transaction {
@@ -306,7 +306,7 @@ fun YouTubeSongMenu(
                 )
             }
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "add_to_playlist",
                     title = context.getString(R.string.add_to_playlist),
                     icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -318,7 +318,7 @@ fun YouTubeSongMenu(
             if (artists.isNotEmpty()) {
                 if (artists.size == 1) {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
                             secondaryText = artists[0].name,
@@ -331,12 +331,12 @@ fun YouTubeSongMenu(
                     )
                 } else {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
                             icon = Icons.Rounded.Person,
                             subItems = artists.map { a ->
-                                GlasmioMenuItem(
+                                FresnelMenuItem(
                                     id = "artist_${a.id}",
                                     title = a.name,
                                     icon = Icons.Rounded.Person,
@@ -353,7 +353,7 @@ fun YouTubeSongMenu(
 
             song.album?.let { album ->
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "view_album",
                         title = context.getString(R.string.view_album),
                         secondaryText = album.name,
@@ -368,12 +368,12 @@ fun YouTubeSongMenu(
 
             // Cascading submenu for share
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "share",
                     title = context.getString(R.string.share),
                     icon = Icons.Rounded.Share,
                     subItems = listOf(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "share_link",
                             title = "Share via...",
                             icon = Icons.Rounded.Share,
@@ -387,7 +387,7 @@ fun YouTubeSongMenu(
                                 onDismiss()
                             }
                         ),
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "copy_link",
                             title = "Copy Link",
                             icon = Icons.Rounded.ContentCopy,
@@ -406,7 +406,7 @@ fun YouTubeSongMenu(
             // Download item
             if (download?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "remove_download",
                         title = context.getString(R.string.remove_download),
                         icon = Icons.Rounded.OfflinePin,
@@ -424,7 +424,7 @@ fun YouTubeSongMenu(
                 )
             } else {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "download",
                         title = context.getString(R.string.download),
                         icon = Icons.Rounded.FileDownload,
@@ -440,7 +440,7 @@ fun YouTubeSongMenu(
             }
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "export_audio",
                     title = context.getString(R.string.export_audio),
                     icon = Icons.Rounded.FileDownload,
@@ -459,7 +459,7 @@ fun YouTubeSongMenu(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            GlasmioCascadingMenu(
+            FresnelCascadingMenu(
                 items = cascadingMenuItems,
                 title = song.title,
                 modifier = Modifier.fillMaxWidth(),

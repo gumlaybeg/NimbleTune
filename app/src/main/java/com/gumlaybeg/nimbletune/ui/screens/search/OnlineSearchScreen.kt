@@ -69,8 +69,8 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SearchBarIconOffsetX
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -118,13 +118,13 @@ fun OnlineSearchScreen(
         viewModel.query.value = query
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val totalSuggestionCount = viewState.history.size + viewState.suggestions.size
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -140,13 +140,13 @@ fun OnlineSearchScreen(
                             navController.navigate("recognize")
                         },
                         shape = bannerShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
                             .border(
                                 width = 0.5.dp,
-                                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                                 shape = bannerShape,
                             )
                     ) {
@@ -160,12 +160,12 @@ fun OnlineSearchScreen(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(glasmioColors.accent.copy(alpha = if (glasmioColors.isDark) 0.22f else 0.12f))
+                                    .background(fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.22f else 0.12f))
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.GraphicEq,
                                     contentDescription = stringResource(R.string.music_recognition),
-                                    tint = glasmioColors.accent,
+                                    tint = fresnelColors.accent,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -174,18 +174,18 @@ fun OnlineSearchScreen(
                                     text = stringResource(R.string.music_recognition),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = glasmioColors.content
+                                    color = fresnelColors.content
                                 )
                                 Text(
                                     text = stringResource(R.string.recognition_tap_to_sing),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = glasmioColors.secondaryContent
+                                    color = fresnelColors.secondaryContent
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Rounded.ChevronRight,
                                 contentDescription = null,
-                                tint = glasmioColors.tertiaryContent
+                                tint = fresnelColors.tertiaryContent
                             )
                         }
                     }
@@ -206,7 +206,7 @@ fun OnlineSearchScreen(
                 )
                 Surface(
                     shape = rowShape,
-                    color = glasmioColors.elevatedBackground,
+                    color = fresnelColors.elevatedBackground,
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateItem()
@@ -234,7 +234,7 @@ fun OnlineSearchScreen(
                             }
                         )
                         if (!isLast) {
-                            GlasmioHairlineDivider(insetStart = 52.dp)
+                            FresnelHairlineDivider(insetStart = 52.dp)
                         }
                     }
                 }
@@ -255,7 +255,7 @@ fun OnlineSearchScreen(
                 )
                 Surface(
                     shape = rowShape,
-                    color = glasmioColors.elevatedBackground,
+                    color = fresnelColors.elevatedBackground,
                     modifier = Modifier
                         .fillMaxWidth()
                         .animateItem()
@@ -278,7 +278,7 @@ fun OnlineSearchScreen(
                             }
                         )
                         if (!isLast) {
-                            GlasmioHairlineDivider(insetStart = 52.dp)
+                            FresnelHairlineDivider(insetStart = 52.dp)
                         }
                     }
                 }
@@ -305,7 +305,7 @@ fun OnlineSearchScreen(
                 val content: @Composable () -> Unit = {
                     Surface(
                         shape = rowShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateItem()
@@ -404,7 +404,7 @@ fun OnlineSearchScreen(
                                 }
                             )
                             if (!isLast) {
-                                GlasmioHairlineDivider(insetStart = 72.dp)
+                                FresnelHairlineDivider(insetStart = 72.dp)
                             }
                         }
                     }
@@ -452,13 +452,13 @@ fun SuggestionItem(
         Icon(
             if (online) Icons.Rounded.Search else Icons.Rounded.History,
             contentDescription = null,
-            tint = GlasmioTheme.colors.secondaryContent,
+            tint = FresnelTheme.colors.secondaryContent,
             modifier = Modifier.padding(horizontal = 16.dp)
         )
 
         Text(
             text = query,
-            color = GlasmioTheme.colors.content,
+            color = FresnelTheme.colors.content,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

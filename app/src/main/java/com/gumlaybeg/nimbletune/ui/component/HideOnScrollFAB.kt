@@ -25,7 +25,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioFab
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelFab
 import com.gumlaybeg.nimbletune.ui.utils.isScrollingUp
 import com.kyant.backdrop.Backdrop
 
@@ -49,7 +49,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == R.drawable.shuffle,
             modifier = Modifier.padding(16.dp),
@@ -83,7 +83,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == R.drawable.shuffle,
             modifier = Modifier.padding(16.dp),
@@ -117,7 +117,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == Icons.Rounded.Shuffle,
             modifier = Modifier.padding(16.dp),
@@ -151,7 +151,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == R.drawable.shuffle,
             modifier = Modifier.padding(16.dp),
@@ -185,7 +185,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == Icons.Rounded.Shuffle,
             modifier = Modifier.padding(16.dp),
@@ -219,7 +219,7 @@ fun BoxScope.HideOnScrollFAB(
                     .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
             )
     ) {
-        GlasmioFab(
+        FresnelFab(
             onClick = onClick,
             prominent = icon == Icons.Rounded.Shuffle,
             modifier = Modifier.padding(16.dp),

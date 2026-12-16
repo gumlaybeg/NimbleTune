@@ -95,13 +95,13 @@ import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -256,8 +256,8 @@ fun LyricsSettings(
             }
         }
 
-        val sheetColors = GlasmioTheme.colors
-        GlasmioModalBottomSheet(
+        val sheetColors = FresnelTheme.colors
+        FresnelModalBottomSheet(
             onDismissRequest = { showPriorityDialog = false },
             containerColor = sheetColors.elevatedBackground,
             modifier = Modifier.testTag("lyrics_priority_sheet")
@@ -400,7 +400,7 @@ fun LyricsSettings(
                                         )
                                     }
                                     Spacer(Modifier.width(4.dp))
-                                    GlasmioIconButton(
+                                    FresnelIconButton(
                                         onClick = {
                                             if (index > 0) mutablePriority.move(index, index - 1)
                                         },
@@ -414,7 +414,7 @@ fun LyricsSettings(
                                         )
                                     }
                                     Spacer(Modifier.width(4.dp))
-                                    GlasmioIconButton(
+                                    FresnelIconButton(
                                         onClick = {
                                             if (index < mutablePriority.lastIndex) mutablePriority.move(index, index + 1)
                                         },
@@ -452,8 +452,8 @@ fun LyricsSettings(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    GlasmioButton(
-                        size = GlasmioButtonSize.Small,
+                    FresnelButton(
+                        size = FresnelButtonSize.Small,
                         onClick = {
                             mutablePriority.clear()
                             mutablePriority.addAll(DEFAULT_LYRICS_PROVIDER_PRIORITY)
@@ -463,16 +463,16 @@ fun LyricsSettings(
                         Text(stringResource(R.string.reset))
                     }
                     Spacer(Modifier.weight(1f))
-                    GlasmioButton(
-                        size = GlasmioButtonSize.Small,
+                    FresnelButton(
+                        size = FresnelButtonSize.Small,
                         onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("lyrics_priority_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                    GlasmioButton(
+                    FresnelButton(
                         emphasis = GlassEmphasis.Prominent,
-                        size = GlasmioButtonSize.Small,
+                        size = FresnelButtonSize.Small,
                         onClick = {
                             animateDismiss {
                                 onPriorityRawChange(encodeLyricsProviderPriority(mutablePriority))
@@ -487,7 +487,7 @@ fun LyricsSettings(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -495,7 +495,7 @@ fun LyricsSettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -510,7 +510,7 @@ fun LyricsSettings(
         Text(
             text = stringResource(R.string.lyrics_settings_title),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            color = glasmioColors.content,
+            color = fresnelColors.content,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
@@ -676,7 +676,7 @@ fun LyricsSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.lyrics_settings_title),

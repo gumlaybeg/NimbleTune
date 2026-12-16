@@ -116,8 +116,8 @@ import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -310,14 +310,14 @@ fun MiniPlayer(
                 )
             }
             MiniPlayerStyle.DEFAULT -> {
-                val glasmioColors = GlasmioTheme.colors
-                val defaultBg = if (isLiveMesh) Color.Black else glasmioColors.container
+                val fresnelColors = FresnelTheme.colors
+                val defaultBg = if (isLiveMesh) Color.Black else fresnelColors.container
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(64.dp)
                         .offset { IntOffset(offsetX.roundToInt(), 0) }
-                        .glasmioInteractiveSurface(
+                        .fresnelInteractiveSurface(
                             shape = RoundedCornerShape(32.dp),
                             enabled = false,
                             surfaceTint = if (isLiveMesh) Color.Black else null,
@@ -401,7 +401,7 @@ fun ModernMiniPlayerContent(
             .padding(horizontal = 8.dp)
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = RoundedCornerShape(32.dp),
                 enabled = false,
                 surfaceTint = if (isLiveMesh) Color.Black else null,
@@ -541,7 +541,7 @@ fun ModernMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(48.dp)
-                    .glasmioInteractiveSurface(
+                    .fresnelInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = modernPlayInteraction,
                         surfaceTint = modernPlayTint.copy(alpha = 0.72f),
@@ -614,7 +614,7 @@ fun AppleMiniPlayerContent(
             .fillMaxWidth()
             .height(64.dp)
             .offset { IntOffset(offsetX.roundToInt(), 0) }
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = RoundedCornerShape(16.dp),
                 enabled = false,
                 surfaceTint = if (isLiveMesh) Color.Black else null,
@@ -768,7 +768,7 @@ fun AppleMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .glasmioInteractiveSurface(
+                    .fresnelInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = applePlayInteraction,
                         surfaceTint = outlineColor.copy(alpha = 0.14f),
@@ -802,7 +802,7 @@ fun AppleMiniPlayerContent(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(40.dp)
-                    .glasmioInteractiveSurface(
+                    .fresnelInteractiveSurface(
                         shape = CircleShape,
                         interactionSource = appleNextInteraction,
                         surfaceTint = outlineColor.copy(alpha = 0.12f),
@@ -1121,7 +1121,7 @@ private fun MiniPlayerTransportButton(
         modifier = Modifier
             .then(modifier)
             .size(if (isPrimary) 40.dp else 36.dp)
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = CircleShape,
                 interactionSource = interactionSource,
                 surfaceTint = if (isPrimary) containerColor.copy(alpha = 0.72f) else containerColorPrimary.copy(alpha = 0.16f),

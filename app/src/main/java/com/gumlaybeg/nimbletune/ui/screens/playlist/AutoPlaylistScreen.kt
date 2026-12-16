@@ -93,13 +93,13 @@ import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -269,14 +269,14 @@ fun AutoPlaylistScreen(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val expressiveShape = RoundedCornerShape(22.dp)
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -289,8 +289,8 @@ fun AutoPlaylistScreen(
             item(key = "hero_card") {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
-                    color = glasmioColors.elevatedBackground,
-                    border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                    color = fresnelColors.elevatedBackground,
+                    border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -301,7 +301,7 @@ fun AutoPlaylistScreen(
                             .background(
                                 Brush.linearGradient(
                                     listOf(
-                                        glasmioColors.accent.copy(alpha = 0.14f),
+                                        fresnelColors.accent.copy(alpha = 0.14f),
                                         Color.Transparent,
                                     )
                                 )
@@ -319,14 +319,14 @@ fun AutoPlaylistScreen(
                             ) {
                                 Surface(
                                     shape = expressiveShape,
-                                    color = glasmioColors.accent.copy(alpha = 0.14f),
+                                    color = fresnelColors.accent.copy(alpha = 0.14f),
                                     modifier = Modifier.size(104.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = thumbnail,
                                             contentDescription = null,
-                                            tint = glasmioColors.accent,
+                                            tint = fresnelColors.accent,
                                             modifier = Modifier.size(48.dp)
                                         )
                                     }
@@ -342,12 +342,12 @@ fun AutoPlaylistScreen(
                                         fontWeight = FontWeight.ExtraBold,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
-                                        color = glasmioColors.content
+                                        color = fresnelColors.content
                                     )
 
                                     Surface(
                                         shape = CircleShape,
-                                        color = glasmioColors.systemGray5
+                                        color = fresnelColors.systemGray5
                                     ) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -364,7 +364,7 @@ fun AutoPlaylistScreen(
                                                 Icon(
                                                     imageVector = Icons.Rounded.OfflinePin,
                                                     contentDescription = null,
-                                                    tint = glasmioColors.accent,
+                                                    tint = fresnelColors.accent,
                                                     modifier = Modifier.size(15.dp)
                                                 )
                                             }
@@ -377,7 +377,7 @@ fun AutoPlaylistScreen(
                                                 text = "$songSummary · ${makeTimeString(playlistLength * 1000L)}",
                                                 style = MaterialTheme.typography.labelMedium,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = glasmioColors.secondaryContent,
+                                                color = fresnelColors.secondaryContent,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -391,7 +391,7 @@ fun AutoPlaylistScreen(
                                         ) {
                                             when (downloadState) {
                                                 Download.STATE_COMPLETED -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = { showRemoveDownloadDialog = true },
                                                         size = 40.dp,
                                                         modifier = Modifier.testTag("auto_playlist_remove_download")
@@ -399,14 +399,14 @@ fun AutoPlaylistScreen(
                                                         Icon(
                                                             Icons.Rounded.OfflinePin,
                                                             contentDescription = stringResource(R.string.remove_download),
-                                                            tint = glasmioColors.accent,
+                                                            tint = fresnelColors.accent,
                                                             modifier = Modifier.size(20.dp),
                                                         )
                                                     }
                                                 }
 
                                                 Download.STATE_DOWNLOADING -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = {
                                                             playableSongs.forEach { song ->
                                                                 DownloadService.sendRemoveDownload(
@@ -422,14 +422,14 @@ fun AutoPlaylistScreen(
                                                     ) {
                                                         CircularProgressIndicator(
                                                             strokeWidth = 2.dp,
-                                                            color = glasmioColors.accent,
+                                                            color = fresnelColors.accent,
                                                             modifier = Modifier.size(18.dp)
                                                         )
                                                     }
                                                 }
 
                                                 else -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = {
                                                             downloadUtil.download(playableSongs.map { it.toMediaMetadata() })
                                                         },
@@ -445,7 +445,7 @@ fun AutoPlaylistScreen(
                                                 }
                                             }
 
-                                            GlasmioIconButton(
+                                            FresnelIconButton(
                                                 onClick = {
                                                     playerConnection.enqueueEnd(
                                                         items = playableSongs.map { it.toMediaItem() }
@@ -470,7 +470,7 @@ fun AutoPlaylistScreen(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    GlasmioButton(
+                                    FresnelButton(
                                         onClick = {
                                             playerConnection.playQueue(
                                                 ListQueue(
@@ -481,7 +481,7 @@ fun AutoPlaylistScreen(
                                             )
                                         },
                                         emphasis = GlassEmphasis.Prominent,
-                                        size = GlasmioButtonSize.Large,
+                                        size = FresnelButtonSize.Large,
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("auto_playlist_play")
@@ -497,7 +497,7 @@ fun AutoPlaylistScreen(
                                         )
                                     }
 
-                                    GlasmioButton(
+                                    FresnelButton(
                                         onClick = {
                                             playerConnection.playQueue(
                                                 ListQueue(
@@ -509,7 +509,7 @@ fun AutoPlaylistScreen(
                                             )
                                         },
                                         emphasis = GlassEmphasis.Regular,
-                                        size = GlasmioButtonSize.Large,
+                                        size = FresnelButtonSize.Large,
                                         modifier = Modifier
                                             .weight(1f)
                                             .testTag("auto_playlist_shuffle")
@@ -537,7 +537,7 @@ fun AutoPlaylistScreen(
                     contentType = CONTENT_TYPE_HEADER
                 ) {
                     Surface(
-                        color = glasmioColors.groupedBackground.copy(alpha = 0.96f),
+                        color = fresnelColors.groupedBackground.copy(alpha = 0.96f),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -583,13 +583,13 @@ fun AutoPlaylistScreen(
 
                                 Surface(
                                     shape = CircleShape,
-                                    color = glasmioColors.systemGray5
+                                    color = fresnelColors.systemGray5
                                 ) {
                                     Text(
                                         text = pluralStringResource(R.plurals.n_song, songs.size, songs.size),
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = glasmioColors.secondaryContent,
+                                        color = fresnelColors.secondaryContent,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                                     )
                                 }
@@ -601,8 +601,8 @@ fun AutoPlaylistScreen(
                 item(key = "empty_placeholder") {
                     Surface(
                         shape = RoundedCornerShape(22.dp),
-                        color = glasmioColors.elevatedBackground,
-                        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                        color = fresnelColors.elevatedBackground,
+                        border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(16.dp)
@@ -635,7 +635,7 @@ fun AutoPlaylistScreen(
                 ) {
                     Surface(
                         shape = cardShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column {
@@ -670,7 +670,7 @@ fun AutoPlaylistScreen(
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             if (!isLast) {
-                                GlasmioHairlineDivider(insetStart = 68.dp)
+                                FresnelHairlineDivider(insetStart = 68.dp)
                             }
                         }
                     }
@@ -678,7 +678,7 @@ fun AutoPlaylistScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             backButtonModifier = Modifier.testTag("auto_playlist_back"),
             title = playlist.name,

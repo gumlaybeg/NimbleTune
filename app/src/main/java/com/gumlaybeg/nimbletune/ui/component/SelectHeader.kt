@@ -22,9 +22,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.models.MediaMetadata
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.SelectionMediaMetadataMenu
 
 @Composable
@@ -38,14 +38,14 @@ fun RowScope.SelectHeader(
     onRemoveFromHistory: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier
             .padding(top = 2.dp, bottom = 3.dp)
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = CircleShape,
                 enabled = false,
                 fallbackColor = colors.container,
@@ -61,7 +61,7 @@ fun RowScope.SelectHeader(
                 .padding(end = 4.dp)
         )
 
-        GlasmioIconButton(
+        FresnelIconButton(
             onClick = {
                 menuState.show {
                     SelectionMediaMetadataMenu(
@@ -83,7 +83,7 @@ fun RowScope.SelectHeader(
 
         val allSelected = selectedItems.size < totalItemCount
 
-        GlasmioIconButton(
+        FresnelIconButton(
             onClick = if (allSelected) onSelectAll else onDeselectAll,
             size = 34.dp,
         ) {
@@ -94,7 +94,7 @@ fun RowScope.SelectHeader(
             )
         }
 
-        GlasmioIconButton(
+        FresnelIconButton(
             onClick = onDismiss,
             size = 34.dp,
         ) {

@@ -82,11 +82,11 @@ import com.gumlaybeg.nimbletune.playback.EqBand
 import com.gumlaybeg.nimbletune.playback.EqualizerState
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import kotlin.math.roundToInt
 
@@ -99,7 +99,7 @@ fun EqualizerScreen(
     val eqState by (playerConnection?.equalizerState?.collectAsState()
         ?: remember { androidx.compose.runtime.mutableStateOf(EqualizerState()) })
     val haptic = LocalHapticFeedback.current
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -107,7 +107,7 @@ fun EqualizerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -129,7 +129,7 @@ fun EqualizerScreen(
             Text(
                 text = stringResource(R.string.equalizer),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
 
@@ -153,7 +153,7 @@ fun EqualizerScreen(
                             text = stringResource(R.string.equalizer_presets),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
-                            color = glasmioColors.secondaryContent,
+                            color = fresnelColors.secondaryContent,
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
                         LazyRow(
@@ -162,7 +162,7 @@ fun EqualizerScreen(
                         ) {
                             item(key = "preset_custom") {
                                 val isCustom = eqState.currentPresetIndex !in eqState.presets.indices
-                                GlasmioChip(
+                                FresnelChip(
                                     label = stringResource(R.string.equalizer_custom),
                                     selected = isCustom,
                                     onClick = { },
@@ -174,7 +174,7 @@ fun EqualizerScreen(
                                 key = { index, name -> "preset_${index}_$name" }
                             ) { index, presetName ->
                                 val selected = eqState.currentPresetIndex == index
-                                GlasmioChip(
+                                FresnelChip(
                                     label = presetName,
                                     selected = selected,
                                     enabled = eqState.isSupported,
@@ -230,13 +230,13 @@ fun EqualizerScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.equalizer),
             titleAlpha = titleAlpha,
             trailingContent = {
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                         playerConnection?.resetEqualizer()
@@ -260,10 +260,10 @@ private fun EqualizerHeroCard(
     eqState: EqualizerState,
     onToggleEnabled: (Boolean) -> Unit,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val isActive = eqState.enabled && eqState.isSupported
     val badgeBgColor by animateColorAsState(
-        targetValue = if (isActive) glasmioColors.accent else glasmioColors.systemGray5,
+        targetValue = if (isActive) fresnelColors.accent else fresnelColors.systemGray5,
         label = "eqBadgeBg"
     )
     val cardShape = RoundedCornerShape(18.dp)
@@ -274,10 +274,10 @@ private fun EqualizerHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(cardShape)
-            .background(glasmioColors.elevatedBackground, cardShape)
+            .background(fresnelColors.elevatedBackground, cardShape)
             .border(
                 width = 0.5.dp,
-                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                 shape = cardShape
             )
             .padding(horizontal = 16.dp, vertical = 16.dp)
@@ -292,7 +292,7 @@ private fun EqualizerHeroCard(
                 Icon(
                     imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = null,
-                    tint = if (isActive) Color.White else glasmioColors.secondaryContent,
+                    tint = if (isActive) Color.White else fresnelColors.secondaryContent,
                     modifier = Modifier.size(26.dp)
                 )
             }
@@ -306,12 +306,12 @@ private fun EqualizerHeroCard(
                 text = stringResource(R.string.equalizer),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = glasmioColors.content,
+                color = fresnelColors.content,
             )
             Text(
                 text = stringResource(R.string.equalizer_desc),
                 style = MaterialTheme.typography.bodySmall,
-                color = glasmioColors.secondaryContent,
+                color = fresnelColors.secondaryContent,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -320,9 +320,9 @@ private fun EqualizerHeroCard(
                 color = if (!eqState.isSupported) {
                     MaterialTheme.colorScheme.errorContainer
                 } else if (eqState.isSessionAttached) {
-                    glasmioColors.accent.copy(alpha = 0.14f)
+                    fresnelColors.accent.copy(alpha = 0.14f)
                 } else {
-                    glasmioColors.systemGray5
+                    fresnelColors.systemGray5
                 },
                 modifier = Modifier.padding(top = 2.dp)
             ) {
@@ -336,8 +336,8 @@ private fun EqualizerHeroCard(
                     fontWeight = FontWeight.SemiBold,
                     color = when {
                         !eqState.isSupported -> MaterialTheme.colorScheme.onErrorContainer
-                        eqState.isSessionAttached -> glasmioColors.accent
-                        else -> glasmioColors.secondaryContent
+                        eqState.isSessionAttached -> fresnelColors.accent
+                        else -> fresnelColors.secondaryContent
                     },
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
@@ -358,13 +358,13 @@ private fun EqualizerCurveCard(
     bands: List<EqBand>,
     enabled: Boolean,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val lineColor by animateColorAsState(
-        targetValue = if (enabled) glasmioColors.accent else glasmioColors.tertiaryContent,
+        targetValue = if (enabled) fresnelColors.accent else fresnelColors.tertiaryContent,
         label = "eqCurveLine"
     )
-    val zeroLineColor = glasmioColors.separator
-    val dotCenterColor = glasmioColors.elevatedBackground
+    val zeroLineColor = fresnelColors.separator
+    val dotCenterColor = fresnelColors.elevatedBackground
 
     val animatedNormalized = bands.mapIndexed { idx, band ->
         val span = (band.maxLevelMb - band.minLevelMb).toFloat().coerceAtLeast(1f)
@@ -386,10 +386,10 @@ private fun EqualizerCurveCard(
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.65f)
             .clip(cardShape)
-            .background(glasmioColors.elevatedBackground, cardShape)
+            .background(fresnelColors.elevatedBackground, cardShape)
             .border(
                 width = 0.5.dp,
-                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                 shape = cardShape
             )
             .padding(horizontal = 18.dp, vertical = 16.dp)
@@ -494,17 +494,17 @@ private fun EqualizerBandsCard(
     enabled: Boolean,
     onBandLevelChange: (Int, Short) -> Unit,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val cardShape = RoundedCornerShape(18.dp)
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (enabled) 1f else 0.65f)
             .clip(cardShape)
-            .background(glasmioColors.elevatedBackground, cardShape)
+            .background(fresnelColors.elevatedBackground, cardShape)
             .border(
                 width = 0.5.dp,
-                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                 shape = cardShape
             )
             .padding(horizontal = 14.dp, vertical = 18.dp),
@@ -518,14 +518,14 @@ private fun EqualizerBandsCard(
             Icon(
                 imageVector = Icons.Rounded.Equalizer,
                 contentDescription = null,
-                tint = glasmioColors.accent,
+                tint = fresnelColors.accent,
                 modifier = Modifier.size(20.dp)
             )
             Text(
                 text = stringResource(R.string.equalizer_bands),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = glasmioColors.content,
+                color = fresnelColors.content,
             )
         }
 
@@ -555,7 +555,7 @@ private fun VerticalBandFader(
     onLevelChange: (Short) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val dbValue = band.currentLevelMb / 100f
     val dbFormatted = remember(band.currentLevelMb) {
         val rounded = (dbValue * 10f).roundToInt() / 10f
@@ -572,10 +572,10 @@ private fun VerticalBandFader(
         label = "fader_${band.index}"
     )
 
-    val trackBg = glasmioColors.systemGray5
-    val activeColor = if (enabled) glasmioColors.accent else glasmioColors.tertiaryContent
+    val trackBg = fresnelColors.systemGray5
+    val activeColor = if (enabled) fresnelColors.accent else fresnelColors.tertiaryContent
     val thumbBg = Color.White
-    val thumbStroke = if (enabled) glasmioColors.accent else glasmioColors.tertiaryContent
+    val thumbStroke = if (enabled) fresnelColors.accent else fresnelColors.tertiaryContent
 
     var faderHeightPx = remember { 1f }
 
@@ -598,9 +598,9 @@ private fun VerticalBandFader(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = if (enabled && band.currentLevelMb != 0.toShort()) {
-                glasmioColors.accent
+                fresnelColors.accent
             } else {
-                glasmioColors.secondaryContent
+                fresnelColors.secondaryContent
             },
             maxLines = 1,
             textAlign = TextAlign.Center,
@@ -675,13 +675,13 @@ private fun VerticalBandFader(
 
         Surface(
             shape = CircleShape,
-            color = glasmioColors.systemGray5,
+            color = fresnelColors.systemGray5,
         ) {
             Text(
                 text = formatFrequencyLabel(band.centerFreqHz),
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = glasmioColors.secondaryContent,
+                color = fresnelColors.secondaryContent,
                 maxLines = 1,
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
             )
@@ -699,16 +699,16 @@ private fun EffectStrengthCard(
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val percent = ((strength / 1000f) * 100).roundToInt().coerceIn(0, 100)
     Column(
         modifier = modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(glasmioColors.elevatedBackground, shape)
+            .background(fresnelColors.elevatedBackground, shape)
             .border(
                 width = 0.5.dp,
-                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                 shape = shape
             )
             .alpha(if (enabled) 1f else 0.65f)
@@ -722,14 +722,14 @@ private fun EffectStrengthCard(
         ) {
             Surface(
                 shape = RoundedCornerShape(10.dp),
-                color = if (enabled && strength > 0) glasmioColors.accent else glasmioColors.systemGray5,
+                color = if (enabled && strength > 0) fresnelColors.accent else fresnelColors.systemGray5,
                 modifier = Modifier.size(34.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = if (enabled && strength > 0) Color.White else glasmioColors.secondaryContent,
+                        tint = if (enabled && strength > 0) Color.White else fresnelColors.secondaryContent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -738,24 +738,24 @@ private fun EffectStrengthCard(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.weight(1f)
             )
             Surface(
                 shape = CircleShape,
-                color = glasmioColors.accent.copy(alpha = 0.14f)
+                color = fresnelColors.accent.copy(alpha = 0.14f)
             ) {
                 Text(
                     text = "$percent%",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
-                    color = glasmioColors.accent,
+                    color = fresnelColors.accent,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
 
-        GlasmioSlider(
+        FresnelSlider(
             value = strength.toFloat(),
             onValueChange = { onValueChange(it.roundToInt()) },
             valueRange = 0f..1000f,

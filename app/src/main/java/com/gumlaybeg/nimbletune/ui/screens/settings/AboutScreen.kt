@@ -49,9 +49,9 @@ import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +61,7 @@ fun AboutScreen(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val uriHandler = LocalUriHandler.current
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -70,7 +70,7 @@ fun AboutScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -85,7 +85,7 @@ fun AboutScreen(
             Text(
                 text = stringResource(R.string.about),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
 
@@ -94,10 +94,10 @@ fun AboutScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(heroShape)
-                    .background(glasmioColors.elevatedBackground, heroShape)
+                    .background(fresnelColors.elevatedBackground, heroShape)
                     .border(
                         width = 0.5.dp,
-                        color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                        color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                         shape = heroShape
                     )
                     .padding(horizontal = 16.dp, vertical = 14.dp)
@@ -114,22 +114,22 @@ fun AboutScreen(
                     Text(
                         text = "NimbleTune",
                         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        color = glasmioColors.content
+                        color = fresnelColors.content
                     )
                     Text(
                         text = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) • ${BuildConfig.FLAVOR}",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = glasmioColors.secondaryContent
+                        color = fresnelColors.secondaryContent
                     )
                 }
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune") },
                     size = 40.dp,
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.github),
                         contentDescription = "GitHub",
-                        tint = glasmioColors.content,
+                        tint = fresnelColors.content,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -202,7 +202,7 @@ fun AboutScreen(
             Spacer(modifier = Modifier.height(48.dp))
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.about),

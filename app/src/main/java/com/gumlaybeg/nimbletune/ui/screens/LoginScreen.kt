@@ -34,8 +34,8 @@ import com.gumlaybeg.nimbletune.constants.AccountNameKey
 import com.gumlaybeg.nimbletune.constants.DataSyncIdKey
 import com.gumlaybeg.nimbletune.constants.InnerTubeCookieKey
 import com.gumlaybeg.nimbletune.constants.VisitorDataKey
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.utils.reportException
@@ -59,7 +59,7 @@ fun LoginScreen(
 
     var webView by remember { mutableStateOf<WebView?>(null) }
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -135,7 +135,7 @@ fun LoginScreen(
             )
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("login_back"),

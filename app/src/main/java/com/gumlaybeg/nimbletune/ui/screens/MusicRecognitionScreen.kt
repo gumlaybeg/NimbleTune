@@ -60,7 +60,7 @@ import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -103,16 +103,16 @@ import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.recognition.RecognitionSource
 import com.gumlaybeg.nimbletune.recognition.RecognizedTrack
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionMode
 import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
 import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
@@ -236,7 +236,7 @@ fun MusicRecognitionScreen(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
     val lazyListState = rememberLazyListState()
@@ -253,7 +253,7 @@ fun MusicRecognitionScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -275,7 +275,7 @@ fun MusicRecognitionScreen(
                         fontWeight = FontWeight.Bold,
                         letterSpacing = (-0.5).sp,
                     ),
-                    color = glasmioColors.content,
+                    color = fresnelColors.content,
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 520.dp)
@@ -284,7 +284,7 @@ fun MusicRecognitionScreen(
             }
 
             item(key = "recognition_mode_switch") {
-                GlasmioSegmentedControl(
+                FresnelSegmentedControl(
                     items = listOf(
                         MusicRecognitionMode.MATCH_AUDIO to stringResource(R.string.recognition_mode_shazam),
                         MusicRecognitionMode.SING to stringResource(R.string.recognition_mode_sing),
@@ -315,13 +315,13 @@ fun MusicRecognitionScreen(
                     val cardShape = RoundedCornerShape(22.dp)
                     Surface(
                         shape = cardShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
                             .border(
                                 width = 0.5.dp,
-                                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                                 shape = cardShape,
                             )
                     ) {
@@ -335,12 +335,12 @@ fun MusicRecognitionScreen(
                                 modifier = Modifier
                                     .size(64.dp)
                                     .clip(CircleShape)
-                                    .background(glasmioColors.accent.copy(alpha = if (glasmioColors.isDark) 0.22f else 0.12f))
+                                    .background(fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.22f else 0.12f))
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Mic,
                                     contentDescription = null,
-                                    tint = glasmioColors.accent,
+                                    tint = fresnelColors.accent,
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -348,19 +348,19 @@ fun MusicRecognitionScreen(
                                 text = stringResource(R.string.recognition_mic_permission_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = glasmioColors.content,
+                                color = fresnelColors.content,
                                 textAlign = TextAlign.Center
                             )
                             Text(
                                 text = stringResource(R.string.recognition_mic_permission_desc),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = glasmioColors.secondaryContent,
+                                color = fresnelColors.secondaryContent,
                                 textAlign = TextAlign.Center
                             )
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = { permissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                                 emphasis = GlassEmphasis.Prominent,
-                                size = GlasmioButtonSize.Large,
+                                size = FresnelButtonSize.Large,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("grant_mic_permission_button")
@@ -404,7 +404,7 @@ fun MusicRecognitionScreen(
 
             if (uiState.mode == MusicRecognitionMode.SING) {
                 item(key = "sing_lyrics_input") {
-                    GlasmioEditableText(
+                    FresnelEditableText(
                         value = uiState.editableLyricsQuery,
                         onValueChange = viewModel::onEditableLyricsChange,
                         placeholder = stringResource(R.string.recognition_search_lyrics_hint),
@@ -414,7 +414,7 @@ fun MusicRecognitionScreen(
                             onSearch = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) }
                         ),
                         trailingIcon = {
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 onClick = { viewModel.searchManualLyrics(uiState.editableLyricsQuery) },
                                 enabled = uiState.editableLyricsQuery.isNotBlank(),
                                 size = 36.dp,
@@ -439,7 +439,7 @@ fun MusicRecognitionScreen(
                 (uiState.noteHistory.isNotEmpty() || uiState.phase == RecognitionPhase.NO_MATCH)
             ) {
                 item(key = "hum_hint_input_item") {
-                    GlasmioEditableText(
+                    FresnelEditableText(
                         value = uiState.humHintQuery,
                         onValueChange = viewModel::onHumHintChange,
                         placeholder = stringResource(R.string.recognition_hum_hint),
@@ -449,7 +449,7 @@ fun MusicRecognitionScreen(
                             onSearch = { viewModel.identifyHumWithHint(uiState.humHintQuery) }
                         ),
                         trailingIcon = {
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 onClick = { viewModel.identifyHumWithHint(uiState.humHintQuery) },
                                 enabled = uiState.humHintQuery.isNotBlank(),
                                 size = 36.dp,
@@ -486,14 +486,14 @@ fun MusicRecognitionScreen(
                     }
                     val errorCardShape = RoundedCornerShape(20.dp)
                     Surface(
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         shape = errorCardShape,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
                             .border(
                                 width = 0.5.dp,
-                                color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                                 shape = errorCardShape,
                             )
                     ) {
@@ -505,16 +505,16 @@ fun MusicRecognitionScreen(
                             Text(
                                 text = uiState.errorMessage ?: noMatchText,
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = glasmioColors.secondaryContent,
+                                color = fresnelColors.secondaryContent,
                                 textAlign = TextAlign.Center
                             )
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = {
                                     if (hasMicPermission) beginListeningSession()
                                     else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                 },
                                 emphasis = GlassEmphasis.Regular,
-                                size = GlasmioButtonSize.Medium,
+                                size = FresnelButtonSize.Medium,
                                 modifier = Modifier.testTag("recognition_retry_button")
                             ) {
                                 Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -551,7 +551,7 @@ fun MusicRecognitionScreen(
                         text = stringResource(R.string.recognition_other_matches),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = glasmioColors.content,
+                        color = fresnelColors.content,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
@@ -574,7 +574,7 @@ fun MusicRecognitionScreen(
                         text = stringResource(R.string.recognition_recent),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
-                        color = glasmioColors.content,
+                        color = fresnelColors.content,
                         modifier = Modifier
                             .fillMaxWidth()
                             .widthIn(max = 520.dp)
@@ -592,7 +592,7 @@ fun MusicRecognitionScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = {
                 speechRecognizer?.cancel()
                 viewModel.stopListening()
@@ -619,7 +619,7 @@ private fun RecognitionOrbHero(
     elapsedSeconds: Int,
     onToggleListen: () -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val isListening = phase == RecognitionPhase.LISTENING || phase == RecognitionPhase.IDENTIFYING
     val infiniteTransition = rememberInfiniteTransition(label = "orbPulse")
     val pulse by infiniteTransition.animateFloat(
@@ -690,7 +690,7 @@ private fun RecognitionOrbHero(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(130.dp)
-                        .glasmioInteractiveSurface(
+                        .fresnelInteractiveSurface(
                             shape = CircleShape,
                             interactionSource = orbInteractionSource,
                             selected = isListening,
@@ -776,7 +776,7 @@ private fun RecognitionOrbHero(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (detectedNote != null) {
-                            GlasmioChip(
+                            FresnelChip(
                                 label = if (detectedFreqHz != null) {
                                     "$detectedNote · ${detectedFreqHz.toInt()} Hz"
                                 } else detectedNote,
@@ -836,7 +836,7 @@ private fun PrimaryMatchCard(
     onPlayNext: () -> Unit,
     onSearchTrack: () -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val matchShape = RoundedCornerShape(22.dp)
     Surface(
         shape = matchShape,
@@ -927,10 +927,10 @@ private fun PrimaryMatchCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                GlasmioButton(
+                FresnelButton(
                     onClick = onPlayNow,
                     emphasis = GlassEmphasis.Prominent,
-                    size = GlasmioButtonSize.Large,
+                    size = FresnelButtonSize.Large,
                     modifier = Modifier
                         .weight(1f)
                         .testTag("recognition_play_now_button")
@@ -939,10 +939,10 @@ private fun PrimaryMatchCard(
                     Text(stringResource(R.string.recognition_play_now), fontWeight = FontWeight.Bold)
                 }
                 if (track.youtubeSong?.isPremiumLocked == false) {
-                    GlasmioButton(
+                    FresnelButton(
                         onClick = onPlayNext,
                         emphasis = GlassEmphasis.Regular,
-                        size = GlasmioButtonSize.Large,
+                        size = FresnelButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("recognition_play_next_button")
@@ -960,10 +960,10 @@ private fun PrimaryMatchCard(
                         )
                     }
                 } else {
-                    GlasmioButton(
+                    FresnelButton(
                         onClick = onSearchTrack,
                         emphasis = GlassEmphasis.Regular,
-                        size = GlasmioButtonSize.Large,
+                        size = FresnelButtonSize.Large,
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -991,7 +991,7 @@ private fun MatchListRow(
     isLast: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val shape = RoundedCornerShape(
         topStart = if (isFirst) 18.dp else 0.dp,
         topEnd = if (isFirst) 18.dp else 0.dp,
@@ -1067,7 +1067,7 @@ private fun MatchListRow(
                 }
             }
             if (!isLast) {
-                GlasmioHairlineDivider(insetStart = 74.dp)
+                FresnelHairlineDivider(insetStart = 74.dp)
             }
         }
     }

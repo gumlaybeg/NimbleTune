@@ -1017,7 +1017,7 @@ fun FullscreenVideoScreen(
     }
 
     if (showQueueSheet) {
-        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.testTag("fullscreen_queue_sheet"),

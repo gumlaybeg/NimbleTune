@@ -47,9 +47,9 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -80,7 +80,7 @@ fun YouTubeBrowseScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -167,7 +167,7 @@ fun YouTubeBrowseScreen(
                             isPlaying = isPlaying,
                             trailingContent = {
                                 if (!isPremiumLocked) {
-                                    GlasmioIconButton(
+                                    FresnelIconButton(
                                         size = 36.dp,
                                         onClick = {
                                             menuState.show {
@@ -228,7 +228,7 @@ fun YouTubeBrowseScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("yt_browse_back"),

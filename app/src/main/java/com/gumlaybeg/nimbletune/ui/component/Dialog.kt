@@ -34,8 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioEditableText
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTextSelectionHost
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTextSelectionHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -59,14 +59,14 @@ import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.models.MediaMetadata
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioAlertDialog
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertDialog
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import kotlinx.coroutines.delay
 import java.io.File
 
@@ -79,7 +79,7 @@ fun DefaultDialog(
     buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    GlasmioAlertDialog(
+    FresnelAlertDialog(
         onDismissRequest = onDismiss,
         modifier = modifier,
         icon = icon,
@@ -95,7 +95,7 @@ fun ListDialog(
     modifier: Modifier = Modifier,
     content: LazyListScope.() -> Unit,
 ) {
-    GlasmioModalBottomSheet(
+    FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -143,17 +143,17 @@ fun TextFieldDialog(
         icon = icon,
         title = title,
         buttons = {
-            GlasmioButton(
+            FresnelButton(
                 onClick = onDismiss,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
             ) {
                 Text(text = stringResource(android.R.string.cancel))
             }
 
-            GlasmioButton(
+            FresnelButton(
                 enabled = isInputValid(textFieldValue.text),
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
                 onClick = {
                     onDismiss()
                     onDone(textFieldValue.text)
@@ -163,12 +163,12 @@ fun TextFieldDialog(
             }
         }
     ) {
-        GlasmioTextSelectionHost(
+        FresnelTextSelectionHost(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(weight = 1f, fill = false)
         ) {
-            GlasmioEditableText(
+            FresnelEditableText(
                 value = textFieldValue,
                 onValueChange = onTextFieldValueChange,
                 placeholderContent = placeholder,
@@ -203,7 +203,7 @@ fun ActionPromptDialog(
     onCancel: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
-    GlasmioAlertDialog(
+    FresnelAlertDialog(
         onDismissRequest = onDismiss,
         title = when {
             titleBar != null -> { { Row { titleBar() } } }
@@ -221,19 +221,19 @@ fun ActionPromptDialog(
         },
         buttons = {
             if (onReset != null) {
-                GlasmioButton(onClick = onReset, size = GlasmioButtonSize.Medium) {
+                FresnelButton(onClick = onReset, size = FresnelButtonSize.Medium) {
                     Text(stringResource(R.string.reset))
                 }
             }
             if (onCancel != null) {
-                GlasmioButton(onClick = onCancel, size = GlasmioButtonSize.Medium) {
+                FresnelButton(onClick = onCancel, size = FresnelButtonSize.Medium) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
-            GlasmioButton(
+            FresnelButton(
                 onClick = onConfirm,
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
             ) {
                 Text(stringResource(android.R.string.ok))
             }
@@ -261,8 +261,8 @@ fun CounterDialog(
     val tempValue = rememberSaveable {
         mutableIntStateOf(initialValue)
     }
-    val colors = GlasmioTheme.colors
-    GlasmioAlertDialog(
+    val colors = FresnelTheme.colors
+    FresnelAlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -274,19 +274,19 @@ fun CounterDialog(
         },
         buttons = {
             if (onReset != null) {
-                GlasmioButton(onClick = onReset, size = GlasmioButtonSize.Medium) {
+                FresnelButton(onClick = onReset, size = FresnelButtonSize.Medium) {
                     Text(stringResource(R.string.reset))
                 }
             }
             if (onCancel != null) {
-                GlasmioButton(onClick = onCancel, size = GlasmioButtonSize.Medium) {
+                FresnelButton(onClick = onCancel, size = FresnelButtonSize.Medium) {
                     Text(stringResource(android.R.string.cancel))
                 }
             }
-            GlasmioButton(
+            FresnelButton(
                 onClick = { onConfirm(tempValue.intValue) },
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
             ) {
                 Text(stringResource(android.R.string.ok))
             }
@@ -313,7 +313,7 @@ fun CounterDialog(
                     color = colors.accent,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             if (tempValue.intValue > lowerBound) {
                                 tempValue.intValue -= 1
@@ -328,7 +328,7 @@ fun CounterDialog(
                             modifier = Modifier.size(18.dp),
                         )
                     }
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             if (tempValue.intValue < upperBound) {
                                 tempValue.intValue += 1
@@ -348,7 +348,7 @@ fun CounterDialog(
 
             Spacer(Modifier.height(10.dp))
 
-            GlasmioSlider(
+            FresnelSlider(
                 value = tempValue.intValue.toFloat(),
                 onValueChange = { tempValue.intValue = it.toInt() },
                 valueRange = lowerBound.toFloat()..upperBound.toFloat(),
@@ -368,9 +368,9 @@ fun DetailsDialog(
     setVisibility: (newState: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
 
-    GlasmioAlertDialog(
+    FresnelAlertDialog(
         onDismissRequest = { setVisibility(false) },
         icon = {
             Icon(
@@ -380,10 +380,10 @@ fun DetailsDialog(
             )
         },
         buttons = {
-            GlasmioButton(
+            FresnelButton(
                 onClick = { setVisibility(false) },
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
             ) {
                 Text(stringResource(android.R.string.ok))
             }

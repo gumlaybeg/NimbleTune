@@ -84,14 +84,14 @@ import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -212,10 +212,10 @@ fun PlayerSettings(
         }
         val selectedTenths = (sliderTenths * 10f).roundToInt().coerceIn(0, 120)
 
-        val glasmioColors = GlasmioTheme.colors
-        GlasmioModalBottomSheet(
+        val fresnelColors = FresnelTheme.colors
+        FresnelModalBottomSheet(
             onDismissRequest = { showCrossfadeSheet = false },
-            containerColor = glasmioColors.elevatedBackground,
+            containerColor = fresnelColors.elevatedBackground,
             modifier = Modifier.testTag("crossfade_sheet")
         ) {
             Column(
@@ -229,19 +229,19 @@ fun PlayerSettings(
                     text = stringResource(R.string.crossfade),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = glasmioColors.content
+                    color = fresnelColors.content
                 )
                 Text(
                     text = stringResource(R.string.crossfade_desc),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = glasmioColors.secondaryContent
+                    color = fresnelColors.secondaryContent
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
-                        .background(glasmioColors.groupedBackground, RoundedCornerShape(16.dp))
-                        .border(0.5.dp, glasmioColors.separator, RoundedCornerShape(16.dp))
+                        .background(fresnelColors.groupedBackground, RoundedCornerShape(16.dp))
+                        .border(0.5.dp, fresnelColors.separator, RoundedCornerShape(16.dp))
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -258,17 +258,17 @@ fun PlayerSettings(
                             },
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = glasmioColors.accent,
+                            color = fresnelColors.accent,
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 onClick = { sliderTenths = ((selectedTenths - 1).coerceAtLeast(0)) / 10f },
                                 enabled = selectedTenths > 0,
                                 size = 38.dp,
                             ) {
                                 Icon(Icons.Rounded.Remove, contentDescription = "-0.1s", modifier = Modifier.size(18.dp))
                             }
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 onClick = { sliderTenths = ((selectedTenths + 1).coerceAtMost(120)) / 10f },
                                 enabled = selectedTenths < 120,
                                 size = 38.dp,
@@ -278,7 +278,7 @@ fun PlayerSettings(
                         }
                     }
                 }
-                GlasmioSlider(
+                FresnelSlider(
                     value = sliderTenths,
                     onValueChange = { raw ->
                         sliderTenths = ((raw * 10f).roundToInt().coerceIn(0, 120)) / 10f
@@ -294,7 +294,7 @@ fun PlayerSettings(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     presetsTenths.forEach { presetTenths ->
-                        GlasmioChip(
+                        FresnelChip(
                             label = if (presetTenths == 0) {
                                 stringResource(R.string.crossfade_off)
                             } else {
@@ -311,13 +311,13 @@ fun PlayerSettings(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlasmioButton(
+                    FresnelButton(
                         onClick = { animateDismiss {} },
                         modifier = Modifier.testTag("crossfade_cancel_button")
                     ) {
                         Text(stringResource(android.R.string.cancel))
                     }
-                    GlasmioButton(
+                    FresnelButton(
                         emphasis = GlassEmphasis.Prominent,
                         onClick = {
                             animateDismiss {
@@ -335,7 +335,7 @@ fun PlayerSettings(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -343,7 +343,7 @@ fun PlayerSettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -358,7 +358,7 @@ fun PlayerSettings(
         Text(
             text = stringResource(R.string.player_and_audio),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            color = glasmioColors.content,
+            color = fresnelColors.content,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
@@ -559,7 +559,7 @@ fun PlayerSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.player_and_audio),

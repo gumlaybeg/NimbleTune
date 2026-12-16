@@ -37,8 +37,8 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioCascadingMenu
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioMenuItem
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -300,11 +300,11 @@ fun SongMenu(
 
     if (liquidGlassEnabled) {
         val cascadingMenuItems = remember(song, playlists, download, playlistSong) {
-            val list = mutableListOf<GlasmioMenuItem>()
+            val list = mutableListOf<FresnelMenuItem>()
 
             if (!song.song.isLocal) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "start_radio",
                         title = context.getString(R.string.start_radio),
                         icon = Icons.Rounded.Radio,
@@ -317,7 +317,7 @@ fun SongMenu(
             }
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "play_next",
                     title = context.getString(R.string.play_next),
                     icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
@@ -329,7 +329,7 @@ fun SongMenu(
             )
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "edit_song",
                     title = context.getString(R.string.edit),
                     secondaryText = "Edit title and metadata",
@@ -341,7 +341,7 @@ fun SongMenu(
             )
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "add_to_queue",
                     title = context.getString(R.string.add_to_queue),
                     icon = Icons.AutoMirrored.Rounded.QueueMusic,
@@ -353,9 +353,9 @@ fun SongMenu(
 
             // Cascading submenu for playlists
             val playlistSubItems = playlists.map { pl ->
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "playlist_${pl.id}",
-                    title = pl.name,
+                    title = pl.title,
                     icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
                     onClick = {
                         coroutineScope.launch(Dispatchers.IO) {
@@ -371,7 +371,7 @@ fun SongMenu(
                 )
             }
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "add_to_playlist",
                     title = context.getString(R.string.add_to_playlist),
                     icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
@@ -383,7 +383,7 @@ fun SongMenu(
             if (song.artists.isNotEmpty()) {
                 if (song.artists.size == 1) {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
                             secondaryText = song.artists[0].name,
@@ -396,12 +396,12 @@ fun SongMenu(
                     )
                 } else {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
                             icon = Icons.Rounded.Person,
                             subItems = song.artists.map { a ->
-                                GlasmioMenuItem(
+                                FresnelMenuItem(
                                     id = "artist_${a.id}",
                                     title = a.name,
                                     icon = Icons.Rounded.Person,
@@ -418,7 +418,7 @@ fun SongMenu(
 
             if (song.song.albumId != null && !song.song.isLocal) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "view_album",
                         title = context.getString(R.string.view_album),
                         secondaryText = song.song.albumName,
@@ -433,12 +433,12 @@ fun SongMenu(
 
             if (!song.song.isLocal) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "share",
                         title = context.getString(R.string.share),
                         icon = Icons.Rounded.Share,
                         subItems = listOf(
-                            GlasmioMenuItem(
+                            FresnelMenuItem(
                                 id = "share_link",
                                 title = "Share via...",
                                 icon = Icons.Rounded.Share,
@@ -452,7 +452,7 @@ fun SongMenu(
                                     context.startActivity(Intent.createChooser(intent, null))
                                 }
                             ),
-                            GlasmioMenuItem(
+                            FresnelMenuItem(
                                 id = "copy_link",
                                 title = "Copy Link",
                                 icon = Icons.Rounded.ContentCopy,
@@ -470,7 +470,7 @@ fun SongMenu(
             }
 
             list.add(
-                GlasmioMenuItem(
+                FresnelMenuItem(
                     id = "details",
                     title = context.getString(R.string.details),
                     icon = Icons.Rounded.Info,
@@ -483,7 +483,7 @@ fun SongMenu(
             if (!song.song.isLocal) {
                 val inLib = song.song.inLibrary != null
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "library",
                         title = context.getString(if (inLib) R.string.remove_from_library else R.string.add_to_library),
                         icon = if (inLib) Icons.Rounded.LibraryAddCheck else Icons.Rounded.LibraryAdd,
@@ -497,7 +497,7 @@ fun SongMenu(
 
                 if (download?.state == androidx.media3.exoplayer.offline.Download.STATE_COMPLETED) {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "remove_download",
                             title = context.getString(R.string.remove_download),
                             icon = Icons.Rounded.OfflinePin,
@@ -515,7 +515,7 @@ fun SongMenu(
                     )
                 } else {
                     list.add(
-                        GlasmioMenuItem(
+                        FresnelMenuItem(
                             id = "download",
                             title = context.getString(R.string.download),
                             icon = Icons.Rounded.FileDownload,
@@ -530,7 +530,7 @@ fun SongMenu(
 
             if (playlistSong != null) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "remove_from_playlist",
                         title = context.getString(R.string.remove_from_playlist),
                         icon = Icons.Rounded.PlaylistRemove,
@@ -557,7 +557,7 @@ fun SongMenu(
 
             if (event != null) {
                 list.add(
-                    GlasmioMenuItem(
+                    FresnelMenuItem(
                         id = "remove_from_history",
                         title = context.getString(R.string.remove_from_history),
                         icon = Icons.Rounded.Delete,
@@ -581,7 +581,7 @@ fun SongMenu(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
-            GlasmioCascadingMenu(
+            FresnelCascadingMenu(
                 items = cascadingMenuItems,
                 title = song.song.title,
                 modifier = Modifier.fillMaxWidth(),

@@ -66,8 +66,8 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -104,7 +104,7 @@ fun OnlineSearchResult(
     val coroutineScope = rememberCoroutineScope()
     val lazyListState = rememberLazyListState()
     val snackbarHostState = remember { SnackbarHostState() }
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
 
     val searchFilter by viewModel.filter.collectAsState()
     val searchSummary = viewModel.summaryPage
@@ -138,7 +138,7 @@ fun OnlineSearchResult(
             val content: @Composable () -> Unit = {
                 Surface(
                     shape = rowShape,
-                    color = glasmioColors.elevatedBackground,
+                    color = fresnelColors.elevatedBackground,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
@@ -238,7 +238,7 @@ fun OnlineSearchResult(
                                 .animateItem()
                         )
                         if (!isLast) {
-                            GlasmioHairlineDivider(insetStart = 72.dp)
+                            FresnelHairlineDivider(insetStart = 72.dp)
                         }
                     }
                 }
@@ -258,7 +258,7 @@ fun OnlineSearchResult(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -291,12 +291,12 @@ fun OnlineSearchResult(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
+                                .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -311,12 +311,12 @@ fun OnlineSearchResult(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
+                                .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -352,12 +352,12 @@ fun OnlineSearchResult(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 12.dp)
                                 .animateItem()
-                                .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
+                                .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
                                 icon = Icons.Rounded.Search,
@@ -375,11 +375,11 @@ fun OnlineSearchResult(
                     val cardShape = RoundedCornerShape(20.dp)
                     Surface(
                         shape = cardShape,
-                        color = glasmioColors.elevatedBackground,
+                        color = fresnelColors.elevatedBackground,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 8.dp)
-                            .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.5f), cardShape)
+                            .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                     ) {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -393,7 +393,7 @@ fun OnlineSearchResult(
                                 text = stringResource(R.string.please_wait),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = glasmioColors.secondaryContent
+                                color = fresnelColors.secondaryContent
                             )
                         }
                     }

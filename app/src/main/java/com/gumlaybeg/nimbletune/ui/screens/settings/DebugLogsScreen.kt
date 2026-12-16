@@ -70,13 +70,13 @@ import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
 import com.gumlaybeg.nimbletune.utils.DebugLogEntry
@@ -124,7 +124,7 @@ fun DebugLogsScreen(
         Toast.makeText(context, R.string.debug_logs_copied, Toast.LENGTH_SHORT).show()
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val listState = rememberLazyListState()
     val titleAlpha by remember {
         derivedStateOf {
@@ -133,12 +133,12 @@ fun DebugLogsScreen(
         }
     }
     val cardShape = RoundedCornerShape(18.dp)
-    val hairlineBorderColor = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f)
+    val hairlineBorderColor = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = listState,
@@ -163,7 +163,7 @@ fun DebugLogsScreen(
                     Text(
                         text = stringResource(R.string.debug_logs_title),
                         style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                        color = glasmioColors.content,
+                        color = fresnelColors.content,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     )
 
@@ -171,7 +171,7 @@ fun DebugLogsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(cardShape)
-                            .background(glasmioColors.elevatedBackground, cardShape)
+                            .background(fresnelColors.elevatedBackground, cardShape)
                             .border(0.5.dp, hairlineBorderColor, cardShape)
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -185,7 +185,7 @@ fun DebugLogsScreen(
                                 color = if (errorCount > 0 || !crashLog.isNullOrBlank()) {
                                     MaterialTheme.colorScheme.errorContainer
                                 } else {
-                                    glasmioColors.accent.copy(alpha = 0.14f)
+                                    fresnelColors.accent.copy(alpha = 0.14f)
                                 },
                                 modifier = Modifier.size(44.dp)
                             ) {
@@ -200,7 +200,7 @@ fun DebugLogsScreen(
                                         tint = if (errorCount > 0 || !crashLog.isNullOrBlank()) {
                                             MaterialTheme.colorScheme.onErrorContainer
                                         } else {
-                                            glasmioColors.accent
+                                            fresnelColors.accent
                                         }
                                     )
                                 }
@@ -215,12 +215,12 @@ fun DebugLogsScreen(
                                     ),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = glasmioColors.content
+                                    color = fresnelColors.content
                                 )
                                 Text(
                                     text = stringResource(R.string.debug_logs_desc),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = glasmioColors.secondaryContent
+                                    color = fresnelColors.secondaryContent
                                 )
                             }
                         }
@@ -229,12 +229,12 @@ fun DebugLogsScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = {
                                     copyText("NimbleTune Debug Logs", DebugLogManager.exportAllText(context))
                                 },
                                 emphasis = GlassEmphasis.Prominent,
-                                size = GlasmioButtonSize.Medium,
+                                size = FresnelButtonSize.Medium,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("debug_logs_copy_all")
@@ -243,7 +243,7 @@ fun DebugLogsScreen(
                                 Text(stringResource(R.string.debug_logs_copy_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
 
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = {
                                     val export = DebugLogManager.exportAllText(context)
                                     val intent = Intent(Intent.ACTION_SEND).apply {
@@ -253,7 +253,7 @@ fun DebugLogsScreen(
                                     }
                                     context.startActivity(Intent.createChooser(intent, context.getString(R.string.share)))
                                 },
-                                size = GlasmioButtonSize.Medium,
+                                size = FresnelButtonSize.Medium,
                                 modifier = Modifier
                                     .weight(1f)
                                     .testTag("debug_logs_share")
@@ -269,19 +269,19 @@ fun DebugLogsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        GlasmioChip(
+                        FresnelChip(
                             label = "${stringResource(R.string.debug_logs_filter_all)} (${allLogs.size})",
                             selected = selectedFilter == LogFilterTab.ALL,
                             onClick = { selectedFilter = LogFilterTab.ALL },
                             modifier = Modifier.testTag("debug_filter_all")
                         )
-                        GlasmioChip(
+                        FresnelChip(
                             label = "${stringResource(R.string.debug_logs_filter_errors)} ($errorCount)",
                             selected = selectedFilter == LogFilterTab.ERRORS,
                             onClick = { selectedFilter = LogFilterTab.ERRORS },
                             modifier = Modifier.testTag("debug_filter_errors")
                         )
-                        GlasmioChip(
+                        FresnelChip(
                             label = "${stringResource(R.string.debug_logs_filter_warnings)} ($warnCount)",
                             selected = selectedFilter == LogFilterTab.WARNINGS,
                             onClick = { selectedFilter = LogFilterTab.WARNINGS },
@@ -344,19 +344,19 @@ fun DebugLogsScreen(
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = { copyText("Crash Report", crashLog.orEmpty()) },
-                                size = GlasmioButtonSize.Small,
+                                size = FresnelButtonSize.Small,
                             ) {
                                 Text(stringResource(R.string.debug_logs_copy))
                             }
-                            GlasmioButton(
+                            FresnelButton(
                                 onClick = {
                                     CrashRecorder.clearCrashLog(context)
                                     crashLog = null
                                 },
                                 destructive = true,
-                                size = GlasmioButtonSize.Small,
+                                size = FresnelButtonSize.Small,
                             ) {
                                 Text(stringResource(R.string.debug_logs_clear_crash))
                             }
@@ -374,26 +374,26 @@ fun DebugLogsScreen(
                             .fillMaxWidth()
                             .padding(vertical = 12.dp)
                             .clip(cardShape)
-                            .background(glasmioColors.elevatedBackground, cardShape)
+                            .background(fresnelColors.elevatedBackground, cardShape)
                             .border(0.5.dp, hairlineBorderColor, cardShape)
                             .padding(32.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.CheckCircle,
                             contentDescription = null,
-                            tint = glasmioColors.accent,
+                            tint = fresnelColors.accent,
                             modifier = Modifier.size(40.dp)
                         )
                         Text(
                             text = stringResource(R.string.debug_logs_empty),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = glasmioColors.content
+                            color = fresnelColors.content
                         )
                         Text(
                             text = stringResource(R.string.debug_logs_empty_desc),
                             style = MaterialTheme.typography.bodySmall,
-                            color = glasmioColors.secondaryContent
+                            color = fresnelColors.secondaryContent
                         )
                     }
                 }
@@ -424,13 +424,13 @@ fun DebugLogsScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.debug_logs_title),
             titleAlpha = titleAlpha,
             trailingContent = {
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = {
                         DebugLogManager.clear()
                         CrashRecorder.clearCrashLog(context)
@@ -460,16 +460,16 @@ private fun DebugLogEntryRow(
     onToggleExpand: () -> Unit,
     onCopy: () -> Unit,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val containerColor = when (entry.level) {
         DebugLogLevel.ERROR -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.36f)
         DebugLogLevel.WARN -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.42f)
-        DebugLogLevel.INFO -> glasmioColors.elevatedBackground
+        DebugLogLevel.INFO -> fresnelColors.elevatedBackground
     }
     val badgeColor = when (entry.level) {
         DebugLogLevel.ERROR -> MaterialTheme.colorScheme.error
         DebugLogLevel.WARN -> MaterialTheme.colorScheme.tertiary
-        DebugLogLevel.INFO -> glasmioColors.accent
+        DebugLogLevel.INFO -> fresnelColors.accent
     }
     val levelIcon = when (entry.level) {
         DebugLogLevel.ERROR -> Icons.Rounded.ErrorOutline
@@ -483,7 +483,7 @@ private fun DebugLogEntryRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.4f), shape)
+            .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.4f), shape)
             .clickable(onClick = onToggleExpand)
             .testTag("debug_log_item_${entry.id}")
     ) {
@@ -515,9 +515,9 @@ private fun DebugLogEntryRow(
                     text = formattedTime,
                     style = MaterialTheme.typography.labelSmall,
                     fontFamily = FontFamily.Monospace,
-                    color = glasmioColors.secondaryContent
+                    color = fresnelColors.secondaryContent
                 )
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = onCopy,
                     size = 34.dp,
                 ) {
@@ -525,7 +525,7 @@ private fun DebugLogEntryRow(
                         imageVector = Icons.Rounded.ContentCopy,
                         contentDescription = stringResource(R.string.debug_logs_copy),
                         modifier = Modifier.size(16.dp),
-                        tint = glasmioColors.secondaryContent
+                        tint = fresnelColors.secondaryContent
                     )
                 }
             }
@@ -533,7 +533,7 @@ private fun DebugLogEntryRow(
             Text(
                 text = entry.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 maxLines = if (isExpanded) Int.MAX_VALUE else 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -541,7 +541,7 @@ private fun DebugLogEntryRow(
             AnimatedVisibility(visible = isExpanded && !entry.stackTrace.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = glasmioColors.groupedBackground,
+                    color = fresnelColors.groupedBackground,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(top = 4.dp)
@@ -552,7 +552,7 @@ private fun DebugLogEntryRow(
                             fontFamily = FontFamily.Monospace,
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
-                            color = glasmioColors.secondaryContent,
+                            color = fresnelColors.secondaryContent,
                             modifier = Modifier.padding(10.dp)
                         )
                     }

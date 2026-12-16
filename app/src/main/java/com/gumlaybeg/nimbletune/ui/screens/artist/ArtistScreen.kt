@@ -128,8 +128,8 @@ import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.gumlaybeg.nimbletune.ui.component.liquidGlass
 import com.gumlaybeg.nimbletune.ui.component.pointerGlassLiftSquash
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ListItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
@@ -681,7 +681,7 @@ fun ArtistScreen(
                                 }
                             }
 
-                            GlasmioIconButton(
+                            FresnelIconButton(
                                 onClick = onToggleSubscribe,
                                 size = 48.dp,
                                 surfaceTint = if (isSubscribed) {
@@ -697,7 +697,7 @@ fun ArtistScreen(
                             }
 
                             radioEndpoint?.let { endpoint ->
-                                GlasmioIconButton(
+                                FresnelIconButton(
                                     onClick = {
                                         playerConnection.playQueue(
                                             YouTubeQueue(endpoint),
@@ -734,8 +734,8 @@ fun ArtistScreen(
                             Spacer(Modifier.height(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = GlasmioTheme.colors.elevatedBackground,
-                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
+                                color = FresnelTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, FresnelTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -820,8 +820,8 @@ fun ArtistScreen(
                             Spacer(Modifier.height(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = GlasmioTheme.colors.elevatedBackground,
-                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
+                                color = FresnelTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, FresnelTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
@@ -1219,8 +1219,8 @@ fun ArtistScreen(
                             Spacer(Modifier.height(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(18.dp),
-                                color = GlasmioTheme.colors.elevatedBackground,
-                                border = BorderStroke(0.5.dp, GlasmioTheme.colors.separator.copy(alpha = 0.55f)),
+                                color = FresnelTheme.colors.elevatedBackground,
+                                border = BorderStroke(0.5.dp, FresnelTheme.colors.separator.copy(alpha = 0.55f)),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(18.dp))
@@ -1273,7 +1273,7 @@ fun ArtistScreen(
                     .fillMaxWidth()
                     .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
             ) {
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = navController::navigateUp,
                     onLongClick = navController::backToMain,
                     size = 42.dp,
@@ -1281,7 +1281,7 @@ fun ArtistScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = stringResource(R.string.action_back),
-                        tint = GlasmioTheme.colors.content,
+                        tint = FresnelTheme.colors.content,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -1290,7 +1290,7 @@ fun ArtistScreen(
                     text = artistName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = GlasmioTheme.colors.content,
+                    color = FresnelTheme.colors.content,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
@@ -1302,7 +1302,7 @@ fun ArtistScreen(
 
                 val shareLink = artistPage?.artist?.shareLink
                 if (shareLink != null) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             val clip = ClipData.newPlainText("Artist Link", shareLink)
@@ -1314,7 +1314,7 @@ fun ArtistScreen(
                         Icon(
                             imageVector = Icons.Rounded.Link,
                             contentDescription = stringResource(R.string.share),
-                            tint = GlasmioTheme.colors.content,
+                            tint = FresnelTheme.colors.content,
                             modifier = Modifier.size(20.dp),
                         )
                     }

@@ -29,8 +29,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 
 @Composable
 fun NavigationTitle(
@@ -41,7 +41,7 @@ fun NavigationTitle(
     onClick: (() -> Unit)? = null,
     onPlayAllClick: (() -> Unit)? = null,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val rowInteraction = remember { MutableInteractionSource() }
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -99,7 +99,7 @@ fun NavigationTitle(
         }
 
         if (onPlayAllClick != null) {
-            GlasmioIconButton(
+            FresnelIconButton(
                 onClick = onPlayAllClick,
                 size = 36.dp,
             ) {

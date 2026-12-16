@@ -67,8 +67,8 @@ import com.gumlaybeg.nimbletune.ui.component.LibraryArtistListItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.SortHeader
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LibraryArtistsViewModel
@@ -83,7 +83,7 @@ fun LibraryArtistsScreen(
     val context = LocalContext.current
     val menuState = LocalMenuState.current
     val coroutineScope = rememberCoroutineScope()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     var filter by rememberEnumPreference(ArtistFilterKey, ArtistFilter.LIKED)
@@ -145,7 +145,7 @@ fun LibraryArtistsScreen(
             )
 
             Spacer(Modifier.width(6.dp))
-            GlasmioIconButton(
+            FresnelIconButton(
                 onClick = { artistViewType = artistViewType.toggle() },
                 size = 38.dp,
             ) {

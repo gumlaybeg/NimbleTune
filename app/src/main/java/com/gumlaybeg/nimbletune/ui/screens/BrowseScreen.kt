@@ -42,8 +42,8 @@ import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.GridThumbnailHeight
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
@@ -76,7 +76,7 @@ fun BrowseScreen(
 
     val coroutineScope = rememberCoroutineScope()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -205,7 +205,7 @@ fun BrowseScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("browse_back"),

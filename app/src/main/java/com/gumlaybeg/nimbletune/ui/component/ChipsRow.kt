@@ -24,7 +24,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
 
 @Composable
 fun <E> ChipsRow(
@@ -44,7 +44,7 @@ fun <E> ChipsRow(
         Spacer(Modifier.width(8.dp))
         chips.forEach { (value, label) ->
             val isSelected = currentValue == value
-            GlasmioChip(
+            FresnelChip(
                 label = label,
                 selected = isSelected,
                 onClick = { onValueUpdate(value) },
@@ -93,7 +93,7 @@ fun <E> ChipsLazyRow(
             key = { it.second }
         ) { (value, label) ->
             val isSelected = selected?.let { it(value) } ?: (currentValue == value)
-            GlasmioChip(
+            FresnelChip(
                 label = label,
                 selected = isSelected,
                 onClick = {

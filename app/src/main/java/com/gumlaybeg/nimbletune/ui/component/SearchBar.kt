@@ -79,9 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.gumlaybeg.nimbletune.constants.AppBarHeight
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -166,13 +166,13 @@ fun SearchBar(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     BoxWithConstraints(
         modifier = modifier
             .offset {
                 IntOffset(x = 0, y = scrollBehavior.state.heightOffset.roundToInt())
             }
-            .background(glasmioColors.groupedBackground),
+            .background(fresnelColors.groupedBackground),
         propagateMinConstraints = true
     ) {
         val height: Dp
@@ -197,8 +197,8 @@ fun SearchBar(
         val glassCornerShape = (animatedShape as? CornerBasedShape) ?: RoundedCornerShape(SearchBarCornerRadius)
         Surface(
             shape = animatedShape,
-            color = if (isCollapsedPill) Color.Transparent else glasmioColors.groupedBackground,
-            contentColor = glasmioColors.content,
+            color = if (isCollapsedPill) Color.Transparent else fresnelColors.groupedBackground,
+            contentColor = fresnelColors.content,
             tonalElevation = 0.dp,
             modifier = Modifier
                 .padding(
@@ -209,10 +209,10 @@ fun SearchBar(
                 .size(width = width, height = height)
                 .then(
                     if (isCollapsedPill) {
-                        Modifier.glasmioInteractiveSurface(
+                        Modifier.fresnelInteractiveSurface(
                             shape = glassCornerShape,
                             interactionSource = interactionSource,
-                            fallbackColor = glasmioColors.container,
+                            fallbackColor = fresnelColors.container,
                             liftScale = 1.02f,
                             pressScale = 0.985f,
                             squashStrength = 0.015f,
@@ -241,7 +241,7 @@ fun SearchBar(
 
                 if (animationProgress > 0) {
                     Column(Modifier.alpha(animationProgress)) {
-                        GlasmioHairlineDivider(insetStart = 0.dp)
+                        FresnelHairlineDivider(insetStart = 0.dp)
                         content()
                     }
                 }

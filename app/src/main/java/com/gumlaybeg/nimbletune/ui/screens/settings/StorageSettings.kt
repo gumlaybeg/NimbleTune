@@ -58,8 +58,8 @@ import com.gumlaybeg.nimbletune.ui.component.ActionPromptDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.formatFileSize
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -180,7 +180,7 @@ fun StorageSettings(
         )
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -188,7 +188,7 @@ fun StorageSettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -203,7 +203,7 @@ fun StorageSettings(
             Text(
                 text = stringResource(R.string.storage),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
 
@@ -236,8 +236,8 @@ fun StorageSettings(
                                 if (maxImageCacheSize > 0) {
                                     LinearProgressIndicator(
                                         progress = { (imageCacheSize.toFloat() / imageDiskCache.maxSize).coerceIn(0f, 1f) },
-                                        color = glasmioColors.accent,
-                                        trackColor = glasmioColors.systemGray5,
+                                        color = fresnelColors.accent,
+                                        trackColor = fresnelColors.systemGray5,
                                         strokeCap = StrokeCap.Round,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -265,7 +265,7 @@ fun StorageSettings(
             Spacer(modifier = Modifier.height(48.dp))
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.storage),

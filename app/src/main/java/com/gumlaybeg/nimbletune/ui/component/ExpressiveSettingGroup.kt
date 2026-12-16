@@ -34,9 +34,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioGroupedSection
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelGroupedSection
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 
 fun listItemShape(index: Int, total: Int, cornerRadius: Dp = 18.dp, innerRadius: Dp = 4.dp): CornerBasedShape = when {
     total <= 1 -> RoundedCornerShape(cornerRadius)
@@ -62,8 +62,8 @@ fun ExpressiveSettingGroup(
     modifier: Modifier = Modifier,
     title: String? = null,
 ) {
-    val colors = GlasmioTheme.colors
-    GlasmioGroupedSection(
+    val colors = FresnelTheme.colors
+    FresnelGroupedSection(
         title = title,
         cornerRadius = 18.dp,
         modifier = modifier,
@@ -156,7 +156,7 @@ fun ExpressiveSettingGroup(
             }
 
             if (index < items.lastIndex) {
-                GlasmioHairlineDivider(insetStart = dividerInset)
+                FresnelHairlineDivider(insetStart = dividerInset)
             }
         }
     }
@@ -172,7 +172,7 @@ fun <T> EnumDialog(
     valueText: @Composable (T) -> String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     ListDialog(
         onDismiss = onDismiss,
         modifier = modifier,
@@ -222,7 +222,7 @@ fun <T> EnumDialog(
                     }
                 }
                 if (index < values.lastIndex) {
-                    GlasmioHairlineDivider(insetStart = 20.dp)
+                    FresnelHairlineDivider(insetStart = 20.dp)
                 }
             }
         }

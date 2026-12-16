@@ -54,8 +54,8 @@ import com.gumlaybeg.nimbletune.constants.CONTENT_TYPE_HEADER
 import com.gumlaybeg.nimbletune.constants.GridThumbnailHeight
 import com.gumlaybeg.nimbletune.ui.component.LibraryAlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.ArtistAlbumsViewModel
 
@@ -70,7 +70,7 @@ fun ArtistAlbumsScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(0.5.dp, colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f))
 
     val artist by viewModel.artist.collectAsState()
@@ -160,7 +160,7 @@ fun ArtistAlbumsScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("artist_albums_back"),

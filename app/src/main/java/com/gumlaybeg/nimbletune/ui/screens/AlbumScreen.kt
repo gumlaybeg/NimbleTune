@@ -130,13 +130,13 @@ import com.gumlaybeg.nimbletune.ui.component.SelectHeader
 import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeAlbumMenu
@@ -251,14 +251,14 @@ fun AlbumScreen(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val playerAwareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = listState,
@@ -393,9 +393,9 @@ fun AlbumScreen(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                GlasmioButton(
+                                FresnelButton(
                                     onClick = {
-                                        if (playableSongs.isEmpty()) return@GlasmioButton
+                                        if (playableSongs.isEmpty()) return@FresnelButton
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = albumData.album.title,
@@ -406,7 +406,7 @@ fun AlbumScreen(
                                     },
                                     enabled = playableSongs.isNotEmpty(),
                                     emphasis = GlassEmphasis.Prominent,
-                                    size = GlasmioButtonSize.Large,
+                                    size = FresnelButtonSize.Large,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("album_play_button")
@@ -423,9 +423,9 @@ fun AlbumScreen(
                                     )
                                 }
 
-                                GlasmioButton(
+                                FresnelButton(
                                     onClick = {
-                                        if (playableSongs.isEmpty()) return@GlasmioButton
+                                        if (playableSongs.isEmpty()) return@FresnelButton
                                         playerConnection.playQueue(
                                             ListQueue(
                                                 title = albumData.album.title,
@@ -436,7 +436,7 @@ fun AlbumScreen(
                                     },
                                     enabled = playableSongs.isNotEmpty(),
                                     emphasis = GlassEmphasis.Regular,
-                                    size = GlasmioButtonSize.Large,
+                                    size = FresnelButtonSize.Large,
                                     modifier = Modifier
                                         .weight(1f)
                                         .testTag("album_shuffle_button")
@@ -587,8 +587,8 @@ fun AlbumScreen(
                     val footerShape = RoundedCornerShape(18.dp)
                     Surface(
                         shape = footerShape,
-                        color = glasmioColors.elevatedBackground,
-                        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                        color = fresnelColors.elevatedBackground,
+                        border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 16.dp, vertical = 16.dp)
@@ -604,13 +604,13 @@ fun AlbumScreen(
                             Text(
                                 text = songsLabel + durationText,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = glasmioColors.secondaryContent
+                                color = fresnelColors.secondaryContent
                             )
                             albumData.album.year?.let { year ->
                                 Text(
                                     text = stringResource(R.string.album_released, year.toString()),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = glasmioColors.secondaryContent
+                                    color = fresnelColors.secondaryContent
                                 )
                             }
                         }
@@ -669,8 +669,8 @@ fun AlbumScreen(
                     val loadingShape = RoundedCornerShape(24.dp)
                     Surface(
                         shape = loadingShape,
-                        color = glasmioColors.elevatedBackground,
-                        border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                        color = fresnelColors.elevatedBackground,
+                        border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(
@@ -689,14 +689,14 @@ fun AlbumScreen(
                         ) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.5.dp,
-                                color = glasmioColors.accent,
+                                color = fresnelColors.accent,
                                 modifier = Modifier.size(40.dp)
                             )
                             Text(
                                 text = stringResource(R.string.please_wait),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
-                                color = glasmioColors.secondaryContent
+                                color = fresnelColors.secondaryContent
                             )
                         }
                     }
@@ -704,7 +704,7 @@ fun AlbumScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = albumWithSongs?.album?.title,
@@ -712,7 +712,7 @@ fun AlbumScreen(
             trailingContent = {
                 val albumData = albumWithSongs
                 if (albumData != null && albumData.songs.isNotEmpty()) {
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             database.query {
                                 update(albumData.album.toggleLike())
@@ -733,15 +733,15 @@ fun AlbumScreen(
                             },
                             contentDescription = stringResource(R.string.album_favorite),
                             tint = if (albumData.album.bookmarkedAt != null) {
-                                glasmioColors.accent
+                                fresnelColors.accent
                             } else {
-                                glasmioColors.content
+                                fresnelColors.content
                             },
                             modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
                             if (downloadState == Download.STATE_COMPLETED ||
@@ -766,24 +766,24 @@ fun AlbumScreen(
                             Download.STATE_COMPLETED -> Icon(
                                 imageVector = Icons.Rounded.OfflinePin,
                                 contentDescription = stringResource(R.string.album_remove_download),
-                                tint = glasmioColors.accent,
+                                tint = fresnelColors.accent,
                                 modifier = Modifier.size(20.dp)
                             )
                             Download.STATE_DOWNLOADING -> CircularProgressIndicator(
                                 strokeWidth = 2.dp,
-                                color = glasmioColors.accent,
+                                color = fresnelColors.accent,
                                 modifier = Modifier.size(18.dp)
                             )
                             else -> Icon(
                                 imageVector = Icons.Rounded.ArrowDownward,
                                 contentDescription = stringResource(R.string.album_download),
-                                tint = glasmioColors.content,
+                                tint = fresnelColors.content,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                     }
 
-                    GlasmioIconButton(
+                    FresnelIconButton(
                         onClick = {
                             menuState.show {
                                 AlbumMenu(
@@ -803,7 +803,7 @@ fun AlbumScreen(
                         Icon(
                             imageVector = Icons.Rounded.MoreHoriz,
                             contentDescription = stringResource(R.string.album_more_options),
-                            tint = glasmioColors.content,
+                            tint = fresnelColors.content,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -842,11 +842,11 @@ private fun AppleMusicTrackRow(
     onOpenMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val rowBackground = when {
-        inSelectMode && isSelected -> glasmioColors.accent.copy(alpha = 0.14f)
-        isActive -> glasmioColors.accent.copy(alpha = 0.10f)
-        else -> glasmioColors.elevatedBackground
+        inSelectMode && isSelected -> fresnelColors.accent.copy(alpha = 0.14f)
+        isActive -> fresnelColors.accent.copy(alpha = 0.10f)
+        else -> fresnelColors.elevatedBackground
     }
 
     val showArtistSubtitle = remember(song.artists, albumArtistIds) {
@@ -888,7 +888,7 @@ private fun AppleMusicTrackRow(
                             )
                         } else if (isActive) {
                             PlayingIndicator(
-                                color = glasmioColors.accent,
+                                color = fresnelColors.accent,
                                 bars = 3,
                                 barWidth = 3.dp,
                                 isPlaying = isPlaying,
@@ -900,7 +900,7 @@ private fun AppleMusicTrackRow(
                                 style = MaterialTheme.typography.bodyMedium.copy(
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = glasmioColors.secondaryContent,
+                                color = fresnelColors.secondaryContent,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -920,7 +920,7 @@ private fun AppleMusicTrackRow(
                                 text = song.song.title,
                                 style = MaterialTheme.typography.bodyLarge,
                                 fontWeight = if (isActive) FontWeight.Bold else FontWeight.Medium,
-                                color = if (isActive) glasmioColors.accent else glasmioColors.content,
+                                color = if (isActive) fresnelColors.accent else fresnelColors.content,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false)
@@ -944,7 +944,7 @@ private fun AppleMusicTrackRow(
                             Text(
                                 text = song.artists.joinToString(", ") { it.name },
                                 style = MaterialTheme.typography.bodySmall,
-                                color = glasmioColors.secondaryContent,
+                                color = fresnelColors.secondaryContent,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -959,7 +959,7 @@ private fun AppleMusicTrackRow(
                             Icon(
                                 imageVector = Icons.Rounded.Favorite,
                                 contentDescription = null,
-                                tint = glasmioColors.accent,
+                                tint = fresnelColors.accent,
                                 modifier = Modifier.size(14.dp)
                             )
                         }
@@ -967,7 +967,7 @@ private fun AppleMusicTrackRow(
                             Icon(
                                 imageVector = Icons.Rounded.OfflinePin,
                                 contentDescription = null,
-                                tint = glasmioColors.secondaryContent,
+                                tint = fresnelColors.secondaryContent,
                                 modifier = Modifier.size(14.dp)
                             )
                         } else if (downloadState == Download.STATE_DOWNLOADING || downloadState == Download.STATE_QUEUED) {
@@ -982,7 +982,7 @@ private fun AppleMusicTrackRow(
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFeatureSettings = "tnum"
                                 ),
-                                color = glasmioColors.secondaryContent
+                                color = fresnelColors.secondaryContent
                             )
                         }
                         if (!isPremiumTrack) {
@@ -993,7 +993,7 @@ private fun AppleMusicTrackRow(
                                 Icon(
                                     imageVector = Icons.Rounded.MoreHoriz,
                                     contentDescription = stringResource(R.string.track_more_options),
-                                    tint = glasmioColors.secondaryContent,
+                                    tint = fresnelColors.secondaryContent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -1003,7 +1003,7 @@ private fun AppleMusicTrackRow(
                     }
                 }
                 if (showDivider) {
-                    GlasmioHairlineDivider(insetStart = 56.dp)
+                    FresnelHairlineDivider(insetStart = 56.dp)
                 }
             }
         }

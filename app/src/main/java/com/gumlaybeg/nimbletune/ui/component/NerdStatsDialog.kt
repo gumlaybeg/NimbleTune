@@ -269,7 +269,7 @@ fun NerdStatsDialog(
         }
     }
 
-    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+    com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         modifier = Modifier.testTag("nerd_stats_dialog"),

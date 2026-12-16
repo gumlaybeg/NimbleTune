@@ -127,12 +127,12 @@ import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.SwitchPreference
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioFab
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelFab
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
 import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -150,7 +150,7 @@ fun SetupWizard(
     val haptic = LocalHapticFeedback.current
     val layoutDirection = LocalLayoutDirection.current
     val uriHandler = LocalUriHandler.current
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -201,7 +201,7 @@ fun SetupWizard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 10.dp)
-                .glasmioInteractiveSurface(
+                .fresnelInteractiveSurface(
                     shape = CircleShape,
                     enabled = false,
                     fallbackColor = colors.container,
@@ -212,7 +212,7 @@ fun SetupWizard(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
-                GlasmioButton(
+                FresnelButton(
                     onClick = {
                         if (position > 0) {
                             position -= 1
@@ -220,7 +220,7 @@ fun SetupWizard(
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                     },
                     emphasis = GlassEmphasis.Regular,
-                    size = GlasmioButtonSize.Small,
+                    size = FresnelButtonSize.Small,
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.NavigateBefore,
@@ -245,7 +245,7 @@ fun SetupWizard(
                         .height(6.dp),
                 )
 
-                GlasmioButton(
+                FresnelButton(
                     onClick = {
                         if (position == 1) {
                             filter = LibraryFilter.ALL // hax
@@ -256,7 +256,7 @@ fun SetupWizard(
                         haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                     },
                     emphasis = GlassEmphasis.Prominent,
-                    size = GlasmioButtonSize.Small,
+                    size = FresnelButtonSize.Small,
                 ) {
                     Text(
                         text = stringResource(R.string.action_next),
@@ -889,7 +889,7 @@ fun SetupWizard(
             }
 
             if (position == 0 || position == MAX_POS) {
-                GlasmioFab(
+                FresnelFab(
                     onClick = {
                         if (position == 0) {
                             position += 1

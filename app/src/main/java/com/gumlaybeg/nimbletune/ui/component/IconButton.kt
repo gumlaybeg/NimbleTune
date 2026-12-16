@@ -35,7 +35,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 val stateLayerSize = 40.0.dp
 
@@ -63,7 +63,7 @@ fun ResizableIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = shape,
                 interactionSource = interactionSource,
                 enabled = enabled,
@@ -115,7 +115,7 @@ fun ResizableIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = shape,
                 interactionSource = interactionSource,
                 enabled = enabled,
@@ -170,7 +170,7 @@ fun IconButton(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(stateLayerSize)
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = shape,
                 interactionSource = interactionSource,
                 enabled = enabled,

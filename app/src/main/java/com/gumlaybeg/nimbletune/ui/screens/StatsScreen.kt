@@ -46,9 +46,9 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.ArtistMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
@@ -79,7 +79,7 @@ fun StatsScreen(
     val coroutineScope = rememberCoroutineScope()
     val mostPlayedSongTitle = stringResource(R.string.most_played_songs)
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -115,7 +115,7 @@ fun StatsScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                 ) {
                     periods.forEach { (period, label) ->
-                        GlasmioChip(
+                        FresnelChip(
                             label = label,
                             selected = statPeriod == period,
                             onClick = { viewModel.statPeriod.value = period },
@@ -275,7 +275,7 @@ fun StatsScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("stats_back"),

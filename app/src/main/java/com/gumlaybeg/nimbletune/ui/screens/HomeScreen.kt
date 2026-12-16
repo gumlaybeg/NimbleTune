@@ -138,8 +138,8 @@ import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
 import com.gumlaybeg.nimbletune.ui.component.shimmer.GridItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.menu.AlbumMenu
 import com.gumlaybeg.nimbletune.ui.menu.ArtistMenu
 import com.gumlaybeg.nimbletune.ui.menu.SongMenu
@@ -199,14 +199,14 @@ fun DailyDiscoverCard(
 
     val song = dailyDiscover.recommendation as? SongItem
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val cardShape = RoundedCornerShape(16.dp)
     Card(
         modifier = modifier
             .fillMaxSize()
             .border(
                 width = 0.5.dp,
-                color = glasmioColors.separator.copy(alpha = 0.45f),
+                color = fresnelColors.separator.copy(alpha = 0.45f),
                 shape = cardShape,
             )
             .clip(cardShape)
@@ -226,7 +226,7 @@ fun DailyDiscoverCard(
                 }
             ),
         colors = CardDefaults.cardColors(
-            containerColor = glasmioColors.elevatedBackground,
+            containerColor = fresnelColors.elevatedBackground,
         ),
         shape = cardShape
     ) {
@@ -708,7 +708,7 @@ fun HomeScreen(
         state = pullRefreshState,
         isRefreshing = isRefreshing,
         onRefresh = viewModel::refresh,
-        modifier = Modifier.background(GlasmioTheme.colors.groupedBackground),
+        modifier = Modifier.background(FresnelTheme.colors.groupedBackground),
         indicator = {
             if (animatedFraction > 0.001f) {
                 val yOffset = lerp(-indicatorHeightPx, topInsetPx, animatedFraction)
@@ -732,7 +732,7 @@ fun HomeScreen(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(GlasmioTheme.colors.groupedBackground),
+                .background(FresnelTheme.colors.groupedBackground),
             contentAlignment = Alignment.TopStart
         ) {
             val horizontalLazyGridItemWidthFactor = if (maxWidth * 0.475f >= 320.dp) 0.475f else 0.9f
@@ -800,7 +800,7 @@ fun HomeScreen(
                 }
 
                 item(key = "trending_shortcut_card") {
-                    val colors = GlasmioTheme.colors
+                    val colors = FresnelTheme.colors
                     val trendingShape = RoundedCornerShape(18.dp)
                     Card(
                         onClick = { navController.navigate("trending") },
@@ -1111,7 +1111,7 @@ fun HomeScreen(
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                                 if (index % 4 < 3) {
-                                                    GlasmioHairlineDivider(
+                                                    FresnelHairlineDivider(
                                                         insetStart = 64.dp,
                                                         modifier = Modifier.align(Alignment.BottomCenter)
                                                     )
@@ -1211,7 +1211,7 @@ fun HomeScreen(
                                                         )
                                                 )
                                                 if (index % 4 < 3) {
-                                                    GlasmioHairlineDivider(
+                                                    FresnelHairlineDivider(
                                                         insetStart = 64.dp,
                                                         modifier = Modifier.align(Alignment.BottomCenter)
                                                     )
@@ -1457,7 +1457,7 @@ fun HomeScreen(
                                                     modifier = Modifier.fillMaxWidth()
                                                 )
                                                 if (index % rows < rows - 1) {
-                                                    GlasmioHairlineDivider(
+                                                    FresnelHairlineDivider(
                                                         insetStart = 64.dp,
                                                         modifier = Modifier.align(Alignment.BottomCenter)
                                                     )
@@ -1636,7 +1636,7 @@ fun HomeScreen(
                                                             )
                                                     )
                                                     if (index % 4 < 3) {
-                                                        GlasmioHairlineDivider(
+                                                        FresnelHairlineDivider(
                                                             insetStart = 64.dp,
                                                             modifier = Modifier.align(Alignment.BottomCenter)
                                                         )
@@ -1858,7 +1858,7 @@ fun SpeedDialGridItem(
     isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val shape = if (item is ArtistItem) CircleShape else RoundedCornerShape(14.dp)
     Box(
         modifier = modifier
@@ -1955,7 +1955,7 @@ fun RandomizeGridItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardShape = RoundedCornerShape(14.dp)
     Box(
         contentAlignment = Alignment.Center,

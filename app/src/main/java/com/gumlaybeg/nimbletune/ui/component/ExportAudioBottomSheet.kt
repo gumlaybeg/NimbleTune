@@ -79,7 +79,7 @@ fun ExportAudioBottomSheet(
     val currentJobState = exportStates[mediaMetadata.id]
     val activeDownloading = currentJobState as? ExportAudioService.ExportJobState.Downloading
 
-    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+    com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("export_audio_sheet"),

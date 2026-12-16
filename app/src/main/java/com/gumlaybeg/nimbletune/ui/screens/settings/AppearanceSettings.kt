@@ -129,13 +129,13 @@ import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioAlertDialog
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSlider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertDialog
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.theme.DefaultThemeColor
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.decodeTabString
@@ -282,19 +282,19 @@ fun AppearanceSettings(
 
     if (showContrastDialog) {
         var tempContrast by remember(customThemeContrast) { mutableFloatStateOf(customThemeContrast) }
-        GlasmioAlertDialog(
+        FresnelAlertDialog(
             onDismissRequest = { showContrastDialog = false },
             title = { Text(stringResource(R.string.custom_theme_contrast)) },
             buttons = {
-                GlasmioButton(
-                    size = GlasmioButtonSize.Small,
+                FresnelButton(
+                    size = FresnelButtonSize.Small,
                     onClick = { showContrastDialog = false }
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
-                GlasmioButton(
+                FresnelButton(
                     emphasis = GlassEmphasis.Prominent,
-                    size = GlasmioButtonSize.Small,
+                    size = FresnelButtonSize.Small,
                     onClick = {
                         onCustomThemeContrastChange(tempContrast)
                         showContrastDialog = false
@@ -315,7 +315,7 @@ fun AppearanceSettings(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold
                 )
-                GlasmioSlider(
+                FresnelSlider(
                     value = tempContrast,
                     onValueChange = { tempContrast = it },
                     valueRange = -1f..1f
@@ -325,9 +325,9 @@ fun AppearanceSettings(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     listOf("Standard" to 0f, "Medium" to 0.5f, "High" to 1f).forEach { (label, preset) ->
-                        GlasmioButton(
+                        FresnelButton(
                             onClick = { tempContrast = preset },
-                            size = GlasmioButtonSize.Small,
+                            size = FresnelButtonSize.Small,
                             modifier = Modifier.weight(1f)
                         ) {
                             Text(label)
@@ -530,7 +530,7 @@ fun AppearanceSettings(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -538,7 +538,7 @@ fun AppearanceSettings(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -553,7 +553,7 @@ fun AppearanceSettings(
         Text(
             text = stringResource(R.string.appearance),
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-            color = glasmioColors.content,
+            color = fresnelColors.content,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
@@ -621,8 +621,8 @@ fun AppearanceSettings(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(18.dp))
-                    .background(glasmioColors.elevatedBackground, RoundedCornerShape(18.dp))
-                    .border(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                    .background(fresnelColors.elevatedBackground, RoundedCornerShape(18.dp))
+                    .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
                     .testTag("custom_theme_preview_card")
             ) {
                 Column(
@@ -1056,7 +1056,7 @@ fun AppearanceSettings(
         Spacer(modifier = Modifier.height(48.dp))
     }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.appearance),
@@ -1128,27 +1128,27 @@ private fun CustomColorPickerDialog(
         )
     }
 
-    GlasmioAlertDialog(
+    FresnelAlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
         buttons = {
             if (canResetToAuto) {
-                GlasmioButton(
-                    size = GlasmioButtonSize.Small,
+                FresnelButton(
+                    size = FresnelButtonSize.Small,
                     onClick = onResetToAuto,
                 ) {
                     Text(stringResource(R.string.custom_theme_auto_from_seed))
                 }
             }
-            GlasmioButton(
-                size = GlasmioButtonSize.Small,
+            FresnelButton(
+                size = FresnelButtonSize.Small,
                 onClick = onDismiss,
             ) {
                 Text(stringResource(android.R.string.cancel))
             }
-            GlasmioButton(
+            FresnelButton(
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Small,
+                size = FresnelButtonSize.Small,
                 onClick = { onConfirm(selectedColor) },
             ) {
                 Text(stringResource(android.R.string.ok))
@@ -1228,15 +1228,15 @@ private fun CustomColorPickerDialog(
 
             Column {
                 Text("Hue (${hue.roundToInt()}°)", style = MaterialTheme.typography.labelMedium)
-                GlasmioSlider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+                FresnelSlider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
             }
             Column {
                 Text("Saturation (${(sat * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
-                GlasmioSlider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
+                FresnelSlider(value = sat, onValueChange = { sat = it }, valueRange = 0f..1f)
             }
             Column {
                 Text("Brightness (${(value * 100).roundToInt()}%)", style = MaterialTheme.typography.labelMedium)
-                GlasmioSlider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
+                FresnelSlider(value = value, onValueChange = { value = it }, valueRange = 0f..1f)
             }
         }
     }

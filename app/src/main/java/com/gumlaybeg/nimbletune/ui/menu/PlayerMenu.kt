@@ -528,7 +528,7 @@ fun PitchTempoDialog(
         playerConnection.player.playbackParameters = PlaybackParameters(tempo, 2f.pow(transposeValue.toFloat() / 12))
     }
 
-    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+    com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier.testTag("pitch_tempo_sheet")

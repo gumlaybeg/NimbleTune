@@ -28,7 +28,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
 
 val LocalMenuState = compositionLocalOf { MenuState() }
 
@@ -65,7 +65,7 @@ fun BottomSheetMenu(
     val focusManager = LocalFocusManager.current
 
     if (state.isVisible) {
-        GlasmioModalBottomSheet(
+        FresnelModalBottomSheet(
             onDismissRequest = { state.isVisible = false },
             containerColor = background,
             modifier = modifier,

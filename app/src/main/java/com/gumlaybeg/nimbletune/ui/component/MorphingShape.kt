@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 @Composable
 fun rememberMorphingShape(
@@ -110,7 +110,7 @@ fun MorphingButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.Button(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = shape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -149,7 +149,7 @@ fun MorphingTextButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = shape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -188,7 +188,7 @@ fun MorphingOutlinedButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = shape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -230,7 +230,7 @@ fun Button(
     )
     androidx.compose.material3.Button(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = morphingShape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -272,7 +272,7 @@ fun TextButton(
     )
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = morphingShape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -314,7 +314,7 @@ fun OutlinedButton(
     )
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = morphingShape,
             interactionSource = interactionSource,
             enabled = enabled,
@@ -356,7 +356,7 @@ fun FilledTonalButton(
     )
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.glasmioInteractiveSurface(
+        modifier = modifier.fresnelInteractiveSurface(
             shape = morphingShape,
             interactionSource = interactionSource,
             enabled = enabled,

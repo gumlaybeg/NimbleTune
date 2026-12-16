@@ -79,14 +79,14 @@ import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
@@ -118,7 +118,7 @@ fun TrendingScreen(
             .find { it.code == selectedCountry }?.label ?: selectedCountry.uppercase()
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val lazyListState = rememberLazyListState()
     val titleAlpha by remember {
         derivedStateOf {
@@ -137,7 +137,7 @@ fun TrendingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         PullToRefreshBox(
             state = pullToRefreshState,
@@ -191,7 +191,7 @@ fun TrendingScreen(
                 }
 
                 item(key = "apple_charts_mode_switch") {
-                    GlasmioSegmentedControl(
+                    FresnelSegmentedControl(
                         items = listOf(
                             TrendingTab.SONGS to stringResource(R.string.trending_songs),
                             TrendingTab.ARTISTS to stringResource(R.string.trending_artists),
@@ -213,13 +213,13 @@ fun TrendingScreen(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
                                 .border(
                                     width = 0.5.dp,
-                                    color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                                     shape = cardShape,
                                 )
                         ) {
@@ -235,12 +235,12 @@ fun TrendingScreen(
                                     text = stringResource(R.string.trending_apple_music_subtitle),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = glasmioColors.content,
+                                    color = fresnelColors.content,
                                 )
                                 Text(
                                     text = countryName,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = glasmioColors.secondaryContent,
+                                    color = fresnelColors.secondaryContent,
                                 )
                             }
                         }
@@ -250,13 +250,13 @@ fun TrendingScreen(
                         val cardShape = RoundedCornerShape(20.dp)
                         Surface(
                             shape = cardShape,
-                            color = glasmioColors.elevatedBackground,
+                            color = fresnelColors.elevatedBackground,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 8.dp)
                                 .border(
                                     width = 0.5.dp,
-                                    color = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f),
+                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
                                     shape = cardShape,
                                 )
                         ) {
@@ -272,12 +272,12 @@ fun TrendingScreen(
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(CircleShape)
-                                        .background(glasmioColors.destructive.copy(alpha = 0.14f))
+                                        .background(fresnelColors.destructive.copy(alpha = 0.14f))
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                                         contentDescription = null,
-                                        tint = glasmioColors.destructive,
+                                        tint = fresnelColors.destructive,
                                         modifier = Modifier.size(28.dp)
                                     )
                                 }
@@ -285,19 +285,19 @@ fun TrendingScreen(
                                     text = stringResource(R.string.trending_load_error),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = glasmioColors.content,
+                                    color = fresnelColors.content,
                                     textAlign = TextAlign.Center
                                 )
                                 Text(
                                     text = errorMessage.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = glasmioColors.secondaryContent,
+                                    color = fresnelColors.secondaryContent,
                                     textAlign = TextAlign.Center
                                 )
-                                GlasmioButton(
+                                FresnelButton(
                                     onClick = viewModel::refresh,
                                     emphasis = GlassEmphasis.Prominent,
-                                    size = GlasmioButtonSize.Medium,
+                                    size = FresnelButtonSize.Medium,
                                 ) {
                                     Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Text(stringResource(R.string.retry))
@@ -376,13 +376,13 @@ fun TrendingScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             title = stringResource(R.string.trending),
             titleAlpha = titleAlpha,
             trailingContent = {
-                GlasmioIconButton(
+                FresnelIconButton(
                     onClick = viewModel::refresh,
                     size = 40.dp,
                 ) {
@@ -407,7 +407,7 @@ private fun AppleChartsHeader(
     onDismissCountryMenu: () -> Unit,
     onSelectCountry: (String) -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -453,10 +453,10 @@ private fun AppleChartsHeader(
         }
 
         Box {
-            GlasmioButton(
+            FresnelButton(
                 onClick = onOpenCountryMenu,
                 emphasis = GlassEmphasis.Regular,
-                size = GlasmioButtonSize.Medium,
+                size = FresnelButtonSize.Medium,
                 modifier = Modifier.testTag("trending_country_selector")
             ) {
                 Icon(
@@ -508,7 +508,7 @@ private fun AppleSongSpotlightCard(
     onPlaySpotlight: () -> Unit,
     onPlayAll: () -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardShape = RoundedCornerShape(20.dp)
     Surface(
         shape = cardShape,
@@ -608,11 +608,11 @@ private fun AppleSongSpotlightCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    GlasmioButton(
+                    FresnelButton(
                         onClick = onPlaySpotlight,
                         enabled = !isResolvingSingle,
                         emphasis = GlassEmphasis.Prominent,
-                        size = GlasmioButtonSize.Large,
+                        size = FresnelButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("trending_play_number_one")
@@ -638,11 +638,11 @@ private fun AppleSongSpotlightCard(
                         )
                     }
 
-                    GlasmioButton(
+                    FresnelButton(
                         onClick = onPlayAll,
                         enabled = !isResolvingQueue,
                         emphasis = GlassEmphasis.Regular,
-                        size = GlasmioButtonSize.Large,
+                        size = FresnelButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("trending_play_all_button")
@@ -686,7 +686,7 @@ private fun AppleArtistSpotlightCard(
     isResolving: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardShape = RoundedCornerShape(20.dp)
     Surface(
         shape = cardShape,
@@ -778,11 +778,11 @@ private fun AppleArtistSpotlightCard(
                 }
             }
 
-            GlasmioButton(
+            FresnelButton(
                 onClick = onClick,
                 enabled = !isResolving,
                 emphasis = GlassEmphasis.Prominent,
-                size = GlasmioButtonSize.Large,
+                size = FresnelButtonSize.Large,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("trending_open_artist_one")
@@ -812,7 +812,7 @@ private fun AppleTrendingSongRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val rowShape = RoundedCornerShape(
         topStart = if (isFirst) 18.dp else 0.dp,
         topEnd = if (isFirst) 18.dp else 0.dp,
@@ -909,7 +909,7 @@ private fun AppleTrendingSongRow(
                 }
             }
             if (!isLast) {
-                GlasmioHairlineDivider(insetStart = 104.dp)
+                FresnelHairlineDivider(insetStart = 104.dp)
             }
         }
     }
@@ -924,7 +924,7 @@ private fun AppleTrendingArtistRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val rowShape = RoundedCornerShape(
         topStart = if (isFirst) 18.dp else 0.dp,
         topEnd = if (isFirst) 18.dp else 0.dp,
@@ -1011,7 +1011,7 @@ private fun AppleTrendingArtistRow(
                 }
             }
             if (!isLast) {
-                GlasmioHairlineDivider(insetStart = 104.dp)
+                FresnelHairlineDivider(insetStart = 104.dp)
             }
         }
     }
@@ -1019,7 +1019,7 @@ private fun AppleTrendingArtistRow(
 
 @Composable
 private fun AppleChartRankText(rank: Int) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     Text(
         text = "$rank",
         style = MaterialTheme.typography.titleMedium.copy(
@@ -1034,7 +1034,7 @@ private fun AppleChartRankText(rank: Int) {
 
 @Composable
 private fun ExplicitBadge() {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     Surface(
         shape = RoundedCornerShape(4.dp),
         color = colors.systemGray5

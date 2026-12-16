@@ -2,7 +2,7 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSwitch
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSwitch
 
 @Composable
 fun ModernSwitch(
@@ -11,7 +11,7 @@ fun ModernSwitch(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    GlasmioSwitch(
+    FresnelSwitch(
         checked = checked,
         onCheckedChange = onCheckedChange,
         modifier = modifier,

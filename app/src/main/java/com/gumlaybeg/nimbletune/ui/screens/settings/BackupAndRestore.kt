@@ -53,8 +53,8 @@ import com.gumlaybeg.nimbletune.constants.ScannerSensitivityKey
 import com.gumlaybeg.nimbletune.db.entities.Song
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.AddToPlaylistDialog
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
@@ -106,7 +106,7 @@ fun BackupAndRestore(
         }
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val scrollState = rememberScrollState()
     val collapseThresholdPx = with(LocalDensity.current) { 52.dp.toPx() }
     val titleAlpha = (scrollState.value / collapseThresholdPx).coerceIn(0f, 1f)
@@ -114,7 +114,7 @@ fun BackupAndRestore(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -129,7 +129,7 @@ fun BackupAndRestore(
             Text(
                 text = stringResource(R.string.backup_restore),
                 style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                color = glasmioColors.content,
+                color = fresnelColors.content,
                 modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
             )
 
@@ -211,13 +211,13 @@ fun BackupAndRestore(
                 Icon(
                     Icons.Outlined.Info,
                     contentDescription = null,
-                    tint = glasmioColors.accent,
+                    tint = fresnelColors.accent,
                     modifier = Modifier.padding(4.dp)
                 )
                 Text(
                     stringResource(R.string.import_innertune_tooltip),
                     style = MaterialTheme.typography.bodySmall,
-                    color = glasmioColors.secondaryContent,
+                    color = fresnelColors.secondaryContent,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
             }
@@ -225,7 +225,7 @@ fun BackupAndRestore(
             Spacer(modifier = Modifier.height(48.dp))
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = { navController.navigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.backup_restore),

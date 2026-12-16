@@ -165,7 +165,7 @@ import com.gumlaybeg.nimbletune.playback.PlaybackClientInfo
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
 import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.liquidGlassRim
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.utils.fadingEdge
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import kotlinx.coroutines.delay
@@ -1018,7 +1018,7 @@ private fun StudioPill(
     Row(
         modifier = modifier
             .height(BOTTOM_ACTION_SIZE)
-            .glasmioInteractiveSurface(
+            .fresnelInteractiveSurface(
                 shape = CircleShape,
                 enabled = false,
                 surfaceTint = pillTint,
@@ -1684,7 +1684,7 @@ internal fun StudioPlayerDrawer(
                     .fillMaxWidth()
                     .onSizeChanged { height = it.height }
                     .offset { IntOffset(0, offset.roundToInt()) }
-                    .glasmioInteractiveSurface(
+                    .fresnelInteractiveSurface(
                         shape = DRAWER_SHAPE,
                         enabled = false,
                         surfaceTint = Color(0xCC18181E),

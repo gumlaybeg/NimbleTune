@@ -100,13 +100,13 @@ import com.gumlaybeg.nimbletune.ui.component.SwipeToQueueBox
 import com.gumlaybeg.nimbletune.ui.component.TextButton
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
 import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButtonSize
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
@@ -238,12 +238,12 @@ fun OnlinePlaylistScreen(
         )
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         LazyColumn(
             state = lazyListState,
@@ -256,8 +256,8 @@ fun OnlinePlaylistScreen(
                     item(key = "online_playlist_hero") {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = glasmioColors.elevatedBackground,
-                            border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                            color = fresnelColors.elevatedBackground,
+                            border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -268,7 +268,7 @@ fun OnlinePlaylistScreen(
                                     .background(
                                         Brush.linearGradient(
                                             colors = listOf(
-                                                glasmioColors.accent.copy(alpha = 0.14f),
+                                                fresnelColors.accent.copy(alpha = 0.14f),
                                                 Color.Transparent,
                                             )
                                         )
@@ -356,7 +356,7 @@ fun OnlinePlaylistScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         if (playlist.id != "LM") {
-                                            GlasmioIconButton(
+                                            FresnelIconButton(
                                                 onClick = {
                                                     if (dbPlaylist?.playlist == null) {
                                                         database.transaction {
@@ -394,7 +394,7 @@ fun OnlinePlaylistScreen(
                                                         if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border
                                                     ),
                                                     contentDescription = null,
-                                                    tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) glasmioColors.accent else LocalContentColor.current,
+                                                    tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) fresnelColors.accent else LocalContentColor.current,
                                                     modifier = Modifier.size(20.dp),
                                                 )
                                             }
@@ -403,21 +403,21 @@ fun OnlinePlaylistScreen(
                                         if (dbPlaylist != null) {
                                             when (downloadState) {
                                                 Download.STATE_COMPLETED -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = { showRemoveDownloadDialog = true },
                                                         size = 40.dp,
                                                     ) {
                                                         Icon(
                                                             Icons.Rounded.OfflinePin,
                                                             contentDescription = null,
-                                                            tint = glasmioColors.accent,
+                                                            tint = fresnelColors.accent,
                                                             modifier = Modifier.size(20.dp),
                                                         )
                                                     }
                                                 }
 
                                                 Download.STATE_DOWNLOADING -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = {
                                                             playableSongs.forEach { song ->
                                                                 DownloadService.sendRemoveDownload(
@@ -432,14 +432,14 @@ fun OnlinePlaylistScreen(
                                                     ) {
                                                         CircularProgressIndicator(
                                                             strokeWidth = 2.dp,
-                                                            color = glasmioColors.accent,
+                                                            color = fresnelColors.accent,
                                                             modifier = Modifier.size(18.dp)
                                                         )
                                                     }
                                                 }
 
                                                 else -> {
-                                                    GlasmioIconButton(
+                                                    FresnelIconButton(
                                                         onClick = {
                                                             viewModel.viewModelScope.launch(Dispatchers.IO) {
                                                                 syncUtils.syncPlaylist(playlist.id, dbPlaylist!!.id)
@@ -461,7 +461,7 @@ fun OnlinePlaylistScreen(
                                             }
                                         }
 
-                                        GlasmioIconButton(
+                                        FresnelIconButton(
                                             enabled = playableSongs.isNotEmpty(),
                                             onClick = {
                                                 playerConnection.enqueueEnd(
@@ -477,7 +477,7 @@ fun OnlinePlaylistScreen(
                                             )
                                         }
 
-                                        GlasmioIconButton(
+                                        FresnelIconButton(
                                             onClick = {
                                                 menuState.show {
                                                     YouTubePlaylistMenu(
@@ -503,7 +503,7 @@ fun OnlinePlaylistScreen(
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         playlist.playEndpoint?.let { playEndpoint ->
-                                            GlasmioButton(
+                                            FresnelButton(
                                                 enabled = playableSongs.isNotEmpty(),
                                                 onClick = {
                                                     playerConnection.playQueue(
@@ -515,7 +515,7 @@ fun OnlinePlaylistScreen(
                                                     )
                                                 },
                                                 emphasis = GlassEmphasis.Prominent,
-                                                size = GlasmioButtonSize.Large,
+                                                size = FresnelButtonSize.Large,
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 Icon(
@@ -531,7 +531,7 @@ fun OnlinePlaylistScreen(
                                         }
 
                                         playlist.shuffleEndpoint?.let {
-                                            GlasmioButton(
+                                            FresnelButton(
                                                 enabled = playableSongs.isNotEmpty(),
                                                 onClick = {
                                                     playerConnection.playQueue(
@@ -544,7 +544,7 @@ fun OnlinePlaylistScreen(
                                                     )
                                                 },
                                                 emphasis = GlassEmphasis.Regular,
-                                                size = GlasmioButtonSize.Large,
+                                                size = FresnelButtonSize.Large,
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 Icon(
@@ -619,7 +619,7 @@ fun OnlinePlaylistScreen(
                             content = {
                                 Surface(
                                     shape = itemShape,
-                                    color = glasmioColors.elevatedBackground,
+                                    color = fresnelColors.elevatedBackground,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(horizontal = 16.dp)
@@ -689,7 +689,7 @@ fun OnlinePlaylistScreen(
                                                 )
                                         )
                                         if (!isLast) {
-                                            GlasmioHairlineDivider(insetStart = 68.dp)
+                                            FresnelHairlineDivider(insetStart = 68.dp)
                                         }
                                     }
                                 }
@@ -701,8 +701,8 @@ fun OnlinePlaylistScreen(
                     item(key = "online_playlist_loading") {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = glasmioColors.elevatedBackground,
-                            border = BorderStroke(0.5.dp, glasmioColors.separator.copy(alpha = 0.55f)),
+                            color = fresnelColors.elevatedBackground,
+                            border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 24.dp)
@@ -716,14 +716,14 @@ fun OnlinePlaylistScreen(
                             ) {
                                 CircularProgressIndicator(
                                     strokeWidth = 2.5.dp,
-                                    color = glasmioColors.accent,
+                                    color = fresnelColors.accent,
                                     modifier = Modifier.size(40.dp)
                                 )
                                 Text(
                                     text = stringResource(R.string.please_wait),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = glasmioColors.secondaryContent
+                                    color = fresnelColors.secondaryContent
                                 )
                             }
                         }
@@ -732,7 +732,7 @@ fun OnlinePlaylistScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             title = playlist?.title,

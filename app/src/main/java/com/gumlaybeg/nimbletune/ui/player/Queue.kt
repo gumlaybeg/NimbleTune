@@ -736,7 +736,7 @@ fun SleepTimerDialog(
         }
     }
 
-    com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+    com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {
@@ -1399,7 +1399,7 @@ fun Queue(
 
     if (state.isExpandedOrExpanding) {
         val sheetColor = if (pureBlack && backgroundColor == Color.Black) Color.Black else MaterialTheme.colorScheme.surface
-        com.gumlaybeg.nimbletune.ui.glasmio.GlasmioModalBottomSheet(
+        com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
             onDismissRequest = { state.collapseSoft() },
             containerColor = sheetColor,
             fillMaxHeight = true,

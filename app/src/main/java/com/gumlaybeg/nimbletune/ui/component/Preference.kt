@@ -33,9 +33,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSwitch
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSwitch
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 
 @Composable
 fun PreferenceEntry(
@@ -48,7 +48,7 @@ fun PreferenceEntry(
     onClick: () -> Unit,
     isEnabled: Boolean = true,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -127,7 +127,7 @@ fun <T> ListPreference(
         mutableStateOf(false)
     }
     if (showDialog) {
-        val colors = GlasmioTheme.colors
+        val colors = FresnelTheme.colors
         ListDialog(
             onDismiss = { showDialog = false }
         ) {
@@ -167,7 +167,7 @@ fun <T> ListPreference(
                         }
                     }
                     if (index < values.lastIndex) {
-                        GlasmioHairlineDivider(insetStart = 20.dp)
+                        FresnelHairlineDivider(insetStart = 20.dp)
                     }
                 }
             }
@@ -225,7 +225,7 @@ fun SwitchPreference(
         description = description,
         icon = icon,
         trailingContent = {
-            GlasmioSwitch(
+            FresnelSwitch(
                 checked = checked,
                 onCheckedChange = onCheckedChange,
                 enabled = isEnabled
@@ -285,7 +285,7 @@ fun PreferenceGroupTitle(
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.5.sp,
         ),
-        color = GlasmioTheme.colors.secondaryContent,
+        color = FresnelTheme.colors.secondaryContent,
         modifier = modifier.padding(horizontal = 16.dp, vertical = 10.dp)
     )
 }

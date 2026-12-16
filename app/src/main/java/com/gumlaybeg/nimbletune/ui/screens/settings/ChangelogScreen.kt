@@ -54,14 +54,14 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.Translate
-import com.gumlaybeg.nimbletune.ui.glasmio.GlassEmphasis
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioChip
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioHairlineDivider
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioSegmentedControl
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -502,13 +502,13 @@ fun ChangelogScreen(
         searchQuery = ""
     }
 
-    val glasmioColors = GlasmioTheme.colors
+    val fresnelColors = FresnelTheme.colors
     val topBarInset = WindowInsets.systemBars.asPaddingValues().calculateTopPadding()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(glasmioColors.groupedBackground)
+            .background(fresnelColors.groupedBackground)
     ) {
         Column(
             modifier = Modifier
@@ -519,12 +519,12 @@ fun ChangelogScreen(
                 Text(
                     text = stringResource(R.string.Changelog),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
-                    color = glasmioColors.content,
+                    color = fresnelColors.content,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
                 )
             }
 
-            GlasmioSegmentedControl(
+            FresnelSegmentedControl(
                 items = listOf(
                     0 to stringResource(R.string.tab_releases),
                     1 to stringResource(R.string.beta_releases),
@@ -574,7 +574,7 @@ fun ChangelogScreen(
                                 Text(text = stringResource(R.string.search))
                             },
                             leadingIcon = {
-                                GlasmioIconButton(
+                                FresnelIconButton(
                                     onClick = {
                                         searchQuery = ""
                                         isSearchActive = false
@@ -590,7 +590,7 @@ fun ChangelogScreen(
                             },
                             trailingIcon = if (searchQuery.isNotEmpty()) {
                                 {
-                                    GlasmioIconButton(
+                                    FresnelIconButton(
                                         onClick = { searchQuery = "" },
                                         size = 36.dp,
                                     ) {
@@ -612,11 +612,11 @@ fun ChangelogScreen(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {}
             } else {
-                GlasmioTopBar(
+                FresnelTopBar(
                     onBack = onDismiss,
                     title = stringResource(R.string.Changelog),
                     trailingContent = {
-                        GlasmioIconButton(
+                        FresnelIconButton(
                             onClick = { isSearchActive = true },
                             size = 40.dp,
                         ) {
@@ -626,7 +626,7 @@ fun ChangelogScreen(
                                 modifier = Modifier.size(20.dp),
                             )
                         }
-                        GlasmioIconButton(
+                        FresnelIconButton(
                             onClick = { refreshTrigger++ },
                             size = 40.dp,
                         ) {
@@ -1044,7 +1044,7 @@ fun ReleasesContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         searchFilteredReleases.forEach { release ->
-                            GlasmioChip(
+                            FresnelChip(
                                 label = release.tagName,
                                 selected = currentVersionTag == release.tagName,
                                 onClick = {
@@ -1061,7 +1061,7 @@ fun ReleasesContent(
                                 .padding(start = 8.dp)
                                 .size(24.dp),
                             strokeWidth = 2.dp,
-                            color = GlasmioTheme.colors.accent
+                            color = FresnelTheme.colors.accent
                         )
                     }
                 }
@@ -1184,7 +1184,7 @@ fun ReleasesContent(
                         }
 
                         Spacer(Modifier.height(24.dp))
-                        GlasmioButton(
+                        FresnelButton(
                             onClick = {
                                 fetchOldReleases(bypassCache = true)
                                 if (currentVersionTag.isNotBlank()) {
@@ -1199,9 +1199,9 @@ fun ReleasesContent(
                     }
                 }
             } else if (searchFilteredReleases.isNotEmpty() && currentChangelog != null) {
-                val glasmioColors = GlasmioTheme.colors
+                val fresnelColors = FresnelTheme.colors
                 val sectionShape = RoundedCornerShape(18.dp)
-                val borderCol = glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f)
+                val borderCol = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1213,7 +1213,7 @@ fun ReleasesContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(sectionShape)
-                                .background(glasmioColors.elevatedBackground, sectionShape)
+                                .background(fresnelColors.elevatedBackground, sectionShape)
                                 .border(0.5.dp, borderCol, sectionShape)
                         ) {
                             AsyncImage(
@@ -1235,7 +1235,7 @@ fun ReleasesContent(
                                 Text(
                                     text = annotatedDesc,
                                     style = MaterialTheme.typography.bodyLarge,
-                                    color = glasmioColors.secondaryContent,
+                                    color = fresnelColors.secondaryContent,
                                     modifier = Modifier.padding(16.dp)
                                 )
                             }
@@ -1246,7 +1246,7 @@ fun ReleasesContent(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(sectionShape)
-                                .background(glasmioColors.elevatedBackground, sectionShape)
+                                .background(fresnelColors.elevatedBackground, sectionShape)
                                 .border(0.5.dp, borderCol, sectionShape)
                         ) {
                             val annotatedDesc = buildAnnotatedString {
@@ -1261,7 +1261,7 @@ fun ReleasesContent(
                             Text(
                                 text = annotatedDesc,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = glasmioColors.secondaryContent,
+                                color = fresnelColors.secondaryContent,
                                 modifier = Modifier.padding(16.dp)
                             )
                         }
@@ -1274,7 +1274,7 @@ fun ReleasesContent(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(sectionShape)
-                                    .background(glasmioColors.elevatedBackground, sectionShape)
+                                    .background(fresnelColors.elevatedBackground, sectionShape)
                                     .border(0.5.dp, borderCol, sectionShape)
                                     .padding(18.dp)
                             ) {
@@ -1572,7 +1572,7 @@ fun CommitsContent(
                         }
 
                         Spacer(Modifier.height(24.dp))
-                        GlasmioButton(
+                        FresnelButton(
                             onClick = { fetchCommits(bypassCache = true) },
                             emphasis = GlassEmphasis.Prominent,
                         ) {
@@ -1583,7 +1583,7 @@ fun CommitsContent(
             }
 
             filteredCommits.isNotEmpty() -> {
-                val glasmioColors = GlasmioTheme.colors
+                val fresnelColors = FresnelTheme.colors
                 val listShape = RoundedCornerShape(18.dp)
                 Column(
                     modifier = Modifier
@@ -1595,8 +1595,8 @@ fun CommitsContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(listShape)
-                            .background(glasmioColors.elevatedBackground, listShape)
-                            .border(0.5.dp, glasmioColors.separator.copy(alpha = if (glasmioColors.isDark) 0.45f else 0.55f), listShape)
+                            .background(fresnelColors.elevatedBackground, listShape)
+                            .border(0.5.dp, fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f), listShape)
                     ) {
                         filteredCommits.forEachIndexed { index, commit ->
                             CommitItem(
@@ -1613,7 +1613,7 @@ fun CommitsContent(
                                 highlightTextColor = highlightTextColor
                             )
                             if (index < filteredCommits.lastIndex) {
-                                GlasmioHairlineDivider(insetStart = 68.dp)
+                                FresnelHairlineDivider(insetStart = 68.dp)
                             }
                         }
                     }

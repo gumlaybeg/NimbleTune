@@ -30,9 +30,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gumlaybeg.nimbletune.constants.PlaylistSongSortType
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioIconButton
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 @Composable
 inline fun <reified T : Enum<T>> SortHeader(
@@ -45,7 +45,7 @@ inline fun <reified T : Enum<T>> SortHeader(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val labelInteraction = remember { MutableInteractionSource() }
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -55,7 +55,7 @@ inline fun <reified T : Enum<T>> SortHeader(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .glasmioInteractiveSurface(
+                .fresnelInteractiveSurface(
                     shape = CircleShape,
                     interactionSource = labelInteraction,
                     fallbackColor = colors.container,
@@ -116,7 +116,7 @@ inline fun <reified T : Enum<T>> SortHeader(
         }
 
         if (sortType != PlaylistSongSortType.CUSTOM) {
-            GlasmioIconButton(
+            FresnelIconButton(
                 onClick = { onSortDescendingChange(!sortDescending) },
                 size = 32.dp,
                 contentColor = colors.accent,

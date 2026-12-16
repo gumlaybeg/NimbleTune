@@ -147,7 +147,7 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.MediaMetadataListItem
 import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
-import com.gumlaybeg.nimbletune.ui.glasmio.glasmioInteractiveSurface
+import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.screens.settings.PlayerBackgroundStyle
@@ -763,7 +763,7 @@ private fun StudioPortraitPlayer(
                                                 .align(Alignment.BottomEnd)
                                                 .padding(14.dp)
                                                 .size(44.dp)
-                                                .glasmioInteractiveSurface(
+                                                .fresnelInteractiveSurface(
                                                     shape = CircleShape,
                                                     interactionSource = deckToggleInteraction,
                                                     surfaceTint = if (lightInk) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),

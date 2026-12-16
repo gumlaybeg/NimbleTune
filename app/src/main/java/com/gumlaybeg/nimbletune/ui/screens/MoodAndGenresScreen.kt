@@ -43,8 +43,8 @@ import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTheme
-import com.gumlaybeg.nimbletune.ui.glasmio.GlasmioTopBar
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.viewmodels.MoodAndGenresViewModel
 
@@ -57,7 +57,7 @@ fun MoodAndGenresScreen(
 ) {
     val moodAndGenresList by viewModel.moodAndGenres.collectAsState()
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val cardBorder = BorderStroke(
         width = 0.5.dp,
         color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
@@ -146,7 +146,7 @@ fun MoodAndGenresScreen(
             }
         }
 
-        GlasmioTopBar(
+        FresnelTopBar(
             onBack = navController::navigateUp,
             onBackLongClick = navController::backToMain,
             backButtonModifier = Modifier.testTag("mood_and_genres_back"),
@@ -163,7 +163,7 @@ fun MoodAndGenresButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = GlasmioTheme.colors
+    val colors = FresnelTheme.colors
     val interactionSource = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(14.dp)
     Surface(
