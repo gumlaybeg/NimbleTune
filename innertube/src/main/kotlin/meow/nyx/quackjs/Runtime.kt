@@ -224,6 +224,7 @@ internal class Runtime(val source: SourceIndex, private val parsed: Map<String, 
                     when (obj) {
                         is JsObject -> obj.fields.remove(key)
                         is JsArray -> { val i = index(key); if (i != null && i < obj.values.size) obj.values[i] = Hole else obj.fields.remove(key) }
+                        else -> {}
                     }; JsBoolean(true)
                 }
                 "void" -> { eval(expr.expr, env); Undefined }
@@ -786,6 +787,7 @@ internal class Runtime(val source: SourceIndex, private val parsed: Map<String, 
                     key in unsupportedObjectProperties || key in unsupportedArrayProperties -> unsupported("Unsupported array property presence")
                     else -> index(key)?.let { it < right.values.size && right.values[it] !== Hole } ?: false
                 }
+                else -> false
             })
         }
         else -> unsupported("Unsupported operator '$op'")

@@ -560,8 +560,7 @@ public class YtConfigParserImpl(
         private val PLAYER_URL_KEYS = listOf("\"PLAYER_JS_URL\":\"", "\"jsUrl\":\"")
         private const val MAX_CONFIG_STRING_LENGTH = 64 * 1024
 
-        @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
-        private val CONFIG_JSON = Json { exceptionsWithDebugInfo = false }
+        private val CONFIG_JSON = Json { ignoreUnknownKeys = true }
         private val CLIENT_VERSION_KEYS = listOf("\"INNERTUBE_CLIENT_VERSION\"")
         private val ENCRYPTED_HOST_FLAGS_KEYS = listOf("\"encryptedHostFlags\"")
         private val VISITOR_DATA_KEYS = listOf("\"VISITOR_DATA\"", "\"visitorData\"")

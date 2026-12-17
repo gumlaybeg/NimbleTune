@@ -1,5 +1,7 @@
 package com.metrolist.innertubex.extraction
 
+@file:OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+
 import com.metrolist.innertubex.models.response.PlayerResponse.StreamingData.Format
 import com.metrolist.innertubex.sabr.ProtoReader
 import kotlin.io.encoding.Base64

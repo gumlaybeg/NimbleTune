@@ -24,7 +24,8 @@ import com.metrolist.innertubex.utils.encodeQueryComponent
 import com.metrolist.innertubex.w
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
-import io.ktor.util.sha256
+import com.metrolist.innertubex.compat.sha256
+import com.metrolist.innertubex.compat.toHexString
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

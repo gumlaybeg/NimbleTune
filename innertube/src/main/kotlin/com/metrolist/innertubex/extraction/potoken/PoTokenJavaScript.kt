@@ -1,5 +1,7 @@
 package com.metrolist.innertubex.extraction.potoken
 
+@file:OptIn(kotlin.io.encoding.ExperimentalEncodingApi::class)
+
 import io.ktor.http.Url
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject

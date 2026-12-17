@@ -375,6 +375,7 @@ fun GridItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .wrapContentHeight(align = Alignment.Top)
                 .clip(cardShape)
                 .pointerGlassLiftSquash(
                     enabled = useGlass,

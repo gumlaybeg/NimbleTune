@@ -117,11 +117,9 @@ private inline fun <T> decodeResponseJson(block: () -> T): T =
         throw IllegalArgumentException("Invalid response JSON")
     }
 
-@OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
 private val RESPONSE_JSON =
     Json {
         ignoreUnknownKeys = true
-        exceptionsWithDebugInfo = false
     }
 private val SAFE_VIDEO_ID = Regex("[A-Za-z0-9_-]{1,64}")
 private const val MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024

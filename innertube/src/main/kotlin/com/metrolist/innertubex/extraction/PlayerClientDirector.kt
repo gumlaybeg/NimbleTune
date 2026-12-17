@@ -713,8 +713,8 @@ internal class PlayerClientDirector(
         requestSession: InnerTube.SessionSnapshot,
         requestBudget: PlayerRequestBudget,
         prefetchedPoToken: PoTokenPrefetch?,
-    ): ClientAttemptResult =
-        try {
+    ): ClientAttemptResult {
+        return try {
             val client = selectedClient.client
             val tokenPlan = selectedClient.tokenPlan(premiumEntitlement)
             val knownTokenKey =
@@ -801,6 +801,7 @@ internal class PlayerClientDirector(
             )
             ClientAttemptResult(attempt = null, failure = null, requestFailure = e)
         }
+    }
 
     private suspend fun tryUntokenizedFirst(
         selectedClient: SelectedClient,

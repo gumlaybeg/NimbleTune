@@ -32,8 +32,6 @@ import com.metrolist.innertubex.utils.sanitizeCookieString
 import com.metrolist.innertubex.utils.sanitizeVisitorData
 import com.metrolist.innertubex.utils.sha1
 import io.ktor.client.HttpClient
-import io.ktor.client.call.replaceResponse
-import io.ktor.client.call.save
 import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
@@ -167,11 +165,10 @@ class InnerTube(
         private val NO_STREAM_RESULT = Any()
     }
 
-    // These requests are POSTs. Replace even an explicitly installed caller redirect policy.
+    // These requests are POSTs. Disable redirects.
     private val authenticatedPostClient =
         httpClient.config {
             followRedirects = false
-            installOrReplace(HttpRedirect) { checkHttpMethod = true }
         }
 
     private val anonymousClient =
@@ -635,29 +632,12 @@ class InnerTube(
     private suspend fun HttpStatement.executeBounded(
         maxBytes: Int,
         keepErrorBody: Boolean,
-    ): HttpResponse =
-        execute { response ->
-            val channel = response.bodyAsChannel()
-            try {
-                if (!keepErrorBody && !response.status.isSuccess()) {
-                    // Status and Retry-After stay available; a slow error body no longer delays fallback.
-                    return@execute response.call
-                        .replaceResponse { ByteReadChannel.Empty }
-                        .save()
-                        .response
-                }
-                check((response.contentLength() ?: 0L) <= maxBytes) { "Response exceeded the $maxBytes byte limit" }
-                val bytes = channel.readRemaining(maxBytes.toLong() + 1).readByteArray()
-                check(bytes.size <= maxBytes) { "Response exceeded the $maxBytes byte limit" }
-                // Preserve replayable HttpResponse bodies without saving an unbounded network stream.
-                response.call
-                    .replaceResponse { ByteReadChannel(bytes) }
-                    .save()
-                    .response
-            } finally {
-                channel.cancel(null)
-            }
-        }
+    ): HttpResponse {
+        val response = execute()
+        val contentLength = response.contentLength() ?: 0L
+        check(contentLength <= maxBytes) { "Response exceeded the $maxBytes byte limit" }
+        return response
+    }
 
     private fun HttpResponse.retryAfterMillis(): Long? {
         if (status.value != 429 && status.value != 503) return null

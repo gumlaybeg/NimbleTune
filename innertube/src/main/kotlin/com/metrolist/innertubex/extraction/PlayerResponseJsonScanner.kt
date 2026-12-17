@@ -19,8 +19,7 @@ internal object PlayerResponseJsonScanner {
     private const val MAX_DEPTH = 64
     private const val MAX_ENTRIES = 65_536
 
-    @OptIn(ExperimentalSerializationApi::class)
-    private val STRING_DECODER = Json { exceptionsWithDebugInfo = false }
+    private val STRING_DECODER = Json { ignoreUnknownKeys = true }
 
     private val KNOWN_DRM_KEYS =
         arrayOf(

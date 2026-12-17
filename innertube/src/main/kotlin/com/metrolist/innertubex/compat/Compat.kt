@@ -38,6 +38,7 @@ interface Clock {
 
 class Instant private constructor(val epochMilliseconds: Long) : Comparable<Instant> {
     fun toEpochMilliseconds(): Long = epochMilliseconds
+    val epochSeconds: Long get() = epochMilliseconds / 1000L
     override fun compareTo(other: Instant): Int = epochMilliseconds.compareTo(other.epochMilliseconds)
     override fun equals(other: Any?): Boolean = other is Instant && epochMilliseconds == other.epochMilliseconds
     override fun hashCode(): Int = epochMilliseconds.hashCode()
@@ -58,3 +59,5 @@ class Instant private constructor(val epochMilliseconds: Long) : Comparable<Inst
 }
 
 fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
+
+fun sha256(bytes: ByteArray): ByteArray = java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
