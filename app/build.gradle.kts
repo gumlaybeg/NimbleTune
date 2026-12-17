@@ -17,7 +17,7 @@ android {
         applicationId = "com.gumlaybeg.nimbletune"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
+        versionCode = 1
         versionName = "0.9.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "FLAVOR", "\"universal\"")
@@ -174,7 +174,7 @@ dependencies {
     implementation(libs.ktor.client.encoding)
     implementation(libs.ktor.serialization.json)
 
-    implementation(files("../prebuilt/taglib_1.0.0.aar"))
+    implementation(libs.taglib)
 
     testImplementation(libs.junit)
 }

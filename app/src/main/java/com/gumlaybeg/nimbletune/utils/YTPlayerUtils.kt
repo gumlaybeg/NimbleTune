@@ -1271,6 +1271,7 @@ object YTPlayerUtils {
         format: PlayerResponse.StreamingData.Format,
         videoId: String
     ): String? {
+        if (!format.url.isNullOrEmpty()) return format.url
         return NewPipeExtractor.getStreamUrl(format, videoId)
     }
 

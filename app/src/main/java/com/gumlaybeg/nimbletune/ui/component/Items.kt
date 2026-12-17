@@ -209,6 +209,9 @@ fun ListItem(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
+            .height(if (classicDesign) ListItemHeight else 60.dp)
+            .then(containerModifier)
+            .clip(rowShape)
             .pointerGlassLiftSquash(
                 selected = isActive || isSelected == true,
                 enabled = useGlass,
@@ -217,8 +220,6 @@ fun ListItem(
                 squashStrength = 0.03f,
             )
             .then(modifier)
-            .height(if (classicDesign) ListItemHeight else 60.dp)
-            .then(containerModifier)
     ) {
         Box(
             modifier = Modifier.padding(if (classicDesign) 6.dp else 4.dp),
@@ -360,27 +361,28 @@ fun GridItem(
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) {
-    val classicDesign = LocalClassicItemsDesign.current
-    val useGlass = LocalLiquidGlassEnabled.current
+    val cardShape = RoundedCornerShape(gridCornerRadius())
     Column(
         modifier = Modifier
+            .then(
+                if (fillMaxWidth) {
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
+                } else {
+                    Modifier
+                        .width(GridThumbnailHeight * thumbnailRatio)
+                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
+                }
+            )
+            .clip(cardShape)
             .pointerGlassLiftSquash(
                 enabled = useGlass,
                 liftScale = 1.035f,
                 pressScale = 0.945f,
                 squashStrength = 0.045f,
             )
-            .then(
-                if (fillMaxWidth) {
-                    modifier
-                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                } else {
-                    modifier
-                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
-                        .width(GridThumbnailHeight * thumbnailRatio)
-                }
-            )
+            .then(modifier)
             .animateContentSize(
                 animationSpec = spring(
                     dampingRatio = Spring.DampingRatioNoBouncy,

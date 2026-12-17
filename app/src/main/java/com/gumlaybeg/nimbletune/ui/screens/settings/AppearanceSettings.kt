@@ -117,7 +117,6 @@ import com.gumlaybeg.nimbletune.constants.ReduceAnimationKey
 import com.gumlaybeg.nimbletune.constants.ReduceDynamicBlurKey
 import com.gumlaybeg.nimbletune.constants.ShowLikedAndDownloadedPlaylist
 import com.gumlaybeg.nimbletune.constants.SlimNavBarKey
-import com.gumlaybeg.nimbletune.constants.StudioPlayerDesignKey
 import com.gumlaybeg.nimbletune.constants.SwipeToSkip
 import com.gumlaybeg.nimbletune.constants.SwipeToQueueKey
 import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
@@ -174,7 +173,6 @@ fun AppearanceSettings(
     val (swipe2Queue, onSwipe2QueueChange) = rememberPreference(SwipeToQueueKey, defaultValue = true)
     val (slimNav, onSlimNavChange) = rememberPreference(SlimNavBarKey, defaultValue = false)
     val (flatSubfolders, onFlatSubfoldersChange) = rememberPreference(FlatSubfoldersKey, defaultValue = true)
-    val (studioPlayerDesign, onStudioPlayerDesignChange) = rememberPreference(StudioPlayerDesignKey, defaultValue = false)
     val (classicItemsDesign, onClassicItemsDesignChange) = rememberPreference(ClassicItemsDesignKey, defaultValue = false)
     val (useSystemFont, onUseSystemFontChange) = rememberPreference(UseSystemFontKey, defaultValue = false)
 
@@ -843,21 +841,6 @@ fun AppearanceSettings(
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_interface),
             items = buildList {
-                add(
-                    Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
-                        title = { Text(stringResource(R.string.studio_player_design)) },
-                        description = { Text(stringResource(R.string.studio_player_design_desc)) },
-                        trailingContent = {
-                            ModernSwitch(
-                                checked = studioPlayerDesign,
-                                onCheckedChange = onStudioPlayerDesignChange
-                            )
-                        },
-                        onClick = { onStudioPlayerDesignChange(!studioPlayerDesign) },
-                        modifier = Modifier.testTag("appearance_studio_player_design_setting")
-                    )
-                )
                 add(
                     Material3SettingsItem(
                         icon = rememberVectorPainter(Icons.Rounded.Palette),

@@ -77,7 +77,6 @@ import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
-import com.gumlaybeg.nimbletune.constants.StudioPlayerDesignKey
 import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
@@ -124,7 +123,6 @@ fun PlayerSettings(
     val (minPlaybackDur, onMinPlaybackDurChange) = rememberPreference(minPlaybackDurKey, defaultValue = 30)
     val (audioOffload, onAudioOffloadChange) = rememberPreference(key = AudioOffload, defaultValue = false)
     val (keepAlive, onKeepAliveChange) = rememberPreference(key = KeepAliveKey, defaultValue = false)
-    val (studioPlayerDesign, onStudioPlayerDesignChange) = rememberPreference(key = StudioPlayerDesignKey, defaultValue = false)
 
     var showAudioQualityDialog by rememberSaveable { mutableStateOf(false) }
     var showPlaybackClientDialog by rememberSaveable { mutableStateOf(false) }
@@ -360,25 +358,6 @@ fun PlayerSettings(
             style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Bold),
             color = fresnelColors.content,
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
-        )
-
-        ExpressiveSettingGroup(
-            title = stringResource(R.string.grp_interface),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.AutoAwesome),
-                    title = { Text(stringResource(R.string.studio_player_design)) },
-                    description = { Text(stringResource(R.string.studio_player_design_desc)) },
-                    trailingContent = {
-                        ModernSwitch(
-                            checked = studioPlayerDesign,
-                            onCheckedChange = onStudioPlayerDesignChange
-                        )
-                    },
-                    onClick = { onStudioPlayerDesignChange(!studioPlayerDesign) },
-                    modifier = Modifier.testTag("studio_player_design_setting")
-                )
-            )
         )
 
         ExpressiveSettingGroup(

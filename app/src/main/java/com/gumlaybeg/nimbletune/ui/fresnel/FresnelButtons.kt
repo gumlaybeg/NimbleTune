@@ -20,7 +20,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -90,13 +92,34 @@ fun FresnelButton(
             fontWeight = FontWeight(510),
         )
     }
-    CompositionLocalProvider(LocalGlassColors provides buttonColors) {
+    val resolvedContentColor = when {
+        !enabled -> colors.disabledButtonColors().content
+        destructive && emphasis == FresnelEmphasis.Prominent -> if (colors.destructive.luminance() > 0.65f) Color.Black else Color.White
+        emphasis == FresnelEmphasis.Prominent -> if (colors.prominentContainer.luminance() > 0.65f) Color.Black else Color.White
+        destructive -> colors.destructive
+        else -> colors.content
+    }
+
+    CompositionLocalProvider(
+        LocalGlassColors provides buttonColors,
+        LocalContentColor provides resolvedContentColor,
+    ) {
         GlassSurface(
             modifier = modifier
                 .height(height)
+                .clip(Capsule())
+                .fresnelInteractiveSurface(
+                    shape = Capsule(),
+                    enabled = enabled,
+                    surfaceTint = if (emphasis == FresnelEmphasis.Prominent) {
+                        if (destructive) colors.destructive else colors.prominentContainer
+                    } else null,
+                )
                 .clickable(
                     enabled = enabled,
                     role = Role.Button,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
                     onClick = onClick,
                 ),
             backdrop = backdrop,
@@ -106,11 +129,13 @@ fun FresnelButton(
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = horizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (explicitTextStyle != null) ProvideTextStyle(explicitTextStyle) { content() }
-                else content()
+                CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
+                    if (explicitTextStyle != null) ProvideTextStyle(explicitTextStyle) { content() }
+                    else content()
+                }
             }
         }
     }
@@ -145,6 +170,7 @@ fun FresnelIconButton(
 
     val surfaceModifier = modifier
         .size(buttonSize)
+        .clip(shape)
         .fresnelInteractiveSurface(
             shape = shape,
             enabled = enabled,
@@ -155,6 +181,8 @@ fun FresnelIconButton(
                 Modifier.combinedClickable(
                     enabled = enabled,
                     role = Role.Button,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
                     onClick = onClick,
                     onLongClick = onLongClick,
                 )
@@ -162,6 +190,8 @@ fun FresnelIconButton(
                 Modifier.clickable(
                     enabled = enabled,
                     role = Role.Button,
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
                     onClick = onClick,
                 )
             }
@@ -200,6 +230,7 @@ fun FresnelChip(
     Box(
         modifier = modifier
             .height(34.dp)
+            .clip(shape)
             .fresnelInteractiveSurface(
                 shape = shape,
                 selected = selected,
@@ -209,6 +240,8 @@ fun FresnelChip(
             .clickable(
                 enabled = enabled,
                 role = Role.Tab,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
                 onClick = onClick,
             )
             .padding(horizontal = 14.dp),
@@ -250,12 +283,15 @@ fun FresnelFab(
     Box(
         modifier = modifier
             .size(56.dp)
+            .clip(shape)
             .fresnelInteractiveSurface(
                 shape = shape,
                 surfaceTint = tint,
             )
             .clickable(
                 role = Role.Button,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,

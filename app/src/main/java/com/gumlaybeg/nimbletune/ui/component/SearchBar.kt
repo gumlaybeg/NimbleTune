@@ -79,9 +79,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import com.gumlaybeg.nimbletune.constants.AppBarHeight
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
-import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -207,19 +207,9 @@ fun SearchBar(
                     end = endPadding
                 )
                 .size(width = width, height = height)
-                .then(
-                    if (isCollapsedPill) {
-                        Modifier.fresnelInteractiveSurface(
-                            shape = glassCornerShape,
-                            interactionSource = interactionSource,
-                            fallbackColor = fresnelColors.container,
-                            liftScale = 1.02f,
-                            pressScale = 0.985f,
-                            squashStrength = 0.015f,
-                        )
-                    } else {
-                        Modifier
-                    }
+                .background(
+                    color = if (isCollapsedPill) fresnelColors.container else Color.Transparent,
+                    shape = glassCornerShape,
                 )
         ) {
             Column {
@@ -288,7 +278,7 @@ private fun SearchBarInputField(
             leadingIcon()
         }
 
-        BasicTextField(
+        FresnelEditableText(
             value = query,
             onValueChange = onQueryChange,
             modifier = Modifier
@@ -296,8 +286,6 @@ private fun SearchBarInputField(
                 .focusRequester(focusRequester)
                 .pointerInput(Unit) {
                     awaitEachGesture {
-                        // Must be PointerEventPass.Initial to observe events before the text field
-                        // consumes them in the Main pass
                         awaitFirstDown(pass = PointerEventPass.Initial)
                         val upEvent = waitForUpOrCancellation(pass = PointerEventPass.Initial)
                         if (upEvent != null) {
@@ -324,7 +312,7 @@ private fun SearchBarInputField(
             cursorBrush = SolidColor(colors.cursorColor),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch(query.text) }),
-            interactionSource = interactionSource,
+            placeholderContent = placeholder,
             decorationBox = { innerTextField ->
                 Box(
                     modifier = Modifier.fillMaxHeight(),

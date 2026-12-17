@@ -3,6 +3,7 @@ package com.gumlaybeg.nimbletune.ui.fresnel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,10 +61,13 @@ fun FresnelOptionRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .clip(ContinuousRoundedRectangle(12.dp))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
                         enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
                         role = Role.Button,
                         onClick = onClick,
                     )
@@ -127,10 +132,13 @@ fun FresnelListRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
+            .clip(ContinuousRoundedRectangle(12.dp))
             .then(
                 if (onClick != null) {
                     Modifier.clickable(
                         enabled = enabled,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
                         role = Role.Button,
                         onClick = onClick,
                     )

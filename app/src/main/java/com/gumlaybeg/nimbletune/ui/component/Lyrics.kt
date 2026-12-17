@@ -14,10 +14,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -95,10 +99,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -252,8 +253,7 @@ fun Lyrics(
     val isLightBackground = playerBackground == PlayerBackgroundStyle.DEFAULT &&
         MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val expressiveAccent = when {
-        isLightBackground -> MaterialTheme.colorScheme.onSurface
-        playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.primary
+        playerBackground == PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurface
         else -> Color.White
     }
     val textColor = expressiveAccent
@@ -1610,23 +1610,6 @@ private fun MetroLyricsContent(
         }
     }
 
-    LaunchedEffect(activeListIndex) {
-        if (mergedLyricsList.isNotEmpty()) {
-            val h = itemHeights
-            val windowStart = (activeListIndex - 3).coerceAtLeast(0)
-            val windowEnd = (activeListIndex + 3).coerceAtMost(mergedLyricsList.size - 1)
-            val needsMeasurement = (windowStart..windowEnd).any { !h.containsKey(it) }
-            if (needsMeasurement) {
-                isInitialLayout = true
-                snapshotFlow {
-                    val hh = itemHeights
-                    (windowStart..windowEnd).all { hh.containsKey(it) }
-                }.first { it }
-                isInitialLayout = false
-            }
-        }
-    }
-
     val anchorY = maxHeightPx * LYRICS_ANCHOR_RATIO
     val lineHeightPx = with(density) { LYRICS_ITEM_FALLBACK_HEIGHT_DP.toPx() }
     val constraintLineHeightPx = with(density) { 120.dp.toPx() }
@@ -1840,7 +1823,13 @@ private fun MetroLyricsContent(
             )
         }
 
+        val overscanPx = maxHeightPx * 0.75f
         mergedLyricsList.forEachIndexed { listIndex, listItem ->
+            val rawY = anchorY + (positions[listIndex] ?: ((listIndex - activeListIndex) * lineHeightPx)) + userManualOffset
+            val inViewportWindow = rawY >= -overscanPx && rawY <= maxHeightPx + overscanPx
+            val inInitialWindow = listIndex in (activeListIndex - 8)..(activeListIndex + 12)
+            if (!inViewportWindow && !inInitialWindow) return@forEachIndexed
+
             val itemKey = when (listItem) {
                 is LyricsListItem.Line -> "line_${listItem.index}"
                 is LyricsListItem.Indicator -> "ind_${listItem.afterLineIndex}"
@@ -1988,24 +1977,38 @@ internal fun IntervalIndicator(
 ) {
     val alpha = remember { Animatable(0f) }
     val rowHeightPx = remember { Animatable(0f) }
-    val progressPath = remember { Path() }
 
     LaunchedEffect(visible) {
         if (visible) {
-            rowHeightPx.animateTo(1f, tween(200))
-            alpha.animateTo(1f, tween(200))
+            rowHeightPx.animateTo(1f, tween(220))
+            alpha.animateTo(1f, tween(220))
         } else {
-            alpha.animateTo(0f, tween(200))
-            rowHeightPx.animateTo(0f, tween(200))
+            alpha.animateTo(0f, tween(220))
+            rowHeightPx.animateTo(0f, tween(220))
         }
     }
 
-    val targetHeightDp = 72.dp
+    val breathingPhase = if (visible) {
+        val infiniteTransition = rememberInfiniteTransition(label = "appleDotsBreath")
+        infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "dotBreathPhase"
+        ).value
+    } else {
+        0f
+    }
+
+    val targetHeightDp = 64.dp
 
     Box(
         modifier = modifier
             .height(targetHeightDp * rowHeightPx.value)
-            .padding(top = 16.dp * rowHeightPx.value)
+            .padding(top = 12.dp * rowHeightPx.value)
             .graphicsLayer {
                 this.alpha = alpha.value
                 this.clip = true
@@ -2013,44 +2016,33 @@ internal fun IntervalIndicator(
         contentAlignment = Alignment.Center
     ) {
         Canvas(
-            modifier = Modifier.size(36.dp)
+            modifier = Modifier.size(width = 56.dp, height = 24.dp)
         ) {
             val currentAlpha = alpha.value
             if (currentAlpha <= 0.01f) return@Canvas
-
-            val strokePx = 3.dp.toPx()
-            val baseRadius = (size.minDimension - strokePx * 2f) / 2f
-            val center = Offset(size.width / 2f, size.height / 2f)
-
-            drawCircle(
-                color = color.copy(alpha = 0.2f * currentAlpha),
-                radius = baseRadius,
-                center = center,
-                style = Stroke(width = strokePx)
-            )
 
             val progress = if (gapEndMs > gapStartMs) {
                 ((playbackPositionProvider() - gapStartMs).toFloat() / (gapEndMs - gapStartMs).toFloat()).coerceIn(0f, 1f)
             } else 0f
 
-            if (progress > 0.005f) {
-                val sweepDeg = 360f * progress
-                val steps = (sweepDeg / 4f).toInt().coerceAtLeast(8)
-                val waveAmplitude = 1.3.dp.toPx()
-                val waveCount = 8f
-                progressPath.reset()
-                for (s in 0..steps) {
-                    val frac = s.toFloat() / steps
-                    val angleRad = ((-90f + sweepDeg * frac) * PI / 180.0).toFloat()
-                    val r = baseRadius + sin(angleRad * waveCount) * waveAmplitude
-                    val x = center.x + r * cos(angleRad)
-                    val y = center.y + r * sin(angleRad)
-                    if (s == 0) progressPath.moveTo(x, y) else progressPath.lineTo(x, y)
-                }
-                drawPath(
-                    path = progressPath,
-                    color = color.copy(alpha = currentAlpha),
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round)
+            val baseRadius = 4.5.dp.toPx()
+            val dotSpacing = 14.dp.toPx()
+            val centerY = size.height / 2f
+            val centerX = size.width / 2f
+
+            for (i in 0 until 3) {
+                val segmentStart = i / 3f
+                val segmentSpan = 1f / 3f
+                val dotFill = ((progress - segmentStart) / segmentSpan).coerceIn(0f, 1f)
+                val wave = 0.5f + 0.5f * sin(breathingPhase - i * 0.85f)
+                val pulseScale = 0.88f + 0.24f * wave + 0.12f * dotFill
+                val dotAlpha = (0.30f + 0.20f * wave + 0.50f * dotFill).coerceIn(0f, 1f) * currentAlpha
+
+                val x = centerX + (i - 1) * dotSpacing
+                drawCircle(
+                    color = color.copy(alpha = dotAlpha),
+                    radius = baseRadius * pulseScale,
+                    center = Offset(x, centerY)
                 )
             }
         }

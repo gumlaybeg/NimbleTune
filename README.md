@@ -7,7 +7,7 @@
   <p align="center">
     <strong>Redefining the YouTube Music &amp; Local Audio Experience on Android.</strong>
     <br />
-    <em>High-performance, privacy-focused, and crafted with Material 3, adaptive studio controls, and rich audio precision.</em>
+    <em>High-performance, privacy-focused, and crafted with Fresnel Liquid Glass, Apple Music-inspired studio controls, and rich audio precision.</em>
   </p>
 
   <p align="center">
@@ -27,14 +27,14 @@
     <img src="https://img.shields.io/badge/Architecture-MVVM-6366f1?style=for-the-badge&labelColor=1e1e2e&logo=kotlin" alt="MVVM Architecture" />
     <img src="https://img.shields.io/badge/Language-Kotlin-7f52ff?style=for-the-badge&logo=kotlin&color=6366f1&labelColor=1e1e2e" alt="Kotlin Language" />
     <img src="https://img.shields.io/badge/Toolkit-Jetpack_Compose-4285f4?style=for-the-badge&logo=jetpack-compose&color=6366f1&labelColor=1e1e2e" alt="Jetpack Compose Toolkit" />
-    <img src="https://img.shields.io/badge/Design-Material_3-000000?style=for-the-badge&logo=material-design&color=6366f1&labelColor=1e1e2e" alt="Material Design 3" />
+    <img src="https://img.shields.io/badge/Design-Fresnel_Liquid_Glass-000000?style=for-the-badge&logo=material-design&color=6366f1&labelColor=1e1e2e" alt="Fresnel Liquid Glass Design" />
   </div>
 
 </div>
 
 <hr />
 
-**NimbleTune** isn’t just another generic YouTube Music wrapper. It’s a fast, custom-engineered Material 3 music and video player built with Kotlin and Jetpack Compose—uniting ad-free YouTube Music streaming, fullscreen video playback, local lossless audio scanning, word-synced live lyrics, and a clean, distraction-free interface.
+**NimbleTune** isn’t just another generic YouTube Music wrapper. It’s a fast, custom-engineered Apple Music-inspired music and video player built with Kotlin, Jetpack Compose, and **Fresnel** liquid glass—uniting ad-free YouTube Music streaming, fullscreen video playback, local lossless audio scanning, word-synced live lyrics, and a clean, distraction-free interface.
 
 ---
 
@@ -77,10 +77,10 @@
       </ul>
     </td>
     <td width="50%" valign="top">
-      <h3>🎛️ Studio Player &amp; Adaptive UI</h3>
+      <h3>🎛️ Studio Player &amp; Fresnel Liquid Glass UI</h3>
       <ul>
-        <li><b>Studio Player Design:</b> Toggle between NimbleTune's classic player and a full-bleed Studio layout with expanding capsule scrubbers, inline lyrics &amp; reorderable queues, and a live audio output switcher.</li>
-        <li><b>Material 3 &amp; Custom Theme Studio:</b> Dynamic album-art mesh backgrounds, custom seed/palette overrides, Liquid Glass navigation bar, and AMOLED pure-black mode.</li>
+        <li><b>Studio Now Playing &amp; Pill Mini-Player:</b> Unified full-bleed Studio player with expanding capsule scrubbers, inline lyrics &amp; reorderable queues, live audio output switching, and a floating glass pill mini-player.</li>
+        <li><b>Fresnel Design System:</b> Apple Music-inspired liquid-glass surfaces, continuous-corner sheets, damped spring sliders, cascading menus, custom text selection loupe, and AMOLED pure-black mode.</li>
         <li><b>Landscape &amp; Tablet Ready:</b> Dedicated two-column landscape player layout.</li>
       </ul>
     </td>
@@ -90,7 +90,7 @@
       <h3>🎤 Live Word-Synced Lyrics</h3>
       <ul>
         <li><b>Multi-Provider Priority:</b> Fetch synchronized lyrics from Paxsenix (word-synced), YouLyPlus (syllable-synced), LrcLib, and Kugou with customizable provider priority.</li>
-        <li><b>Expressive Animations:</b> Apple-style word progress, karaoke glow, romanization display, and tap-to-seek timing.</li>
+        <li><b>Expressive Animations &amp; Typography:</b> Apple-style word progress, 3-dot breathing instrumental interval indicators, selectable System/Roboto/Inter (SF Pro-matched tracking) fonts, romanization display, and tap-to-seek timing.</li>
         <li><b>Local LRC Support:</b> Read embedded or local <code>.lrc</code> files alongside online lyrics.</li>
       </ul>
     </td>
@@ -175,7 +175,9 @@ Exported tracks are saved directly via MediaStore to `Music/NimbleTune` on your 
 ## 🙏 Attribution
 
 - **[z-huang/InnerTune](https://github.com/z-huang/InnerTune)** — For providing the foundational open-source codebase.
-- **[OuterTune](https://github.com/OuterTune/OuterTune)** — For architectural inspiration on local media scanning, multi-queues, and Material 3 design.
+- **[MetrolistGroup/innertubex](https://github.com/MetrolistGroup/innertubex)** — For the modern YouTube Music InnerTube extraction, SABR streaming, and cipher solving architecture.
+- **[neoruaa/Glasmio](https://github.com/neoruaa/Glasmio)** — For the original Apple-style glass UI primitives, damped spring physics, text selection loupe, and cascading menus adapted into NimbleTune's **Fresnel** UI system.
+- **[OuterTune](https://github.com/OuterTune/OuterTune)** — For architectural inspiration on local media scanning, multi-queues, and player ergonomics.
 - **[Musicolet](https://play.google.com/store/apps/details?id=in.krosbits.musicolet)** — For inspiration on getting local playback right.
 
 ---

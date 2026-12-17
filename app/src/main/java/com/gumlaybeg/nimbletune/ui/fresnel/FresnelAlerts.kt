@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
@@ -54,6 +58,7 @@ data class FresnelAlertButtonSpec(
 /**
  * 1:1 Fresnel Alert Dialog matching Apple Cupertino Alert geometry and spring presentation.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FresnelAlertDialog(
     onDismissRequest: () -> Unit,
@@ -95,7 +100,9 @@ fun FresnelAlertDialog(
         ) {
             Box(
                 modifier = modifier
-                    .width(310.dp)
+                    .widthIn(min = 300.dp, max = 400.dp)
+                    .fillMaxWidth(0.90f)
+                    .wrapContentHeight()
                     .graphicsLayer {
                         scaleX = scale.value
                         scaleY = scale.value
@@ -107,14 +114,12 @@ fun FresnelAlertDialog(
                         onClick = {},
                     )
                     .clip(shape)
-                    .background(colors.elevatedBackground, shape)
-                    .fresnelInteractiveSurface(
-                        shape = shape,
-                        fallbackColor = colors.elevatedBackground,
-                    ),
+                    .background(colors.elevatedBackground, shape),
             ) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .wrapContentHeight(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
@@ -162,15 +167,19 @@ fun FresnelAlertDialog(
                             thickness = 0.5.dp,
                             color = colors.separator.copy(alpha = 0.55f),
                         )
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 50.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-                            verticalAlignment = Alignment.CenterVertically,
-                            content = buttons,
-                        )
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            val dummyRowScope = object : RowScope {
+                                override fun Modifier.align(alignment: Alignment.Vertical): Modifier = this
+                                override fun Modifier.weight(weight: Float, fill: Boolean): Modifier = this
+                            }
+                            buttons(dummyRowScope)
+                        }
                     }
                 }
             }
@@ -196,12 +205,14 @@ fun FresnelAlertButton(
 
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .height(46.dp)
+            .widthIn(min = 72.dp)
+            .height(44.dp)
+            .clip(Capsule())
             .clickable(
                 enabled = enabled,
                 onClick = onClick,
-            ),
+            )
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

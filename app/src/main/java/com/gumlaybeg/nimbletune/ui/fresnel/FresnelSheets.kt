@@ -44,12 +44,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -97,7 +102,6 @@ class FresnelSheetController internal constructor(
     private val onDismissFinished: () -> Unit,
 ) {
     internal val revealProgress = Animatable(0f)
-    internal var dragOffsetPx by mutableFloatStateOf(0f)
     internal var isDismissing by mutableStateOf(false)
 
     fun dismiss() {
@@ -131,8 +135,57 @@ fun FresnelModalBottomSheet(
     dragHandle: (@Composable () -> Unit)? = { FresnelSheetDragHandle() },
     content: @Composable ColumnScope.(dismissSheet: () -> Unit) -> Unit,
 ) {
+    if (!sheetState.isVisible) return
+
     val scope = rememberCoroutineScope()
-    val controller = remember(scope) { FresnelSheetController(scope, onDismissRequest) }
+    val currentOnDismiss by rememberUpdatedState(onDismissRequest)
+    val controller = remember(scope) {
+        FresnelSheetController(scope) {
+            sheetState.hide()
+            currentOnDismiss()
+        }
+    }
+    val dragOffsetAnim = remember { Animatable(0f) }
+    var sheetHeightPx by remember { mutableFloatStateOf(1000f) }
+
+    val nestedScrollConnection = remember(scope) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val delta = available.y
+                if (delta < 0f && dragOffsetAnim.value > 0f) {
+                    val consumed = delta.coerceAtLeast(-dragOffsetAnim.value)
+                    scope.launch { dragOffsetAnim.snapTo(dragOffsetAnim.value + consumed) }
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val delta = available.y
+                if (delta > 0f && source == NestedScrollSource.UserInput) {
+                    scope.launch { dragOffsetAnim.snapTo(dragOffsetAnim.value + delta) }
+                    return Offset(0f, delta)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (dragOffsetAnim.value > 0f) {
+                    if (available.y > 1000f || dragOffsetAnim.value > sheetHeightPx * 0.28f) {
+                        controller.dismiss()
+                    } else {
+                        dragOffsetAnim.animateTo(0f, FresnelSprings.Default)
+                    }
+                    return available
+                }
+                return Velocity.Zero
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         controller.revealProgress.animateTo(1f, FresnelSprings.SheetReveal)
@@ -151,13 +204,14 @@ fun FresnelModalBottomSheet(
             dialogWindow.setDimAmount(0f)
             dialogWindow.setBackgroundDrawableResource(android.R.color.transparent)
             dialogWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            dialogWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
 
         BackHandler { controller.dismiss() }
 
         val colors = LocalGlassColors.current
         val progress = controller.revealProgress.value
-        val dragOffset = controller.dragOffsetPx
+        val dragOffset = dragOffsetAnim.value
         val shape = ContinuousRoundedRectangle(
             topStart = LocalGlassDimensions.current.sheetCornerRadius,
             topEnd = LocalGlassDimensions.current.sheetCornerRadius,
@@ -173,8 +227,6 @@ fun FresnelModalBottomSheet(
                 ) { controller.dismiss() },
             contentAlignment = Alignment.BottomCenter,
         ) {
-            var sheetHeightPx by remember { mutableFloatStateOf(1000f) }
-
             Box(
                 modifier = modifier
                     .fillMaxWidth()
@@ -189,21 +241,28 @@ fun FresnelModalBottomSheet(
                         val slideOffset = (1f - progress) * sheetHeightPx
                         translationY = slideOffset + max(0f, dragOffset)
                     }
+                    .nestedScroll(nestedScrollConnection)
                     .pointerInput(Unit) {
                         detectVerticalDragGestures(
                             onDragEnd = {
-                                if (controller.dragOffsetPx > sheetHeightPx * 0.28f) {
+                                if (dragOffsetAnim.value > sheetHeightPx * 0.28f) {
                                     controller.dismiss()
                                 } else {
-                                    controller.dragOffsetPx = 0f
+                                    scope.launch {
+                                        dragOffsetAnim.animateTo(0f, FresnelSprings.Default)
+                                    }
                                 }
                             },
                             onDragCancel = {
-                                controller.dragOffsetPx = 0f
+                                scope.launch {
+                                    dragOffsetAnim.animateTo(0f, FresnelSprings.Default)
+                                }
                             },
                             onVerticalDrag = { change, dragAmount ->
                                 change.consume()
-                                controller.dragOffsetPx = max(0f, controller.dragOffsetPx + dragAmount)
+                                scope.launch {
+                                    dragOffsetAnim.snapTo(max(0f, dragOffsetAnim.value + dragAmount))
+                                }
                             }
                         )
                     }

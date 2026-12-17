@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -49,8 +50,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -377,6 +379,16 @@ fun Modifier.fresnelInteractiveSurface(
     liftOffsetDp: Dp = 2.5.dp,
     drawBorder: Boolean = true,
 ): Modifier = composed {
+    if (!enabled) {
+        val colors = LocalGlassColors.current
+        val effectiveTint = surfaceTint ?: if (selected) colors.prominentContainer else colors.container
+        val resolvedFallback = if (fallbackColor != Color.Unspecified) fallbackColor else effectiveTint
+        return@composed this
+            .clip(shape)
+            .background(resolvedFallback, shape)
+            .then(if (drawBorder) Modifier.border(0.5.dp, colors.subtleStroke, shape) else Modifier)
+    }
+
     val colors = LocalGlassColors.current
     val appearance = LocalGlassAppearance.current
     val density = LocalDensity.current
@@ -498,6 +510,7 @@ fun GlassSurface(
     val resolvedBackdrop = if (backdrop === emptyBackdrop()) null else backdrop
     Box(
         modifier = modifier
+            .clip(shape)
             .then(
                 if (isGlass) {
                     Modifier.interactiveGlassSurface(
@@ -507,11 +520,11 @@ fun GlassSurface(
                     )
                 } else {
                     Modifier
-                        .clip(shape)
                         .background(surfaceTint, shape)
                         .border(0.5.dp, colors.subtleStroke, shape)
                 }
             ),
+        contentAlignment = Alignment.Center,
         content = content,
     )
 }
@@ -545,3 +558,110 @@ fun ProvideFresnelEnvironment(
         content = content,
     )
 }
+
+fun Modifier.swipeBackExcluded(enabled: Boolean = true): Modifier = this
+
+@Immutable
+data class FresnelSpringSpec(
+    val dampingRatio: Float,
+    val response: Float,
+)
+
+class FresnelSpringOscillator(
+    private val parkDistance: Float = 0.001f,
+    private val parkSpeed: Float = 0.01f,
+) {
+    var value: Float = 0f
+        private set
+    var velocity: Float = 0f
+        private set
+    var target: Float = 0f
+        private set
+    private var dampingRatio: Float = 0.8f
+    private var response: Float = 0.3f
+
+    val isSettled: Boolean
+        get() = abs(value - target) <= parkDistance && abs(velocity) <= parkSpeed
+
+    fun reset(initialValue: Float) {
+        value = initialValue
+        target = initialValue
+        velocity = 0f
+    }
+
+    fun target(nextTarget: Float, spec: FresnelSpringSpec) {
+        target = nextTarget
+        dampingRatio = spec.dampingRatio
+        response = spec.response.coerceAtLeast(0.01f)
+    }
+
+    fun finish() {
+        value = target
+        velocity = 0f
+    }
+
+    fun advance(seconds: Float) {
+        val dt = seconds.coerceIn(0f, 0.1f)
+        if (dt <= 0f) return
+        if (isSettled) {
+            value = target
+            velocity = 0f
+            return
+        }
+        val angular = (2f * Math.PI.toFloat()) / response
+        val stiffness = angular * angular
+        val damping = 2f * dampingRatio * angular
+        var remaining = dt
+        val maxSubstep = 1f / 120f
+        while (remaining > 0f) {
+            val step = minOf(remaining, maxSubstep)
+            velocity += (stiffness * (target - value) - damping * velocity) * step
+            value += velocity * step
+            remaining -= step
+        }
+        if (abs(value - target) <= parkDistance && abs(velocity) <= parkSpeed) {
+            value = target
+            velocity = 0f
+        }
+    }
+}
+
+suspend fun AwaitPointerEventScope.awaitHorizontalControlGesture(
+    down: PointerInputChange,
+    allowPointerHandoff: Boolean = false,
+    onTap: ((PointerInputChange) -> Unit)? = null,
+    onDrag: ((PointerInputChange, Offset, Float) -> Unit)? = null,
+    onDragEnd: ((PointerInputChange, Offset) -> Unit)? = null,
+) {
+    val touchSlop = viewConfiguration.touchSlop
+    var totalDragX = 0f
+    var isDragging = false
+    var current = down
+
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Main)
+        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+        if (!change.pressed) {
+            if (isDragging) {
+                onDragEnd?.invoke(change, change.position)
+            } else {
+                onTap?.invoke(change)
+            }
+            break
+        }
+        val dx = change.position.x - current.position.x
+        totalDragX += dx
+        if (!isDragging) {
+            if (abs(totalDragX) >= touchSlop || onDrag != null) {
+                isDragging = true
+                change.consume()
+                onDrag?.invoke(change, change.position, dx)
+            }
+        } else {
+            change.consume()
+            onDrag?.invoke(change, change.position, dx)
+        }
+        current = change
+    }
+}
+

@@ -59,15 +59,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import com.kyant.backdrop.Backdrop
-import java.util.UUID
 
 @Immutable
 data class FresnelMenuItem(
-    val id: String = UUID.randomUUID().toString(),
+    val id: String = title.ifBlank { "item" },
     val title: String,
     val icon: ImageVector? = null,
     val systemName: String? = null,
@@ -175,16 +179,12 @@ fun FresnelCascadingMenu(
             .clip(shape)
             .background(colors.elevatedBackground, shape)
             .border(0.5.dp, colors.separator.copy(alpha = 0.5f), shape)
-            .fresnelInteractiveSurface(
-                shape = shape,
-                fallbackColor = colors.elevatedBackground,
-            )
             .padding(vertical = 8.dp),
     ) {
         val currentLevel = stack.last()
 
         AnimatedContent(
-            targetState = currentLevel,
+            targetState = (stack.size - 1) to currentLevel.title,
             transitionSpec = {
                 if (isBackwards) {
                     (slideInHorizontally { -it } + fadeIn()) togetherWith
@@ -195,7 +195,8 @@ fun FresnelCascadingMenu(
                 }
             },
             label = "FresnelCascadingTransition",
-        ) { level ->
+        ) { _ ->
+            val level = currentLevel
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -213,6 +214,7 @@ fun FresnelCascadingMenu(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(ContinuousRoundedRectangle(10.dp))
                             .clickable(
                                 role = Role.Button,
                                 onClick = {
@@ -263,6 +265,7 @@ fun FresnelCascadingMenu(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(ContinuousRoundedRectangle(10.dp))
                             .clickable(
                                 enabled = item.enabled,
                                 role = Role.Button,
@@ -363,6 +366,45 @@ fun FresnelCascadingMenu(
     }
 }
 
+class FresnelPopupPositionProvider(
+    private val anchorBounds: Rect,
+    private val horizontalInsetPx: Int = 16,
+    private val forceBelowAnchor: Boolean = false,
+    private val centerHorizontally: Boolean = false,
+) : PopupPositionProvider {
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val menuWidth = popupContentSize.width
+        val menuHeight = popupContentSize.height
+
+        val x = if (centerHorizontally) {
+            anchorBounds.left + (anchorBounds.width - menuWidth) / 2
+        } else {
+            if (layoutDirection == LayoutDirection.Rtl) {
+                anchorBounds.left
+            } else {
+                anchorBounds.right - menuWidth
+            }
+        }.coerceIn(horizontalInsetPx, (windowSize.width - menuWidth - horizontalInsetPx).coerceAtLeast(horizontalInsetPx))
+
+        val spaceBelow = windowSize.height - anchorBounds.bottom
+        val spaceAbove = anchorBounds.top
+        val opensAbove = !forceBelowAnchor && spaceBelow < menuHeight && spaceAbove > spaceBelow
+
+        val y = if (opensAbove) {
+            (anchorBounds.top - menuHeight).coerceAtLeast(0)
+        } else {
+            anchorBounds.bottom.coerceAtMost(windowSize.height - menuHeight)
+        }
+
+        return IntOffset(x, y)
+    }
+}
+
 /**
  * Anchored floating popup overload for Edit Menu expansion and context menus.
  */
@@ -394,43 +436,39 @@ fun FresnelCascadingMenu(
         opacity.animateTo(1f, spring(dampingRatio = 1f, stiffness = 500f))
     }
 
-    Dialog(
+    val positionProvider = remember(anchorBounds, centerHorizontally, forceBelowAnchor) {
+        FresnelPopupPositionProvider(
+            anchorBounds = anchorBounds ?: Rect.Zero,
+            centerHorizontally = centerHorizontally,
+            forceBelowAnchor = forceBelowAnchor,
+        )
+    }
+
+    Popup(
+        popupPositionProvider = positionProvider,
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        properties = PopupProperties(
+            focusable = true,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
     ) {
-        Box(
+        FresnelCascadingMenu(
+            items = headerActions + items,
+            onDismissRequest = onDismiss,
+            title = title,
+            anchorBounds = anchorBounds,
+            backdrop = backdrop,
+            dismissOnLeafClick = true,
+            maxHeight = 480.dp,
+            headerContent = headerContent,
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.28f * opacity.value))
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClick = onDismiss,
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            FresnelCascadingMenu(
-                items = headerActions + items,
-                onDismissRequest = onDismiss,
-                title = title,
-                anchorBounds = anchorBounds,
-                backdrop = backdrop,
-                dismissOnLeafClick = true,
-                maxHeight = 480.dp,
-                headerContent = headerContent,
-                modifier = Modifier
-                    .widthIn(min = 260.dp, max = 320.dp)
-                    .graphicsLayer {
-                        scaleX = scale.value
-                        scaleY = scale.value
-                        alpha = opacity.value
-                    }
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        onClick = {},
-                    ),
-            )
-        }
+                .widthIn(min = 260.dp, max = 320.dp)
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    alpha = opacity.value
+                },
+        )
     }
 }

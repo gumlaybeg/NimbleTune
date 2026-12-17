@@ -249,7 +249,6 @@ fun FresnelTextSelectionHost(
     ) {
         Box(
             modifier = modifier
-                .fillMaxSize()
                 .onGloballyPositioned {
                     coordinates = it
                     editingHost.coordinates = it
@@ -264,10 +263,9 @@ fun FresnelTextSelectionHost(
                     }
                 },
         ) {
+            val needBackdrop = editingHost.active != null || toolbar.status == TextToolbarStatus.Shown
             Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .layerBackdrop(hostBackdrop),
+                modifier = if (needBackdrop) Modifier.layerBackdrop(hostBackdrop) else Modifier,
             ) {
                 content()
             }
@@ -491,8 +489,9 @@ fun FresnelTextSelectionMenu(
                     )
                     scaleX = scale.value
                     scaleY = scale.value
+                    alpha = if (moreExpanded) 0f else scale.value
                 }
-                .border(0.5.dp, colors.separator.copy(alpha = 0.45f), shape)
+                .border(if (moreExpanded) 0.dp else 0.5.dp, if (moreExpanded) Color.Transparent else colors.separator.copy(alpha = 0.45f), shape)
                 .fresnelMenuAnchor(menuAnchor),
             backdrop = backdrop,
             shape = shape,
@@ -518,7 +517,7 @@ fun FresnelTextSelectionMenu(
                             .height(44.dp)
                             .clip(ContinuousRoundedRectangle(20.dp))
                             .clickable(
-                                enabled = expanded && action.enabled,
+                                enabled = expanded && !moreExpanded && action.enabled,
                                 interactionSource = null,
                                 indication = null,
                                 role = Role.Button,
@@ -550,7 +549,7 @@ fun FresnelTextSelectionMenu(
                             .clip(ContinuousRoundedRectangle(18.dp))
                             .background(if (colors.isDark) Color(0xFF373737) else Color(0xFFEDEDED))
                             .clickable(
-                                enabled = expanded,
+                                enabled = expanded && !moreExpanded,
                                 interactionSource = null,
                                 indication = null,
                                 role = Role.Button,
@@ -920,15 +919,18 @@ fun FresnelEditableText(
             cursorBrush = SolidColor(Color.Transparent),
             decorationBox = { nativeInner ->
                 composedDecoration {
+                    val textMeasurer = rememberTextMeasurer()
                     val maximumHeight = if (!singleLine && maxLines != Int.MAX_VALUE) {
-                        val paragraph = rememberTextMeasurer().measure(
-                            AnnotatedString("HHHHHHHHHH\nHHHHHHHHHH\nHHHHHHHHHH"),
-                            style = resolvedStyle,
-                        ).multiParagraph
-                        val height = paragraph.getLineHeight(0) +
-                            paragraph.getLineHeight(1) * maxOf(maxLines - 2, 0) +
-                            paragraph.getLineHeight(2) * minOf(maxLines - 1, 1)
-                        with(density) { height.roundToInt().toDp() }
+                        remember(resolvedStyle, density, maxLines, textMeasurer) {
+                            val paragraph = textMeasurer.measure(
+                                AnnotatedString("HHHHHHHHHH\nHHHHHHHHHH\nHHHHHHHHHH"),
+                                style = resolvedStyle,
+                            ).multiParagraph
+                            val height = paragraph.getLineHeight(0) +
+                                paragraph.getLineHeight(1) * maxOf(maxLines - 2, 0) +
+                                paragraph.getLineHeight(2) * minOf(maxLines - 1, 1)
+                            with(density) { height.roundToInt().toDp() }
+                        }
                     } else Dp.Infinity
                     BoxWithConstraints(Modifier.heightIn(max = maximumHeight), propagateMinConstraints = true) {
                         val minimumWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else constraints.minWidth
@@ -1677,7 +1679,8 @@ fun FresnelMagnifier(
         }
 
         val colors = LocalGlassColors.current
-        GlassSurface(
+        val hasBlur = supportsFresnelBlur()
+        Box(
             modifier = Modifier
                 .absoluteOffset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
                 .graphicsLayer {
@@ -1690,9 +1693,22 @@ fun FresnelMagnifier(
                 }
                 .size(with(density) { width.toDp() }, with(density) { height.toDp() })
                 .border(1.dp, colors.subtleStroke, Capsule()),
-            backdrop = magnifiedBackdrop,
-            shape = Capsule(),
-            material = NavigationGlassMaterial.Clear,
-        ) {}
+        ) {
+            if (hasBlur) {
+                GlassSurface(
+                    modifier = Modifier.fillMaxSize(),
+                    backdrop = magnifiedBackdrop,
+                    shape = Capsule(),
+                    material = NavigationGlassMaterial.Clear,
+                ) {}
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(Capsule())
+                        .background(backgroundColor.copy(alpha = 0.94f), Capsule()),
+                )
+            }
+        }
     }
 }

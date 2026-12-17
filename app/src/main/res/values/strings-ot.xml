@@ -428,8 +428,6 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="video_more_options">More options</string>
 
 <!-- Studio Player Design -->
-    <string name="studio_player_design">Studio player design</string>
-    <string name="studio_player_design_desc">Use the immersive studio Now Playing layout with capsule controls, inline lyrics, and audio output switcher</string>
     <string name="playing_from">Playing from %1$s</string>
     <string name="audio_output">Audio output</string>
     <string name="audio_output_playing">Playing now</string>
