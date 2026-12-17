@@ -128,6 +128,7 @@ import com.gumlaybeg.nimbletune.ui.component.AlbumGridItem
 import com.gumlaybeg.nimbletune.ui.component.ArtistGridItem
 import com.gumlaybeg.nimbletune.ui.component.ChipsRow
 import com.gumlaybeg.nimbletune.ui.component.HideOnScrollFAB
+import com.gumlaybeg.nimbletune.ui.component.LocalClassicItemsDesign
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.NavigationTitle
 import com.gumlaybeg.nimbletune.ui.component.PlayingIndicatorBox
@@ -1322,17 +1323,26 @@ fun HomeScreen(
                                 }
 
                                 item(key = "keep_listening_list") {
+                                    val classicItems = LocalClassicItemsDesign.current
                                     val rows = if (keepListening.size > 6) 2 else 1
+                                    val rowHeight = currentGridHeight + if (classicItems) {
+                                        24.dp + with(LocalDensity.current) {
+                                            MaterialTheme.typography.bodyLarge.lineHeight.toDp() * 2 +
+                                                MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2
+                                        }
+                                    } else {
+                                        24.dp + with(LocalDensity.current) {
+                                            MaterialTheme.typography.titleMedium.lineHeight.toDp() +
+                                                MaterialTheme.typography.bodyMedium.lineHeight.toDp()
+                                        }
+                                    }
                                     LazyHorizontalGrid(
                                         state = rememberLazyGridState(),
                                         rows = GridCells.Fixed(rows),
                                         contentPadding = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal).asPaddingValues(),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height((currentGridHeight + 24.dp + with(LocalDensity.current) {
-                                                MaterialTheme.typography.bodyLarge.lineHeight.toDp() * 2 +
-                                                    MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2
-                                            }) * rows)
+                                            .height(rowHeight * rows)
                                             .animateItem()
                                     ) {
                                         items(keepListening) {

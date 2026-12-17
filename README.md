@@ -177,6 +177,7 @@ Exported tracks are saved directly via MediaStore to `Music/NimbleTune` on your 
 - **[z-huang/InnerTune](https://github.com/z-huang/InnerTune)** — For providing the foundational open-source codebase.
 - **[MetrolistGroup/innertubex](https://github.com/MetrolistGroup/innertubex)** — For the modern YouTube Music InnerTube extraction, SABR streaming, and cipher solving architecture.
 - **[neoruaa/Glasmio](https://github.com/neoruaa/Glasmio)** — For the original Apple-style glass UI primitives, damped spring physics, text selection loupe, and cascading menus adapted into NimbleTune's **Fresnel** UI system.
+- **[kushagrasinghx/BitChord](https://github.com/kushagrasinghx/BitChord)** — For UI design inspiration.
 - **[OuterTune](https://github.com/OuterTune/OuterTune)** — For architectural inspiration on local media scanning, multi-queues, and player ergonomics.
 - **[Musicolet](https://play.google.com/store/apps/details?id=in.krosbits.musicolet)** — For inspiration on getting local playback right.
 

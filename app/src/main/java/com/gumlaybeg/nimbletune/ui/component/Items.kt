@@ -361,47 +361,45 @@ fun GridItem(
     thumbnailRatio: Float = 1f,
     fillMaxWidth: Boolean = false,
 ) {
+    val classicDesign = LocalClassicItemsDesign.current
+    val useGlass = LocalLiquidGlassEnabled.current
     val cardShape = RoundedCornerShape(gridCornerRadius())
-    Column(
-        modifier = Modifier
-            .then(
-                if (fillMaxWidth) {
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
-                } else {
-                    Modifier
-                        .width(GridThumbnailHeight * thumbnailRatio)
-                        .padding(horizontal = if (classicDesign) 6.dp else 7.dp, vertical = 8.dp)
-                }
-            )
-            .clip(cardShape)
-            .pointerGlassLiftSquash(
-                enabled = useGlass,
-                liftScale = 1.035f,
-                pressScale = 0.945f,
-                squashStrength = 0.045f,
-            )
-            .then(modifier)
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                )
-            )
+    Box(
+        contentAlignment = Alignment.TopCenter,
+        modifier = (if (fillMaxWidth) {
+            Modifier.fillMaxWidth()
+        } else {
+            Modifier.width(GridThumbnailHeight * thumbnailRatio)
+        }).padding(horizontal = if (classicDesign) 4.dp else 5.dp, vertical = 4.dp)
     ) {
-        BoxWithConstraints(
-            modifier = (if (fillMaxWidth) {
-                Modifier.fillMaxWidth()
-            } else {
-                Modifier.height(GridThumbnailHeight)
-            })
-                .aspectRatio(thumbnailRatio)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(cardShape)
+                .pointerGlassLiftSquash(
+                    enabled = useGlass,
+                    liftScale = 1.035f,
+                    pressScale = 0.945f,
+                    squashStrength = 0.045f,
+                )
+                .then(modifier)
+                .padding(horizontal = 2.dp, vertical = 4.dp)
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    )
+                )
         ) {
-            thumbnailContent()
-        }
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(thumbnailRatio)
+            ) {
+                thumbnailContent()
+            }
 
-        Spacer(modifier = Modifier.height(if (classicDesign) 6.dp else 10.dp))
+            Spacer(modifier = Modifier.height(if (classicDesign) 6.dp else 10.dp))
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -419,11 +417,12 @@ fun GridItem(
             }
         }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            subtitle()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                subtitle()
+            }
         }
     }
 }
