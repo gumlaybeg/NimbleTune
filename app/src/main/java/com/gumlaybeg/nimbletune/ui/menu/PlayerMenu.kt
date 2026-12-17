@@ -319,7 +319,7 @@ fun PlayerMenu(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(colors.secondaryBackground),
+                        .background(colors.systemGray5),
                 ) {
                     when {
                         mediaMetadata.isLocal -> {
@@ -384,7 +384,7 @@ fun PlayerMenu(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(colors.secondaryBackground)
+                        .background(colors.systemGray5)
                         .clickable {
                             database.transaction {
                                 val current = librarySong
