@@ -85,12 +85,16 @@ fun glassContentColor(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
 
 @Composable
-fun glassIndicatorColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+fun glassIndicatorColor(): Color {
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    return if (!LocalLiquidGlassEnabled.current) {
+        if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
+    } else if (isLight) {
         Color.White.copy(alpha = 0.5f)
     } else {
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
     }
+}
 
 /**
  * Applies the Liquid Glass interactive lift & asymmetric X/Y squash-and-stretch physics
@@ -366,8 +370,12 @@ fun Modifier.interactiveGlassSurface(
         Modifier
     }
 
+    if (surfaceTint == Color.Transparent) {
+        return then(liftModifier)
+    }
+
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    if (!useGlass) {
+    if (!useGlass || (surfaceTint != null && surfaceTint.alpha >= 0.85f)) {
         return then(liftModifier)
             .clip(shape)
             .background(surfaceTint ?: fallbackColor, shape)
@@ -383,23 +391,23 @@ fun Modifier.interactiveGlassSurface(
 
     val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val baseTint = surfaceTint ?: if (isLight) {
-        Color(0xFFFAFAFA).copy(alpha = if (selected) 0.72f else 0.52f)
+        Color(0xFFFAFAFA).copy(alpha = if (selected) 0.76f else 0.56f)
     } else {
-        Color(0xFF1A1A1E).copy(alpha = if (selected) 0.68f else 0.44f)
+        Color(0xFF1A1A1E).copy(alpha = if (selected) 0.72f else 0.48f)
     }
     val sheenBrush = Brush.verticalGradient(
         colors = if (isLight) {
-            listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.04f))
+            listOf(Color.White.copy(alpha = 0.14f), Color.Transparent)
         } else {
-            listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.02f))
+            listOf(Color.White.copy(alpha = 0.06f), Color.Transparent)
         }
     )
     val rimColor = if (selected) {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.48f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.42f)
     } else if (isLight) {
-        Color.White.copy(alpha = 0.55f)
+        Color.White.copy(alpha = 0.45f)
     } else {
-        Color.White.copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.14f)
     }
 
     return then(liftModifier)
@@ -475,8 +483,8 @@ fun Modifier.liquidGlass(
     }
     if (!useGlass) {
         return clip(shape)
-            .background(surfaceTint ?: MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f), shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .background(surfaceTint ?: MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+            .border(GLASS_EDGE_WIDTH, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
     }
     val reduceDynamicBlur = LocalReduceDynamicBlur.current
     if (reduceDynamicBlur) {

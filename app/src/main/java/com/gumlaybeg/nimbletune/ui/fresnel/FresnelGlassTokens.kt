@@ -88,7 +88,7 @@ data class GlassColors(
             } else {
                 Color(0xFFF8F8FA).copy(alpha = 0.72f)
             },
-            prominentContainer = colorScheme.primary.copy(alpha = if (isDark) 0.84f else 0.90f),
+            prominentContainer = colorScheme.primary,
             subtleStroke = if (isDark) {
                 Color.White.copy(alpha = 0.17f)
             } else {
@@ -188,7 +188,7 @@ val LocalGlassColors = compositionLocalOf {
         content = Color.Black,
         secondaryContent = Color.Black.copy(alpha = 0.62f),
         container = Color.White,
-        prominentContainer = Color(0xFFFF3B30).copy(alpha = 0.82f),
+        prominentContainer = Color(0xFFFF3B30),
         subtleStroke = Color.White.copy(alpha = 0.55f),
         groupedBackground = Color(0xFFF2F2F6),
         elevatedBackground = Color.White,
@@ -213,7 +213,7 @@ fun defaultGlassColors(
     content = if (isDark) Color.White else Color.Black,
     secondaryContent = if (isDark) Color(0xB2EBEBF5) else Color.Black.copy(alpha = 0.58f),
     container = if (isDark) Color(0xFF1C1C1E).copy(alpha = 0.54f) else Color(0xFFF8F8FA).copy(alpha = 0.64f),
-    prominentContainer = accent.copy(alpha = if (isDark) 0.76f else 0.84f),
+    prominentContainer = accent,
     subtleStroke = if (isDark) Color(0x2BFFFFFF) else Color.White.copy(alpha = 0.64f),
     groupedBackground = if (isDark) Color.Black else Color(0xFFF2F2F6),
     elevatedBackground = if (isDark) Color(0xFF1C1C1E) else Color.White,

@@ -244,10 +244,9 @@ fun YouTubeSongMenu(
         }
     )
 
-    val liquidGlassEnabled = LocalLiquidGlassEnabled.current
     val playlists by database.editablePlaylistsByCreateDateAsc().collectAsState(initial = emptyList())
 
-    if (liquidGlassEnabled) {
+    run {
         val cascadingMenuItems = remember(song, playlists, download, artists) {
             val list = mutableListOf<FresnelMenuItem>()
 
@@ -465,102 +464,6 @@ fun YouTubeSongMenu(
                 modifier = Modifier.fillMaxWidth(),
                 onDismissRequest = onDismiss,
             )
-        }
-    } else {
-        HorizontalDivider()
-
-        GridMenu(
-            contentPadding = PaddingValues(
-                start = 8.dp,
-                top = 8.dp,
-                end = 8.dp,
-                bottom = 16.dp
-            )
-        ) {
-            GridMenuItem(
-                icon = Icons.Rounded.Radio,
-                title = R.string.start_radio
-            ) {
-                playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()))
-                onDismiss()
-            }
-            GridMenuItem(
-                icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
-                title = R.string.play_next
-            ) {
-                playerConnection.enqueueNext(song.toMediaItem())
-                onDismiss()
-            }
-            GridMenuItem(
-                icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                title = R.string.add_to_queue
-            ) {
-                showChooseQueueDialog = true
-            }
-            GridMenuItem(
-                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
-                title = R.string.add_to_playlist
-            ) {
-                showChoosePlaylistDialog = true
-            }
-            DownloadGridMenu(
-                state = download?.state,
-                onDownload = {
-                    database.transaction {
-                        insert(song.toMediaMetadata())
-                    }
-                    downloadUtil.download(song.toMediaMetadata())
-                },
-                onRemoveDownload = {
-                    DownloadService.sendRemoveDownload(
-                        context,
-                        ExoDownloadService::class.java,
-                        song.id,
-                        false
-                    )
-                }
-            )
-            GridMenuItem(
-                modifier = Modifier.testTag("youtube_song_menu_export_audio"),
-                icon = Icons.Rounded.FileDownload,
-                title = R.string.export_audio
-            ) {
-                showExportSheet = true
-            }
-            if (artists.isNotEmpty()) {
-                GridMenuItem(
-                    icon = Icons.Rounded.Person,
-                    title = R.string.view_artist
-                ) {
-                    if (artists.size == 1) {
-                        navController.navigate("artist/${artists[0].id}")
-                        onDismiss()
-                    } else {
-                        showSelectArtistDialog = true
-                    }
-                }
-            }
-            song.album?.let { album ->
-                GridMenuItem(
-                    icon = Icons.Rounded.Album,
-                    title = R.string.view_album
-                ) {
-                    navController.navigate("album/${album.id}")
-                    onDismiss()
-                }
-            }
-            GridMenuItem(
-                icon = Icons.Rounded.Share,
-                title = R.string.share
-            ) {
-                val intent = Intent().apply {
-                    action = Intent.ACTION_SEND
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, song.shareLink)
-                }
-                context.startActivity(Intent.createChooser(intent, null))
-                onDismiss()
-            }
         }
     }
 }

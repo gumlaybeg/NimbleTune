@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.ui.component.GlassSpring
 import com.gumlaybeg.nimbletune.ui.component.LocalGlassExport
+import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
 import com.gumlaybeg.nimbletune.ui.component.LocalReduceAnimation
 import com.gumlaybeg.nimbletune.ui.component.LocalReduceDynamicBlur
 import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
@@ -620,7 +621,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     val coroutineScope = rememberCoroutineScope()
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
     pill.reduceMotion = reduceAnimation
-    val glassPill = isGlassSupported() && !reduceDynamicBlur
+    val glassPill = LocalLiquidGlassEnabled.current && isGlassSupported() && !reduceDynamicBlur
     val barGlass = rememberLayerBackdrop()
     val tabRow = rememberLayerBackdrop()
 

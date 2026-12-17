@@ -1,5 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -21,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -29,6 +32,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.kyant.backdrop.Backdrop
 
 /** Text-button sizes from Apple's Liquid Glass button component. */
@@ -48,10 +54,10 @@ object FresnelButtonDefaults {
 }
 
 private fun GlassColors.disabledButtonColors(): GlassColors = copy(
-    content = if (isDark) Color(0xFF404040) else Color(0xFFBFBFBF),
+    content = if (isDark) Color(0xFF636366) else Color(0xFFAEAEB2),
 )
 
-/** Liquid Glass text button, with caller-owned interaction state. */
+/** Crisp pill button without double-stacked translucent gradient layers. */
 @Composable
 fun FresnelButton(
     onClick: () -> Unit,
@@ -79,8 +85,8 @@ fun FresnelButton(
     }
     val height = FresnelButtonDefaults.height(size, LocalGlassDimensions.current)
     val horizontalPadding = when (size) {
-        FresnelButtonSize.Small -> 10.dp
-        FresnelButtonSize.Medium -> 12.dp
+        FresnelButtonSize.Small -> 12.dp
+        FresnelButtonSize.Medium -> 14.dp
         FresnelButtonSize.Large -> 20.dp
         null -> 16.dp
     }
@@ -89,47 +95,74 @@ fun FresnelButton(
             fontSize = if (it == FresnelButtonSize.Small) 15.sp else 17.sp,
             lineHeight = 18.sp,
             letterSpacing = FresnelTheme.letterSpacing(0.sp),
-            fontWeight = FontWeight(510),
+            fontWeight = FontWeight(590),
         )
+    }
+
+    val containerColor = when {
+        emphasis == FresnelEmphasis.Prominent && !enabled ->
+            (if (destructive) colors.destructive else colors.accent).copy(alpha = 0.38f)
+        emphasis == FresnelEmphasis.Prominent && destructive -> colors.destructive
+        emphasis == FresnelEmphasis.Prominent -> colors.accent
+        navigationSurfaceColor != null -> navigationSurfaceColor
+        style == FresnelGlassSurfaceStyle.Clear -> Color.Transparent
+        style == FresnelGlassSurfaceStyle.Navigation -> colors.container
+        else -> colors.systemGray5
     }
     val resolvedContentColor = when {
         !enabled -> colors.disabledButtonColors().content
-        destructive && emphasis == FresnelEmphasis.Prominent -> if (colors.destructive.luminance() > 0.65f) Color.Black else Color.White
-        emphasis == FresnelEmphasis.Prominent -> if (colors.prominentContainer.luminance() > 0.65f) Color.Black else Color.White
+        emphasis == FresnelEmphasis.Prominent ->
+            if (containerColor.luminance() > 0.65f) Color.Black else Color.White
         destructive -> colors.destructive
         else -> colors.content
     }
+    val needsHairline = emphasis == FresnelEmphasis.Regular &&
+        navigationSurfaceColor == null &&
+        style == FresnelGlassSurfaceStyle.Default
+    val shape = Capsule()
+    val interactionSource = remember { MutableInteractionSource() }
 
     CompositionLocalProvider(
         LocalGlassColors provides buttonColors,
         LocalContentColor provides resolvedContentColor,
     ) {
-        GlassSurface(
+        Box(
             modifier = modifier
                 .height(height)
-                .clip(Capsule())
-                .fresnelInteractiveSurface(
-                    shape = Capsule(),
+                .glassLiftSquash(
+                    interactionSource = interactionSource,
                     enabled = enabled,
-                    surfaceTint = if (emphasis == FresnelEmphasis.Prominent) {
-                        if (destructive) colors.destructive else colors.prominentContainer
-                    } else null,
+                    liftScale = 1.025f,
+                    pressScale = 0.96f,
+                    squashStrength = 0.032f,
+                )
+                .clip(shape)
+                .then(
+                    if (containerColor != Color.Transparent) {
+                        Modifier.background(containerColor, shape)
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(
+                    if (needsHairline) {
+                        Modifier.border(0.5.dp, colors.separator.copy(alpha = 0.5f), shape)
+                    } else {
+                        Modifier
+                    }
                 )
                 .clickable(
                     enabled = enabled,
                     role = Role.Button,
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
                 ),
-            backdrop = backdrop,
-            style = style,
-            shape = Capsule(),
-            material = if (emphasis == FresnelEmphasis.Prominent) NavigationGlassMaterial.Prominent else NavigationGlassMaterial.Regular,
+            contentAlignment = Alignment.Center,
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = horizontalPadding),
-                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CompositionLocalProvider(LocalContentColor provides resolvedContentColor) {
@@ -166,22 +199,51 @@ fun FresnelIconButton(
     val buttonSize = size ?: dimensions.iconButtonSize
     val shape = CircleShape
     val colors = LocalGlassColors.current
-    val resolvedTint = surfaceTint ?: if (emphasis == FresnelEmphasis.Prominent) colors.prominentContainer else null
+    val appearance = LocalGlassAppearance.current
+    val useGlass = appearance.liquidGlassEnabled && !appearance.reduceTransparency && isGlassSupported()
+    val interactionSource = remember { MutableInteractionSource() }
+
+    val resolvedTint = surfaceTint ?: if (emphasis == FresnelEmphasis.Prominent) colors.accent else null
+    val resolvedBg = when {
+        resolvedTint != null -> resolvedTint
+        navigationSurfaceColor != null -> navigationSurfaceColor
+        style == FresnelGlassSurfaceStyle.Clear -> Color.Transparent
+        useGlass -> null
+        else -> colors.elevatedBackground
+    }
 
     val surfaceModifier = modifier
         .size(buttonSize)
-        .clip(shape)
-        .fresnelInteractiveSurface(
-            shape = shape,
+        .glassLiftSquash(
+            interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = resolvedTint,
+            liftScale = 1.045f,
+            pressScale = 0.94f,
+            squashStrength = 0.045f,
+        )
+        .clip(shape)
+        .then(
+            when {
+                resolvedBg == Color.Transparent -> Modifier
+                resolvedBg != null && resolvedBg.alpha >= 0.85f -> Modifier.background(resolvedBg, shape)
+                resolvedBg != null && !useGlass -> Modifier.background(resolvedBg, shape)
+                useGlass -> Modifier.interactiveGlassSurface(
+                    shape = shape,
+                    surfaceTint = resolvedBg,
+                    fallbackColor = colors.elevatedBackground,
+                    backdropOverride = backdrop.takeUnless { it === emptyBackdrop() },
+                )
+                else -> Modifier
+                    .background(colors.elevatedBackground, shape)
+                    .border(0.5.dp, colors.separator.copy(alpha = 0.55f), shape)
+            }
         )
         .then(
             if (onLongClick != null) {
                 Modifier.combinedClickable(
                     enabled = enabled,
                     role = Role.Button,
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
                     onLongClick = onLongClick,
@@ -190,7 +252,7 @@ fun FresnelIconButton(
                 Modifier.clickable(
                     enabled = enabled,
                     role = Role.Button,
-                    interactionSource = remember { MutableInteractionSource() },
+                    interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
                 )
@@ -225,22 +287,38 @@ fun FresnelChip(
 ) {
     val colors = LocalGlassColors.current
     val shape = ContinuousRoundedRectangle(16.dp)
-    val contentColor = if (selected) Color.White else colors.content
+    val backgroundColor = if (selected) colors.accent else colors.elevatedBackground
+    val contentColor = if (selected) {
+        if (backgroundColor.luminance() > 0.65f) Color.Black else Color.White
+    } else {
+        colors.content
+    }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .height(34.dp)
-            .clip(shape)
-            .fresnelInteractiveSurface(
-                shape = shape,
+            .glassLiftSquash(
+                interactionSource = interactionSource,
                 selected = selected,
                 enabled = enabled,
-                surfaceTint = if (selected) colors.prominentContainer else null,
+                liftScale = 1.03f,
+                pressScale = 0.955f,
+                squashStrength = 0.035f,
+            )
+            .clip(shape)
+            .background(backgroundColor, shape)
+            .then(
+                if (!selected) {
+                    Modifier.border(0.5.dp, colors.separator.copy(alpha = 0.55f), shape)
+                } else {
+                    Modifier
+                }
             )
             .clickable(
                 enabled = enabled,
                 role = Role.Tab,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             )
@@ -277,20 +355,36 @@ fun FresnelFab(
 ) {
     val colors = LocalGlassColors.current
     val shape = CircleShape
-    val tint = if (prominent) colors.prominentContainer else colors.container
-    val contentColor = if (prominent) Color.White else colors.content
+    val fill = if (prominent) colors.accent else colors.elevatedBackground
+    val contentColor = if (prominent) {
+        if (fill.luminance() > 0.65f) Color.Black else Color.White
+    } else {
+        colors.content
+    }
+    val interactionSource = remember { MutableInteractionSource() }
 
     Box(
         modifier = modifier
             .size(56.dp)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                liftScale = 1.045f,
+                pressScale = 0.94f,
+                squashStrength = 0.045f,
+            )
+            .shadow(elevation = 6.dp, shape = shape)
             .clip(shape)
-            .fresnelInteractiveSurface(
-                shape = shape,
-                surfaceTint = tint,
+            .background(fill, shape)
+            .then(
+                if (!prominent) {
+                    Modifier.border(0.5.dp, colors.separator.copy(alpha = 0.55f), shape)
+                } else {
+                    Modifier
+                }
             )
             .clickable(
                 role = Role.Button,
-                interactionSource = remember { MutableInteractionSource() },
+                interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
             ),
@@ -309,3 +403,4 @@ fun FresnelFab(
         }
     }
 }
+

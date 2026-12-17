@@ -382,6 +382,9 @@ fun Modifier.fresnelInteractiveSurface(
 ): Modifier = composed {
     if (!enabled) {
         val colors = LocalGlassColors.current
+        if (surfaceTint == Color.Transparent && fallbackColor == Color.Transparent) {
+            return@composed this.clip(shape)
+        }
         val effectiveTint = surfaceTint ?: if (selected) colors.prominentContainer else colors.container
         val resolvedFallback = if (fallbackColor != Color.Unspecified) fallbackColor else effectiveTint
         return@composed this
@@ -466,15 +469,20 @@ fun Modifier.fresnelInteractiveSurface(
             }
         }
 
+    if (surfaceTint == Color.Transparent) {
+        return@composed baseModifier.clip(shape)
+    }
+
     val effectiveTint = surfaceTint ?: if (selected) colors.prominentContainer else colors.container
     val resolvedFallback = if (fallbackColor != Color.Unspecified) fallbackColor else effectiveTint
 
     val useGlass = appearance.liquidGlassEnabled && !appearance.reduceTransparency && isGlassSupported()
-    if (!useGlass) {
+    val isOpaqueSolid = surfaceTint != null && surfaceTint.alpha >= 0.85f
+    if (!useGlass || isOpaqueSolid) {
         baseModifier
             .clip(shape)
             .background(resolvedFallback, shape)
-            .then(if (drawBorder) Modifier.border(0.5.dp, colors.subtleStroke, shape) else Modifier)
+            .then(if (drawBorder && !isOpaqueSolid) Modifier.border(0.5.dp, colors.subtleStroke, shape) else Modifier)
     } else {
         baseModifier.interactiveGlassSurface(
             shape = shape,
@@ -509,22 +517,22 @@ fun GlassSurface(
     }
 
     val resolvedBackdrop = if (backdrop === emptyBackdrop()) null else backdrop
+    val surfaceModifier = when {
+        material == NavigationGlassMaterial.Clear -> Modifier
+        material == NavigationGlassMaterial.Prominent -> Modifier.background(surfaceTint, shape)
+        isGlass -> Modifier.interactiveGlassSurface(
+            shape = shape,
+            backdropOverride = resolvedBackdrop,
+            surfaceTint = surfaceTint,
+        )
+        else -> Modifier
+            .background(colors.elevatedBackground, shape)
+            .border(0.5.dp, colors.separator, shape)
+    }
     Box(
         modifier = modifier
             .clip(shape)
-            .then(
-                if (isGlass) {
-                    Modifier.interactiveGlassSurface(
-                        shape = shape,
-                        backdropOverride = resolvedBackdrop,
-                        surfaceTint = surfaceTint,
-                    )
-                } else {
-                    Modifier
-                        .background(surfaceTint, shape)
-                        .border(0.5.dp, colors.subtleStroke, shape)
-                }
-            ),
+            .then(surfaceModifier),
         contentAlignment = Alignment.Center,
         content = content,
     )

@@ -42,8 +42,6 @@ import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -64,8 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -82,8 +83,10 @@ import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
@@ -453,11 +456,15 @@ private fun AppleChartsHeader(
         }
 
         Box {
+            var countryAnchorBounds by remember { mutableStateOf<Rect?>(null) }
+
             FresnelButton(
                 onClick = onOpenCountryMenu,
                 emphasis = GlassEmphasis.Regular,
                 size = FresnelButtonSize.Medium,
-                modifier = Modifier.testTag("trending_country_selector")
+                modifier = Modifier
+                    .onGloballyPositioned { countryAnchorBounds = it.boundsInWindow() }
+                    .testTag("trending_country_selector")
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Public,
@@ -478,22 +485,20 @@ private fun AppleChartsHeader(
                 )
             }
 
-            DropdownMenu(
-                expanded = showCountryMenu,
-                onDismissRequest = onDismissCountryMenu
-            ) {
-                AppleMusicTrendingService.supportedCountries.forEach { option ->
-                    DropdownMenuItem(
-                        text = {
-                            Text(
-                                text = "${option.label} (${option.code.uppercase()})",
-                                fontWeight = if (option.code == countryCode) FontWeight.Bold else FontWeight.Normal,
-                                color = if (option.code == countryCode) colors.accent else colors.content
-                            )
-                        },
-                        onClick = { onSelectCountry(option.code) }
-                    )
-                }
+            if (showCountryMenu) {
+                FresnelCascadingMenu(
+                    anchorBounds = countryAnchorBounds,
+                    title = stringResource(R.string.trending_region),
+                    onDismiss = onDismissCountryMenu,
+                    items = AppleMusicTrendingService.supportedCountries.map { option ->
+                        FresnelMenuItem(
+                            id = option.code,
+                            title = "${option.label} (${option.code.uppercase()})",
+                            isSelected = option.code == countryCode,
+                            onClick = { onSelectCountry(option.code) },
+                        )
+                    },
+                )
             }
         }
     }

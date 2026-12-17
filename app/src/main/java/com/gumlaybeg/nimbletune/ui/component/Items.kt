@@ -210,9 +210,8 @@ fun ListItem(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .height(if (classicDesign) ListItemHeight else 60.dp)
+            .height(ListItemHeight)
             .then(containerModifier)
-            .clip(rowShape)
             .pointerGlassLiftSquash(
                 selected = isActive || isSelected == true,
                 enabled = useGlass,
@@ -220,10 +219,11 @@ fun ListItem(
                 pressScale = 0.972f,
                 squashStrength = 0.03f,
             )
+            .clip(rowShape)
             .then(modifier)
     ) {
         Box(
-            modifier = Modifier.padding(if (classicDesign) 6.dp else 4.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
             contentAlignment = Alignment.Center
         ) {
             thumbnailContent()
@@ -371,27 +371,23 @@ fun GridItem(
             Modifier.fillMaxWidth()
         } else {
             Modifier.width(GridThumbnailHeight * thumbnailRatio)
-        }).padding(horizontal = if (classicDesign) 4.dp else 5.dp, vertical = 4.dp)
+        })
+            .wrapContentHeight(align = Alignment.Top)
+            .padding(horizontal = if (classicDesign) 5.dp else 6.dp, vertical = 4.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .wrapContentHeight(align = Alignment.Top)
-                .clip(cardShape)
                 .pointerGlassLiftSquash(
                     enabled = useGlass,
-                    liftScale = 1.035f,
-                    pressScale = 0.945f,
-                    squashStrength = 0.045f,
+                    liftScale = 1.032f,
+                    pressScale = 0.955f,
+                    squashStrength = 0.04f,
                 )
+                .clip(cardShape)
                 .then(modifier)
-                .padding(horizontal = 2.dp, vertical = 4.dp)
-                .animateContentSize(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    )
-                )
+                .padding(bottom = 4.dp)
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -401,23 +397,23 @@ fun GridItem(
                 thumbnailContent()
             }
 
-            Spacer(modifier = Modifier.height(if (classicDesign) 6.dp else 10.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(modifier = Modifier.weight(1f)) {
-                title()
-            }
+            Spacer(modifier = Modifier.height(if (classicDesign) 6.dp else 8.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 2.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                badges()
+                Box(modifier = Modifier.weight(1f)) {
+                    title()
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 2.dp)
+                ) {
+                    badges()
+                }
             }
-        }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -197,7 +198,7 @@ fun SearchBar(
         val glassCornerShape = (animatedShape as? CornerBasedShape) ?: RoundedCornerShape(SearchBarCornerRadius)
         Surface(
             shape = animatedShape,
-            color = if (isCollapsedPill) Color.Transparent else fresnelColors.groupedBackground,
+            color = if (isCollapsedPill) fresnelColors.elevatedBackground else fresnelColors.groupedBackground,
             contentColor = fresnelColors.content,
             tonalElevation = 0.dp,
             modifier = Modifier
@@ -207,9 +208,12 @@ fun SearchBar(
                     end = endPadding
                 )
                 .size(width = width, height = height)
-                .background(
-                    color = if (isCollapsedPill) fresnelColors.container else Color.Transparent,
-                    shape = glassCornerShape,
+                .then(
+                    if (isCollapsedPill) {
+                        Modifier.border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), glassCornerShape)
+                    } else {
+                        Modifier
+                    }
                 )
         ) {
             Column {
@@ -313,19 +317,6 @@ private fun SearchBarInputField(
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { onSearch(query.text) }),
             placeholderContent = placeholder,
-            decorationBox = { innerTextField ->
-                Box(
-                    modifier = Modifier.fillMaxHeight(),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (placeholder != null && query.text.isEmpty()) {
-                        Box(Modifier.alpha(0.8f)) {
-                            placeholder()
-                        }
-                    }
-                    innerTextField()
-                }
-            }
         )
 
         if (trailingIcon != null) {

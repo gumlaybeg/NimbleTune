@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 @Composable
 fun rememberMorphingShape(
@@ -110,21 +109,17 @@ fun MorphingButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.Button(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = shape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = if (enabled) colors.containerColor else colors.disabledContainerColor,
-            fallbackColor = colors.containerColor,
-            liftScale = 1.042f,
-            pressScale = 0.945f,
-            squashStrength = 0.05f,
-            drawBorder = false,
+            liftScale = 1.03f,
+            pressScale = 0.955f,
+            squashStrength = 0.04f,
         ),
         enabled = enabled,
         shape = shape,
-        colors = colors.copy(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
-        elevation = null,
+        colors = colors,
+        elevation = elevation,
         border = border,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
@@ -149,16 +144,12 @@ fun MorphingTextButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = shape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = Color.Transparent,
-            fallbackColor = Color.Transparent,
-            liftScale = 1.035f,
-            pressScale = 0.945f,
-            squashStrength = 0.045f,
-            drawBorder = false,
+            liftScale = 1.028f,
+            pressScale = 0.955f,
+            squashStrength = 0.035f,
         ),
         enabled = enabled,
         shape = shape,
@@ -188,16 +179,12 @@ fun MorphingOutlinedButton(
     val shape = rememberMorphingShape(interactionSource, defaultCorner, pressedCorner)
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = shape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = null,
-            fallbackColor = Color.Transparent,
-            liftScale = 1.042f,
-            pressScale = 0.945f,
-            squashStrength = 0.05f,
-            drawBorder = true,
+            liftScale = 1.03f,
+            pressScale = 0.955f,
+            squashStrength = 0.04f,
         ),
         enabled = enabled,
         shape = shape,
@@ -230,21 +217,17 @@ fun Button(
     )
     androidx.compose.material3.Button(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = morphingShape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = if (enabled) colors.containerColor else colors.disabledContainerColor,
-            fallbackColor = colors.containerColor,
-            liftScale = 1.042f,
-            pressScale = 0.945f,
-            squashStrength = 0.05f,
-            drawBorder = false,
+            liftScale = 1.03f,
+            pressScale = 0.955f,
+            squashStrength = 0.04f,
         ),
         enabled = enabled,
         shape = morphingShape,
-        colors = colors.copy(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
-        elevation = null,
+        colors = colors,
+        elevation = elevation,
         border = border,
         contentPadding = contentPadding,
         interactionSource = interactionSource,
@@ -272,16 +255,12 @@ fun TextButton(
     )
     androidx.compose.material3.TextButton(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = morphingShape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = Color.Transparent,
-            fallbackColor = Color.Transparent,
-            liftScale = 1.035f,
-            pressScale = 0.945f,
-            squashStrength = 0.045f,
-            drawBorder = false,
+            liftScale = 1.028f,
+            pressScale = 0.955f,
+            squashStrength = 0.035f,
         ),
         enabled = enabled,
         shape = morphingShape,
@@ -314,16 +293,12 @@ fun OutlinedButton(
     )
     androidx.compose.material3.OutlinedButton(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = morphingShape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = null,
-            fallbackColor = Color.Transparent,
-            liftScale = 1.042f,
-            pressScale = 0.945f,
-            squashStrength = 0.05f,
-            drawBorder = true,
+            liftScale = 1.03f,
+            pressScale = 0.955f,
+            squashStrength = 0.04f,
         ),
         enabled = enabled,
         shape = morphingShape,
@@ -356,21 +331,17 @@ fun FilledTonalButton(
     )
     androidx.compose.material3.FilledTonalButton(
         onClick = onClick,
-        modifier = modifier.fresnelInteractiveSurface(
-            shape = morphingShape,
+        modifier = modifier.glassLiftSquash(
             interactionSource = interactionSource,
             enabled = enabled,
-            surfaceTint = null,
-            fallbackColor = colors.containerColor,
-            liftScale = 1.042f,
-            pressScale = 0.945f,
-            squashStrength = 0.05f,
-            drawBorder = true,
+            liftScale = 1.03f,
+            pressScale = 0.955f,
+            squashStrength = 0.04f,
         ),
         enabled = enabled,
         shape = morphingShape,
-        colors = colors.copy(containerColor = Color.Transparent, disabledContainerColor = Color.Transparent),
-        elevation = null,
+        colors = colors,
+        elevation = elevation,
         border = border,
         contentPadding = contentPadding,
         interactionSource = interactionSource,

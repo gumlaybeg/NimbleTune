@@ -732,7 +732,7 @@ class MainActivity : ComponentActivity() {
                         label = ""
                     )
 
-                    val useGlassNavBar = liquidGlassEnabled
+                    val useGlassNavBar = true
 
                     val playerBottomSheetState = rememberBottomSheetState(
                         dismissedBound = 0.dp,
@@ -864,7 +864,7 @@ class MainActivity : ComponentActivity() {
                         LocalSyncUtils provides syncUtils,
                         LocalNetworkConnected provides isNetworkConnected,
                         LocalAppBackdrop provides appBackdrop,
-                        LocalLiquidGlassEnabled provides liquidGlassEnabled,
+                        LocalLiquidGlassEnabled provides (liquidGlassEnabled && !reduceDynamicBlur),
                         LocalGlassPerformance provides glassPerformance,
                         LocalReduceAnimation provides reduceAnimation,
                         LocalReduceDynamicBlur provides reduceDynamicBlur,

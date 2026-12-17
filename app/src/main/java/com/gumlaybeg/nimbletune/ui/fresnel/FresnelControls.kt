@@ -376,6 +376,15 @@ fun FresnelSlider(
             animation.release()
         }
 
+        val maxTravelPx = (trackWidth - thumbWidthPx).coerceAtLeast(0)
+        val thumbOffsetPx = (maxTravelPx * progress).fastRoundToInt()
+        val activeWidthPx = if (progress <= 0.001f) {
+            0
+        } else {
+            (thumbOffsetPx + thumbWidthPx / 2f).fastRoundToInt().coerceIn(0, trackWidth)
+        }
+        val isLifted = dragging || animation.pressProgress > 0f
+
         // Track Background
         Box(
             modifier = Modifier
@@ -388,22 +397,14 @@ fun FresnelSlider(
         // Active Track
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .align(if (ltr) Alignment.CenterStart else Alignment.CenterEnd)
+                .width(with(density) { activeWidthPx.toDp() })
                 .height(6.dp)
-                .layout { measurable, constraints ->
-                    val placeable = measurable.measure(constraints)
-                    val width = (constraints.maxWidth * progress).fastRoundToInt()
-                    layout(width, placeable.height) { placeable.place(0, 0) }
-                }
                 .clip(Capsule())
                 .background(accent),
         )
 
         // Capsule Pill Thumb (37 x 24 dp)
-        val maxTravelPx = (trackWidth - thumbWidthPx).coerceAtLeast(0)
-        val thumbOffsetPx = (maxTravelPx * progress).fastRoundToInt()
-        val isLifted = dragging || animation.pressProgress > 0f
-
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)

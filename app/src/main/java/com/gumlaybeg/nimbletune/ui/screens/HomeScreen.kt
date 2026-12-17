@@ -1325,13 +1325,14 @@ fun HomeScreen(
                                 item(key = "keep_listening_list") {
                                     val classicItems = LocalClassicItemsDesign.current
                                     val rows = if (keepListening.size > 6) 2 else 1
-                                    val rowHeight = currentGridHeight + if (classicItems) {
-                                        24.dp + with(LocalDensity.current) {
-                                            MaterialTheme.typography.bodyLarge.lineHeight.toDp() * 2 +
-                                                MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2
+                                    val cardThumbnailHeight = currentGridHeight - 12.dp
+                                    val rowHeight = cardThumbnailHeight + if (classicItems) {
+                                        20.dp + with(LocalDensity.current) {
+                                            MaterialTheme.typography.bodyMedium.lineHeight.toDp() * 2 +
+                                                MaterialTheme.typography.bodySmall.lineHeight.toDp()
                                         }
                                     } else {
-                                        24.dp + with(LocalDensity.current) {
+                                        22.dp + with(LocalDensity.current) {
                                             MaterialTheme.typography.titleMedium.lineHeight.toDp() +
                                                 MaterialTheme.typography.bodyMedium.lineHeight.toDp()
                                         }

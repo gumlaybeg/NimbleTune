@@ -57,8 +57,6 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -87,16 +85,22 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -620,36 +624,54 @@ fun QueueHeader(
                 )
             }
             Box {
-                IconButton(onClick = { onAction(QueueAction.ToggleOverflow) }) {
+                var overflowAnchorBounds by remember { mutableStateOf<Rect?>(null) }
+
+                IconButton(
+                    onClick = { onAction(QueueAction.ToggleOverflow) },
+                    modifier = Modifier.onGloballyPositioned { overflowAnchorBounds = it.boundsInWindow() },
+                ) {
                     Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = null)
                 }
-                DropdownMenu(
-                    expanded = model.overflowOpen,
-                    onDismissRequest = { onAction(QueueAction.ToggleOverflow) }
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("Select all") },
-                        onClick = {
-                            onAction(QueueAction.ToggleOverflow)
-                            onAction(QueueAction.SelectAll)
-                        },
-                        leadingIcon = { Icon(imageVector = Icons.Rounded.SelectAll, null) },
-                    )
-                    model.currentId?.let { id ->
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.details)) },
-                            onClick = {
-                                onAction(QueueAction.ToggleOverflow)
-                                onAction(QueueAction.Menu(id))
-                            },
-                            leadingIcon = { Icon(imageVector = Icons.Rounded.Info, null) },
+                if (model.overflowOpen) {
+                    val detailsTitle = stringResource(R.string.details)
+                    val deleteTitle = stringResource(R.string.delete)
+                    val queueTitle = stringResource(R.string.queue)
+                    val overflowItems = buildList {
+                        add(
+                            FresnelMenuItem(
+                                id = "queue_select_all",
+                                title = "Select all",
+                                icon = Icons.Rounded.SelectAll,
+                                onClick = { onAction(QueueAction.SelectAll) },
+                            )
+                        )
+                        model.currentId?.let { id ->
+                            add(
+                                FresnelMenuItem(
+                                    id = "queue_details",
+                                    title = detailsTitle,
+                                    icon = Icons.Rounded.Info,
+                                    onClick = { onAction(QueueAction.Menu(id)) },
+                                )
+                            )
+                        }
+                        add(
+                            FresnelMenuItem(
+                                id = "queue_clear",
+                                title = deleteTitle,
+                                icon = Icons.Rounded.Delete,
+                                isDestructive = true,
+                                isDividerBefore = true,
+                                enabled = !model.guest,
+                                onClick = { onAction(QueueAction.Clear) },
+                            )
                         )
                     }
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.delete), color = colors.error) },
-                        enabled = !model.guest,
-                        onClick = { onAction(QueueAction.Clear) },
-                        leadingIcon = { Icon(imageVector = Icons.Rounded.Delete, null, tint = colors.error) },
+                    FresnelCascadingMenu(
+                        anchorBounds = overflowAnchorBounds,
+                        title = queueTitle,
+                        onDismiss = { onAction(QueueAction.ToggleOverflow) },
+                        items = overflowItems,
                     )
                 }
             }

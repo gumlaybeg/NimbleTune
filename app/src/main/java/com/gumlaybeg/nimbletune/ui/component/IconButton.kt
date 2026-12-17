@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Indication
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -29,13 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 
 val stateLayerSize = 40.0.dp
 
@@ -63,16 +64,20 @@ fun ResizableIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .fresnelInteractiveSurface(
-                shape = shape,
+            .glassLiftSquash(
                 interactionSource = interactionSource,
                 enabled = enabled,
-                surfaceTint = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
-                fallbackColor = Color.Transparent,
                 liftScale = 1.07f,
                 pressScale = 0.90f,
                 squashStrength = 0.06f,
-                drawBorder = isPressed,
+            )
+            .clip(shape)
+            .then(
+                if (isPressed) {
+                    Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), shape)
+                } else {
+                    Modifier
+                }
             )
             .clickable(
                 indication = indication ?: ripple(bounded = false),
@@ -115,16 +120,20 @@ fun ResizableIconButton(
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .fresnelInteractiveSurface(
-                shape = shape,
+            .glassLiftSquash(
                 interactionSource = interactionSource,
                 enabled = enabled,
-                surfaceTint = if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f) else Color.Transparent,
-                fallbackColor = Color.Transparent,
                 liftScale = 1.07f,
                 pressScale = 0.90f,
                 squashStrength = 0.06f,
-                drawBorder = isPressed,
+            )
+            .clip(shape)
+            .then(
+                if (isPressed) {
+                    Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), shape)
+                } else {
+                    Modifier
+                }
             )
             .clickable(
                 indication = indication ?: ripple(bounded = false),
@@ -165,26 +174,31 @@ fun IconButton(
     )
     val shape = RoundedCornerShape(cornerRadius)
     val hasContainer = colors.containerColor != Color.Transparent
+    val bgColor = when {
+        hasContainer && !enabled -> colors.disabledContainerColor
+        hasContainer -> colors.containerColor
+        isPressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
+        else -> Color.Transparent
+    }
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(stateLayerSize)
-            .fresnelInteractiveSurface(
-                shape = shape,
+            .glassLiftSquash(
                 interactionSource = interactionSource,
                 enabled = enabled,
-                surfaceTint = when {
-                    !enabled -> colors.disabledContainerColor
-                    hasContainer -> colors.containerColor
-                    isPressed -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
-                    else -> Color.Transparent
-                },
-                fallbackColor = if (hasContainer) colors.containerColor else Color.Transparent,
                 liftScale = 1.07f,
                 pressScale = 0.90f,
                 squashStrength = 0.06f,
-                drawBorder = hasContainer || isPressed,
+            )
+            .clip(shape)
+            .then(
+                if (bgColor != Color.Transparent) {
+                    Modifier.background(bgColor, shape)
+                } else {
+                    Modifier
+                }
             )
             .combinedClickable(
                 onClick = onClick,
