@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Style
 import androidx.compose.material.icons.rounded.Tab
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -119,6 +120,8 @@ import com.gumlaybeg.nimbletune.constants.ShowLikedAndDownloadedPlaylist
 import com.gumlaybeg.nimbletune.constants.SlimNavBarKey
 import com.gumlaybeg.nimbletune.constants.SwipeToSkip
 import com.gumlaybeg.nimbletune.constants.SwipeToQueueKey
+import com.gumlaybeg.nimbletune.constants.AppTextSize
+import com.gumlaybeg.nimbletune.constants.AppTextSizeKey
 import com.gumlaybeg.nimbletune.constants.ThumbnailCornerRadius
 import com.gumlaybeg.nimbletune.constants.UseSystemFontKey
 import com.gumlaybeg.nimbletune.extensions.move
@@ -175,6 +178,7 @@ fun AppearanceSettings(
     val (flatSubfolders, onFlatSubfoldersChange) = rememberPreference(FlatSubfoldersKey, defaultValue = true)
     val (classicItemsDesign, onClassicItemsDesignChange) = rememberPreference(ClassicItemsDesignKey, defaultValue = false)
     val (useSystemFont, onUseSystemFontChange) = rememberPreference(UseSystemFontKey, defaultValue = false)
+    val (appTextSize, onAppTextSizeChange) = rememberEnumPreference(AppTextSizeKey, defaultValue = AppTextSize.FOLLOW_SYSTEM)
 
     val defaultSeedArgb = remember { DefaultThemeColor.toArgb() }
     val (customUseSystemDynamic, onCustomUseSystemDynamicChange) = rememberPreference(CustomUseSystemDynamicKey, defaultValue = false)
@@ -202,6 +206,7 @@ fun AppearanceSettings(
     var showTabArrangement by rememberSaveable { mutableStateOf(false) }
     var showThemeStyleDialog by rememberSaveable { mutableStateOf(false) }
     var showContrastDialog by rememberSaveable { mutableStateOf(false) }
+    var showAppTextSizeDialog by rememberSaveable { mutableStateOf(false) }
     var activeColorTarget by remember { mutableStateOf<ThemeColorTarget?>(null) }
 
     val mutableTabs = remember { mutableStateListOf<NavigationTab>() }
@@ -247,6 +252,28 @@ fun AppearanceSettings(
                     DarkMode.ON -> stringResource(R.string.dark_theme_on)
                     DarkMode.OFF -> stringResource(R.string.dark_theme_off)
                     DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
+                }
+            }
+        )
+    }
+
+    if (showAppTextSizeDialog) {
+        EnumDialog(
+            onDismiss = { showAppTextSizeDialog = false },
+            onSelect = {
+                onAppTextSizeChange(it)
+                showAppTextSizeDialog = false
+            },
+            title = stringResource(R.string.app_text_size),
+            current = appTextSize,
+            values = AppTextSize.entries.toList(),
+            valueText = {
+                when (it) {
+                    AppTextSize.SMALL -> stringResource(R.string.app_text_size_small)
+                    AppTextSize.MEDIUM -> stringResource(R.string.app_text_size_medium)
+                    AppTextSize.FOLLOW_SYSTEM -> stringResource(R.string.app_text_size_follow_system)
+                    AppTextSize.LARGE -> stringResource(R.string.app_text_size_large)
+                    AppTextSize.EXTRA_LARGE -> stringResource(R.string.app_text_size_extra_large)
                 }
             }
         )
@@ -880,6 +907,24 @@ fun AppearanceSettings(
                             )
                         },
                         onClick = { onUseSystemFontChange(!useSystemFont) }
+                    )
+                )
+                add(
+                    Material3SettingsItem(
+                        icon = rememberVectorPainter(Icons.Rounded.TextFields),
+                        title = { Text(stringResource(R.string.app_text_size)) },
+                        description = {
+                            Text(
+                                when (appTextSize) {
+                                    AppTextSize.SMALL -> stringResource(R.string.app_text_size_small)
+                                    AppTextSize.MEDIUM -> stringResource(R.string.app_text_size_medium)
+                                    AppTextSize.FOLLOW_SYSTEM -> stringResource(R.string.app_text_size_follow_system)
+                                    AppTextSize.LARGE -> stringResource(R.string.app_text_size_large)
+                                    AppTextSize.EXTRA_LARGE -> stringResource(R.string.app_text_size_extra_large)
+                                }
+                            )
+                        },
+                        onClick = { showAppTextSizeDialog = true }
                     )
                 )
                 add(

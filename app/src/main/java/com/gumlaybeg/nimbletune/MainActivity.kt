@@ -170,6 +170,8 @@ import com.gumlaybeg.nimbletune.constants.SearchSource
 import com.gumlaybeg.nimbletune.constants.SearchSourceKey
 import com.gumlaybeg.nimbletune.constants.SlimNavBarKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
+import com.gumlaybeg.nimbletune.constants.AppTextSize
+import com.gumlaybeg.nimbletune.constants.AppTextSizeKey
 import com.gumlaybeg.nimbletune.constants.SwipeToSkip
 import com.gumlaybeg.nimbletune.constants.UseSystemFontKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
@@ -391,6 +393,7 @@ class MainActivity : ComponentActivity() {
             val reduceDynamicBlur by rememberPreference(ReduceDynamicBlurKey, defaultValue = false)
             val classicItemsDesign by rememberPreference(ClassicItemsDesignKey, defaultValue = false)
             val useSystemFont by rememberPreference(UseSystemFontKey, defaultValue = false)
+            val appTextSize by rememberEnumPreference(AppTextSizeKey, defaultValue = AppTextSize.FOLLOW_SYSTEM)
             val swipeToSkipEnabled by rememberPreference(SwipeToSkip, defaultValue = true)
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
@@ -553,6 +556,7 @@ class MainActivity : ComponentActivity() {
                 darkTheme = useDarkTheme,
                 pureBlack = pureBlack,
                 useSystemFont = useSystemFont,
+                appTextSize = appTextSize,
                 themeColor = themeColor,
                 customThemeConfig = customThemeConfig,
             ) {

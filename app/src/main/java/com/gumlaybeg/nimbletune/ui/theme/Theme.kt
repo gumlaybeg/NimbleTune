@@ -8,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.palette.graphics.Palette
 import com.google.material.color.dynamiccolor.DynamicScheme
 import com.google.material.color.hct.Hct
@@ -28,6 +31,7 @@ import com.google.material.color.scheme.SchemeRainbow
 import com.google.material.color.scheme.SchemeTonalSpot
 import com.google.material.color.scheme.SchemeVibrant
 import com.google.material.color.score.Score
+import com.gumlaybeg.nimbletune.constants.AppTextSize
 import com.gumlaybeg.nimbletune.constants.CustomThemeStyle
 
 val DefaultThemeColor = Color(0xFFED5564)
@@ -83,11 +87,18 @@ fun NimbleTuneTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     pureBlack: Boolean = false,
     useSystemFont: Boolean = false,
+    appTextSize: AppTextSize = AppTextSize.FOLLOW_SYSTEM,
     themeColor: Color = DefaultThemeColor,
     customThemeConfig: CustomThemeConfig? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
+    val baseDensity = LocalDensity.current
+    val effectiveDensity = remember(baseDensity, appTextSize) {
+        val overrideScale = appTextSize.fontScale
+        if (overrideScale == null) baseDensity
+        else Density(density = baseDensity.density, fontScale = overrideScale)
+    }
     val typography = remember(useSystemFont) { nimbleTuneTypography(useSystemFont) }
     val colorScheme = remember(darkTheme, pureBlack, themeColor, customThemeConfig) {
         if (customThemeConfig != null) {
@@ -166,11 +177,13 @@ fun NimbleTuneTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalDensity provides effectiveDensity) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = typography,
+            content = content
+        )
+    }
 }
 
 fun Bitmap.extractThemeColor(): Color {

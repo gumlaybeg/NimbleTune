@@ -23,6 +23,15 @@ val ReduceAnimationKey = booleanPreferencesKey("reduceAnimation")
 val ReduceDynamicBlurKey = booleanPreferencesKey("reduceDynamicBlur")
 val ClassicItemsDesignKey = booleanPreferencesKey("classicItemsDesign")
 val UseSystemFontKey = booleanPreferencesKey("useSystemFont")
+val AppTextSizeKey = stringPreferencesKey("appTextSize")
+
+enum class AppTextSize(val fontScale: Float?) {
+    SMALL(0.85f),
+    MEDIUM(1.0f),
+    FOLLOW_SYSTEM(null),
+    LARGE(1.15f),
+    EXTRA_LARGE(1.30f),
+}
 
 val EnabledTabsKey = stringPreferencesKey("enabledTabs")
 val DefaultOpenTabKey = stringPreferencesKey("defaultOpenTab")
