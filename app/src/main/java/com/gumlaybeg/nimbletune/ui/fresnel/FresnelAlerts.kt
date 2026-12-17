@@ -174,11 +174,7 @@ fun FresnelAlertDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            val dummyRowScope = object : RowScope {
-                                override fun Modifier.align(alignment: Alignment.Vertical): Modifier = this
-                                override fun Modifier.weight(weight: Float, fill: Boolean): Modifier = this
-                            }
-                            buttons(dummyRowScope)
+                            buttons(this)
                         }
                     }
                 }

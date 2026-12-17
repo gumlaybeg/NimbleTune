@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
@@ -558,8 +559,6 @@ fun ProvideFresnelEnvironment(
         content = content,
     )
 }
-
-fun Modifier.swipeBackExcluded(enabled: Boolean = true): Modifier = this
 
 @Immutable
 data class FresnelSpringSpec(

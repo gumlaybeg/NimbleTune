@@ -71,7 +71,7 @@ import com.kyant.backdrop.Backdrop
 
 @Immutable
 data class FresnelMenuItem(
-    val id: String = title.ifBlank { "item" },
+    val id: String = "",
     val title: String,
     val icon: ImageVector? = null,
     val systemName: String? = null,
