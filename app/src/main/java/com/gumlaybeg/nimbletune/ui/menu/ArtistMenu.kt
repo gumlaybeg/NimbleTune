@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -62,7 +58,7 @@ fun ArtistMenu(
                 }
             ) {
                 Icon(
-                    painter = painterResource(if (artist.artist.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                    painter = painterResource(if (artist.artist.bookmarkedAt != null) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                     tint = if (artist.artist.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
                     contentDescription = null
                 )
@@ -82,7 +78,7 @@ fun ArtistMenu(
     ) {
         if (artist.songCount > 0) {
             GridMenuItem(
-                icon = Icons.Rounded.PlayArrow,
+                icon = R.drawable.solar_play,
                 title = R.string.play
             ) {
                 coroutineScope.launch {
@@ -106,7 +102,7 @@ fun ArtistMenu(
                 onDismiss()
             }
             GridMenuItem(
-                icon = Icons.Rounded.Shuffle,
+                icon = R.drawable.solar_shuffle,
                 title = R.string.shuffle
             ) {
                 coroutineScope.launch {
@@ -133,7 +129,7 @@ fun ArtistMenu(
         }
         if (artist.artist.isYouTubeArtist) {
             GridMenuItem(
-                icon = Icons.Rounded.Share,
+                icon = R.drawable.solar_share,
                 title = R.string.share
             ) {
                 onDismiss()

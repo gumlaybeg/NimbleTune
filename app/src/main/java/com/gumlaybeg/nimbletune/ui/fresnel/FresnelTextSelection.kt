@@ -676,7 +676,7 @@ private fun TextSelectionQuickActions(
             ) {
                 Box(Modifier.fillMaxWidth().height(22.dp), contentAlignment = Alignment.Center) {
                     when {
-                        action.icon != null -> androidx.compose.material3.Icon(action.icon, null, modifier = Modifier.size(20.dp), tint = colors.content)
+                        action.iconRes != null -> androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(action.iconRes), null, modifier = Modifier.size(20.dp), tint = colors.content)
                         action.systemName != null -> SfIcon(action.systemName, null, size = 20.dp, tint = colors.content)
                         action.iconComposable != null -> CompositionLocalProvider(LocalContentColor provides colors.content) {
                             action.iconComposable.invoke()

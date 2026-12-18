@@ -68,32 +68,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Earbuds
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.SpeakerGroup
-import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Usb
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -130,7 +105,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -142,6 +116,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -635,7 +610,7 @@ internal fun StudioTransportRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StudioTransportButton(
-            icon = Icons.Rounded.SkipPrevious,
+            iconRes = R.drawable.solar_skip_prev,
             contentDescription = stringResource(R.string.video_previous),
             iconSize = skipSize,
             touchSize = 56.dp,
@@ -660,10 +635,10 @@ internal fun StudioTransportRow(
             }
         } else {
             StudioTransportButton(
-                icon = when {
-                    isEnded -> Icons.Rounded.Replay
-                    isPlaying -> Icons.Rounded.Pause
-                    else -> Icons.Rounded.PlayArrow
+                iconRes = when {
+                    isEnded -> R.drawable.solar_replay
+                    isPlaying -> R.drawable.solar_pause
+                    else -> R.drawable.solar_play
                 },
                 contentDescription = stringResource(
                     when {
@@ -682,7 +657,7 @@ internal fun StudioTransportRow(
         }
 
         StudioTransportButton(
-            icon = Icons.Rounded.SkipNext,
+            iconRes = R.drawable.solar_skip_next,
             contentDescription = stringResource(R.string.video_next),
             iconSize = skipSize,
             touchSize = 56.dp,
@@ -696,7 +671,7 @@ internal fun StudioTransportRow(
 
 @Composable
 private fun StudioTransportButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     iconSize: Dp,
     touchSize: Dp,
@@ -733,7 +708,7 @@ private fun StudioTransportButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = contentDescription,
             tint = tint.copy(alpha = alpha),
             modifier = Modifier.size(iconSize),
@@ -776,7 +751,7 @@ internal fun StudioVolumeRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            imageVector = if (volume <= 0.01f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeDown,
+            painter = painterResource(if (volume <= 0.01f) R.drawable.solar_volume_off else R.drawable.solar_volume_down),
             contentDescription = null,
             tint = iconTint,
             modifier = Modifier
@@ -803,7 +778,7 @@ internal fun StudioVolumeRow(
         )
         Spacer(Modifier.width(10.dp))
         Icon(
-            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+            painter = painterResource(R.drawable.solar_volume_up),
             contentDescription = null,
             tint = iconTint,
             modifier = Modifier
@@ -822,7 +797,7 @@ private val GlassDiscSize = 36.dp
 
 @Composable
 internal fun StudioCircleGlyph(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     onClick: () -> Unit,
     active: Boolean = false,
@@ -892,12 +867,12 @@ internal fun StudioCircleGlyph(
                 .border(1.dp, rimBrush, CircleShape),
         )
         Crossfade(
-            targetState = icon,
+            targetState = iconRes,
             animationSpec = tween(durationMillis = 180),
             label = "circleGlyphIcon",
-        ) { glyph ->
+        ) { glyphRes ->
             Icon(
-                imageVector = glyph,
+                painter = painterResource(glyphRes),
                 contentDescription = contentDescription,
                 tint = activeTint ?: if (lightInk) Color.White else MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.size(19.dp),
@@ -914,7 +889,7 @@ private val PILL_SEGMENT_WIDTH = 62.dp
 
 @Composable
 internal fun StudioBottomGlyph(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String,
     onClick: () -> Unit,
     highlighted: Boolean = false,
@@ -993,7 +968,7 @@ internal fun StudioBottomGlyph(
             else -> MaterialTheme.colorScheme.onSurfaceVariant
         }
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             tint = tint,
             modifier = Modifier
@@ -1053,7 +1028,7 @@ private fun StudioPillDivider() {
 private fun StudioPillSegment(
     contentDescription: String,
     onClick: () -> Unit,
-    icon: ImageVector? = null,
+    @DrawableRes iconRes: Int? = null,
     label: String? = null,
     highlighted: Boolean = false,
     tapWindowMs: Long = 0L,
@@ -1114,9 +1089,9 @@ private fun StudioPillSegment(
             else -> MaterialTheme.colorScheme.primary
         }
         val iconModifier = Modifier.vibrantChrome(dodged)
-        if (icon != null) {
+        if (iconRes != null) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = tint,
                 modifier = iconModifier.size(22.dp),
@@ -1184,7 +1159,7 @@ internal fun StudioActionRow(
                     .offset { IntOffset((closeIn.toPx() * compactness).roundToInt(), 0) },
             ) {
                 StudioBottomGlyph(
-                    icon = Icons.Rounded.Lyrics,
+                    iconRes = R.drawable.solar_lyrics,
                     contentDescription = stringResource(R.string.studio_lyrics_label),
                     onClick = onToggleLyrics,
                     highlighted = lyricsOpen,
@@ -1204,7 +1179,7 @@ internal fun StudioActionRow(
                 if (showQueueModes) {
                     StudioPill {
                         StudioPillSegment(
-                            icon = Icons.Rounded.Shuffle,
+                            iconRes = R.drawable.solar_shuffle,
                             contentDescription = stringResource(R.string.shuffle),
                             onClick = onToggleShuffle,
                             highlighted = shuffleEnabled,
@@ -1213,7 +1188,7 @@ internal fun StudioActionRow(
                         )
                         StudioPillDivider()
                         StudioPillSegment(
-                            icon = if (repeatMode == Player.REPEAT_MODE_ONE) null else Icons.Rounded.Repeat,
+                            iconRes = if (repeatMode == Player.REPEAT_MODE_ONE) null else R.drawable.solar_repeat,
                             label = if (repeatMode == Player.REPEAT_MODE_ONE) "1" else null,
                             contentDescription = when (repeatMode) {
                                 Player.REPEAT_MODE_ONE -> stringResource(R.string.studio_repeat_one)
@@ -1226,7 +1201,7 @@ internal fun StudioActionRow(
                         )
                         StudioPillDivider()
                         StudioPillSegment(
-                            icon = Icons.Rounded.AllInclusive,
+                            iconRes = R.drawable.solar_sync_alt,
                             contentDescription = stringResource(R.string.auto_load_more),
                             onClick = onToggleAutoLoadMore,
                             highlighted = autoLoadMore,
@@ -1237,7 +1212,7 @@ internal fun StudioActionRow(
                 } else if (showVideoControl) {
                     StudioPill {
                         StudioPillSegment(
-                            icon = outputIconFor(activeOutput),
+                            iconRes = outputIconFor(activeOutput),
                             contentDescription = stringResource(R.string.audio_output),
                             onClick = onOpenOutput,
                             vibrant = true,
@@ -1245,7 +1220,7 @@ internal fun StudioActionRow(
                         )
                         StudioPillDivider()
                         StudioPillSegment(
-                            icon = if (isVideoTrack) Icons.Rounded.Fullscreen else Icons.Rounded.OndemandVideo,
+                            iconRes = if (isVideoTrack) R.drawable.solar_fullscreen else R.drawable.solar_video,
                             contentDescription = stringResource(
                                 if (isVideoTrack) R.string.video_fullscreen else R.string.video_watch
                             ),
@@ -1256,7 +1231,7 @@ internal fun StudioActionRow(
                     }
                 } else {
                     StudioBottomGlyph(
-                        icon = outputIconFor(activeOutput),
+                        iconRes = outputIconFor(activeOutput),
                         contentDescription = stringResource(R.string.audio_output),
                         onClick = onOpenOutput,
                         vibrant = true,
@@ -1271,7 +1246,7 @@ internal fun StudioActionRow(
                     .offset { IntOffset(-(closeIn.toPx() * compactness).roundToInt(), 0) },
             ) {
                 StudioBottomGlyph(
-                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    iconRes = R.drawable.playlist_2_linear,
                     contentDescription = stringResource(R.string.up_next),
                     onClick = onToggleQueue,
                     highlighted = queueOpen,
@@ -1590,18 +1565,19 @@ internal fun outputDeviceLabel(device: StudioAudioOutputDevice?): String {
     }
 }
 
-private fun outputIconFor(device: StudioAudioOutputDevice?): ImageVector = when (device?.kind) {
-    null, StudioAudioOutputKind.PHONE -> Icons.Rounded.SpeakerGroup
-    StudioAudioOutputKind.WIRED -> Icons.Rounded.Headphones
-    StudioAudioOutputKind.USB -> Icons.Rounded.Usb
-    StudioAudioOutputKind.HDMI -> Icons.Rounded.Tv
-    StudioAudioOutputKind.OTHER -> Icons.Rounded.Speaker
+@DrawableRes
+private fun outputIconFor(device: StudioAudioOutputDevice?): Int = when (device?.kind) {
+    null, StudioAudioOutputKind.PHONE -> R.drawable.solar_speaker
+    StudioAudioOutputKind.WIRED -> R.drawable.solar_headphones
+    StudioAudioOutputKind.USB -> R.drawable.solar_usb
+    StudioAudioOutputKind.HDMI -> R.drawable.solar_tv
+    StudioAudioOutputKind.OTHER -> R.drawable.solar_speaker
     StudioAudioOutputKind.BLUETOOTH -> when (device.form) {
-        StudioBluetoothForm.BUDS -> Icons.Rounded.Earbuds
-        StudioBluetoothForm.SPEAKER -> Icons.Rounded.Speaker
-        StudioBluetoothForm.CAR -> Icons.Rounded.DirectionsCar
-        StudioBluetoothForm.HEADPHONES -> Icons.Rounded.Headphones
-        StudioBluetoothForm.UNKNOWN -> Icons.Rounded.Bluetooth
+        StudioBluetoothForm.BUDS -> R.drawable.solar_headphones
+        StudioBluetoothForm.SPEAKER -> R.drawable.solar_speaker
+        StudioBluetoothForm.CAR -> R.drawable.solar_car
+        StudioBluetoothForm.HEADPHONES -> R.drawable.solar_headphones
+        StudioBluetoothForm.UNKNOWN -> R.drawable.solar_bluetooth
     }
 }
 
@@ -1819,20 +1795,22 @@ internal fun StudioAudioOutputSheet(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = when (device.kind) {
-                                StudioAudioOutputKind.PHONE -> Icons.Rounded.PhoneAndroid
-                                StudioAudioOutputKind.WIRED -> Icons.Rounded.Headphones
-                                StudioAudioOutputKind.USB -> Icons.Rounded.Usb
-                                StudioAudioOutputKind.HDMI -> Icons.Rounded.Tv
-                                StudioAudioOutputKind.OTHER -> Icons.Rounded.Speaker
-                                StudioAudioOutputKind.BLUETOOTH -> when (device.form) {
-                                    StudioBluetoothForm.BUDS -> Icons.Rounded.Earbuds
-                                    StudioBluetoothForm.SPEAKER -> Icons.Rounded.Speaker
-                                    StudioBluetoothForm.CAR -> Icons.Rounded.DirectionsCar
-                                    StudioBluetoothForm.HEADPHONES -> Icons.Rounded.Headphones
-                                    StudioBluetoothForm.UNKNOWN -> Icons.Rounded.Bluetooth
+                            painter = painterResource(
+                                when (device.kind) {
+                                    StudioAudioOutputKind.PHONE -> R.drawable.solar_phone
+                                    StudioAudioOutputKind.WIRED -> R.drawable.solar_headphones
+                                    StudioAudioOutputKind.USB -> R.drawable.solar_usb
+                                    StudioAudioOutputKind.HDMI -> R.drawable.solar_tv
+                                    StudioAudioOutputKind.OTHER -> R.drawable.solar_speaker
+                                    StudioAudioOutputKind.BLUETOOTH -> when (device.form) {
+                                        StudioBluetoothForm.BUDS -> R.drawable.solar_headphones
+                                        StudioBluetoothForm.SPEAKER -> R.drawable.solar_speaker
+                                        StudioBluetoothForm.CAR -> R.drawable.solar_car
+                                        StudioBluetoothForm.HEADPHONES -> R.drawable.solar_headphones
+                                        StudioBluetoothForm.UNKNOWN -> R.drawable.solar_bluetooth
+                                    }
                                 }
-                            },
+                            ),
                             contentDescription = null,
                             tint = Color.White.copy(alpha = if (active) 1f else 0.72f),
                             modifier = Modifier.size(21.dp),
@@ -1860,7 +1838,7 @@ internal fun StudioAudioOutputSheet(
                     }
                     if (active) {
                         Icon(
-                            imageVector = Icons.Rounded.Check,
+                            painter = painterResource(R.drawable.solar_check),
                             contentDescription = null,
                             tint = Color.White,
                             modifier = Modifier.size(20.dp),
@@ -1881,7 +1859,7 @@ internal fun StudioAudioOutputSheet(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = if (systemVolume > 0f) Icons.AutoMirrored.Rounded.VolumeUp else Icons.AutoMirrored.Rounded.VolumeOff,
+                painter = painterResource(if (systemVolume > 0f) R.drawable.solar_volume_up else R.drawable.solar_volume_off),
                 contentDescription = stringResource(R.string.studio_audio_device_system_volume),
                 tint = Color.White.copy(alpha = 0.65f),
                 modifier = Modifier.size(20.dp),

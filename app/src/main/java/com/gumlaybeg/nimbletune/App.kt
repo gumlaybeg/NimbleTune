@@ -29,9 +29,20 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.Dns
+import okhttp3.OkHttpClient
 import timber.log.Timber
+import java.io.IOException
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.util.*
+import java.util.concurrent.TimeUnit
 
 @HiltAndroidApp
 class App : Application(), ImageLoaderFactory {
@@ -59,14 +70,19 @@ class App : Application(), ImageLoaderFactory {
         }
 
         if (dataStore[ProxyEnabledKey] == true) {
-            try {
-                YouTube.proxy = Proxy(
-                    dataStore[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP),
-                    dataStore[ProxyUrlKey]!!.toInetSocketAddress()
-                )
-            } catch (e: Exception) {
-                Toast.makeText(this, "Failed to parse proxy url.", LENGTH_SHORT).show()
-                reportException(e)
+            val proxyAddress = dataStore[ProxyUrlKey]?.toInetSocketAddressOrNull()
+            if (proxyAddress != null) {
+                try {
+                    YouTube.proxy = Proxy(
+                        dataStore[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP),
+                        proxyAddress
+                    )
+                } catch (e: Exception) {
+                    Toast.makeText(this, "Failed to parse proxy url.", LENGTH_SHORT).show()
+                    reportException(e)
+                }
+            } else {
+                DebugLogManager.logWarn("App", "Proxy enabled without a valid host:port address; skipping proxy.")
             }
         }
 
@@ -122,9 +138,30 @@ class App : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         val cacheSize = dataStore[MaxImageCacheSizeKey]
+        val imageHttpClient = OkHttpClient.Builder()
+            .connectionPool(ConnectionPool(8, 5, TimeUnit.MINUTES))
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(30, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .proxySelector(object : ProxySelector() {
+                override fun select(uri: URI?): List<Proxy> = listOf(YouTube.proxy ?: Proxy.NO_PROXY)
+                override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
+            })
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    val addresses = Dns.SYSTEM.lookup(hostname)
+                    val ipv4 = addresses.filterIsInstance<Inet4Address>()
+                    val ipv6 = addresses.filterIsInstance<Inet6Address>()
+                    return ipv4 + ipv6
+                }
+            })
+            .build()
 
         if (cacheSize == 0) {
             return ImageLoader.Builder(this)
+                .okHttpClient(imageHttpClient)
                 .crossfade(true)
                 .respectCacheHeaders(false)
                 .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
@@ -133,6 +170,7 @@ class App : Application(), ImageLoaderFactory {
         }
 
         return ImageLoader.Builder(this)
+            .okHttpClient(imageHttpClient)
             .crossfade(true)
             .respectCacheHeaders(false)
             .allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)

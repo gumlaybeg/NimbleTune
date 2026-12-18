@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Deselect
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -18,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.R
@@ -75,7 +71,7 @@ fun RowScope.SelectHeader(
             size = 34.dp,
         ) {
             Icon(
-                Icons.Rounded.MoreVert,
+                painter = painterResource(R.drawable.solar_more_vert),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
@@ -88,7 +84,7 @@ fun RowScope.SelectHeader(
             size = 34.dp,
         ) {
             Icon(
-                imageVector = if (allSelected) Icons.Rounded.SelectAll else Icons.Rounded.Deselect,
+                painter = painterResource(if (allSelected) R.drawable.solar_select_all else R.drawable.solar_deselect),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )
@@ -99,7 +95,7 @@ fun RowScope.SelectHeader(
             size = 34.dp,
         ) {
             Icon(
-                Icons.Rounded.Close,
+                painter = painterResource(R.drawable.solar_close),
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
             )

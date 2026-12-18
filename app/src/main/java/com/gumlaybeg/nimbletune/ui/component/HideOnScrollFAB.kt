@@ -14,13 +14,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
@@ -51,7 +48,7 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FresnelFab(
             onClick = onClick,
-            prominent = icon == R.drawable.shuffle,
+            prominent = icon == R.drawable.shuffle || icon == R.drawable.solar_shuffle,
             modifier = Modifier.padding(16.dp),
         ) {
             Icon(
@@ -69,7 +66,7 @@ fun BoxScope.HideOnScrollFAB(
     lazyListState: LazyGridState,
     @DrawableRes icon: Int,
     backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == R.drawable.shuffle),
+    useLiquidGlass: Boolean = (icon == R.drawable.shuffle || icon == R.drawable.solar_shuffle),
     onClick: () -> Unit,
 ) {
     AnimatedVisibility(
@@ -85,45 +82,11 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FresnelFab(
             onClick = onClick,
-            prominent = icon == R.drawable.shuffle,
+            prominent = icon == R.drawable.shuffle || icon == R.drawable.solar_shuffle,
             modifier = Modifier.padding(16.dp),
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun BoxScope.HideOnScrollFAB(
-    visible: Boolean = true,
-    lazyListState: LazyGridState,
-    icon: ImageVector,
-    backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = LocalLiquidGlassEnabled.current,
-    onClick: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(260)),
-        exit = fadeOut(tween(220)),
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-            )
-    ) {
-        FresnelFab(
-            onClick = onClick,
-            prominent = icon == Icons.Rounded.Shuffle,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Icon(
-                imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )
@@ -137,7 +100,7 @@ fun BoxScope.HideOnScrollFAB(
     scrollState: ScrollState,
     @DrawableRes icon: Int,
     backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == R.drawable.shuffle),
+    useLiquidGlass: Boolean = (icon == R.drawable.shuffle || icon == R.drawable.solar_shuffle),
     onClick: () -> Unit,
 ) {
     AnimatedVisibility(
@@ -153,79 +116,11 @@ fun BoxScope.HideOnScrollFAB(
     ) {
         FresnelFab(
             onClick = onClick,
-            prominent = icon == R.drawable.shuffle,
+            prominent = icon == R.drawable.shuffle || icon == R.drawable.solar_shuffle,
             modifier = Modifier.padding(16.dp),
         ) {
             Icon(
                 painter = painterResource(icon),
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun BoxScope.HideOnScrollFAB(
-    visible: Boolean = true,
-    lazyListState: LazyListState,
-    icon: ImageVector,
-    backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == Icons.Rounded.Shuffle),
-    onClick: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible && lazyListState.isScrollingUp(),
-        enter = fadeIn(tween(260)),
-        exit = fadeOut(tween(220)),
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-            )
-    ) {
-        FresnelFab(
-            onClick = onClick,
-            prominent = icon == Icons.Rounded.Shuffle,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-@Composable
-fun BoxScope.HideOnScrollFAB(
-    visible: Boolean = true,
-    scrollState: ScrollState,
-    icon: ImageVector,
-    backdrop: Backdrop? = null,
-    useLiquidGlass: Boolean = (icon == Icons.Rounded.Shuffle),
-    onClick: () -> Unit,
-) {
-    AnimatedVisibility(
-        visible = visible && scrollState.isScrollingUp(),
-        enter = fadeIn(tween(260)),
-        exit = fadeOut(tween(220)),
-        modifier = Modifier
-            .align(Alignment.BottomEnd)
-            .windowInsetsPadding(
-                LocalPlayerAwareWindowInsets.current
-                    .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-            )
-    ) {
-        FresnelFab(
-            onClick = onClick,
-            prominent = icon == Icons.Rounded.Shuffle,
-            modifier = Modifier.padding(16.dp),
-        ) {
-            Icon(
-                imageVector = icon,
                 contentDescription = null,
                 modifier = Modifier.size(24.dp),
             )

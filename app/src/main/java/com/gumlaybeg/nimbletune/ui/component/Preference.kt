@@ -12,9 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProvideTextStyle
@@ -28,11 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSwitch
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
@@ -102,7 +101,7 @@ fun PreferenceEntry(
         } else {
             Spacer(Modifier.width(8.dp))
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                painter = painterResource(R.drawable.solar_chevron_right),
                 contentDescription = null,
                 tint = colors.tertiaryContent,
                 modifier = Modifier.size(20.dp),
@@ -159,7 +158,7 @@ fun <T> ListPreference(
                         )
                         if (isSelected) {
                             Icon(
-                                imageVector = Icons.Rounded.Check,
+                                painter = painterResource(R.drawable.solar_check),
                                 contentDescription = null,
                                 tint = colors.accent,
                                 modifier = Modifier.size(20.dp)

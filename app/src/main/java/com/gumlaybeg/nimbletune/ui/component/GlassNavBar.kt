@@ -27,11 +27,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -82,8 +76,7 @@ import kotlin.math.abs
 data class GlassNavTab(
     val route: String,
     val label: String,
-    val icon: ImageVector,
-    @DrawableRes val iconRes: Int? = null,
+    @DrawableRes val iconRes: Int,
     @DrawableRes val selectedIconRes: Int? = null,
 )
 
@@ -211,21 +204,12 @@ fun GlassNavBar(
                 standaloneTab(
                     key = index,
                     icon = {
-                        if (drawableRes != null) {
-                            Icon(
-                                painter = painterResource(drawableRes),
-                                contentDescription = tab.label,
-                                tint = tint,
-                                modifier = Modifier.size(TAB_ICON_SIZE),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = tint,
-                                modifier = Modifier.size(TAB_ICON_SIZE),
-                            )
-                        }
+                        Icon(
+                            painter = painterResource(drawableRes),
+                            contentDescription = tab.label,
+                            tint = tint,
+                            modifier = Modifier.size(TAB_ICON_SIZE),
+                        )
                     },
                     onClick = onClick,
                 )
@@ -233,21 +217,12 @@ fun GlassNavBar(
                 tab(
                     key = index,
                     icon = {
-                        if (drawableRes != null) {
-                            Icon(
-                                painter = painterResource(drawableRes),
-                                contentDescription = tab.label,
-                                tint = tint,
-                                modifier = Modifier.size(TAB_ICON_SIZE),
-                            )
-                        } else {
-                            Icon(
-                                imageVector = tab.icon,
-                                contentDescription = tab.label,
-                                tint = tint,
-                                modifier = Modifier.size(TAB_ICON_SIZE),
-                            )
-                        }
+                        Icon(
+                            painter = painterResource(drawableRes),
+                            contentDescription = tab.label,
+                            tint = tint,
+                            modifier = Modifier.size(TAB_ICON_SIZE),
+                        )
                     },
                     title = {
                         Text(
@@ -530,7 +505,7 @@ private fun GlassNowPlaying(
                     modifier = Modifier.size(glyphSlot),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        painter = painterResource(if (isPlaying) R.drawable.solar_pause else R.drawable.solar_play),
                         contentDescription = if (isPlaying) "Pause" else stringResource(R.string.play),
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),
@@ -549,7 +524,7 @@ private fun GlassNowPlaying(
                     modifier = Modifier.size(glyphSlot),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.SkipNext,
+                        painter = painterResource(R.drawable.solar_skip_next),
                         contentDescription = null,
                         tint = contentColor.copy(alpha = if (canSkipNext) 1f else 0.3f),
                         modifier = Modifier.size(26.dp),

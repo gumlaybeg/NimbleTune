@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune.ui.component
 
 import android.content.Context
 import android.os.PowerManager
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -39,20 +40,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.EditOff
-import androidx.compose.material.icons.rounded.Explicit
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.FolderCopy
-import androidx.compose.material.icons.rounded.LibraryAddCheck
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -80,7 +67,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -208,9 +194,9 @@ fun ListItem(
         else -> Modifier.padding(horizontal = if (classicDesign) 8.dp else 12.dp)
     }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
         modifier = Modifier
+            .fillMaxWidth()
             .heightIn(min = ListItemHeight)
             .then(containerModifier)
             .pointerGlassLiftSquash(
@@ -221,45 +207,48 @@ fun ListItem(
                 squashStrength = 0.03f,
             )
             .clip(rowShape)
-            .then(modifier)
+            .then(modifier),
     ) {
-        Box(
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
-            contentAlignment = Alignment.Center
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ListItemHeight)
+                .padding(vertical = 4.dp),
         ) {
-            thumbnailContent()
-            if (!isAvailable) {
-                Box(
-                    modifier = Modifier
-                        .size(ListThumbnailSize)
-                        .align(Alignment.Center)
-                        .background(
-                            Color.Black.copy(alpha = 0.25f),
-                            thumbShape
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.CloudOff,
-                        contentDescription = null,
-                        tint = Color.White,
+            Box(
+                modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                thumbnailContent()
+                if (!isAvailable) {
+                    Box(
                         modifier = Modifier
-                            .size(ListThumbnailSize / 2)
+                            .size(ListThumbnailSize)
                             .align(Alignment.Center)
-                            .graphicsLayer { alpha = 1f }
-                    )
+                            .background(
+                                Color.Black.copy(alpha = 0.25f),
+                                thumbShape
+                            )
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_cloud_off),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier
+                                .size(ListThumbnailSize / 2)
+                                .align(Alignment.Center)
+                                .graphicsLayer { alpha = 1f }
+                        )
+                    }
                 }
             }
-        }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
-                .padding(start = if (classicDesign) 6.dp else 8.dp)
-        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = if (classicDesign) 6.dp else 8.dp)
             ) {
                 Column(
                     verticalArrangement = Arrangement.Center,
@@ -290,13 +279,16 @@ fun ListItem(
 
                 trailingContent()
             }
+        }
 
-            if (classicDesign && !isActive && isSelected != true) {
-                HorizontalDivider(
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                )
-            }
+        if (classicDesign && !isActive && isSelected != true) {
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(start = ListThumbnailSize + if (classicDesign) 14.dp else 16.dp)
+            )
         }
     }
 }
@@ -566,7 +558,7 @@ fun SongListItem(
                         }
                     ) {
                         Icon(
-                            Icons.Rounded.MoreHoriz,
+                            painter = painterResource(R.drawable.solar_more_horiz),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -579,7 +571,7 @@ fun SongListItem(
                         modifier = dragHandleModifier
                     ) {
                         Icon(
-                            Icons.Rounded.DragHandle,
+                            painter = painterResource(R.drawable.solar_drag_handle),
                             contentDescription = null
                         )
                     }
@@ -693,7 +685,7 @@ fun SongFolderItem(
             }
         ) {
             Icon(
-                Icons.Rounded.MoreHoriz,
+                painter = painterResource(R.drawable.solar_more_horiz),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -786,7 +778,7 @@ fun ArtistListItem(
 
         if (artist.artist.isLocalArtist) {
             Icon(
-                Icons.Rounded.CloudOff,
+                painter = painterResource(R.drawable.solar_cloud_off),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
@@ -836,7 +828,7 @@ fun ArtistGridItem(
 
         if (artist.artist.isLocalArtist) {
             Icon(
-                Icons.Rounded.CloudOff,
+                painter = painterResource(R.drawable.solar_cloud_off),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
@@ -1015,7 +1007,7 @@ fun AlbumGridItem(
 @Composable
 fun AutoPlaylistListItem(
     playlist: PlaylistEntity,
-    thumbnail: ImageVector,
+    @DrawableRes thumbnail: Int,
     modifier: Modifier = Modifier,
     trailingContent: @Composable RowScope.() -> Unit = {},
 ) = ListItem(
@@ -1033,7 +1025,7 @@ fun AutoPlaylistListItem(
                 )
         ) {
             Icon(
-                imageVector = thumbnail,
+                painter = painterResource(thumbnail),
                 contentDescription = null,
                 modifier = Modifier
                     .size(ListThumbnailSize / 2 + 4.dp)
@@ -1048,7 +1040,7 @@ fun AutoPlaylistListItem(
 @Composable
 fun AutoPlaylistGridItem(
     playlist: PlaylistEntity,
-    thumbnail: ImageVector,
+    @DrawableRes thumbnail: Int,
     modifier: Modifier = Modifier,
     fillMaxWidth: Boolean = false,
 ) = GridItem(
@@ -1067,7 +1059,7 @@ fun AutoPlaylistGridItem(
                 )
         ) {
             Icon(
-                imageVector = thumbnail,
+                painter = painterResource(thumbnail),
                 contentDescription = null,
                 tint = LocalContentColor.current.copy(alpha = 0.8f),
                 modifier = Modifier
@@ -1094,7 +1086,7 @@ fun PlaylistListItem(
         getNSongsString(playlist.songCount, playlist.downloadCount),
     badges = {
         Icon(
-            imageVector = if (playlist.playlist.isEditable) Icons.Rounded.Edit else Icons.Rounded.EditOff,
+            painter = painterResource(if (playlist.playlist.isEditable) R.drawable.solar_edit else R.drawable.solar_edit_off),
             contentDescription = null,
             modifier = Modifier
                 .padding(start = 4.dp)
@@ -1103,7 +1095,7 @@ fun PlaylistListItem(
 
         if (playlist.playlist.isLocal) {
             Icon(
-                imageVector = Icons.Rounded.CloudOff,
+                painter = painterResource(R.drawable.solar_cloud_off),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -1594,7 +1586,7 @@ fun ItemThumbnail(
                     .background(brush = radial, shape = CircleShape)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.OndemandVideo,
+                    painter = painterResource(R.drawable.solar_video),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.padding(3.dp)
@@ -1725,7 +1717,7 @@ private object Icon {
     @Composable
     fun Favorite() {
         Icon(
-            imageVector = Icons.Rounded.Favorite,
+            painter = painterResource(R.drawable.solar_heart_bold),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
             modifier = Modifier
@@ -1737,7 +1729,7 @@ private object Icon {
     @Composable
     fun FolderCopy() {
         Icon(
-            imageVector = Icons.Rounded.FolderCopy,
+            painter = painterResource(R.drawable.solar_folder_copy),
             contentDescription = null,
             modifier = Modifier
                 .padding(end = 4.dp)
@@ -1748,7 +1740,7 @@ private object Icon {
     @Composable
     fun Library() {
         Icon(
-            imageVector = Icons.Rounded.LibraryAddCheck,
+            painter = painterResource(R.drawable.solar_library_check),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
@@ -1783,7 +1775,7 @@ private object Icon {
     @Composable
     fun Explicit() {
         Icon(
-            imageVector = Icons.Rounded.Explicit,
+            painter = painterResource(R.drawable.solar_explicit),
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
             modifier = Modifier

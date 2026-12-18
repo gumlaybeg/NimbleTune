@@ -59,14 +59,29 @@ class CoilBitmapLoader(
             if (uri.toString().startsWith("/storage/")) {
                 return@future imageCache.getLocalThumbnail(uri.toString(), false) ?: placeholderImage
             }
-            val result = context.imageLoader.execute(
+            var result = context.imageLoader.execute(
                 ImageRequest.Builder(context)
                     .data(uri)
                     .allowHardware(false)
                     .build()
             )
+            if (result is ErrorResult && isTransientNetworkError(result.throwable)) {
+                result = context.imageLoader.execute(
+                    ImageRequest.Builder(context)
+                        .data(uri)
+                        .allowHardware(false)
+                        .build()
+                )
+            }
             if (result is ErrorResult) {
-                reportException(ExecutionException(result.throwable))
+                if (isTransientNetworkError(result.throwable)) {
+                    DebugLogManager.logWarn(
+                        "CoilBitmapLoader",
+                        "Skipped artwork after transient failure ($uri): ${result.throwable.message ?: result.throwable.javaClass.simpleName}"
+                    )
+                } else {
+                    reportException(ExecutionException(result.throwable))
+                }
                 return@future placeholderImage
             }
             try {
@@ -76,4 +91,15 @@ class CoilBitmapLoader(
                 return@future placeholderImage
             }
         }
+
+    private fun isTransientNetworkError(throwable: Throwable?): Boolean {
+        var current = throwable
+        var depth = 0
+        while (current != null && depth < 10) {
+            if (current is java.io.IOException) return true
+            current = current.cause
+            depth++
+        }
+        return false
+    }
 }

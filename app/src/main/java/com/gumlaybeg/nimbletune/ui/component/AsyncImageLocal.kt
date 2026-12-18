@@ -3,8 +3,6 @@ package com.gumlaybeg.nimbletune.ui.component
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
@@ -18,7 +16,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import com.gumlaybeg.nimbletune.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.launch
@@ -55,7 +55,7 @@ fun AsyncImageLocal(
     imageBitmapState.let { imageBitmap ->
         if (imageBitmap == null) {
             Icon(
-                Icons.Rounded.MusicNote,
+                painter = painterResource(R.drawable.music_note_2_linear),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.secondary,
                 modifier = modifier

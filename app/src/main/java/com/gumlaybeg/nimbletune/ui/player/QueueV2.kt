@@ -22,16 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.RepeatOne
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -59,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -213,7 +204,7 @@ fun QueueV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        painter = painterResource(R.drawable.solar_shuffle),
                         contentDescription = "Shuffle",
                         tint = shuffleContent,
                         modifier = Modifier.size(20.dp)
@@ -233,7 +224,7 @@ fun QueueV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                        painter = painterResource(if (repeatMode == Player.REPEAT_MODE_ONE) R.drawable.solar_repeat_one else R.drawable.solar_repeat),
                         contentDescription = "Repeat",
                         tint = repeatContent,
                         modifier = Modifier.size(20.dp)
@@ -256,7 +247,7 @@ fun QueueV2(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            imageVector = Icons.Rounded.Timer,
+                            painter = painterResource(R.drawable.solar_moon),
                             contentDescription = "Sleep Timer",
                             tint = timerContent,
                             modifier = Modifier.size(20.dp)
@@ -286,7 +277,7 @@ fun QueueV2(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        imageVector = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                        painter = painterResource(if (locked) R.drawable.solar_lock else R.drawable.solar_unlock),
                         contentDescription = "Lock",
                         tint = lockContent,
                         modifier = Modifier.size(20.dp)
@@ -364,7 +355,7 @@ fun QueueV2(
                                                 }
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    painter = painterResource(R.drawable.solar_more_vert),
                                                     contentDescription = "Options",
                                                     tint = adaptiveSecondary
                                                 )
@@ -376,7 +367,7 @@ fun QueueV2(
                                                     modifier = Modifier.draggableHandle()
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Rounded.DragHandle,
+                                                        painter = painterResource(R.drawable.solar_drag_handle),
                                                         contentDescription = "Reorder",
                                                         tint = adaptiveSecondary
                                                     )
@@ -426,7 +417,7 @@ fun QueueV2(
                                             label = "iconAlpha"
                                         )
                                         Icon(
-                                            imageVector = Icons.Rounded.Delete,
+                                            painter = painterResource(R.drawable.solar_trash),
                                             contentDescription = "Delete",
                                             modifier = Modifier.padding(end = 16.dp).alpha(iconAlpha),
                                             tint = MaterialTheme.colorScheme.onError

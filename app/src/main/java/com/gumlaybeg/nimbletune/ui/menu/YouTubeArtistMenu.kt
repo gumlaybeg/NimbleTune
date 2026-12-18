@@ -5,10 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -63,7 +59,7 @@ fun YouTubeArtistMenu(
                 }
             ) {
                 Icon(
-                    painter = painterResource(if (libraryArtist?.artist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                    painter = painterResource(if (libraryArtist?.artist?.bookmarkedAt != null) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                     tint = if (libraryArtist?.artist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
                     contentDescription = null
                 )
@@ -84,7 +80,7 @@ fun YouTubeArtistMenu(
     ) {
         artist.radioEndpoint?.let { watchEndpoint ->
             GridMenuItem(
-                icon = Icons.Rounded.Radio,
+                icon = R.drawable.solar_radio,
                 title = R.string.start_radio
             ) {
                 playerConnection.playQueue(YouTubeQueue(watchEndpoint), isRadio = true)
@@ -93,7 +89,7 @@ fun YouTubeArtistMenu(
         }
         artist.shuffleEndpoint?.let { watchEndpoint ->
             GridMenuItem(
-                icon = Icons.Rounded.Shuffle,
+                icon = R.drawable.solar_shuffle,
                 title = R.string.shuffle
             ) {
                 playerConnection.playQueue(YouTubeQueue(watchEndpoint), isRadio = true)
@@ -101,7 +97,7 @@ fun YouTubeArtistMenu(
             }
         }
         GridMenuItem(
-            icon = Icons.Rounded.Share,
+            icon = R.drawable.solar_share,
             title = R.string.share
         ) {
             val intent = Intent().apply {

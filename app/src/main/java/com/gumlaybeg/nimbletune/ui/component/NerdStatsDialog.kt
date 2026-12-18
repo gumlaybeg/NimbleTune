@@ -25,9 +25,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -51,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -291,7 +289,7 @@ fun NerdStatsDialog(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.QueryStats,
+                            painter = painterResource(R.drawable.graph_up_bold_duotone),
                             contentDescription = stringResource(R.string.nerd_stats),
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(22.dp)
@@ -443,7 +441,7 @@ fun NerdStatsDialog(
                     modifier = Modifier.testTag("nerd_stats_copy_all_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
+                        painter = painterResource(R.drawable.solar_copy),
                         contentDescription = stringResource(R.string.nerd_stats_copy_all),
                         modifier = Modifier.size(16.dp)
                     )

@@ -5,14 +5,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.LibraryAddCheck
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -185,7 +177,7 @@ fun SelectionMediaMetadataMenu(
         )
     ) {
         GridMenuItem(
-            icon = R.drawable.play,
+            icon = R.drawable.solar_play,
             title = R.string.play
         ) {
             onDismiss()
@@ -199,7 +191,7 @@ fun SelectionMediaMetadataMenu(
         }
 
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+            icon = R.drawable.solar_playlist_play,
             title = R.string.play_next,
         ) {
             onDismiss()
@@ -208,7 +200,7 @@ fun SelectionMediaMetadataMenu(
         }
 
         GridMenuItem(
-            icon = R.drawable.shuffle,
+            icon = R.drawable.solar_shuffle,
             title = R.string.shuffle
         ) {
             onDismiss()
@@ -223,14 +215,14 @@ fun SelectionMediaMetadataMenu(
         }
 
         GridMenuItem(
-            icon = R.drawable.queue_music,
+            icon = R.drawable.playlist_2_linear,
             title = R.string.add_to_queue
         ) {
             showChooseQueueDialog = true
         }
 
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+            icon = R.drawable.solar_playlist_add,
             title = R.string.add_to_playlist
         ) {
             showChoosePlaylistDialog = true
@@ -239,7 +231,7 @@ fun SelectionMediaMetadataMenu(
         if (!allLocal) {
             if (allInLibrary) {
                 GridMenuItem(
-                    icon = Icons.Rounded.LibraryAddCheck,
+                    icon = R.drawable.solar_library_check,
                     title = R.string.remove_all_from_library
                 ) {
                     database.transaction {
@@ -250,7 +242,7 @@ fun SelectionMediaMetadataMenu(
                 }
             } else {
                 GridMenuItem(
-                    icon = Icons.Rounded.LibraryAdd,
+                    icon = R.drawable.music_library_2_linear,
                     title = R.string.add_all_to_library
                 ) {
                     database.transaction {
@@ -265,7 +257,7 @@ fun SelectionMediaMetadataMenu(
         }
 
         GridMenuItem(
-            icon = if (allLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            icon = if (allLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear,
             tint = { if (allLiked) MaterialTheme.colorScheme.error else LocalContentColor.current },
             title = if (allLiked) R.string.action_remove_like_all else R.string.action_like_all,
         ) {
@@ -295,7 +287,7 @@ fun SelectionMediaMetadataMenu(
 
         if (onRemoveFromHistory != null) {
             GridMenuItem(
-                icon = Icons.Rounded.Delete,
+                icon = R.drawable.solar_trash,
                 title = R.string.remove_from_history,
             ) {
                 onRemoveFromHistory()

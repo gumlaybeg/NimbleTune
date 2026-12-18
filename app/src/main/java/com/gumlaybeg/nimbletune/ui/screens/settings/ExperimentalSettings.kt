@@ -15,12 +15,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ConfirmationNumber
-import androidx.compose.material.icons.rounded.DeveloperMode
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Swipe
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +29,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -134,7 +128,7 @@ fun ExperimentalSettings(
                 title = stringResource(R.string.experimental_settings_title),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Swipe),
+                        icon = painterResource(R.drawable.solar_swipe),
                         title = { Text(stringResource(R.string.swipe_to_skip_title)) },
                         description = { Text(stringResource(R.string.swipe_to_skip_description)) },
                         trailingContent = {
@@ -146,7 +140,7 @@ fun ExperimentalSettings(
                         onClick = { onSwipeToSkipChange(!swipeToSkip) }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.DeveloperMode),
+                        icon = painterResource(R.drawable.solar_code),
                         title = { Text(stringResource(R.string.dev_settings_title)) },
                         description = { Text(stringResource(R.string.dev_settings_description)) },
                         trailingContent = {
@@ -158,7 +152,7 @@ fun ExperimentalSettings(
                         onClick = { onDevSettingsChange(!devSettings) }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Sync),
+                        icon = painterResource(R.drawable.solar_sync_alt),
                         title = { Text(stringResource(R.string.scanner_manual_btn)) },
                         description = { Text("Trigger full sync across remote songs, albums, and playlists") },
                         onClick = {
@@ -182,7 +176,7 @@ fun ExperimentalSettings(
                     title = stringResource(R.string.settings_debug),
                     items = listOf(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.ConfirmationNumber),
+                            icon = painterResource(R.drawable.solar_ticket),
                             title = { Text("Launch Setup Wizard") },
                             description = { Text("Re-run the initial onboarding configuration wizard") },
                             onClick = {
@@ -192,7 +186,7 @@ fun ExperimentalSettings(
                             }
                         ),
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.ErrorOutline),
+                            icon = painterResource(R.drawable.solar_warning),
                             title = { Text("Nuke Local Database") },
                             description = { Text("Delete all cached local songs, artists, albums, and genres") },
                             onClick = { showNukeDialog = true }

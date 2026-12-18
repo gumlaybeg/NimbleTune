@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -34,10 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -67,13 +64,13 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -91,6 +88,7 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.kyant.backdrop.Backdrop
@@ -102,7 +100,7 @@ import kotlin.math.roundToInt
 data class FresnelMenuItem(
     val id: String = "",
     val title: String,
-    val icon: ImageVector? = null,
+    @DrawableRes val iconRes: Int? = null,
     val systemName: String? = null,
     val secondaryText: String? = null,
     val subtitle: String? = null,
@@ -290,7 +288,7 @@ private data class MenuColumns(val checks: Boolean, val icons: Boolean)
 
 private fun resolveMenuColumns(items: List<FresnelMenuItem>): MenuColumns {
     val checks = items.any { it.isSelected || it.checked != null }
-    val icons = !checks || items.any { it.icon != null || it.systemName != null || it.iconComposable != null }
+    val icons = !checks || items.any { it.iconRes != null || it.systemName != null || it.iconComposable != null }
     return MenuColumns(checks, icons)
 }
 
@@ -381,7 +379,7 @@ fun FresnelCascadingMenu(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                            painter = painterResource(R.drawable.solar_chevron_left),
                             contentDescription = "Back",
                             tint = colors.accent,
                             modifier = Modifier.size(20.dp),
@@ -446,9 +444,9 @@ fun FresnelCascadingMenu(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            if (item.icon != null) {
+                            if (item.iconRes != null) {
                                 Icon(
-                                    imageVector = item.icon,
+                                    painter = painterResource(item.iconRes),
                                     contentDescription = null,
                                     tint = rowColor,
                                     modifier = Modifier.size(20.dp),
@@ -493,7 +491,7 @@ fun FresnelCascadingMenu(
                         ) {
                             if (item.effectiveChecked) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Check,
+                                    painter = painterResource(R.drawable.solar_check),
                                     contentDescription = "Selected",
                                     tint = colors.accent,
                                     modifier = Modifier.size(18.dp),
@@ -508,7 +506,7 @@ fun FresnelCascadingMenu(
                             }
                             if (item.effectiveSubItems.isNotEmpty()) {
                                 Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    painter = painterResource(R.drawable.solar_chevron_right),
                                     contentDescription = "Submenu",
                                     tint = colors.secondaryContent,
                                     modifier = Modifier.size(18.dp),
@@ -911,7 +909,7 @@ fun FresnelCascadingMenu(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                                        painter = painterResource(R.drawable.solar_chevron_left),
                                                         contentDescription = "Back",
                                                         tint = colors.accent,
                                                         modifier = Modifier.size(20.dp),
@@ -994,7 +992,7 @@ fun FresnelCascadingMenu(
                                                             ) {
                                                                 if (item.effectiveChecked) {
                                                                     Icon(
-                                                                        imageVector = Icons.Rounded.Check,
+                                                                        painter = painterResource(R.drawable.solar_check),
                                                                         contentDescription = "Selected",
                                                                         tint = colors.content,
                                                                         modifier = Modifier.size(16.dp),
@@ -1004,14 +1002,14 @@ fun FresnelCascadingMenu(
                                                             Spacer(Modifier.width(MenuCheckSpacing))
                                                         }
 
-                                                        if (columns.icons && (item.icon != null || item.systemName != null || item.iconComposable != null)) {
+                                                        if (columns.icons && (item.iconRes != null || item.systemName != null || item.iconComposable != null)) {
                                                             Box(
                                                                 modifier = Modifier.width(MenuIconSize),
                                                                 contentAlignment = Alignment.Center,
                                                             ) {
                                                                 when {
-                                                                    item.icon != null -> Icon(
-                                                                        imageVector = item.icon,
+                                                                    item.iconRes != null -> Icon(
+                                                                        painter = painterResource(item.iconRes),
                                                                         contentDescription = null,
                                                                         tint = iconTint,
                                                                         modifier = Modifier.size(MenuIconSize),
@@ -1063,7 +1061,7 @@ fun FresnelCascadingMenu(
                                                         if (sub.isNotEmpty()) {
                                                             Spacer(Modifier.width(6.dp))
                                                             Icon(
-                                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                                painter = painterResource(R.drawable.solar_chevron_right),
                                                                 contentDescription = if (expandedDescription.isNotBlank()) expandedDescription else "Submenu",
                                                                 tint = colors.secondaryContent,
                                                                 modifier = Modifier.size(18.dp),

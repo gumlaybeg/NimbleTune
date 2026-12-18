@@ -264,6 +264,7 @@ class MusicService : MediaLibraryService(),
     private var crossfadeMonitorJob: Job? = null
     private var activeCrossfadeJob: Job? = null
     private var isCrossfading = false
+    private var isCrossfadeHandoffInProgress = false
     private var crossfadeTargetIndex = C.INDEX_UNSET
     private var crossfadeInitiatedForIndex = -1
     private var crossfadePlayer: ExoPlayer? = null
@@ -542,7 +543,9 @@ class MusicService : MediaLibraryService(),
                             }
                             schedulePrefetchNextTrack()
                             updateCrossfadeMonitor()
-                        } else if (playbackState == Player.STATE_ENDED || playbackState == STATE_IDLE) {
+                        } else if ((playbackState == Player.STATE_ENDED || playbackState == STATE_IDLE) &&
+                            !isCrossfadeHandoffInProgress
+                        ) {
                             cancelCrossfade()
                         }
                     }
@@ -553,11 +556,14 @@ class MusicService : MediaLibraryService(),
                         reason: Int
                     ) {
                         super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                        if (reason == Player.DISCONTINUITY_REASON_SEEK &&
-                            newPosition.mediaItemIndex != crossfadeTargetIndex
-                        ) {
-                            cancelCrossfade()
-                            crossfadeInitiatedForIndex = -1
+                        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                            val matchesHandoffTarget =
+                                crossfadeTargetIndex != C.INDEX_UNSET &&
+                                    newPosition.mediaItemIndex == crossfadeTargetIndex
+                            if (!matchesHandoffTarget) {
+                                cancelCrossfade()
+                                crossfadeInitiatedForIndex = -1
+                            }
                         }
                     }
 
@@ -576,14 +582,15 @@ class MusicService : MediaLibraryService(),
 
                     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                         super.onMediaItemTransition(mediaItem, reason)
-                        val isCrossfadeHandoff = crossfadeTargetIndex != C.INDEX_UNSET &&
+                        val isCrossfadeHandoff = (isCrossfadeHandoffInProgress || crossfadeTargetIndex != C.INDEX_UNSET) &&
+                            crossfadeTargetIndex != C.INDEX_UNSET &&
                             player.currentMediaItemIndex == crossfadeTargetIndex &&
                             (reason == MEDIA_ITEM_TRANSITION_REASON_SEEK ||
                                 reason == MEDIA_ITEM_TRANSITION_REASON_AUTO)
                         if (!isCrossfadeHandoff) {
                             cancelCrossfade()
                             crossfadeInitiatedForIndex = -1
-                        } else {
+                        } else if (!isCrossfadeHandoffInProgress) {
                             crossfadeTargetIndex = C.INDEX_UNSET
                         }
                         val newMediaId = mediaItem?.mediaId
@@ -1169,6 +1176,9 @@ class MusicService : MediaLibraryService(),
                 /* handleAudioFocus = */ false,
             )
             .build()
+            .apply {
+                setSeekParameters(SeekParameters.EXACT)
+            }
         crossfadePlayer = built
         return built
     }
@@ -1177,6 +1187,7 @@ class MusicService : MediaLibraryService(),
         activeCrossfadeJob?.cancel()
         activeCrossfadeJob = null
         isCrossfading = false
+        isCrossfadeHandoffInProgress = false
         crossfadeTargetIndex = C.INDEX_UNSET
         crossfadePlayer?.let { aux ->
             if (!aux.isReleased) {
@@ -1278,7 +1289,7 @@ class MusicService : MediaLibraryService(),
                 if (!isActive || player.isReleased || !player.playWhenReady) return@launch
 
                 val remainingBeforeFade = if (player.duration > 0L) {
-                    (player.duration - player.currentPosition - 320L).coerceAtLeast(180L)
+                    (player.duration - player.currentPosition - 480L).coerceAtLeast(180L)
                 } else {
                     fadeDurationMs
                 }
@@ -1312,7 +1323,7 @@ class MusicService : MediaLibraryService(),
                     aux.volume = (targetVol * inGain).coerceIn(0f, 1f)
 
                     if (t >= 1f || player.playbackState == Player.STATE_ENDED ||
-                        (player.duration > 0L && player.duration - player.currentPosition <= 260L)
+                        (player.duration > 0L && player.duration - player.currentPosition <= 450L)
                     ) {
                         break
                     }
@@ -1321,54 +1332,93 @@ class MusicService : MediaLibraryService(),
 
                 if (!isActive || player.isReleased || !player.playWhenReady) return@launch
 
-                // Hand incoming track back from aux -> main player seamlessly while aux keeps playing.
+                // Hand incoming track back from aux -> main player seamlessly while aux keeps playing at full volume.
+                isCrossfadeHandoffInProgress = true
                 crossfadeTargetIndex = nextIndex
-                player.volume = 0f
-                val leadMs = 140L
-                val seekStartPos = aux.currentPosition.coerceAtLeast(0L) + leadMs
-                player.seekTo(nextIndex, seekStartPos)
+                aux.volume = effectiveVolume
 
-                var mainReadyWait = 0L
-                while (isActive && !player.isReleased &&
-                    (player.currentMediaItemIndex != nextIndex ||
-                        player.playbackState != Player.STATE_READY ||
-                        (!player.isPlaying && player.playWhenReady)) &&
-                    mainReadyWait < 2_500L
-                ) {
-                    delay(12L)
-                    mainReadyWait += 12L
+                // Quietly pause/mute outgoing main player before seek so it never hits STATE_ENDED mid-handoff.
+                player.volume = 0f
+                player.playWhenReady = false
+
+                var handoffPos = aux.currentPosition.coerceAtLeast(0L) + 520L
+                var aligned = false
+                for (attempt in 0 until 2) {
+                    if (!isActive || player.isReleased) break
+                    player.volume = 0f
+                    player.playWhenReady = false
+                    player.seekTo(nextIndex, handoffPos)
+
+                    var readyWait = 0L
+                    while (isActive && !player.isReleased &&
+                        (player.currentMediaItemIndex != nextIndex ||
+                            player.playbackState != Player.STATE_READY) &&
+                        readyWait < 2_500L
+                    ) {
+                        delay(12L)
+                        readyWait += 12L
+                    }
+                    if (!isActive || player.isReleased || player.playbackState != Player.STATE_READY) {
+                        break
+                    }
+
+                    val auxNow = aux.currentPosition.coerceAtLeast(0L)
+                    if (auxNow <= handoffPos - 24L || attempt == 1) {
+                        aligned = true
+                        break
+                    }
+                    // Preparation took longer than the lead; re-target tightly since the segment is now buffered.
+                    handoffPos = auxNow + 340L
                 }
 
                 if (!isActive || player.isReleased) return@launch
-                if (!player.isPlaying && player.playWhenReady && player.playbackState == Player.STATE_READY) {
+
+                if (aligned) {
+                    while (isActive && !player.isReleased &&
+                        aux.currentPosition < handoffPos - 36L
+                    ) {
+                        delay(10L)
+                    }
+                }
+
+                if (!isActive || player.isReleased) return@launch
+
+                // Start main player silently while aux continues carrying audio uninterrupted.
+                player.volume = 0f
+                player.playWhenReady = true
+                if (!player.isPlaying) {
                     player.play()
                 }
 
-                // Wait briefly for main player audio frames to start advancing before cross-blending aux out.
+                // Wait until main player has actually primed its AudioTrack and is outputting frames.
+                val expectedPrimePos = player.currentPosition.coerceAtLeast(handoffPos) + 55L
                 var frameWait = 0L
                 while (isActive && !player.isReleased &&
-                    player.currentPosition <= seekStartPos &&
-                    frameWait < 96L
+                    (!player.isPlaying || player.currentPosition < expectedPrimePos) &&
+                    frameWait < 600L
                 ) {
                     delay(12L)
                     frameWait += 12L
                 }
 
-                // Smooth micro-handoff over 72ms so main player reaches full volume before aux stops.
-                val handoffSteps = 6
+                // Equal-power cross-mix (120ms) so main reaches full gain with zero dip or double-attack before aux stops.
+                val handoffSteps = 8
                 for (step in 1..handoffSteps) {
                     if (!isActive || player.isReleased) break
                     val frac = step.toFloat() / handoffSteps.toFloat()
+                    val mixAngle = frac * (PI / 2.0)
                     val vol = effectiveVolume
-                    player.volume = (vol * frac).coerceIn(0f, 1f)
-                    aux.volume = (vol * (1f - frac)).coerceIn(0f, 1f)
-                    delay(12L)
+                    player.volume = (vol * sin(mixAngle).toFloat()).coerceIn(0f, 1f)
+                    aux.volume = (vol * cos(mixAngle).toFloat()).coerceIn(0f, 1f)
+                    delay(15L)
                 }
                 if (!player.isReleased) {
                     player.volume = effectiveVolume
                 }
+                delay(24L)
             } finally {
                 isCrossfading = false
+                isCrossfadeHandoffInProgress = false
                 crossfadeTargetIndex = C.INDEX_UNSET
                 if (!player.isReleased) {
                     player.volume = effectiveVolume

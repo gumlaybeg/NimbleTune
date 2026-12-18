@@ -70,8 +70,8 @@ private object YouLyPlusApi {
     private val client by lazy {
         HttpClient(OkHttp) {
             install(HttpTimeout) {
-                connectTimeoutMillis = 3_000
-                requestTimeoutMillis = 8_000
+                connectTimeoutMillis = 8_000
+                requestTimeoutMillis = 15_000
             }
             install(ContentNegotiation) {
                 json(

@@ -1,14 +1,10 @@
 package com.gumlaybeg.nimbletune.viewmodels
 
 import android.content.Context
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.SongSortDescendingKey
 import com.gumlaybeg.nimbletune.constants.SongSortType
 import com.gumlaybeg.nimbletune.constants.SongSortTypeKey
@@ -37,11 +33,11 @@ class AutoPlaylistViewModel @Inject constructor(
 ) : ViewModel() {
     val playlistId = savedStateHandle.get<String>("playlistId")!!
 
-    val thumbnail: StateFlow<ImageVector> = MutableStateFlow(
+    val thumbnail: StateFlow<Int> = MutableStateFlow(
         when (playlistId) {
-            "liked" -> Icons.Rounded.Favorite
-            "downloaded" -> Icons.Rounded.CloudDownload
-            else -> Icons.AutoMirrored.Rounded.QueueMusic
+            "liked" -> R.drawable.solar_heart_bold
+            "downloaded" -> R.drawable.solar_download
+            else -> R.drawable.playlist_2_linear
         }
     ).asStateFlow()
 

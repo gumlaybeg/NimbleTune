@@ -6,6 +6,7 @@ import com.zionhuang.kugou.models.SearchLyricsResponse
 import com.zionhuang.kugou.models.SearchSongResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.compression.ContentEncoding
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -32,6 +33,11 @@ private val client = HttpClient {
         json(json)
         json(json, ContentType.Text.Html)
         json(json, ContentType.Text.Plain)
+    }
+
+    install(HttpTimeout) {
+        connectTimeoutMillis = 8_000
+        requestTimeoutMillis = 15_000
     }
 
     install(ContentEncoding) {

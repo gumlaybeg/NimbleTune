@@ -23,12 +23,9 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -152,10 +149,12 @@ fun LibraryAlbumsScreen(
                 size = 38.dp,
             ) {
                 Icon(
-                    imageVector = when (albumViewType) {
-                        LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                        LibraryViewType.GRID -> Icons.Rounded.GridView
-                    },
+                    painter = painterResource(
+                        when (albumViewType) {
+                            LibraryViewType.LIST -> R.drawable.solar_list
+                            LibraryViewType.GRID -> R.drawable.solar_grid
+                        }
+                    ),
                     contentDescription = stringResource(R.string.albums),
                     modifier = Modifier.size(19.dp),
                 )
@@ -259,7 +258,7 @@ fun LibraryAlbumsScreen(
                                         .animateItem()
                                 ) {
                                     EmptyPlaceholder(
-                                        icon = Icons.Rounded.Album,
+                                        icon = R.drawable.vinyl_record_linear,
                                         text = stringResource(R.string.library_album_empty),
                                     )
                                 }
@@ -336,7 +335,7 @@ fun LibraryAlbumsScreen(
                                         .animateItem()
                                 ) {
                                     EmptyPlaceholder(
-                                        icon = Icons.Rounded.Album,
+                                        icon = R.drawable.vinyl_record_linear,
                                         text = stringResource(R.string.library_album_empty),
                                     )
                                 }

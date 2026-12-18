@@ -16,10 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -35,11 +33,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
@@ -151,7 +149,7 @@ fun SwipeToQueueBox(
                 DragActionIcon(
                     color = MaterialTheme.colorScheme.primary,
                     tint = MaterialTheme.colorScheme.onPrimary,
-                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    iconRes = R.drawable.solar_playlist_play,
                     modifier = Modifier
                         .alpha(if (progress.intValue == 1) 1f else 0.6f)
                         .width(defaultActionSize)
@@ -165,7 +163,7 @@ fun SwipeToQueueBox(
                 DragActionIcon(
                     color = MaterialTheme.colorScheme.secondary,
                     tint = MaterialTheme.colorScheme.onSecondary,
-                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    iconRes = R.drawable.solar_playlist_add,
                     modifier = Modifier
                         .alpha(if (progress.intValue == 2) 1f else 0.6f)
                         .width(defaultActionSize)
@@ -210,7 +208,7 @@ fun DragActionIcon(
     modifier: Modifier,
     color: Color,
     tint: Color,
-    icon: ImageVector
+    @DrawableRes iconRes: Int
 ) {
     Box(
         modifier = modifier.background(color),
@@ -225,7 +223,7 @@ fun DragActionIcon(
                     .padding(vertical = 5.dp)
                     .padding(horizontal = 10.dp)
                     .size(50.dp),
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = tint
             )

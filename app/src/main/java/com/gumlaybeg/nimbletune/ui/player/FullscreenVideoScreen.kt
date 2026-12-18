@@ -48,27 +48,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.AspectRatio
-import androidx.compose.material.icons.rounded.ClosedCaption
-import androidx.compose.material.icons.rounded.ClosedCaptionDisabled
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.Forward10
-import androidx.compose.material.icons.rounded.FullscreenExit
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.Replay10
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Speed
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -100,13 +80,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -528,7 +508,7 @@ fun FullscreenVideoScreen(
                 .padding(start = 36.dp),
         ) {
             SeekFeedbackPill(
-                icon = Icons.Rounded.Replay10,
+                iconRes = R.drawable.solar_replay_10,
                 label = "-${seekFeedbackSeconds}s",
             )
         }
@@ -542,7 +522,7 @@ fun FullscreenVideoScreen(
                 .padding(end = 36.dp),
         ) {
             SeekFeedbackPill(
-                icon = Icons.Rounded.Forward10,
+                iconRes = R.drawable.solar_forward_10,
                 label = "+${seekFeedbackSeconds}s",
             )
         }
@@ -617,7 +597,7 @@ fun FullscreenVideoScreen(
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.LockOpen,
+                        painter = painterResource(R.drawable.solar_unlock),
                         contentDescription = stringResource(R.string.video_unlock_controls),
                         tint = Color.White,
                         modifier = Modifier.size(20.dp),
@@ -670,7 +650,7 @@ fun FullscreenVideoScreen(
                                 .testTag("fullscreen_exit_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.FullscreenExit,
+                                painter = painterResource(R.drawable.solar_fullscreen_exit),
                                 contentDescription = stringResource(R.string.video_exit_fullscreen),
                                 tint = Color.White,
                                 modifier = Modifier.size(26.dp),
@@ -726,7 +706,7 @@ fun FullscreenVideoScreen(
                                     .testTag("fullscreen_captions_button"),
                             ) {
                                 Icon(
-                                    imageVector = if (captionsEnabled) Icons.Rounded.ClosedCaption else Icons.Rounded.ClosedCaptionDisabled,
+                                    painter = painterResource(if (captionsEnabled) R.drawable.solar_lyrics else R.drawable.solar_lyrics_off),
                                     contentDescription = stringResource(R.string.video_captions),
                                     tint = if (captionsEnabled) MaterialTheme.colorScheme.primary else Color.White,
                                     modifier = Modifier.size(24.dp),
@@ -741,7 +721,7 @@ fun FullscreenVideoScreen(
                                 .testTag("fullscreen_lock_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Lock,
+                                painter = painterResource(R.drawable.solar_lock),
                                 contentDescription = stringResource(R.string.video_lock_controls),
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp),
@@ -755,7 +735,7 @@ fun FullscreenVideoScreen(
                                 .testTag("fullscreen_like_button"),
                         ) {
                             Icon(
-                                imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                painter = painterResource(if (isLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                                 contentDescription = stringResource(R.string.video_like),
                                 tint = if (isLiked) MaterialTheme.colorScheme.error else Color.White,
                                 modifier = Modifier.size(22.dp),
@@ -780,7 +760,7 @@ fun FullscreenVideoScreen(
                                 .testTag("fullscreen_more_button"),
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.MoreVert,
+                                painter = painterResource(R.drawable.solar_more_vert),
                                 contentDescription = stringResource(R.string.video_more_options),
                                 tint = Color.White,
                                 modifier = Modifier.size(22.dp),
@@ -798,7 +778,7 @@ fun FullscreenVideoScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     TheaterTransportButton(
-                        icon = Icons.Rounded.SkipPrevious,
+                        iconRes = R.drawable.solar_skip_prev,
                         contentDescription = stringResource(R.string.video_previous),
                         enabled = canSkipPrevious,
                         sizeDp = 48,
@@ -808,7 +788,7 @@ fun FullscreenVideoScreen(
                     )
 
                     TheaterTransportButton(
-                        icon = Icons.Rounded.Replay10,
+                        iconRes = R.drawable.solar_replay_10,
                         contentDescription = stringResource(R.string.video_seek_back_10),
                         enabled = true,
                         sizeDp = 48,
@@ -841,11 +821,13 @@ fun FullscreenVideoScreen(
                                 )
                             } else {
                                 Icon(
-                                    imageVector = when {
-                                        playbackState == Player.STATE_ENDED -> Icons.Rounded.Replay
-                                        isPlaying -> Icons.Rounded.Pause
-                                        else -> Icons.Rounded.PlayArrow
-                                    },
+                                    painter = painterResource(
+                                        when {
+                                            playbackState == Player.STATE_ENDED -> R.drawable.solar_replay
+                                            isPlaying -> R.drawable.solar_pause
+                                            else -> R.drawable.solar_play
+                                        }
+                                    ),
                                     contentDescription = if (isPlaying) stringResource(R.string.video_pause) else stringResource(R.string.play),
                                     tint = Color.White,
                                     modifier = Modifier.size(38.dp),
@@ -855,7 +837,7 @@ fun FullscreenVideoScreen(
                     }
 
                     TheaterTransportButton(
-                        icon = Icons.Rounded.Forward10,
+                        iconRes = R.drawable.solar_forward_10,
                         contentDescription = stringResource(R.string.video_seek_forward_10),
                         enabled = true,
                         sizeDp = 48,
@@ -865,7 +847,7 @@ fun FullscreenVideoScreen(
                     )
 
                     TheaterTransportButton(
-                        icon = Icons.Rounded.SkipNext,
+                        iconRes = R.drawable.solar_skip_next,
                         contentDescription = stringResource(R.string.video_next),
                         enabled = canSkipNext,
                         sizeDp = 48,
@@ -956,14 +938,14 @@ fun FullscreenVideoScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TheaterActionChip(
-                            icon = Icons.Rounded.Speed,
+                            iconRes = R.drawable.solar_speed,
                             label = speedText,
                             onClick = { showSpeedDialog = true },
                             modifier = Modifier.testTag("fullscreen_speed_button"),
                         )
 
                         TheaterActionChip(
-                            icon = Icons.Rounded.MusicNote,
+                            iconRes = R.drawable.music_note_2_linear,
                             label = stringResource(R.string.video_audio_only),
                             onClick = {
                                 playerConnection.setVideoEnabled(false)
@@ -973,7 +955,7 @@ fun FullscreenVideoScreen(
                         )
 
                         TheaterActionChip(
-                            icon = Icons.Rounded.AspectRatio,
+                            iconRes = R.drawable.solar_fullscreen,
                             label = scaleLabel,
                             onClick = {
                                 scaleMode = when (scaleMode) {
@@ -986,14 +968,14 @@ fun FullscreenVideoScreen(
                         )
 
                         TheaterActionChip(
-                            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                            iconRes = R.drawable.playlist_2_linear,
                             label = stringResource(R.string.queue),
                             onClick = { showQueueSheet = true },
                             modifier = Modifier.testTag("fullscreen_queue_button"),
                         )
 
                         TheaterActionChip(
-                            icon = Icons.Rounded.ScreenRotation,
+                            iconRes = R.drawable.solar_refresh,
                             label = stringResource(R.string.video_rotate),
                             onClick = {
                                 activity?.requestedOrientation = if (isLandscape) {
@@ -1039,7 +1021,7 @@ fun FullscreenVideoScreen(
 
 @Composable
 private fun TheaterTransportButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String?,
     enabled: Boolean,
     sizeDp: Int,
@@ -1056,7 +1038,7 @@ private fun TheaterTransportButton(
     ) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = contentDescription,
                 tint = Color.White.copy(alpha = if (enabled) 1f else 0.38f),
                 modifier = Modifier.size(iconSizeDp.dp),
@@ -1067,7 +1049,7 @@ private fun TheaterTransportButton(
 
 @Composable
 private fun TheaterActionChip(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1084,7 +1066,7 @@ private fun TheaterActionChip(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier.size(16.dp),
@@ -1102,7 +1084,7 @@ private fun TheaterActionChip(
 
 @Composable
 private fun SeekFeedbackPill(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
 ) {
     Surface(
@@ -1114,7 +1096,7 @@ private fun SeekFeedbackPill(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(iconRes),
                 contentDescription = label,
                 tint = Color.White,
                 modifier = Modifier.size(28.dp),

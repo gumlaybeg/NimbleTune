@@ -173,12 +173,18 @@ class InnerTube {
                 retryOnConnectionFailure(true)
                 
                 // Cache configuration for better performance
-                cache(
-                    okhttp3.Cache(
-                        directory = java.io.File(System.getProperty("java.io.tmpdir"), "http_cache"),
-                        maxSize = 50L * 1024L * 1024L // 50 MB
-                    )
-                )
+                System.getProperty("java.io.tmpdir")
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { tmpDir ->
+                        runCatching {
+                            cache(
+                                okhttp3.Cache(
+                                    directory = java.io.File(tmpDir, "http_cache"),
+                                    maxSize = 50L * 1024L * 1024L // 50 MB
+                                )
+                            )
+                        }
+                    }
                 
                 // Apply IP version filtering
                 dns(object : Dns {

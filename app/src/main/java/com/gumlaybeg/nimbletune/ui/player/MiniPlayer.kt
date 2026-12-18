@@ -48,22 +48,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Explicit
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,7 +75,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -184,7 +175,7 @@ private fun MiniPlayerExplicitIcon(
             )
     ) {
         Icon(
-            imageVector = Icons.Rounded.Explicit,
+            painter = painterResource(R.drawable.solar_explicit),
             contentDescription = "Explicit",
             tint = tint,
             modifier = modifier
@@ -453,7 +444,7 @@ fun SwipeableMiniPlayerBox(
                     .padding(horizontal = 16.dp)
             ) {
                 Icon(
-                    imageVector = if (offsetXAnimatable.value > 0) Icons.Rounded.SkipPrevious else Icons.Rounded.SkipNext,
+                    painter = painterResource(if (offsetXAnimatable.value > 0) R.drawable.solar_skip_prev else R.drawable.solar_skip_next),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary.copy(
                         alpha = (offsetXAnimatable.value.absoluteValue / autoSwipeThreshold).coerceIn(0f, 1f)
@@ -500,7 +491,7 @@ fun RowScope.MiniPlayerInfo(
         ) {
             if (mediaMetadata.isVideo && !mediaMetadata.isLocal) {
                 Icon(
-                    imageVector = Icons.Rounded.OndemandVideo,
+                    painter = painterResource(R.drawable.solar_video),
                     contentDescription = stringResource(R.string.video_watch),
                     tint = secondaryTextColor,
                     modifier = Modifier
@@ -598,7 +589,7 @@ private fun MiniPlayerArtwork(
                 }
                 else -> {
                     Icon(
-                        imageVector = Icons.Rounded.MusicNote,
+                        painter = painterResource(R.drawable.music_note_2_linear),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(22.dp)
@@ -611,7 +602,7 @@ private fun MiniPlayerArtwork(
 
 @Composable
 private fun MiniPlayerTransportButton(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     contentDescription: String?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -641,7 +632,7 @@ private fun MiniPlayerTransportButton(
             .clickable(interactionSource = interactionSource, indication = null, enabled = enabled, onClick = onClick)
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = contentDescription,
             tint = iconTint,
             modifier = Modifier.size(if (isPrimary) 22.dp else 18.dp)
@@ -668,7 +659,7 @@ private fun MiniPlayerTransportControls(
         verticalAlignment = Alignment.CenterVertically
     ) {
         MiniPlayerTransportButton(
-            icon = Icons.Rounded.SkipPrevious,
+            iconRes = R.drawable.solar_skip_prev,
             contentDescription = null,
             onClick = { playerConnection.player.seekToPrevious() },
             enabled = canSkipPrevious,
@@ -684,10 +675,10 @@ private fun MiniPlayerTransportControls(
             modifier = Modifier.size(40.dp)
         ) {
             MiniPlayerTransportButton(
-                icon = when {
-                    playbackState == Player.STATE_ENDED -> Icons.Rounded.Replay
-                    isPlaying -> Icons.Rounded.Pause
-                    else -> Icons.Rounded.PlayArrow
+                iconRes = when {
+                    playbackState == Player.STATE_ENDED -> R.drawable.solar_replay
+                    isPlaying -> R.drawable.solar_pause
+                    else -> R.drawable.solar_play
                 },
                 contentDescription = if (isPlaying && playbackState != Player.STATE_ENDED) "Pause" else stringResource(R.string.play),
                 onClick = {
@@ -708,7 +699,7 @@ private fun MiniPlayerTransportControls(
         }
 
         MiniPlayerTransportButton(
-            icon = Icons.Rounded.SkipNext,
+            iconRes = R.drawable.solar_skip_next,
             contentDescription = null,
             onClick = { playerConnection.player.seekToNext() },
             enabled = canSkipNext,
@@ -833,7 +824,7 @@ fun MiniMediaInfo(
                         ),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Info,
+                        painter = painterResource(R.drawable.solar_info),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.align(Alignment.Center),

@@ -40,20 +40,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Deselect
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -619,7 +605,7 @@ fun QueueHeader(
             }
             IconButton(onClick = { onAction(QueueAction.ToggleLock) }, enabled = !model.guest) {
                 Icon(
-                    imageVector = if (model.locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                    painter = painterResource(if (model.locked) R.drawable.solar_lock else R.drawable.solar_unlock),
                     contentDescription = null
                 )
             }
@@ -630,7 +616,7 @@ fun QueueHeader(
                     onClick = { onAction(QueueAction.ToggleOverflow) },
                     modifier = Modifier.onGloballyPositioned { overflowAnchorBounds = it.boundsInWindow() },
                 ) {
-                    Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = null)
+                    Icon(painter = painterResource(R.drawable.solar_more_vert), contentDescription = null)
                 }
                 if (model.overflowOpen) {
                     val detailsTitle = stringResource(R.string.details)
@@ -641,7 +627,7 @@ fun QueueHeader(
                             FresnelMenuItem(
                                 id = "queue_select_all",
                                 title = "Select all",
-                                icon = Icons.Rounded.SelectAll,
+                                iconRes = R.drawable.solar_select_all,
                                 onClick = { onAction(QueueAction.SelectAll) },
                             )
                         )
@@ -650,7 +636,7 @@ fun QueueHeader(
                                 FresnelMenuItem(
                                     id = "queue_details",
                                     title = detailsTitle,
-                                    icon = Icons.Rounded.Info,
+                                    iconRes = R.drawable.solar_info,
                                     onClick = { onAction(QueueAction.Menu(id)) },
                                 )
                             )
@@ -659,7 +645,7 @@ fun QueueHeader(
                             FresnelMenuItem(
                                 id = "queue_clear",
                                 title = deleteTitle,
-                                icon = Icons.Rounded.Delete,
+                                iconRes = R.drawable.solar_trash,
                                 isDestructive = true,
                                 isDividerBefore = true,
                                 enabled = !model.guest,
@@ -709,7 +695,7 @@ fun QueuePlaybackControls(
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
-                    painter = painterResource(R.drawable.shuffle),
+                    painter = painterResource(R.drawable.solar_shuffle),
                     contentDescription = null,
                     tint = if (model.shuffle) colors.onPrimaryContainer else colors.onSurface
                 )
@@ -726,7 +712,7 @@ fun QueuePlaybackControls(
         ) {
             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
-                    painter = painterResource(if (model.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.repeat_one_on else R.drawable.repeat),
+                    painter = painterResource(if (model.repeatMode == Player.REPEAT_MODE_ONE) R.drawable.solar_repeat_one else R.drawable.solar_repeat),
                     contentDescription = null,
                     tint = if (model.repeatMode != Player.REPEAT_MODE_OFF) colors.onPrimaryContainer else colors.onSurface
                 )
@@ -866,7 +852,7 @@ fun QueueCollapsedContentV4(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                    painter = painterResource(R.drawable.playlist_2_linear),
                     contentDescription = null,
                     modifier = Modifier.size(iconSize),
                     tint = textBackgroundColor,
@@ -910,7 +896,7 @@ fun QueueCollapsedContentV4(
                     )
                 } else {
                     Icon(
-                        imageVector = Icons.Rounded.Bedtime,
+                        painter = painterResource(R.drawable.solar_moon),
                         contentDescription = null,
                         modifier = Modifier.size(iconSize),
                         tint = textBackgroundColor,
@@ -936,7 +922,7 @@ fun QueueCollapsedContentV4(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Lyrics,
+                    painter = painterResource(R.drawable.solar_lyrics),
                     contentDescription = null,
                     modifier = Modifier.size(iconSize),
                     tint = textBackgroundColor,
@@ -981,7 +967,7 @@ fun QueueScreen(
             when (screenState) {
                 QueueScreenState.Loading -> CircularProgressIndicator()
                 QueueScreenState.Empty -> {
-                    Icon(imageVector = Icons.AutoMirrored.Rounded.QueueMusic, null, Modifier.size(48.dp))
+                    Icon(painter = painterResource(R.drawable.playlist_2_linear), null, Modifier.size(48.dp))
                     Text(stringResource(R.string.queues_empty), style = MaterialTheme.typography.titleLarge)
                 }
                 is QueueScreenState.Error -> {
@@ -1103,7 +1089,7 @@ fun QueueScreen(
                                                     Alignment.CenterEnd
                                                 },
                                             ) {
-                                                Icon(imageVector = Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                                                Icon(painter = painterResource(R.drawable.solar_trash), null, tint = MaterialTheme.colorScheme.onErrorContainer)
                                             }
                                         }
                                     },
@@ -1194,7 +1180,7 @@ private fun QueueSongRow(
                     modifier = handle.size(40.dp).semantics { contentDescription = reorderDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(imageVector = Icons.Rounded.DragHandle, null, tint = rowSubtitleColor, modifier = Modifier.size(24.dp))
+                    Icon(painter = painterResource(R.drawable.solar_drag_handle), null, tint = rowSubtitleColor, modifier = Modifier.size(24.dp))
                 }
             }
 
@@ -1236,14 +1222,14 @@ private fun QueueSongRow(
                 if (entry.current) {
                     IconButton(onClick = { onAction(QueueAction.ToggleLike) }) {
                         Icon(
-                            painter = painterResource(if (liked) R.drawable.favorite else R.drawable.favorite_border),
+                            painter = painterResource(if (liked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                             contentDescription = null,
                             tint = if (liked) colors.error else rowTitleColor
                         )
                     }
                 }
                 IconButton(onClick = menu) {
-                    Icon(imageVector = Icons.Rounded.MoreVert, null, tint = rowSubtitleColor)
+                    Icon(painter = painterResource(R.drawable.solar_more_vert), null, tint = rowSubtitleColor)
                 }
             }
         }
@@ -1286,16 +1272,16 @@ private fun QueueSelectionToolbar(model: QueueUiModel, onAction: (QueueAction) -
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { onAction(QueueAction.SelectAll) }) {
-                    Icon(imageVector = Icons.Rounded.SelectAll, null)
+                    Icon(painter = painterResource(R.drawable.solar_select_all), null)
                 }
                 IconButton(onClick = { onAction(QueueAction.AddToPlaylist) }) {
-                    Icon(imageVector = Icons.AutoMirrored.Rounded.PlaylistAdd, null)
+                    Icon(painter = painterResource(R.drawable.solar_playlist_add), null)
                 }
                 IconButton(onClick = { onAction(QueueAction.NewPlaylist) }) {
-                    Icon(imageVector = Icons.AutoMirrored.Rounded.QueueMusic, null)
+                    Icon(painter = painterResource(R.drawable.playlist_2_linear), null)
                 }
                 IconButton(onClick = { onAction(QueueAction.RemoveSelection) }, enabled = !model.guest) {
-                    Icon(imageVector = Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error)
+                    Icon(painter = painterResource(R.drawable.solar_trash), null, tint = MaterialTheme.colorScheme.error)
                 }
                 val clearFabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 FloatingActionButton(
@@ -1308,7 +1294,7 @@ private fun QueueSelectionToolbar(model: QueueUiModel, onAction: (QueueAction) -
                         pressedPercent = 24
                     )
                 ) {
-                    Icon(imageVector = Icons.Rounded.Close, null, Modifier.size(20.dp))
+                    Icon(painter = painterResource(R.drawable.solar_close), null, Modifier.size(20.dp))
                 }
             }
         }

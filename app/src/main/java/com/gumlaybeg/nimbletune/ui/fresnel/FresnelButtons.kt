@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -347,7 +348,7 @@ fun FresnelChip(
 fun FresnelFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
+    @DrawableRes iconRes: Int? = null,
     contentDescription: String? = null,
     emphasis: FresnelEmphasis = FresnelEmphasis.Prominent,
     prominent: Boolean = (emphasis == FresnelEmphasis.Prominent),
@@ -393,9 +394,9 @@ fun FresnelFab(
         CompositionLocalProvider(LocalContentColor provides contentColor) {
             if (content != null) {
                 content()
-            } else if (icon != null) {
+            } else if (iconRes != null) {
                 androidx.compose.material3.Icon(
-                    imageVector = icon,
+                    painter = painterResource(iconRes),
                     contentDescription = contentDescription,
                     modifier = Modifier.size(24.dp),
                 )

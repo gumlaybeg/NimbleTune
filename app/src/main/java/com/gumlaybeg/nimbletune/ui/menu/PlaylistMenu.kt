@@ -6,16 +6,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -118,7 +108,7 @@ fun PlaylistMenu(
 
     if (showEditDialog) {
         TextFieldDialog(
-            icon = { Icon(imageVector = Icons.Rounded.Edit, contentDescription = null) },
+            icon = { Icon(painter = painterResource(R.drawable.solar_edit), contentDescription = null) },
             title = { Text(text = stringResource(R.string.edit_playlist)) },
             onDismiss = { showEditDialog = false },
             initialTextFieldValue = TextFieldValue(
@@ -274,7 +264,7 @@ fun PlaylistMenu(
                     }
                 ) {
                     Icon(
-                        painter = painterResource(if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                        painter = painterResource(if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                         tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
                         contentDescription = null
                     )
@@ -294,7 +284,7 @@ fun PlaylistMenu(
         )
     ) {
         GridMenuItem(
-            icon = Icons.Rounded.PlayArrow,
+            icon = R.drawable.solar_play,
             title = R.string.play
         ) {
             onDismiss()
@@ -308,7 +298,7 @@ fun PlaylistMenu(
         }
 
         GridMenuItem(
-            icon = Icons.Rounded.Shuffle,
+            icon = R.drawable.solar_shuffle,
             title = R.string.shuffle
         ) {
             onDismiss()
@@ -326,7 +316,7 @@ fun PlaylistMenu(
             playlist.playlist.browseId?.let { browseId ->
                 playlist.playlist.radioEndpointParams?.let { radioEndpointParams ->
                     GridMenuItem(
-                        icon = Icons.Rounded.Radio,
+                        icon = R.drawable.solar_radio,
                         title = R.string.start_radio
                     ) {
                         playerConnection.playQueue(
@@ -344,7 +334,7 @@ fun PlaylistMenu(
         }
 
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+            icon = R.drawable.solar_playlist_play,
             title = R.string.play_next
         ) {
             coroutineScope.launch {
@@ -354,14 +344,14 @@ fun PlaylistMenu(
         }
 
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            icon = R.drawable.playlist_2_linear,
             title = R.string.add_to_queue
         ) {
             showChooseQueueDialog = true
         }
 
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+            icon = R.drawable.solar_playlist_add,
             title = R.string.add_to_playlist
         ) {
             showChoosePlaylistDialog = true
@@ -380,14 +370,14 @@ fun PlaylistMenu(
 
         if (editable) {
             GridMenuItem(
-                icon = Icons.Rounded.Edit,
+                icon = R.drawable.solar_edit,
                 title = R.string.edit
             ) {
                 showEditDialog = true
             }
         }
         GridMenuItem(
-            icon = Icons.Rounded.PlaylistRemove,
+            icon = R.drawable.solar_playlist_remove,
             title = R.string.delete
         ) {
             showDeletePlaylistDialog = true
@@ -395,7 +385,7 @@ fun PlaylistMenu(
 
         playlist.playlist.shareLink?.let { shareLink ->
             GridMenuItem(
-                icon = Icons.Rounded.Share,
+                icon = R.drawable.solar_share,
                 title = R.string.share
             ) {
                 val intent = Intent().apply {

@@ -20,31 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.AddCircleOutline
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Fullscreen
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.LibraryAddCheck
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.OndemandVideo
-import androidx.compose.material.icons.rounded.QueryStats
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.RemoveCircleOutline
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.SlowMotionVideo
-import androidx.compose.material.icons.rounded.Tune
+import androidx.annotation.DrawableRes
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,8 +43,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -340,7 +314,7 @@ fun PlayerMenu(
                         }
                         else -> {
                             Icon(
-                                imageVector = Icons.Rounded.MusicNote,
+                                painter = painterResource(R.drawable.music_note_2_linear),
                                 contentDescription = null,
                                 tint = colors.secondaryContent,
                                 modifier = Modifier.size(24.dp),
@@ -397,7 +371,7 @@ fun PlayerMenu(
                         },
                 ) {
                     Icon(
-                        imageVector = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        painter = painterResource(if (isLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                         contentDescription = stringResource(R.string.filter_liked),
                         tint = if (isLiked) colors.destructive else colors.secondaryContent,
                         modifier = Modifier.size(18.dp),
@@ -412,7 +386,7 @@ fun PlayerMenu(
             modifier = Modifier.fillMaxWidth(),
         ) {
             AppleQuickTile(
-                icon = if (isInLibrary) Icons.Rounded.LibraryAddCheck else Icons.Rounded.LibraryAdd,
+                iconRes = if (isInLibrary) R.drawable.solar_library_check else R.drawable.music_library_2_linear,
                 label = stringResource(if (isInLibrary) R.string.remove_from_library else R.string.add_to_library),
                 tint = if (isInLibrary) colors.accent else colors.content,
                 onClick = {
@@ -430,7 +404,7 @@ fun PlayerMenu(
                 modifier = Modifier.weight(1f),
             )
             AppleQuickTile(
-                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                iconRes = R.drawable.solar_playlist_add,
                 label = stringResource(R.string.add_to_playlist),
                 tint = colors.content,
                 onClick = { showChoosePlaylistDialog = true },
@@ -438,7 +412,7 @@ fun PlayerMenu(
             )
             if (!mediaMetadata.isLocal) {
                 AppleQuickTile(
-                    icon = Icons.Rounded.Share,
+                    iconRes = R.drawable.solar_share,
                     label = stringResource(R.string.share),
                     tint = colors.content,
                     onClick = {
@@ -454,7 +428,7 @@ fun PlayerMenu(
                 )
             } else {
                 AppleQuickTile(
-                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    iconRes = R.drawable.solar_playlist_play,
                     label = stringResource(R.string.play_next),
                     tint = colors.content,
                     onClick = {
@@ -485,7 +459,7 @@ fun PlayerMenu(
                 if (mediaMetadata.isVideo) {
                     if (onOpenFullscreenVideo != null) {
                         AppleMenuRow(
-                            icon = Icons.Rounded.Fullscreen,
+                            iconRes = R.drawable.solar_fullscreen,
                             title = stringResource(R.string.video_fullscreen),
                             modifier = Modifier.testTag("player_menu_fullscreen_video"),
                             onClick = {
@@ -496,7 +470,7 @@ fun PlayerMenu(
                         FresnelHairlineDivider(insetStart = 50.dp)
                     }
                     AppleMenuRow(
-                        icon = Icons.Rounded.MusicNote,
+                        iconRes = R.drawable.music_note_2_linear,
                         title = stringResource(R.string.video_audio_only),
                         modifier = Modifier.testTag("player_menu_audio_only"),
                         onClick = {
@@ -507,7 +481,7 @@ fun PlayerMenu(
                     )
                 } else {
                     AppleMenuRow(
-                        icon = Icons.Rounded.OndemandVideo,
+                        iconRes = R.drawable.solar_video,
                         title = stringResource(R.string.video_watch),
                         modifier = Modifier.testTag("player_menu_watch_video"),
                         onClick = {
@@ -519,7 +493,7 @@ fun PlayerMenu(
                 }
                 FresnelHairlineDivider(insetStart = 50.dp)
                 AppleMenuRow(
-                    icon = Icons.Rounded.Radio,
+                    iconRes = R.drawable.solar_radio,
                     title = stringResource(R.string.start_radio),
                     onClick = {
                         playerConnection.playQueue(YouTubeQueue.radio(mediaMetadata), isRadio = true)
@@ -528,7 +502,7 @@ fun PlayerMenu(
                 )
                 FresnelHairlineDivider(insetStart = 50.dp)
                 AppleMenuRow(
-                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    iconRes = R.drawable.solar_playlist_play,
                     title = stringResource(R.string.play_next),
                     onClick = {
                         playerConnection.enqueueNext(mediaMetadata.toMediaItem())
@@ -538,7 +512,7 @@ fun PlayerMenu(
                 FresnelHairlineDivider(insetStart = 50.dp)
             }
             AppleMenuRow(
-                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                iconRes = R.drawable.playlist_2_linear,
                 title = stringResource(R.string.add_to_queue),
                 onClick = { showChooseQueueDialog = true },
             )
@@ -550,7 +524,7 @@ fun PlayerMenu(
                 when (download?.state) {
                     Download.STATE_COMPLETED -> {
                         AppleMenuRow(
-                            icon = Icons.Rounded.OfflinePin,
+                            iconRes = R.drawable.solar_offline_pin,
                             iconTint = colors.accent,
                             title = stringResource(R.string.remove_download),
                             onClick = {
@@ -585,7 +559,7 @@ fun PlayerMenu(
                     }
                     else -> {
                         AppleMenuRow(
-                            icon = Icons.Rounded.Download,
+                            iconRes = R.drawable.solar_download,
                             title = stringResource(R.string.download),
                             onClick = {
                                 database.transaction {
@@ -598,7 +572,7 @@ fun PlayerMenu(
                 }
                 FresnelHairlineDivider(insetStart = 50.dp)
                 AppleMenuRow(
-                    icon = Icons.Rounded.FileDownload,
+                    iconRes = R.drawable.solar_download,
                     title = stringResource(R.string.export_audio),
                     modifier = Modifier.testTag("player_menu_export_audio"),
                     onClick = { showExportSheet = true },
@@ -609,7 +583,7 @@ fun PlayerMenu(
         // Group 3: Navigation & Credits / Info
         AppleMenuCard {
             AppleMenuRow(
-                painter = painterResource(R.drawable.artist),
+                iconRes = R.drawable.user_rounded_linear,
                 title = stringResource(R.string.view_artist),
                 trailingText = mediaMetadata.artists.joinToString { it.name }.takeIf { it.isNotBlank() },
                 showChevron = true,
@@ -626,7 +600,7 @@ fun PlayerMenu(
             if (mediaMetadata.album != null && !mediaMetadata.isLocal) {
                 FresnelHairlineDivider(insetStart = 50.dp)
                 AppleMenuRow(
-                    painter = painterResource(R.drawable.album),
+                    iconRes = R.drawable.vinyl_record_linear,
                     title = stringResource(R.string.view_album),
                     trailingText = mediaMetadata.album.title.takeIf { it.isNotBlank() },
                     showChevron = true,
@@ -639,13 +613,13 @@ fun PlayerMenu(
             }
             FresnelHairlineDivider(insetStart = 50.dp)
             AppleMenuRow(
-                icon = Icons.Rounded.Info,
+                iconRes = R.drawable.solar_info,
                 title = stringResource(R.string.details),
                 onClick = { showDetailsDialog = true },
             )
             FresnelHairlineDivider(insetStart = 50.dp)
             AppleMenuRow(
-                icon = Icons.Rounded.QueryStats,
+                iconRes = R.drawable.graph_up_bold_duotone,
                 title = stringResource(R.string.nerd_stats),
                 modifier = Modifier.testTag("player_menu_nerd_stats"),
                 onClick = { showNerdStatsDialog = true },
@@ -655,7 +629,7 @@ fun PlayerMenu(
         // Group 4: Audio Effects & Sleep Timer
         AppleMenuCard {
             AppleMenuRow(
-                icon = Icons.Rounded.GraphicEq,
+                iconRes = R.drawable.solar_equalizer,
                 title = stringResource(R.string.equalizer),
                 showChevron = true,
                 modifier = Modifier.testTag("player_menu_equalizer"),
@@ -667,13 +641,13 @@ fun PlayerMenu(
             )
             FresnelHairlineDivider(insetStart = 50.dp)
             AppleMenuRow(
-                icon = Icons.Rounded.Tune,
+                iconRes = R.drawable.solar_tuning,
                 title = stringResource(R.string.advanced),
                 onClick = { showPitchTempoDialog = true },
             )
             FresnelHairlineDivider(insetStart = 50.dp)
             AppleMenuRow(
-                icon = Icons.Rounded.Bedtime,
+                iconRes = R.drawable.solar_moon,
                 iconTint = if (sleepTimerEnabled) colors.accent else colors.content,
                 title = stringResource(R.string.sleep_timer),
                 trailingText = if (sleepTimerEnabled) makeTimeString(sleepTimerTimeLeft) else null,
@@ -710,7 +684,7 @@ private fun AppleMenuCard(
 
 @Composable
 private fun AppleQuickTile(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     label: String,
     tint: Color,
     onClick: () -> Unit,
@@ -734,7 +708,7 @@ private fun AppleQuickTile(
             .padding(horizontal = 8.dp, vertical = 10.dp),
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             tint = tint,
             modifier = Modifier.size(22.dp),
@@ -756,8 +730,7 @@ private fun AppleMenuRow(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    painter: Painter? = null,
+    @DrawableRes iconRes: Int? = null,
     iconContent: (@Composable () -> Unit)? = null,
     iconTint: Color = FresnelTheme.colors.content,
     trailingText: String? = null,
@@ -779,14 +752,8 @@ private fun AppleMenuRow(
             modifier = Modifier.size(22.dp),
         ) {
             when {
-                icon != null -> Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(21.dp),
-                )
-                painter != null -> Icon(
-                    painter = painter,
+                iconRes != null -> Icon(
+                    painter = painterResource(iconRes),
                     contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier.size(21.dp),
@@ -818,7 +785,7 @@ private fun AppleMenuRow(
 
         if (showChevron) {
             Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                painter = painterResource(R.drawable.solar_chevron_right),
                 contentDescription = null,
                 tint = colors.tertiaryContent,
                 modifier = Modifier.size(18.dp),
@@ -878,7 +845,7 @@ fun PitchTempoDialog(
             )
             Spacer(Modifier.height(16.dp))
             ValueAdjuster(
-                icon = Icons.Rounded.SlowMotionVideo,
+                iconRes = R.drawable.solar_speed,
                 currentValue = tempo,
                 values = (0..35).map { round((0.25f + it * 0.05f) * 100) / 100 },
                 onValueUpdate = {
@@ -889,7 +856,7 @@ fun PitchTempoDialog(
                 modifier = Modifier.padding(bottom = 12.dp),
             )
             ValueAdjuster(
-                icon = Icons.Rounded.Tune,
+                iconRes = R.drawable.solar_tuning,
                 currentValue = transposeValue,
                 values = (-12..12).toList(),
                 onValueUpdate = {
@@ -924,7 +891,7 @@ fun PitchTempoDialog(
 
 @Composable
 fun <T> ValueAdjuster(
-    icon: ImageVector,
+    @DrawableRes iconRes: Int,
     currentValue: T,
     values: List<T>,
     onValueUpdate: (T) -> Unit,
@@ -937,7 +904,7 @@ fun <T> ValueAdjuster(
         modifier = modifier,
     ) {
         Icon(
-            imageVector = icon,
+            painter = painterResource(iconRes),
             contentDescription = null,
             modifier = Modifier.size(28.dp),
         )
@@ -949,7 +916,7 @@ fun <T> ValueAdjuster(
             },
         ) {
             Icon(
-                imageVector = Icons.Rounded.RemoveCircleOutline,
+                painter = painterResource(R.drawable.solar_minus),
                 contentDescription = null,
             )
         }
@@ -968,7 +935,7 @@ fun <T> ValueAdjuster(
             },
         ) {
             Icon(
-                imageVector = Icons.Rounded.AddCircleOutline,
+                painter = painterResource(R.drawable.solar_add),
                 contentDescription = null,
             )
         }

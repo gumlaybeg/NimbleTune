@@ -228,12 +228,6 @@ fun LyricsSettings(
             valueText = {
                 when (it) {
                     LyricsAnimationStyle.METRO_LYRICS -> "MetroLyrics (Word-by-Word)"
-                    LyricsAnimationStyle.APPLE -> "Apple"
-                    LyricsAnimationStyle.KARAOKE -> "Karaoke"
-                    LyricsAnimationStyle.GLOW -> "Glow"
-                    LyricsAnimationStyle.SLIDE -> "Slide"
-                    LyricsAnimationStyle.FADE -> "Fade"
-                    LyricsAnimationStyle.NONE -> "None"
                 }
             }
         )
@@ -601,12 +595,6 @@ fun LyricsSettings(
                         Text(
                             when (lyricsAnimationStyle) {
                                 LyricsAnimationStyle.METRO_LYRICS -> "MetroLyrics (Word-by-Word)"
-                                LyricsAnimationStyle.APPLE -> "Apple"
-                                LyricsAnimationStyle.KARAOKE -> "Karaoke"
-                                LyricsAnimationStyle.GLOW -> "Glow"
-                                LyricsAnimationStyle.SLIDE -> "Slide"
-                                LyricsAnimationStyle.FADE -> "Fade"
-                                LyricsAnimationStyle.NONE -> "None"
                             }
                         )
                     },

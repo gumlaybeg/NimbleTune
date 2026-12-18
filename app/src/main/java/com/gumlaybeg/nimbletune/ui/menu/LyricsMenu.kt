@@ -18,23 +18,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SyncAlt
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.ui.res.painterResource
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.TextButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertButtonRole
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -81,7 +75,7 @@ fun LyricsMenu(
     if (showEditDialog) {
         TextFieldDialog(
             onDismiss = { showEditDialog = false },
-            icon = { Icon(imageVector = Icons.Rounded.Edit, contentDescription = null) },
+            icon = { Icon(painter = painterResource(R.drawable.solar_edit), contentDescription = null) },
             title = { Text(text = mediaMetadataProvider().title) },
             initialTextFieldValue = TextFieldValue(
                 lyricsProvider()?.lyrics?.takeIf { it != LYRICS_NOT_FOUND }.orEmpty()
@@ -128,20 +122,19 @@ fun LyricsMenu(
 
     if (showSearchDialog) {
         DefaultDialog(
-            modifier = Modifier.verticalScroll(rememberScrollState()),
             onDismiss = { showSearchDialog = false },
-            icon = { Icon(imageVector = Icons.Rounded.Search, contentDescription = null) },
+            icon = { Icon(painter = painterResource(R.drawable.magnifier_linear), contentDescription = null) },
             title = { Text(stringResource(R.string.search_lyrics)) },
             buttons = {
-                TextButton(
+                FresnelAlertButton(
+                    label = stringResource(android.R.string.cancel),
+                    role = FresnelAlertButtonRole.Cancel,
                     onClick = { showSearchDialog = false }
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                )
 
-                Spacer(Modifier.width(8.dp))
-
-                TextButton(
+                FresnelAlertButton(
+                    label = stringResource(R.string.search_online),
+                    role = FresnelAlertButtonRole.Cancel,
                     onClick = {
                         showSearchDialog = false
                         onDismiss()
@@ -154,13 +147,10 @@ fun LyricsMenu(
                         } catch (_: Exception) {
                         }
                     }
-                ) {
-                    Text(stringResource(R.string.search_online))
-                }
+                )
 
-                Spacer(Modifier.width(8.dp))
-
-                TextButton(
+                FresnelAlertButton(
+                    label = stringResource(android.R.string.ok),
                     onClick = {
                         viewModel.search(
                             searchMediaMetadata.id,
@@ -170,26 +160,43 @@ fun LyricsMenu(
                         )
                         showSearchResultDialog = true
                     }
-                ) {
-                    Text(stringResource(android.R.string.ok))
-                }
+                )
             }
         ) {
-            OutlinedTextField(
-                value = titleField,
-                onValueChange = onTitleFieldChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.song_title)) }
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.Start,
+            ) {
+                Text(
+                    text = stringResource(R.string.song_title),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FresnelTheme.colors.secondaryContent,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                FresnelEditableText(
+                    value = titleField,
+                    onValueChange = onTitleFieldChange,
+                    placeholder = stringResource(R.string.song_title),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
 
-            Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-            OutlinedTextField(
-                value = artistField,
-                onValueChange = onArtistFieldChange,
-                singleLine = true,
-                label = { Text(stringResource(R.string.song_artists)) }
-            )
+                Text(
+                    text = stringResource(R.string.song_artists),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = FresnelTheme.colors.secondaryContent,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                FresnelEditableText(
+                    value = artistField,
+                    onValueChange = onArtistFieldChange,
+                    placeholder = stringResource(R.string.song_artists),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 
@@ -245,7 +252,7 @@ fun LyricsMenu(
                             )
                             if (result.lyrics.startsWith("[")) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Sync,
+                                    painter = painterResource(R.drawable.solar_refresh),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.secondary,
                                     modifier = Modifier
@@ -262,7 +269,7 @@ fun LyricsMenu(
                         }
                     ) {
                         Icon(
-                            imageVector = if (index == expandedItemIndex) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            painter = painterResource(if (index == expandedItemIndex) R.drawable.solar_chevron_up else R.drawable.solar_chevron_down),
                             contentDescription = null
                         )
                     }
@@ -343,27 +350,27 @@ fun LyricsMenu(
         )
     ) {
         GridMenuItem(
-            icon = Icons.Rounded.Edit,
+            icon = R.drawable.solar_edit,
             title = R.string.edit
         ) {
             showEditDialog = true
         }
         GridMenuItem(
-            icon = Icons.Rounded.SyncAlt,
+            icon = R.drawable.solar_sync_alt,
             title = R.string.refetch
         ) {
             onDismiss()
             viewModel.refetchLyrics(mediaMetadataProvider(), lyricsProvider())
         }
         GridMenuItem(
-            icon = Icons.Rounded.Search,
+            icon = R.drawable.magnifier_linear,
             title = R.string.search,
         ) {
             showSearchDialog = true
         }
         if (lyricsProvider() != null && lyricsProvider()?.lyrics != LYRICS_NOT_FOUND) {
             GridMenuItem(
-                icon = Icons.Rounded.Delete,
+                icon = R.drawable.solar_trash,
                 title = R.string.delete,
             ) {
                 showDeleteLyric = true

@@ -18,11 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Restore
+import androidx.compose.ui.res.painterResource
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -137,7 +132,7 @@ fun BackupAndRestore(
                 title = stringResource(R.string.backup_restore),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Backup),
+                        icon = painterResource(R.drawable.solar_backup),
                         title = { Text(stringResource(R.string.backup)) },
                         description = { Text("Export database, preferences and playlist data") },
                         onClick = {
@@ -146,7 +141,7 @@ fun BackupAndRestore(
                         }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Restore),
+                        icon = painterResource(R.drawable.solar_refresh),
                         title = { Text(stringResource(R.string.restore)) },
                         description = { Text("Restore library from an existing backup file") },
                         onClick = {
@@ -160,7 +155,7 @@ fun BackupAndRestore(
                 title = stringResource(R.string.import_m3u),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.PlaylistAdd),
+                        icon = painterResource(R.drawable.solar_playlist_add),
                         title = { Text(stringResource(R.string.import_m3u)) },
                         description = { Text("Import playlists from local .m3u / .m3u8 audio playlist files") },
                         onClick = {
@@ -209,7 +204,7 @@ fun BackupAndRestore(
 
             Row(modifier = Modifier.padding(horizontal = 8.dp)) {
                 Icon(
-                    Icons.Outlined.Info,
+                    painter = painterResource(R.drawable.solar_info),
                     contentDescription = null,
                     tint = fresnelColors.accent,
                     modifier = Modifier.padding(4.dp)

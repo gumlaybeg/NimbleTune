@@ -59,15 +59,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -107,6 +98,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -774,7 +766,7 @@ private fun StudioPortraitPlayer(
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
-                                                imageVector = if (controlsVisible) Icons.Rounded.ExpandMore else Icons.Rounded.ExpandLess,
+                                                painter = painterResource(if (controlsVisible) R.drawable.solar_chevron_down else R.drawable.solar_chevron_up),
                                                 contentDescription = stringResource(
                                                     if (controlsVisible) R.string.studio_lyrics_hide_controls
                                                     else R.string.studio_lyrics_show_controls
@@ -1246,7 +1238,7 @@ private fun StudioLandscapePlayer(
                                     horizontalArrangement = Arrangement.End,
                                 ) {
                                     StudioCircleGlyph(
-                                        icon = Icons.Rounded.MoreHoriz,
+                                        iconRes = R.drawable.solar_more_horiz,
                                         contentDescription = stringResource(R.string.studio_lyrics_menu),
                                         onClick = {
                                             mediaMetadata?.let { meta ->
@@ -1542,7 +1534,7 @@ private fun StudioTrackHeaderRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StudioCircleGlyph(
-                icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                iconRes = if (isLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear,
                 contentDescription = stringResource(
                     if (isLiked) R.string.studio_remove_like else R.string.video_like
                 ),
@@ -1552,7 +1544,7 @@ private fun StudioTrackHeaderRow(
                 modifier = Modifier.testTag("studio_favorite_button"),
             )
             StudioCircleGlyph(
-                icon = Icons.Rounded.MoreHoriz,
+                iconRes = R.drawable.solar_more_horiz,
                 contentDescription = stringResource(R.string.video_more_options),
                 onClick = onOpenMenu,
                 modifier = Modifier.testTag("studio_more_button"),
@@ -1642,7 +1634,7 @@ private fun StudioCollapsedTrackHeader(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StudioCircleGlyph(
-                icon = if (isLiked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                iconRes = if (isLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear,
                 contentDescription = stringResource(
                     if (isLiked) R.string.studio_remove_like else R.string.video_like
                 ),
@@ -1651,7 +1643,7 @@ private fun StudioCollapsedTrackHeader(
                 onClick = onToggleLike,
             )
             StudioCircleGlyph(
-                icon = Icons.Rounded.MoreHoriz,
+                iconRes = R.drawable.solar_more_horiz,
                 contentDescription = stringResource(
                     if (isLyricsMode) R.string.studio_lyrics_menu else R.string.video_more_options
                 ),
@@ -1874,7 +1866,7 @@ private fun StudioInlineQueuePanel(
                                                 },
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.MoreVert,
+                                                    painter = painterResource(R.drawable.solar_more_vert),
                                                     contentDescription = stringResource(R.string.video_more_options),
                                                     tint = primaryText.copy(alpha = 0.78f),
                                                 )
@@ -1886,7 +1878,7 @@ private fun StudioInlineQueuePanel(
                                                     modifier = Modifier.draggableHandle(),
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Rounded.DragHandle,
+                                                        painter = painterResource(R.drawable.solar_drag_handle),
                                                         contentDescription = stringResource(R.string.studio_reorder),
                                                         tint = primaryText.copy(alpha = 0.65f),
                                                     )
@@ -1951,7 +1943,7 @@ private fun StudioInlineQueuePanel(
                                         contentAlignment = Alignment.CenterEnd,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Delete,
+                                            painter = painterResource(R.drawable.solar_trash),
                                             contentDescription = stringResource(R.string.studio_remove_from_queue),
                                             tint = MaterialTheme.colorScheme.onError,
                                             modifier = Modifier.padding(end = 16.dp),

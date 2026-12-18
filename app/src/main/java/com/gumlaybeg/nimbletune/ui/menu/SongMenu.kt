@@ -16,23 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.FileDownload
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.LibraryAddCheck
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlaylistRemove
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -132,7 +115,7 @@ fun SongMenu(
 
     if (showEditDialog) {
         TextFieldDialog(
-            icon = { Icon(imageVector = Icons.Rounded.Edit, contentDescription = null) },
+            icon = { Icon(painter = painterResource(R.drawable.solar_edit), contentDescription = null) },
             title = { Text(text = stringResource(R.string.edit_song)) },
             onDismiss = { showEditDialog = false },
             initialTextFieldValue = TextFieldValue(song.song.title, TextRange(song.song.title.length)),
@@ -287,7 +270,7 @@ fun SongMenu(
                 }
             ) {
                 Icon(
-                    painter = painterResource(if (song.song.liked) R.drawable.favorite else R.drawable.favorite_border),
+                    painter = painterResource(if (song.song.liked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                     tint = if (song.song.liked) MaterialTheme.colorScheme.error else LocalContentColor.current,
                     contentDescription = null
                 )
@@ -306,7 +289,7 @@ fun SongMenu(
                     FresnelMenuItem(
                         id = "start_radio",
                         title = context.getString(R.string.start_radio),
-                        icon = Icons.Rounded.Radio,
+                        iconRes = R.drawable.solar_radio,
                         onClick = {
                             onDismiss()
                             playerConnection.playQueue(YouTubeQueue.radio(song.toMediaMetadata()), isRadio = true)
@@ -319,7 +302,7 @@ fun SongMenu(
                 FresnelMenuItem(
                     id = "play_next",
                     title = context.getString(R.string.play_next),
-                    icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                    iconRes = R.drawable.solar_playlist_play,
                     onClick = {
                         onDismiss()
                         playerConnection.enqueueNext(song.toMediaItem())
@@ -332,7 +315,7 @@ fun SongMenu(
                     id = "edit_song",
                     title = context.getString(R.string.edit),
                     secondaryText = "Edit title and metadata",
-                    icon = Icons.Rounded.Edit,
+                    iconRes = R.drawable.solar_edit,
                     onClick = {
                         showEditDialog = true
                     }
@@ -343,7 +326,7 @@ fun SongMenu(
                 FresnelMenuItem(
                     id = "add_to_queue",
                     title = context.getString(R.string.add_to_queue),
-                    icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                    iconRes = R.drawable.playlist_2_linear,
                     onClick = {
                         showChooseQueueDialog = true
                     }
@@ -355,7 +338,7 @@ fun SongMenu(
                 FresnelMenuItem(
                     id = "playlist_${pl.id}",
                     title = pl.title,
-                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    iconRes = R.drawable.solar_playlist_add,
                     onClick = {
                         coroutineScope.launch(Dispatchers.IO) {
                             pl.playlist.browseId?.let { browseId ->
@@ -373,7 +356,7 @@ fun SongMenu(
                 FresnelMenuItem(
                     id = "add_to_playlist",
                     title = context.getString(R.string.add_to_playlist),
-                    icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                    iconRes = R.drawable.solar_playlist_add,
                     subItems = playlistSubItems.ifEmpty { null },
                     onClick = if (playlistSubItems.isEmpty()) { { showChoosePlaylistDialog = true } } else null
                 )
@@ -386,7 +369,7 @@ fun SongMenu(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
                             secondaryText = song.artists[0].name,
-                            icon = Icons.Rounded.Person,
+                            iconRes = R.drawable.user_rounded_linear,
                             onClick = {
                                 navController.navigate("artist/${song.artists[0].id}")
                                 onDismiss()
@@ -398,12 +381,12 @@ fun SongMenu(
                         FresnelMenuItem(
                             id = "view_artist",
                             title = context.getString(R.string.view_artist),
-                            icon = Icons.Rounded.Person,
+                            iconRes = R.drawable.user_rounded_linear,
                             subItems = song.artists.map { a ->
                                 FresnelMenuItem(
                                     id = "artist_${a.id}",
                                     title = a.name,
-                                    icon = Icons.Rounded.Person,
+                                    iconRes = R.drawable.user_rounded_linear,
                                     onClick = {
                                         navController.navigate("artist/${a.id}")
                                         onDismiss()
@@ -421,7 +404,7 @@ fun SongMenu(
                         id = "view_album",
                         title = context.getString(R.string.view_album),
                         secondaryText = song.song.albumName,
-                        icon = Icons.Rounded.Album,
+                        iconRes = R.drawable.vinyl_record_linear,
                         onClick = {
                             onDismiss()
                             navController.navigate("album/${song.song.albumId}")
@@ -435,12 +418,12 @@ fun SongMenu(
                     FresnelMenuItem(
                         id = "share",
                         title = context.getString(R.string.share),
-                        icon = Icons.Rounded.Share,
+                        iconRes = R.drawable.solar_share,
                         subItems = listOf(
                             FresnelMenuItem(
                                 id = "share_link",
                                 title = "Share via...",
-                                icon = Icons.Rounded.Share,
+                                iconRes = R.drawable.solar_share,
                                 onClick = {
                                     onDismiss()
                                     val intent = Intent().apply {
@@ -454,7 +437,7 @@ fun SongMenu(
                             FresnelMenuItem(
                                 id = "copy_link",
                                 title = "Copy Link",
-                                icon = Icons.Rounded.ContentCopy,
+                                iconRes = R.drawable.solar_copy,
                                 onClick = {
                                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     val clip = ClipData.newPlainText("Song Link", "https://music.youtube.com/watch?v=${song.id}")
@@ -472,7 +455,7 @@ fun SongMenu(
                 FresnelMenuItem(
                     id = "details",
                     title = context.getString(R.string.details),
-                    icon = Icons.Rounded.Info,
+                    iconRes = R.drawable.solar_info,
                     onClick = {
                         showDetailsDialog = true
                     }
@@ -485,7 +468,7 @@ fun SongMenu(
                     FresnelMenuItem(
                         id = "library",
                         title = context.getString(if (inLib) R.string.remove_from_library else R.string.add_to_library),
-                        icon = if (inLib) Icons.Rounded.LibraryAddCheck else Icons.Rounded.LibraryAdd,
+                        iconRes = if (inLib) R.drawable.solar_library_check else R.drawable.music_library_2_linear,
                         onClick = {
                             database.query {
                                 update(song.song.toggleLibrary())
@@ -499,7 +482,7 @@ fun SongMenu(
                         FresnelMenuItem(
                             id = "remove_download",
                             title = context.getString(R.string.remove_download),
-                            icon = Icons.Rounded.OfflinePin,
+                            iconRes = R.drawable.solar_offline_pin,
                             isDestructive = true,
                             onClick = {
                                 DownloadService.sendRemoveDownload(
@@ -517,7 +500,7 @@ fun SongMenu(
                         FresnelMenuItem(
                             id = "download",
                             title = context.getString(R.string.download),
-                            icon = Icons.Rounded.FileDownload,
+                            iconRes = R.drawable.solar_download,
                             onClick = {
                                 downloadUtil.download(song.toMediaMetadata())
                                 onDismiss()
@@ -532,7 +515,7 @@ fun SongMenu(
                     FresnelMenuItem(
                         id = "remove_from_playlist",
                         title = context.getString(R.string.remove_from_playlist),
-                        icon = Icons.Rounded.PlaylistRemove,
+                        iconRes = R.drawable.solar_playlist_remove,
                         isDestructive = true,
                         onClick = {
                             database.transaction {
@@ -559,7 +542,7 @@ fun SongMenu(
                     FresnelMenuItem(
                         id = "remove_from_history",
                         title = context.getString(R.string.remove_from_history),
-                        icon = Icons.Rounded.Delete,
+                        iconRes = R.drawable.solar_trash,
                         isDestructive = true,
                         onClick = {
                             onDismiss()

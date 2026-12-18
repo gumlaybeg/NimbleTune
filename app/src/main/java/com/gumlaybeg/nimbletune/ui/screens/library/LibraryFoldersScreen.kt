@@ -22,8 +22,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -408,7 +406,7 @@ fun LibraryFoldersScreen(
         HideOnScrollFAB(
             visible = currDir.toList().any { !it.id.startsWith("ytp_") },
             lazyListState = lazyListState,
-            icon = Icons.Rounded.Shuffle,
+            icon = R.drawable.solar_shuffle,
             onClick = {
                 val items = currDir.toSortedList(sortType, sortDescending)
                     .filterNot { it.id.startsWith("ytp_") }

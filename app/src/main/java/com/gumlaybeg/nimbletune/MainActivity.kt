@@ -43,15 +43,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BottomSheetDefaults
@@ -918,7 +909,7 @@ class MainActivity : ComponentActivity() {
                                                     ) == true
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                                        painter = painterResource(R.drawable.solar_arrow_left),
                                                         contentDescription = null
                                                     )
                                                 } else {
@@ -937,7 +928,7 @@ class MainActivity : ComponentActivity() {
                                                             onClick = { onQueryChange(TextFieldValue("")) }
                                                         ) {
                                                             Icon(
-                                                                imageVector = Icons.Rounded.Close,
+                                                                painter = painterResource(R.drawable.solar_close),
                                                                 contentDescription = null
                                                             )
                                                         }
@@ -967,7 +958,7 @@ class MainActivity : ComponentActivity() {
                                                             )
                                                         } else {
                                                             Icon(
-                                                                imageVector = Icons.Rounded.Language,
+                                                                painter = painterResource(R.drawable.solar_globe),
                                                                 contentDescription = null
                                                             )
                                                         }
@@ -1392,14 +1383,12 @@ class MainActivity : ComponentActivity() {
                                         GlassNavTab(
                                             route = screen.route,
                                             label = getString(screen.titleId),
-                                            icon = screen.icon,
                                             iconRes = screen.iconLinearRes,
                                             selectedIconRes = screen.iconSelectedRes,
                                         )
                                     } + GlassNavTab(
                                         route = "search",
                                         label = searchLabel,
-                                        icon = Icons.Rounded.Search,
                                         iconRes = R.drawable.magnifier_linear,
                                         selectedIconRes = R.drawable.magnifier_bold_duotone,
                                     )

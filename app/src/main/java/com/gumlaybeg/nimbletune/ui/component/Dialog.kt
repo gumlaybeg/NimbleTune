@@ -24,11 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -47,6 +42,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -316,7 +312,7 @@ fun CounterDialog(
                         size = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Remove,
+                            painter = painterResource(R.drawable.solar_minus),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -331,7 +327,7 @@ fun CounterDialog(
                         size = 36.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Add,
+                            painter = painterResource(R.drawable.solar_add),
                             contentDescription = null,
                             modifier = Modifier.size(18.dp),
                         )
@@ -367,7 +363,7 @@ fun DetailsDialog(
         onDismissRequest = { setVisibility(false) },
         icon = {
             Icon(
-                imageVector = Icons.Rounded.Info,
+                painter = painterResource(R.drawable.solar_info),
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
             )
@@ -466,7 +462,7 @@ fun InfoLabel(
     modifier = Modifier.padding(horizontal = 8.dp)
 ) {
     Icon(
-        Icons.Outlined.Info,
+        painter = painterResource(R.drawable.solar_info),
         contentDescription = null,
         tint = MaterialTheme.colorScheme.secondary,
         modifier = Modifier.padding(4.dp)

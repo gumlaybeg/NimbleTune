@@ -11,12 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -211,7 +205,7 @@ fun YouTubeAlbumMenu(
                 }
             ) {
                 Icon(
-                    painter = painterResource(if (album?.album?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                    painter = painterResource(if (album?.album?.bookmarkedAt != null) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                     tint = if (album?.album?.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
                     contentDescription = null
                 )
@@ -230,14 +224,14 @@ fun YouTubeAlbumMenu(
         )
     ) {
         GridMenuItem(
-            icon = Icons.Rounded.Radio,
+            icon = R.drawable.solar_radio,
             title = R.string.start_radio
         ) {
             playerConnection.playQueue(YouTubeAlbumRadio(albumItem.playlistId))
             onDismiss()
         }
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+            icon = R.drawable.solar_playlist_play,
             title = R.string.play_next
         ) {
             album?.songs
@@ -246,13 +240,13 @@ fun YouTubeAlbumMenu(
             onDismiss()
         }
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            icon = R.drawable.playlist_2_linear,
             title = R.string.add_to_queue
         ) {
             showChooseQueueDialog = true
         }
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+            icon = R.drawable.solar_playlist_add,
             title = R.string.add_to_playlist
         ) {
             showChoosePlaylistDialog = true
@@ -276,7 +270,7 @@ fun YouTubeAlbumMenu(
         )
         albumItem.artists?.let { artists ->
             GridMenuItem(
-                icon = R.drawable.artist,
+                icon = R.drawable.user_rounded_linear,
                 title = R.string.view_artist
             ) {
                 if (artists.size == 1) {
@@ -288,7 +282,7 @@ fun YouTubeAlbumMenu(
             }
         }
         GridMenuItem(
-            icon = Icons.Rounded.Share,
+            icon = R.drawable.solar_share,
             title = R.string.share
         ) {
             val intent = Intent().apply {

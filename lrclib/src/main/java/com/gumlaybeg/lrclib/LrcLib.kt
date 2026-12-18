@@ -20,8 +20,8 @@ object LrcLib {
     private val client by lazy {
         HttpClient {
             install(HttpTimeout) {
-                requestTimeoutMillis = 8000
-                connectTimeoutMillis = 5000
+                requestTimeoutMillis = 15_000
+                connectTimeoutMillis = 8_000
             }
             install(ContentNegotiation) {
                 json(

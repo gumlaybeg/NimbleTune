@@ -4,14 +4,14 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavController
+import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.db.entities.Album
 import com.gumlaybeg.nimbletune.db.entities.Artist
 import com.gumlaybeg.nimbletune.db.entities.Playlist
@@ -47,7 +47,7 @@ fun LibraryArtistListItem(
             }
         ) {
             Icon(
-                Icons.Rounded.MoreVert,
+                painter = painterResource(R.drawable.solar_more_vert),
                 contentDescription = null
             )
         }

@@ -15,14 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.LibraryAdd
-import androidx.compose.material.icons.rounded.LibraryAddCheck
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import com.gumlaybeg.nimbletune.ui.component.IconButton
@@ -245,7 +237,7 @@ fun AlbumMenu(
                 }
             ) {
                 Icon(
-                    painter = painterResource(if (album.album.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border),
+                    painter = painterResource(if (album.album.bookmarkedAt != null) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                     tint = if (album.album.bookmarkedAt != null) MaterialTheme.colorScheme.error else LocalContentColor.current,
                     contentDescription = null
                 )
@@ -264,27 +256,27 @@ fun AlbumMenu(
         )
     ) {
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistPlay,
+            icon = R.drawable.solar_playlist_play,
             title = R.string.play_next
         ) {
             onDismiss()
             playerConnection.enqueueNext(songs.map { it.toMediaItem() })
         }
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+            icon = R.drawable.playlist_2_linear,
             title = R.string.add_to_queue
         ) {
             showChooseQueueDialog = true
         }
         GridMenuItem(
-            icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+            icon = R.drawable.solar_playlist_add,
             title = R.string.add_to_playlist
         ) {
             showChoosePlaylistDialog = true
         }
         if (allInLibrary) {
             GridMenuItem(
-                icon = Icons.Rounded.LibraryAddCheck,
+                icon = R.drawable.solar_library_check,
                 title = R.string.remove_all_from_library
             ) {
                 database.transaction {
@@ -295,7 +287,7 @@ fun AlbumMenu(
             }
         } else {
             GridMenuItem(
-                icon = Icons.Rounded.LibraryAdd,
+                icon = R.drawable.music_library_2_linear,
                 title = R.string.add_all_to_library
             ) {
                 database.transaction {
@@ -325,7 +317,7 @@ fun AlbumMenu(
             }
         )
         GridMenuItem(
-            icon = R.drawable.artist,
+            icon = R.drawable.user_rounded_linear,
             title = R.string.view_artist
         ) {
             if (album.artists.size == 1) {
@@ -339,7 +331,7 @@ fun AlbumMenu(
             GridMenuItem(
                 icon = {
                     Icon(
-                        imageVector = Icons.Rounded.Sync,
+                        painter = painterResource(R.drawable.solar_refresh),
                         contentDescription = null,
                         modifier = Modifier.graphicsLayer(rotationZ = rotationAnimation)
                     )
@@ -357,7 +349,7 @@ fun AlbumMenu(
             }
         }
         GridMenuItem(
-            icon = Icons.Rounded.Share,
+            icon = R.drawable.solar_share,
             title = R.string.share
         ) {
             onDismiss()

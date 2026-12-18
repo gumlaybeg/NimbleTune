@@ -13,18 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -87,19 +75,19 @@ fun SettingsScreen(
                 title = stringResource(R.string.player_and_audio),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Palette),
+                        icon = painterResource(R.drawable.solar_palette),
                         title = { Text(stringResource(R.string.appearance)) },
                         description = { Text(stringResource(R.string.theme)) },
                         onClick = { navController.navigate("settings/appearance") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                        icon = painterResource(R.drawable.solar_play),
                         title = { Text(stringResource(R.string.player_and_audio)) },
                         description = { Text(stringResource(R.string.grp_audio)) },
                         onClick = { navController.navigate("settings/player") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Language),
+                        icon = painterResource(R.drawable.solar_globe),
                         title = { Text(stringResource(R.string.content)) },
                         description = { Text(stringResource(R.string.account)) },
                         onClick = { navController.navigate("settings/content") }
@@ -111,7 +99,7 @@ fun SettingsScreen(
                 title = stringResource(R.string.lyrics_settings_title),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                        icon = painterResource(R.drawable.solar_lyrics),
                         title = { Text(stringResource(R.string.lyrics_settings_title)) },
                         description = { Text(stringResource(R.string.lyrics_settings_desc)) },
                         onClick = { navController.navigate("settings/lyrics") }
@@ -123,13 +111,13 @@ fun SettingsScreen(
                 title = stringResource(R.string.library),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.SdCard),
+                        icon = painterResource(R.drawable.solar_storage),
                         title = { Text(stringResource(R.string.local_player_settings_title)) },
                         description = { Text(stringResource(R.string.auto_scanner_title)) },
                         onClick = { navController.navigate("settings/local") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Storage),
+                        icon = painterResource(R.drawable.solar_storage),
                         title = { Text(stringResource(R.string.storage)) },
                         description = { Text(stringResource(R.string.downloaded_songs)) },
                         onClick = { navController.navigate("settings/storage") }
@@ -141,25 +129,25 @@ fun SettingsScreen(
                 title = stringResource(R.string.prefs_advanced),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Security),
+                        icon = painterResource(R.drawable.solar_shield),
                         title = { Text(stringResource(R.string.privacy)) },
                         description = { Text(stringResource(R.string.pause_listen_history)) },
                         onClick = { navController.navigate("settings/privacy") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Restore),
+                        icon = painterResource(R.drawable.solar_refresh),
                         title = { Text(stringResource(R.string.backup_restore)) },
                         description = { Text(stringResource(R.string.backup)) },
                         onClick = { navController.navigate("settings/backup_restore") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.WarningAmber),
+                        icon = painterResource(R.drawable.solar_warning),
                         title = { Text(stringResource(R.string.experimental_settings_title)) },
                         description = { Text(stringResource(R.string.dev_settings_title)) },
                         onClick = { navController.navigate("settings/experimental") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.BugReport),
+                        icon = painterResource(R.drawable.solar_bug),
                         title = { Text(stringResource(R.string.debug_logs_title)) },
                         description = {
                             val logs by DebugLogManager.logs.collectAsState()
@@ -173,7 +161,7 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("settings_debug_logs_item")
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Info),
+                        icon = painterResource(R.drawable.solar_info),
                         title = { Text(stringResource(R.string.about)) },
                         description = { Text(stringResource(R.string.info)) },
                         onClick = { navController.navigate("settings/about") }

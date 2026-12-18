@@ -17,9 +17,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.OndemandVideo
 import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.gumlaybeg.nimbletune.R
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -151,7 +151,7 @@ fun Thumbnail(
                                 .background(brush = radial, shape = CircleShape)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.OndemandVideo,
+                                painter = painterResource(R.drawable.solar_video),
                                 contentDescription = null,
                                 tint = Color.White
                             )

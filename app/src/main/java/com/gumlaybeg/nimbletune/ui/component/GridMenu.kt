@@ -16,10 +16,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.OfflinePin
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -33,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -98,6 +93,7 @@ fun GridMenu(
 fun GridMenuScope.GridMenuItem(
     modifier: Modifier = Modifier,
     @DrawableRes icon: Int,
+    tint: @Composable () -> Color = { LocalContentColor.current },
     @StringRes title: Int,
     enabled: Boolean = true,
     onClick: () -> Unit,
@@ -106,6 +102,7 @@ fun GridMenuScope.GridMenuItem(
     icon = {
         Icon(
             painter = painterResource(icon),
+            tint = tint(),
             contentDescription = null
         )
     },
@@ -162,27 +159,6 @@ fun GridMenuScope.GridMenuItem(
     }
 }
 
-fun GridMenuScope.GridMenuItem(
-    modifier: Modifier = Modifier,
-    icon: ImageVector,
-    tint: @Composable () -> Color = { LocalContentColor.current },
-    @StringRes title: Int,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) = GridMenuItem(
-    modifier = modifier,
-    icon = {
-        Icon(
-            imageVector = icon,
-            tint = tint(),
-            contentDescription = null
-        )
-    },
-    title = title,
-    enabled = enabled,
-    onClick = onClick
-)
-
 fun GridMenuScope.DownloadGridMenu(
     @Download.State state: Int?,
     onRemoveDownload: () -> Unit,
@@ -191,7 +167,7 @@ fun GridMenuScope.DownloadGridMenu(
     when (state) {
         Download.STATE_COMPLETED -> {
             GridMenuItem(
-                icon = Icons.Rounded.OfflinePin,
+                icon = R.drawable.solar_offline_pin,
                 title = R.string.remove_download,
                 onClick = onRemoveDownload
             )
@@ -212,7 +188,7 @@ fun GridMenuScope.DownloadGridMenu(
 
         else -> {
             GridMenuItem(
-                icon = Icons.Rounded.Download,
+                icon = R.drawable.solar_download,
                 title = R.string.download,
                 onClick = onDownload
             )
@@ -253,7 +229,7 @@ fun GridMenuScope.SleepTimerGridMenu(
                 contentAlignment = Alignment.Center,
                 content = {
                     Icon(
-                        imageVector = Icons.Rounded.Bedtime,
+                        painter = painterResource(R.drawable.solar_moon),
                         contentDescription = null,
                         modifier = Modifier.alpha(if (enabled) 1f else 0.5f)
                     )

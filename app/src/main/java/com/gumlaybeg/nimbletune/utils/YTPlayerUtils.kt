@@ -93,9 +93,9 @@ object YTPlayerUtils {
         .proxySelector(dynamicProxySelector)
         .dns(playbackDns)
         .connectionPool(sharedConnectionPool)
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
+        .connectTimeout(12, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .callTimeout(20, TimeUnit.SECONDS)
         .retryOnConnectionFailure(true)
         .build()
 
