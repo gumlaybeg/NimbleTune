@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -499,11 +500,13 @@ fun AppearanceSettings(
                 onEnabledTabsChange(DEFAULT_ENABLED_TABS)
                 updateTabs()
             },
-            onCancel = { showTabArrangement = false }
+            onCancel = { showTabArrangement = false },
+            scrollableContent = false,
         ) {
             LazyColumn(
                 state = lazySongsListState,
                 modifier = Modifier
+                    .heightIn(max = 360.dp)
                     .padding(vertical = 12.dp)
                     .border(2.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f), RoundedCornerShape(ThumbnailCornerRadius))
             ) {
@@ -1318,7 +1321,6 @@ private fun CustomColorPickerDialog(
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.verticalScroll(rememberScrollState())
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,

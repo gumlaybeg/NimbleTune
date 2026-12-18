@@ -75,6 +75,7 @@ fun FresnelAlertDialog(
     icon: (@Composable () -> Unit)? = null,
     title: (@Composable () -> Unit)? = null,
     buttons: (@Composable RowScope.() -> Unit)? = null,
+    scrollableContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scale = remember { Animatable(0.85f) }
@@ -184,7 +185,7 @@ fun FresnelAlertDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f, fill = false)
-                            .verticalScroll(rememberScrollState())
+                            .then(if (scrollableContent) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .padding(top = 22.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {

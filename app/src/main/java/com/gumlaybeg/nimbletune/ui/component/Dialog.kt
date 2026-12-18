@@ -190,10 +190,12 @@ fun ActionPromptDialog(
     onConfirm: () -> Unit,
     onReset: (() -> Unit)? = null,
     onCancel: (() -> Unit)? = null,
+    scrollableContent: Boolean = true,
     content: @Composable ColumnScope.() -> Unit = {}
 ) {
     FresnelAlertDialog(
         onDismissRequest = onDismiss,
+        scrollableContent = scrollableContent,
         title = when {
             titleBar != null -> { { Row { titleBar() } } }
             title != null -> {
@@ -380,8 +382,7 @@ fun DetailsDialog(
     ) {
         Column(
             modifier = Modifier
-                .sizeIn(minWidth = 260.dp, maxWidth = 520.dp, maxHeight = 420.dp)
-                .verticalScroll(rememberScrollState())
+                .sizeIn(minWidth = 260.dp, maxWidth = 520.dp)
         ) {
             val details = mutableListOf<Pair<String, String?>>(
                 stringResource(R.string.song_title) to mediaMetadata.title,

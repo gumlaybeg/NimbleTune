@@ -753,15 +753,16 @@ fun BottomSheetPlayer(
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
-    LaunchedEffect(mediaMetadata?.id, mediaMetadata?.thumbnailUrl, mediaMetadata?.localPath) {
+    val currentMediaMetadata = mediaMetadata
+    LaunchedEffect(currentMediaMetadata?.id, currentMediaMetadata?.thumbnailUrl, currentMediaMetadata?.localPath) {
         withContext(Dispatchers.IO) {
             runCatching {
-                if (mediaMetadata?.isLocal == true) {
-                    imageCache.getLocalThumbnail(mediaMetadata.localPath)?.extractGradientColors()?.let {
+                if (currentMediaMetadata?.isLocal == true) {
+                    imageCache.getLocalThumbnail(currentMediaMetadata.localPath)?.extractGradientColors()?.let {
                         gradientColors = it
                     }
                 } else {
-                    val url = mediaMetadata?.thumbnailUrl?.resize(544, 544) ?: mediaMetadata?.thumbnailUrl
+                    val url = currentMediaMetadata?.thumbnailUrl?.resize(544, 544) ?: currentMediaMetadata?.thumbnailUrl
                     if (!url.isNullOrBlank()) {
                         val result = (context.imageLoader.execute(
                             ImageRequest.Builder(context)
@@ -871,25 +872,24 @@ fun BottomSheetPlayer(
                     )
                 }
                 PlayerBackgroundStyle.BLUR -> {
-                    val blurModel = remember(mediaMetadata?.thumbnailUrl) {
-                        mediaMetadata?.thumbnailUrl?.resize(544, 544) ?: mediaMetadata?.thumbnailUrl
+                    val blurMeta = mediaMetadata
+                    val blurModel = remember(blurMeta?.thumbnailUrl) {
+                        blurMeta?.thumbnailUrl?.resize(544, 544) ?: blurMeta?.thumbnailUrl
                     }
                     Box(modifier = Modifier.fillMaxSize()) {
-                        if (mediaMetadata?.isLocal == true) {
-                            mediaMetadata.let {
-                                AsyncImageLocal(
-                                    image = { imageCache.getLocalThumbnail(it.localPath) },
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .graphicsLayer {
-                                            scaleX = 1.25f
-                                            scaleY = 1.25f
-                                        }
-                                        .blur(90.dp)
-                                )
-                            }
+                        if (blurMeta?.isLocal == true) {
+                            AsyncImageLocal(
+                                image = { imageCache.getLocalThumbnail(blurMeta.localPath) },
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = 1.25f
+                                        scaleY = 1.25f
+                                    }
+                                    .blur(90.dp)
+                            )
                         } else {
                             AsyncImage(
                                 model = blurModel,
