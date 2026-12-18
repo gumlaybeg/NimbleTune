@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1168,7 +1169,8 @@ private fun AdaptiveThumbGlyph(content: (@Composable () -> Unit)?, tint: Color =
 
 /**
  * 1:1 Fresnel Segmented Control matching iOS Cupertino segmented pill bar.
- * Upgraded with smooth animated pill indicator, drop shadow, and clean capsule borders.
+ * Supports real-time horizontal drag-to-scrub via [FresnelNavigationTabMotion],
+ * subtle lift/flex physics, Capsule() track & thumb, and smooth spring settlement.
  */
 @Composable
 fun <T> FresnelSegmentedControl(
@@ -1186,74 +1188,234 @@ fun <T> FresnelSegmentedControl(
     itemContent: (@Composable BoxScope.(value: T, selected: Boolean) -> Unit)? = null,
 ) {
     require(items.isNotEmpty())
+    require(height.value.isFinite() && height > 4.dp) { "Segment height must be finite and greater than 4 dp." }
     val effectiveSelected = selectedKey ?: selected
     val colors = LocalGlassColors.current
-    val selectedIndex = items.indexOfFirst { it.first == effectiveSelected }
+    val appearance = LocalGlassAppearance.current
     val isLight = !colors.isDark
+    val selectedIndex = if (effectiveSelected == null) -1 else items.indexOfFirst { it.first == effectiveSelected }
+    val currentSelectedIndex by rememberUpdatedState(selectedIndex)
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentDeferSelection by rememberUpdatedState(deferSelection)
+    val currentItems by rememberUpdatedState(items)
+    val currentOnSelected by rememberUpdatedState(onSelected)
+    val scope = rememberCoroutineScope()
+    val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+    val trackColor = colors.segmentedControlBackground.let {
+        if (appearance.reduceTransparency) it.compositeOver(colors.elevatedBackground) else it
+    }
+    val indicatorHeight = height - 4.dp
     val indicatorColor = if (isLight) Color.White else Color(0xFF636366)
+    val dragCoordinateSpace = remember { mutableStateOf<LayoutCoordinates?>(null) }
 
     BoxWithConstraints(
         modifier = modifier
+            .swipeBackExcluded(enabled)
             .height(height)
-            .clip(ContinuousRoundedRectangle(LocalGlassDimensions.current.compactCornerRadius))
-            .background(colors.segmentedControlBackground)
-            .padding(2.5.dp)
-            .selectableGroup(),
+            .selectableGroup()
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(Capsule())
+            .onGloballyPositioned { dragCoordinateSpace.value = it },
     ) {
-        val count = items.size
-        val segmentWidth = maxWidth / count
+        val density = LocalDensity.current
+        val contentWidthPx = constraints.maxWidth.coerceAtLeast(items.size).toFloat()
+        val tabWidthPx = contentWidthPx / items.size
+        val insetPx = with(density) { 2.dp.toPx() }
+        val indicatorWidthPx = (tabWidthPx - 2f * insetPx).coerceAtLeast(1f)
+        val indicatorHeightPx = with(density) { indicatorHeight.toPx() }
+        fun positionOf(index: Int): Float = index.coerceAtLeast(0) * tabWidthPx
+        fun logicalX(position: Offset): Float = if (isLtr) position.x else contentWidthPx - position.x
+        fun indexAt(x: Float): Int = (x / tabWidthPx).toInt().coerceIn(0, items.lastIndex)
 
-        // Sliding indicator pill
-        if (selectedIndex >= 0) {
-            val pillOffset by animateDpAsState(
-                targetValue = segmentWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-                label = "fresnelSegmentedIndicator",
+        val motion = remember(scope, tabWidthPx, indicatorWidthPx, indicatorHeightPx, density, items.size, isLtr, positionAnimation) {
+            var touchAnchor = 0f
+            FresnelNavigationTabMotion(
+                animationScope = scope,
+                isTopBar = false,
+                density = density.density,
+                initialCenterPx = positionAnimation?.value?.times(tabWidthPx) ?: positionOf(selectedIndex),
+                initialWidthPx = indicatorWidthPx,
+                heightPx = indicatorHeightPx,
+                dragCoordinateSpace = { dragCoordinateSpace.value },
+                onDragStarted = { position ->
+                    val x = logicalX(position)
+                    val startedOnSelected = indexAt(x) == currentSelectedIndex
+                    touchAnchor = if (startedOnSelected) {
+                        (x - centerPx - tabWidthPx / 2f).coerceIn(-indicatorWidthPx / 2f, indicatorWidthPx / 2f)
+                    } else {
+                        0f
+                    }
+                },
+                onDragStopped = { position, _ ->
+                    val target = indexAt(logicalX(position))
+                    val restingIndex = if (currentDeferSelection) currentSelectedIndex else target
+                    moveTo(positionOf(if (restingIndex >= 0) restingIndex else target), indicatorWidthPx)
+                    if (currentEnabled) currentOnSelected(currentItems[target].first)
+                },
+                onDragCancelled = {
+                    val resting = currentSelectedIndex.coerceAtLeast(0)
+                    moveTo(positionOf(resting), indicatorWidthPx)
+                },
+                onDrag = { position, _ ->
+                    val center = (logicalX(position) - tabWidthPx / 2f - touchAnchor)
+                        .coerceIn(0f, positionOf(items.lastIndex))
+                    moveTo(center, indicatorWidthPx, tracking = true)
+                },
+                sharedPositionAnimation = positionAnimation,
+                positionStepPx = tabWidthPx,
             )
+        }
+        var pressedIndex by remember(motion) { mutableIntStateOf(-1) }
+        LaunchedEffect(selectedIndex, enabled, motion) {
+            if (!enabled) motion.cancelPress()
+            if (selectedIndex >= 0 && !motion.isDragging) motion.moveTo(positionOf(selectedIndex), indicatorWidthPx)
+        }
+        val onUserSelected: (T) -> Unit = remember(motion) {
+            { value ->
+                if (currentEnabled) {
+                    motion.press()
+                    currentOnSelected(value)
+                    motion.release()
+                }
+            }
+        }
+        val isLifted by remember(motion) { derivedStateOf { motion.pressProgress > 0.0001f } }
+
+        // Outer Capsule track
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(trackColor, Capsule()),
+        )
+
+        // Sliding Capsule indicator pill with shadow, hairline border, lift & flex
+        if (selectedIndex >= 0 || isLifted) {
             Box(
-                modifier = Modifier
-                    .offset(x = pillOffset)
-                    .width(segmentWidth)
-                    .fillMaxHeight()
-                    .shadow(elevation = 2.dp, shape = ContinuousRoundedRectangle(12.dp))
-                    .clip(ContinuousRoundedRectangle(12.dp))
-                    .background(indicatorColor)
-                    .border(0.5.dp, Color.Black.copy(alpha = 0.08f), ContinuousRoundedRectangle(12.dp)),
+                Modifier
+                    .align(AbsoluteAlignment.TopLeft)
+                    .graphicsLayer {
+                        val center = tabWidthPx / 2f + motion.centerPx
+                        val physicalCenter = if (isLtr) center else contentWidthPx - center
+                        translationX = physicalCenter - size.width / 2f + (if (isLtr) motion.flexOffsetPx else -motion.flexOffsetPx)
+                        translationY = insetPx
+                        val liftScale = 1f + 0.03f * motion.pressProgress
+                        scaleX = motion.scaleX * liftScale
+                        scaleY = motion.scaleY * liftScale
+                    }
+                    .height(indicatorHeight)
+                    .layout { measurable, constraints ->
+                        val width = indicatorWidthPx.fastRoundToInt()
+                        val child = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+                        layout(width, child.height) { child.place(0, 0) }
+                    }
+                    .shadow(elevation = (2f + motion.pressProgress).dp, shape = Capsule())
+                    .clip(Capsule())
+                    .background(indicatorColor, Capsule())
+                    .border(0.5.dp, Color.Black.copy(alpha = 0.08f), Capsule()),
             )
         }
 
-        // Segments
+        // Segment labels / custom tab content
         Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically,
+            Modifier
+                .fillMaxSize()
+                .clip(Capsule())
+                .padding(vertical = 2.dp),
         ) {
-            items.forEachIndexed { index, (value, label) ->
-                val isSelected = index == selectedIndex
-                val extraModifier = itemModifier?.invoke(index, value) ?: Modifier
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(ContinuousRoundedRectangle(12.dp))
-                        .then(extraModifier)
-                        .clickable(
+            SegmentedTabContent(
+                items = items,
+                selectedIndex = selectedIndex,
+                onSelected = onUserSelected,
+                enabled = enabled,
+                itemModifier = itemModifier,
+                itemContent = itemContent,
+                pressedIndex = pressedIndex,
+            )
+        }
+
+        // Touch/drag scrub overlay (allows scrubbing from anywhere across the control + clean taps)
+        if (enabled) {
+            val onPressChange: (Offset?) -> Unit = remember(motion) {
+                { position ->
+                    pressedIndex = position?.let { indexAt(logicalX(it)) }
+                        ?.takeUnless { it == currentSelectedIndex } ?: -1
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        motion.gestureModifier(
+                            canTrackFrom = null,
+                            onPressChange = onPressChange,
+                        ),
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun <T> RowScope.SegmentedTabContent(
+    items: List<Pair<T, String>>,
+    selectedIndex: Int,
+    onSelected: (T) -> Unit,
+    enabled: Boolean,
+    itemModifier: ((Int, T) -> Modifier)?,
+    itemContent: (@Composable BoxScope.(value: T, selected: Boolean) -> Unit)?,
+    interactive: Boolean = true,
+    pressedIndex: Int = -1,
+) {
+    val colors = LocalGlassColors.current
+    items.forEachIndexed { index, (key, label) ->
+        val isSelected = index == selectedIndex
+        val pressed = index == pressedIndex
+        val contentColor by animateColorAsState(
+            targetValue = when {
+                isSelected -> colors.content
+                pressed -> colors.secondaryContent
+                else -> colors.secondaryContent
+            },
+            animationSpec = tween(if (pressed) 60 else 140),
+            label = "SegmentPressColor",
+        )
+        val extraModifier = itemModifier?.invoke(index, key) ?: Modifier
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .clip(Capsule())
+                .then(extraModifier)
+                .then(
+                    if (interactive) {
+                        Modifier.selectable(
+                            selected = isSelected,
                             enabled = enabled,
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
                             role = Role.Tab,
-                            onClick = { onSelected(value) },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (itemContent != null) {
-                        itemContent(value, isSelected)
-                    } else {
-                        Text(
-                            text = label,
-                            style = IosTypography.subheadline.copy(fontSize = 13.5.sp),
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (isSelected) colors.content else colors.secondaryContent,
+                            onClick = { if (enabled) onSelected(key) },
                         )
+                    } else Modifier,
+                )
+                .then(if (itemContent != null) Modifier.semantics { contentDescription = label } else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (itemContent == null) {
+                Text(
+                    text = label,
+                    style = IosTypography.subheadline.copy(fontSize = 13.5.sp),
+                    color = if (isSelected) colors.content else contentColor,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 1,
+                )
+            } else {
+                CompositionLocalProvider(
+                    LocalContentColor provides contentColor,
+                    LocalGlassContentColor provides contentColor,
+                ) {
+                    Box(Modifier.clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+                        itemContent(key, isSelected)
                     }
                 }
             }

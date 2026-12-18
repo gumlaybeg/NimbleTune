@@ -44,8 +44,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gumlaybeg.nimbletune.R
 
 /**
  * Maps Apple SF Symbol names to high-fidelity Compose Material Rounded icons.
@@ -90,6 +92,28 @@ fun sfSymbolToImageVector(systemName: String): ImageVector {
     }
 }
 
+fun sfSymbolToDrawableRes(systemName: String): Int? {
+    return when (systemName.lowercase().trim()) {
+        "house" -> R.drawable.home_2_linear
+        "house.fill" -> R.drawable.home_2_bold_duotone
+        "checklist" -> R.drawable.checklist_minimalistic_linear
+        "checklist.checked", "checklist.fill" -> R.drawable.checklist_minimalistic_bold_duotone
+        "checkmark.circle" -> R.drawable.check_circle_linear
+        "checkmark.circle.fill" -> R.drawable.check_circle_bold_duotone
+        "gear", "gearshape" -> R.drawable.settings_linear
+        "gearshape.fill" -> R.drawable.settings_bold_duotone
+        "magnifyingglass", "search" -> R.drawable.magnifier_linear
+        "music.note" -> R.drawable.music_note_2_linear
+        "music.note.list" -> R.drawable.playlist_2_linear
+        "folder" -> R.drawable.folder_linear
+        "folder.fill" -> R.drawable.folder_bold_duotone
+        "person", "person.crop.circle" -> R.drawable.user_rounded_linear
+        "person.fill", "person.crop.circle.fill" -> R.drawable.user_rounded_bold_duotone
+        "waveform" -> R.drawable.soundwave_linear
+        else -> null
+    }
+}
+
 @Composable
 fun SfIcon(
     systemName: String,
@@ -98,10 +122,20 @@ fun SfIcon(
     size: Dp = 20.dp,
     tint: Color = LocalContentColor.current,
 ) {
-    Icon(
-        imageVector = sfSymbolToImageVector(systemName),
-        contentDescription = contentDescription,
-        modifier = modifier.size(size),
-        tint = tint,
-    )
+    val drawableRes = sfSymbolToDrawableRes(systemName)
+    if (drawableRes != null) {
+        Icon(
+            painter = painterResource(drawableRes),
+            contentDescription = contentDescription,
+            modifier = modifier.size(size),
+            tint = tint,
+        )
+    } else {
+        Icon(
+            imageVector = sfSymbolToImageVector(systemName),
+            contentDescription = contentDescription,
+            modifier = modifier.size(size),
+            tint = tint,
+        )
+    }
 }

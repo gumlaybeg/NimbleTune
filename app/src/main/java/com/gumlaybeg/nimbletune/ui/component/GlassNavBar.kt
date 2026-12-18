@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -57,6 +58,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -81,6 +83,8 @@ data class GlassNavTab(
     val route: String,
     val label: String,
     val icon: ImageVector,
+    @DrawableRes val iconRes: Int? = null,
+    @DrawableRes val selectedIconRes: Int? = null,
 )
 
 @Composable
@@ -202,16 +206,26 @@ fun GlassNavBar(
                 if (!isSelected) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 currentOnTabSelected(index)
             }
+            val drawableRes = if (isSelected) (tab.selectedIconRes ?: tab.iconRes) else tab.iconRes
             if (index == standaloneIndex) {
                 standaloneTab(
                     key = index,
                     icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
+                        if (drawableRes != null) {
+                            Icon(
+                                painter = painterResource(drawableRes),
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                        }
                     },
                     onClick = onClick,
                 )
@@ -219,12 +233,21 @@ fun GlassNavBar(
                 tab(
                     key = index,
                     icon = {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
-                        )
+                        if (drawableRes != null) {
+                            Icon(
+                                painter = painterResource(drawableRes),
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                        } else {
+                            Icon(
+                                imageVector = tab.icon,
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(TAB_ICON_SIZE),
+                            )
+                        }
                     },
                     title = {
                         Text(
@@ -462,7 +485,7 @@ private fun GlassNowPlaying(
                     }
                     else -> {
                         Icon(
-                            imageVector = Icons.Rounded.MusicNote,
+                            painter = painterResource(R.drawable.music_note_2_bold_duotone),
                             contentDescription = null,
                             tint = contentColor.copy(alpha = 0.7f),
                             modifier = Modifier.size(18.dp),

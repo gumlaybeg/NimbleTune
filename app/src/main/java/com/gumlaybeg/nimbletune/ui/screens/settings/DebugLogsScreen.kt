@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -190,19 +191,20 @@ fun DebugLogsScreen(
                                 modifier = Modifier.size(44.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (errorCount > 0 || !crashLog.isNullOrBlank()) {
-                                            Icons.Rounded.BugReport
-                                        } else {
-                                            Icons.Rounded.CheckCircle
-                                        },
-                                        contentDescription = null,
-                                        tint = if (errorCount > 0 || !crashLog.isNullOrBlank()) {
-                                            MaterialTheme.colorScheme.onErrorContainer
-                                        } else {
-                                            fresnelColors.accent
-                                        }
-                                    )
+                                    if (errorCount > 0 || !crashLog.isNullOrBlank()) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.BugReport,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                                        )
+                                    } else {
+                                        Icon(
+                                            painter = painterResource(R.drawable.check_circle_bold_duotone),
+                                            contentDescription = null,
+                                            tint = fresnelColors.accent,
+                                            modifier = Modifier.size(24.dp),
+                                        )
+                                    }
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -379,7 +381,7 @@ fun DebugLogsScreen(
                             .padding(32.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.CheckCircle,
+                            painter = painterResource(R.drawable.check_circle_bold_duotone),
                             contentDescription = null,
                             tint = fresnelColors.accent,
                             modifier = Modifier.size(40.dp)

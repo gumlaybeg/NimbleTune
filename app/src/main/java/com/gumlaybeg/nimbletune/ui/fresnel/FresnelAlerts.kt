@@ -22,7 +22,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -87,17 +89,20 @@ fun FresnelAlertDialog(
         val colors = LocalGlassColors.current
         val shape = ContinuousRoundedRectangle(26.dp)
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.35f * opacity.value))
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClick = onDismissRequest,
-                ),
-            contentAlignment = Alignment.Center,
+        FresnelTextSelectionHost(
+            modifier = Modifier.fillMaxSize(),
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.35f * opacity.value))
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        onClick = onDismissRequest,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
             Box(
                 modifier = modifier
                     .widthIn(min = 300.dp, max = 400.dp)
@@ -125,6 +130,8 @@ fun FresnelAlertDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
                             .padding(top = 22.dp, start = 20.dp, end = 20.dp, bottom = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
@@ -179,6 +186,7 @@ fun FresnelAlertDialog(
                     }
                 }
             }
+        }
         }
     }
 }

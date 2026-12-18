@@ -53,6 +53,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.neverEqualPolicy
@@ -273,6 +274,7 @@ fun FresnelTextSelectionHost(
             FresnelTextEditingOverlay(
                 host = editingHost,
                 hostBackdrop = hostBackdrop,
+                modifier = Modifier.matchParentSize(),
             )
 
             val activeReq = toolbar.request
@@ -323,6 +325,7 @@ fun FresnelTextSelectionHost(
                     primaryActions = shownPrimary,
                     additionalItems = shownAdditional,
                     onDismiss = toolbar::hide,
+                    modifier = Modifier.matchParentSize(),
                     labels = labels,
                     backdrop = if (backdrop === emptyBackdrop()) hostBackdrop else backdrop,
                     onToolbarBoundsChanged = { toolbarBounds = it },
@@ -356,15 +359,20 @@ private fun editingOverlayTop(
 ): Float {
     val above = anchor.top - spacing - overlayHeight
     val below = anchor.bottom + spacing
-    return if (preferAbove) {
-        if (above >= viewport.top) above else below.coerceIn(viewport.top, (viewport.bottom - overlayHeight).coerceAtLeast(viewport.top))
-    } else {
-        when {
-            above >= viewport.top -> above
-            below + overlayHeight <= viewport.bottom -> below
-            else -> above.coerceIn(viewport.top, (viewport.bottom - overlayHeight).coerceAtLeast(viewport.top))
-        }
+    val aboveFits = above >= viewport.top && above + overlayHeight <= viewport.bottom
+    val belowFits = below >= viewport.top && below + overlayHeight <= viewport.bottom
+    val aboveSpace = (anchor.top - spacing - viewport.top).coerceAtLeast(0f)
+    val belowSpace = (viewport.bottom - anchor.bottom - spacing).coerceAtLeast(0f)
+    val useAbove = when {
+        preferAbove && aboveFits -> true
+        !preferAbove && belowFits -> false
+        aboveFits -> true
+        belowFits -> false
+        aboveSpace == belowSpace -> preferAbove
+        else -> aboveSpace > belowSpace
     }
+    val maximumTop = (viewport.bottom - overlayHeight).coerceAtLeast(viewport.top)
+    return (if (useAbove) above else below).coerceIn(viewport.top, maximumTop)
 }
 
 /**
@@ -406,11 +414,13 @@ fun FresnelTextSelectionMenu(
     val colors = LocalGlassColors.current
     val menuAnchor = rememberFresnelMenuAnchorState()
     var moreExpanded by remember { mutableStateOf(false) }
+    var triggerAlpha by remember { mutableFloatStateOf(1f) }
     var rootCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null, neverEqualPolicy()) }
     var toolbarBounds by remember { mutableStateOf<Rect?>(null) }
     val editingHost = LocalFresnelTextEditingHost.current
     val safeInsets = WindowInsets.fresnelSafeDrawing.union(WindowInsets.ime)
     val layoutDirection = LocalLayoutDirection.current
+    val windowSize = LocalWindowInfo.current.containerSize
 
     DisposableEffect(expanded, moreExpanded) {
         val ownsFocus = expanded && moreExpanded
@@ -418,13 +428,15 @@ fun FresnelTextSelectionMenu(
         onDispose { if (ownsFocus) editingHost?.menuOwnsFocus = false }
     }
     LaunchedEffect(expanded) {
-        if (!expanded) moreExpanded = false
+        if (!expanded) {
+            moreExpanded = false
+            triggerAlpha = 1f
+        }
     }
     BackHandler(enabled = expanded && !moreExpanded, onBack = onDismiss)
 
     BoxWithConstraints(
         modifier
-            .fillMaxSize()
             .onGloballyPositioned { rootCoordinates = it },
     ) {
         val root = rootCoordinates?.takeIf { it.isAttached } ?: return@BoxWithConstraints
@@ -437,10 +449,12 @@ fun FresnelTextSelectionMenu(
         val windowWidth = with(density) { maxWidth.toPx() }
         val windowHeight = with(density) { maxHeight.toPx() }
         val safeViewport = Rect(
-            Offset(safeInsets.getLeft(density, layoutDirection).toFloat(), safeInsets.getTop(density).toFloat()),
-            Offset(
-                (windowWidth - safeInsets.getRight(density, layoutDirection)).coerceAtLeast(0f),
-                (windowHeight - safeInsets.getBottom(density)).coerceAtLeast(0f),
+            root.windowToLocal(Offset(safeInsets.getLeft(density, layoutDirection).toFloat(), safeInsets.getTop(density).toFloat())),
+            root.windowToLocal(
+                Offset(
+                    (windowSize.width - safeInsets.getRight(density, layoutDirection)).toFloat(),
+                    (windowSize.height - safeInsets.getBottom(density)).toFloat(),
+                ),
             ),
         ).intersect(Rect(0f, 0f, windowWidth, windowHeight))
         val viewport = Rect(
@@ -489,9 +503,13 @@ fun FresnelTextSelectionMenu(
                     )
                     scaleX = scale.value
                     scaleY = scale.value
-                    alpha = if (moreExpanded) 0f else scale.value
+                    alpha = scale.value * triggerAlpha
                 }
-                .border(if (moreExpanded) 0.dp else 0.5.dp, if (moreExpanded) Color.Transparent else colors.separator.copy(alpha = 0.45f), shape)
+                .border(
+                    width = if (triggerAlpha <= 0.01f) 0.dp else 0.5.dp,
+                    color = if (triggerAlpha <= 0.01f) Color.Transparent else colors.separator.copy(alpha = 0.45f * triggerAlpha),
+                    shape = shape,
+                )
                 .fresnelMenuAnchor(menuAnchor),
             backdrop = backdrop,
             shape = shape,
@@ -575,14 +593,19 @@ fun FresnelTextSelectionMenu(
                 expandedDescription = labels.expanded,
                 collapsedDescription = labels.collapsed,
                 onDismiss = { moreExpanded = false },
+                onTriggerAlphaChanged = { triggerAlpha = it },
                 backdrop = backdrop,
                 menuAnchorState = menuAnchor,
                 useAccentIcons = false,
                 expandFromAnchor = Alignment.Start,
+                viewportBounds = Rect(root.localToWindow(safeViewport.topLeft), root.localToWindow(safeViewport.bottomRight)),
+                itemHeight = 40.dp,
+                separatorHeight = 21.dp,
+                headerContentHeight = if (primaryActions.isEmpty()) 0.dp else 77.dp,
                 headerContent = if (primaryActions.isEmpty()) null else { execute ->
                     TextSelectionQuickActions(primaryActions) { act -> execute { act.onClick?.invoke() } }
-                    Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-                        HorizontalDivider(Modifier.padding(horizontal = 8.dp), thickness = 0.5.dp, color = colors.content.copy(alpha = 0.12f))
+                    Box(Modifier.fillMaxWidth().height(21.dp), contentAlignment = Alignment.Center) {
+                        HorizontalDivider(Modifier.padding(horizontal = 6.dp), thickness = 1.dp, color = colors.content.copy(alpha = 0.1f))
                     }
                 },
             )
@@ -629,7 +652,7 @@ private fun TextSelectionQuickActions(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .padding(horizontal = 10.dp)
             .height(56.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -1366,6 +1389,7 @@ internal class FresnelTextEditor(
 internal fun FresnelTextEditingOverlay(
     host: FresnelTextEditingHost,
     hostBackdrop: LayerBackdrop,
+    modifier: Modifier = Modifier,
 ) {
     val editor = host.active ?: return
     val root = host.coordinates?.takeIf { it.isAttached } ?: return
@@ -1377,7 +1401,7 @@ internal fun FresnelTextEditingOverlay(
     } else emptyList()
 
     val handlesBackdrop = rememberLayerBackdrop()
-    Box(Modifier.fillMaxSize().layerBackdrop(handlesBackdrop)) {
+    Box(modifier.layerBackdrop(handlesBackdrop)) {
         handles.forEach { handle ->
             key(editor, handle.start) {
                 FresnelEditingHandle(editor, handle.start, handle.anchor, handle.lineHeight)
@@ -1393,6 +1417,7 @@ internal fun FresnelTextEditingOverlay(
     FresnelMagnifier(
         visible = liveSource != null,
         sourcePosition = root.screenToLocal(source),
+        modifier = modifier,
         backdrop = combined,
         originSize = DpSize(originSize.width.dp, originSize.height.dp),
         identity = editor.value.selection.collapsed,
@@ -1569,7 +1594,6 @@ fun FresnelMagnifier(
     val velocity = rememberLoupeVelocitySample(follow.position, enabled = tracking)
     BoxWithConstraints(
         modifier
-            .fillMaxSize()
             .onGloballyPositioned { coordinates = it },
         contentAlignment = AbsoluteAlignment.TopLeft,
     ) {

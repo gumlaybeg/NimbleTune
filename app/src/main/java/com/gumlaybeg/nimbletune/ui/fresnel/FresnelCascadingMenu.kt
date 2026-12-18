@@ -3,29 +3,35 @@ package com.gumlaybeg.nimbletune.ui.fresnel
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,36 +44,59 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
+import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.kyant.backdrop.Backdrop
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Immutable
 data class FresnelMenuItem(
@@ -101,6 +130,7 @@ data class FresnelMenuItem(
         subtitle: String? = null,
         icon: (@Composable () -> Unit)? = null,
     ) : this(
+        id = title,
         title = title,
         systemName = systemName,
         destructive = destructive,
@@ -128,6 +158,7 @@ typealias FresnelCascadingMenuItem = FresnelMenuItem
 @Stable
 class FresnelMenuAnchorState {
     var anchorBounds by mutableStateOf<Rect?>(null)
+    val dragSelection = FresnelMenuDragSelection()
 }
 
 @Composable
@@ -139,6 +170,127 @@ private data class CascadingMenuLevel(
     val title: String,
     val items: List<FresnelMenuItem>,
 )
+
+// Fresnel DropdownMorphSpring (response = 0.3s, dampingRatio = 0.8f -> stiffness = (2 * PI / 0.3)^2 = 438.64908f)
+private val DropdownMorphSpring = spring<Float>(
+    dampingRatio = 0.8f,
+    stiffness = 438.64908f,
+    visibilityThreshold = 0.001f,
+)
+
+private val PopupMenuWidth = 238.dp
+private val DefaultMenuItemHeight = 44.dp
+private val DefaultMenuSeparatorHeight = 20.dp
+private val MenuHorizontalInset = 16.dp
+private val MenuIconSize = 20.dp
+private val MenuCheckWidth = 20.dp
+private val MenuCheckSpacing = 2.dp
+
+@Composable
+internal fun menuSafeViewport(viewportBounds: Rect?): IntRect {
+    val density = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val safe = WindowInsets.fresnelSafeDrawing
+    return menuSafeViewport(
+        LocalWindowInfo.current.containerSize,
+        IntRect(
+            safe.getLeft(density, direction),
+            safe.getTop(density),
+            safe.getRight(density, direction),
+            safe.getBottom(density),
+        ),
+        viewportBounds,
+    )
+}
+
+internal fun menuSafeViewport(window: IntSize, insets: IntRect, viewport: Rect?): IntRect {
+    val width = window.width.coerceAtLeast(1)
+    val height = window.height.coerceAtLeast(1)
+    val safeLeft = insets.left.coerceIn(0, width - 1)
+    val safeTop = insets.top.coerceIn(0, height - 1)
+    val safeRight = (width - insets.right).coerceIn(safeLeft + 1, width)
+    val safeBottom = (height - insets.bottom).coerceIn(safeTop + 1, height)
+    val left = viewport?.left?.roundToInt()?.coerceIn(safeLeft, safeRight - 1) ?: safeLeft
+    val top = viewport?.top?.roundToInt()?.coerceIn(safeTop, safeBottom - 1) ?: safeTop
+    val right = viewport?.right?.roundToInt()?.coerceIn(left + 1, safeRight) ?: safeRight
+    val bottom = viewport?.bottom?.roundToInt()?.coerceIn(top + 1, safeBottom) ?: safeBottom
+    return IntRect(left, top, right, bottom)
+}
+
+internal class FresnelPopupPositionProvider(
+    private val targetMenuHeightPx: Int,
+    private val targetMenuWidthPx: Int,
+    private val horizontalInsetPx: Int,
+    private val viewport: IntRect,
+    private val forceBelowAnchor: Boolean,
+    private val centerHorizontally: Boolean,
+    private val viewportCenterXPx: Int? = null,
+    private val alignToAnchorStart: Boolean = false,
+    private val anchorAlignment: Alignment.Horizontal = Alignment.Start,
+    initialOpensAbove: Boolean? = null,
+    private val onAnchorOriginResolved: (Float) -> Unit = {},
+    private val onDirectionResolved: (opensAbove: Boolean) -> Unit = {},
+) : PopupPositionProvider {
+    private var opensAbove: Boolean? = initialOpensAbove
+
+    override fun calculatePosition(
+        anchorBounds: IntRect,
+        windowSize: IntSize,
+        layoutDirection: LayoutDirection,
+        popupContentSize: IntSize,
+    ): IntOffset {
+        val resolvedDirection = if (forceBelowAnchor) {
+            false
+        } else {
+            opensAbove ?: run {
+                val roomBelow = viewport.bottom - anchorBounds.bottom
+                val roomAbove = anchorBounds.top - viewport.top
+                (roomBelow < targetMenuHeightPx && roomAbove > roomBelow).also {
+                    opensAbove = it
+                    onDirectionResolved(it)
+                }
+            }
+        }
+        val inset = horizontalInsetPx.coerceAtMost(
+            ((viewport.width - targetMenuWidthPx) / 2).coerceAtLeast(0),
+        )
+        val requestedLeft = when {
+            centerHorizontally -> (viewportCenterXPx ?: (windowSize.width / 2)) - targetMenuWidthPx / 2
+            alignToAnchorStart -> if (layoutDirection == LayoutDirection.Rtl) anchorBounds.right - targetMenuWidthPx else anchorBounds.left
+            else -> anchorBounds.right - targetMenuWidthPx
+        }
+        val minLeft = viewport.left + inset
+        val maxLeft = (viewport.right - targetMenuWidthPx - inset).coerceAtLeast(minLeft)
+        val menuLeft = requestedLeft.coerceIn(minLeft, maxLeft)
+        val anchorX = anchorBounds.left + anchorAlignment.align(0, anchorBounds.width, layoutDirection)
+        onAnchorOriginResolved((anchorX - menuLeft).toFloat() / targetMenuWidthPx.coerceAtLeast(1))
+
+        val requestedTop = when {
+            forceBelowAnchor -> anchorBounds.bottom
+            resolvedDirection -> anchorBounds.bottom - targetMenuHeightPx
+            else -> anchorBounds.top
+        }
+        val menuTop = requestedTop.coerceIn(
+            viewport.top,
+            (viewport.bottom - targetMenuHeightPx).coerceAtLeast(viewport.top),
+        )
+        return IntOffset(menuLeft, menuTop)
+    }
+}
+
+private fun Density.paddedMenuHeight(contentHeightPx: Int): Dp =
+    (contentHeightPx + 2 * 10.dp.roundToPx()).toDp()
+
+private fun menuRowHeight(base: Dp, title: String, subtitle: String?): Dp =
+    base + (if (!subtitle.isNullOrBlank()) 12.dp else 0.dp) + (if ('\n' in title) 20.dp else 0.dp)
+
+private data class MenuColumns(val checks: Boolean, val icons: Boolean)
+
+private fun resolveMenuColumns(items: List<FresnelMenuItem>): MenuColumns {
+    val checks = items.any { it.isSelected || it.checked != null }
+    val icons = !checks || items.any { it.icon != null || it.systemName != null || it.iconComposable != null }
+    return MenuColumns(checks, icons)
+}
 
 /**
  * 1:1 Fresnel Cascading Nested Menu (inline sheet panel variant).
@@ -214,7 +366,8 @@ fun FresnelCascadingMenu(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(ContinuousRoundedRectangle(10.dp))
+                            .padding(horizontal = 6.dp)
+                            .clip(ContinuousRoundedRectangle(14.dp))
                             .clickable(
                                 role = Role.Button,
                                 onClick = {
@@ -265,7 +418,8 @@ fun FresnelCascadingMenu(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(ContinuousRoundedRectangle(10.dp))
+                            .padding(horizontal = 6.dp)
+                            .clip(ContinuousRoundedRectangle(14.dp))
                             .clickable(
                                 enabled = item.enabled,
                                 role = Role.Button,
@@ -281,7 +435,7 @@ fun FresnelCascadingMenu(
                                     }
                                 },
                             )
-                            .padding(horizontal = 16.dp, vertical = 11.dp),
+                            .padding(horizontal = 14.dp, vertical = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
@@ -366,48 +520,12 @@ fun FresnelCascadingMenu(
     }
 }
 
-class FresnelPopupPositionProvider(
-    private val anchorBounds: Rect,
-    private val horizontalInsetPx: Int = 16,
-    private val forceBelowAnchor: Boolean = false,
-    private val centerHorizontally: Boolean = false,
-) : PopupPositionProvider {
-    override fun calculatePosition(
-        anchorBounds: IntRect,
-        windowSize: IntSize,
-        layoutDirection: LayoutDirection,
-        popupContentSize: IntSize,
-    ): IntOffset {
-        val menuWidth = popupContentSize.width
-        val menuHeight = popupContentSize.height
-
-        val x = if (centerHorizontally) {
-            anchorBounds.left + (anchorBounds.width - menuWidth) / 2
-        } else {
-            if (layoutDirection == LayoutDirection.Rtl) {
-                anchorBounds.left
-            } else {
-                anchorBounds.right - menuWidth
-            }
-        }.coerceIn(horizontalInsetPx, (windowSize.width - menuWidth - horizontalInsetPx).coerceAtLeast(horizontalInsetPx))
-
-        val spaceBelow = windowSize.height - anchorBounds.bottom
-        val spaceAbove = anchorBounds.top
-        val opensAbove = !forceBelowAnchor && spaceBelow < menuHeight && spaceAbove > spaceBelow
-
-        val y = if (opensAbove) {
-            (anchorBounds.top - menuHeight).coerceAtLeast(0)
-        } else {
-            anchorBounds.bottom.coerceAtMost(windowSize.height - menuHeight)
-        }
-
-        return IntOffset(x, y)
-    }
-}
-
 /**
  * Anchored floating popup overload for Edit Menu expansion and context menus.
+ * Uses full-screen window positioning aligned directly to [anchorBounds] (`externalAnchorBounds`),
+ * and morphs its surface bounds & corner radius smoothly using [DropdownMorphSpring] on open & collapse.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun FresnelCascadingMenu(
     anchorBounds: Rect?,
@@ -424,51 +542,549 @@ fun FresnelCascadingMenu(
     centerHorizontally: Boolean = false,
     expandFromAnchor: Alignment.Horizontal? = null,
     forceBelowAnchor: Boolean = false,
+    morphFromAnchor: Boolean = true,
+    headerContentHeight: Dp = 0.dp,
+    viewportBounds: Rect? = null,
+    itemHeight: Dp = DefaultMenuItemHeight,
+    separatorHeight: Dp = DefaultMenuSeparatorHeight,
     headerContent: (@Composable ColumnScope.(execute: (() -> Unit) -> Unit) -> Unit)? = null,
 ) {
-    val scale = remember { Animatable(0.88f) }
-    val opacity = remember { Animatable(0f) }
+    val colors = LocalGlassColors.current
+    val appearance = LocalGlassAppearance.current
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val safeViewport = menuSafeViewport(viewportBounds)
+    val localMenuAnchor = rememberFresnelMenuAnchorState()
+    val sourceAnchor = menuAnchorState ?: localMenuAnchor
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnTriggerAlpha by rememberUpdatedState(onTriggerAlphaChanged)
 
-    LaunchedEffect(Unit) {
-        scale.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 420f))
+    var open by remember { mutableStateOf(true) }
+    var pendingAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val progress = remember { Animatable(0f) }
+
+    val stack = remember { mutableStateListOf(CascadingMenuLevel(title, headerActions + items)) }
+    LaunchedEffect(headerActions, items, title) {
+        if (stack.isNotEmpty()) {
+            stack[0] = CascadingMenuLevel(title, headerActions + items)
+        }
     }
-    LaunchedEffect(Unit) {
-        opacity.animateTo(1f, spring(dampingRatio = 1f, stiffness = 500f))
+    var isBackwards by remember { mutableStateOf(false) }
+
+    fun closeWithMorph(action: (() -> Unit)? = null) {
+        if (!open) return
+        pendingAction = action
+        open = false
     }
 
-    val positionProvider = remember(anchorBounds, centerHorizontally, forceBelowAnchor) {
+    LaunchedEffect(open) {
+        if (open) {
+            progress.animateTo(1f, DropdownMorphSpring)
+        } else {
+            progress.animateTo(0f, DropdownMorphSpring)
+            currentOnTriggerAlpha?.invoke(1f)
+            currentOnDismiss()
+            pendingAction?.invoke()
+            pendingAction = null
+        }
+    }
+
+    LaunchedEffect(progress) {
+        snapshotFlow { progress.value }.collect { p ->
+            if (morphFromAnchor && anchorBounds != null) {
+                val triggerAlpha = (1f - (p / 0.16f).coerceIn(0f, 1f))
+                currentOnTriggerAlpha?.invoke(triggerAlpha)
+            }
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            currentOnTriggerAlpha?.invoke(1f)
+        }
+    }
+
+    val currentLevel = stack.last()
+    val allEntries = currentLevel.items
+    val columns = resolveMenuColumns(allEntries)
+    val extraCheckWidth = if (columns.checks && columns.icons) MenuCheckWidth + MenuCheckSpacing else 0.dp
+    val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+
+    val itemHeights by remember(allEntries, itemHeight) {
+        derivedStateOf { allEntries.map { menuRowHeight(itemHeight, it.title, it.effectiveSecondary) } }
+    }
+    val longestRowWidth = allEntries.maxOfOrNull {
+        textMeasurer.measure(it.title, style = IosTypography.body, maxLines = if ('\n' in it.title) 2 else 1).size.width
+    } ?: 0
+    val desiredMenuWidth = maxOf(
+        if (headerContent != null) 256.dp else PopupMenuWidth,
+        with(density) { longestRowWidth.toDp() } + 104.dp + extraCheckWidth,
+    ).coerceAtMost((windowWidth - 24.dp).coerceAtLeast(1.dp))
+
+    val headerHeightPx = with(density) {
+        if (stack.size == 1 && headerContent != null) {
+            if (headerContentHeight > 0.dp) headerContentHeight.roundToPx() else 74.dp.roundToPx()
+        } else if (stack.size > 1) {
+            42.dp.roundToPx()
+        } else 0
+    }
+    val requestedHeight = with(density) {
+        paddedMenuHeight(
+            headerHeightPx +
+                itemHeights.sumOf { it.roundToPx() } +
+                allEntries.count { it.effectiveDividerBefore } * separatorHeight.roundToPx(),
+        )
+    }
+
+    val resolvedMenuWidth = minOf(desiredMenuWidth, with(density) { safeViewport.width.toDp() })
+    val menuHeight = minOf(requestedHeight, with(density) { safeViewport.height.toDp() })
+    val targetMenuWidthPx = with(density) { resolvedMenuWidth.roundToPx() }
+    val targetMenuHeightPx = with(density) { menuHeight.roundToPx() }
+    val horizontalInsetPx = with(density) { 12.dp.roundToPx() }
+    val viewportCenterXPx = viewportBounds?.center?.x?.roundToInt()
+
+    var opensAbove by remember { mutableStateOf(false) }
+    var resolvedFullScreenMenuOffset by remember { mutableStateOf<IntOffset?>(null) }
+
+    val positionProvider = remember(
+        targetMenuHeightPx,
+        targetMenuWidthPx,
+        horizontalInsetPx,
+        safeViewport,
+        forceBelowAnchor,
+        centerHorizontally,
+        viewportCenterXPx,
+        expandFromAnchor,
+    ) {
         FresnelPopupPositionProvider(
-            anchorBounds = anchorBounds ?: Rect.Zero,
-            centerHorizontally = centerHorizontally,
+            targetMenuHeightPx = targetMenuHeightPx,
+            targetMenuWidthPx = targetMenuWidthPx,
+            horizontalInsetPx = horizontalInsetPx,
+            viewport = safeViewport,
             forceBelowAnchor = forceBelowAnchor,
+            centerHorizontally = centerHorizontally,
+            viewportCenterXPx = viewportCenterXPx,
+            alignToAnchorStart = expandFromAnchor == Alignment.Start,
+            anchorAlignment = expandFromAnchor ?: Alignment.Start,
+            onDirectionResolved = { opensAbove = it },
+        )
+    }
+
+    val fullScreenPositionProvider = remember(positionProvider, anchorBounds) {
+        object : PopupPositionProvider {
+            override fun calculatePosition(
+                parentAnchorBounds: IntRect,
+                windowSize: IntSize,
+                layoutDirection: LayoutDirection,
+                popupContentSize: IntSize,
+            ): IntOffset {
+                val requestedAnchor = anchorBounds?.let {
+                    IntRect(it.left.roundToInt(), it.top.roundToInt(), it.right.roundToInt(), it.bottom.roundToInt())
+                } ?: parentAnchorBounds
+                resolvedFullScreenMenuOffset = positionProvider.calculatePosition(
+                    requestedAnchor,
+                    windowSize,
+                    layoutDirection,
+                    popupContentSize,
+                )
+                return IntOffset.Zero
+            }
+        }
+    }
+
+    val popupProperties = remember(open) {
+        PopupProperties(
+            focusable = open,
+            dismissOnBackPress = open,
+            dismissOnClickOutside = open,
+            clippingEnabled = false,
         )
     }
 
     Popup(
-        popupPositionProvider = positionProvider,
-        onDismissRequest = onDismiss,
-        properties = PopupProperties(
-            focusable = true,
-            dismissOnBackPress = true,
-            dismissOnClickOutside = true,
-        ),
+        popupPositionProvider = fullScreenPositionProvider,
+        onDismissRequest = {
+            if (stack.size > 1) {
+                isBackwards = true
+                stack.removeAt(stack.lastIndex)
+            } else {
+                closeWithMorph()
+            }
+        },
+        properties = popupProperties,
     ) {
-        FresnelCascadingMenu(
-            items = headerActions + items,
-            onDismissRequest = onDismiss,
-            title = title,
-            anchorBounds = anchorBounds,
-            backdrop = backdrop,
-            dismissOnLeafClick = true,
-            maxHeight = 480.dp,
-            headerContent = headerContent,
+        ProvideMenuDragTargets(
+            drag = sourceAnchor.dragSelection,
+            isReady = { open && progress.value >= 0.5f },
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .menuLongPressGestures()
+                    .semantics { paneTitle = title },
+                contentAlignment = AbsoluteAlignment.TopLeft,
+            ) {
+                // Full-screen outside click dismiss overlay
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .clickable(
+                            interactionSource = null,
+                            indication = null,
+                        ) { closeWithMorph() },
+                )
+
+                val menuOffset = resolvedFullScreenMenuOffset
+                if (menuOffset != null) {
+                    val panelMotion = LocalMenuPanelMotion.current
+                    val panelFlex = if (panelMotion != null) {
+                        rememberMenuPanelFlex(panelMotion, opensAbove) {
+                            open && progress.value >= 0.5f
+                        }
+                    } else null
+                    val menuContentInsetPx = with(density) { 10.dp.toPx() }
+                    val selectionLayer = rememberMenuDragSelectionLayer {
+                        if (panelFlex == null || progress.value < 0.99f) null
+                        else panelFlex.bounds.topLeft + androidx.compose.ui.geometry.Offset(menuContentInsetPx, menuContentInsetPx)
+                    }
+                    val panelGesture = if (panelMotion != null && open) Modifier.menuPanelDrag(panelMotion) else Modifier
+
+                    val targetRect = Rect(
+                        left = menuOffset.x.toFloat(),
+                        top = menuOffset.y.toFloat(),
+                        right = (menuOffset.x + targetMenuWidthPx).toFloat(),
+                        bottom = (menuOffset.y + targetMenuHeightPx).toFloat(),
+                    )
+                    val effectiveAnchorRect = if (morphFromAnchor && anchorBounds != null && !anchorBounds.isEmpty) {
+                        anchorBounds
+                    } else {
+                        val pivotY = if (opensAbove) targetRect.bottom else targetRect.top
+                        Rect(targetRect.left + targetRect.width * 0.1f, pivotY, targetRect.right - targetRect.width * 0.1f, pivotY + 44f)
+                    }
+
+                    val p = progress.value
+                    val clampedP = p.coerceIn(0f, 1f)
+                    val currentLeft = lerp(effectiveAnchorRect.left, targetRect.left, p)
+                    val currentTop = lerp(effectiveAnchorRect.top, targetRect.top, p)
+                    val currentRight = lerp(effectiveAnchorRect.right, targetRect.right, p)
+                    val currentBottom = lerp(effectiveAnchorRect.bottom, targetRect.bottom, p)
+                    val currentWidthPx = (currentRight - currentLeft).coerceAtLeast(1f)
+                    val currentHeightPx = (currentBottom - currentTop).coerceAtLeast(1f)
+                    val anchorRadius = if (morphFromAnchor && anchorBounds != null) 22f else 18f
+                    val animatedRadius = lerp(anchorRadius, 34f, clampedP).dp
+                    val animatedShape = ContinuousRoundedRectangle(animatedRadius)
+                    val contentRevealAlpha = ((p - 0.12f) / 0.64f).coerceIn(0f, 1f)
+                    val surfaceAlpha = if (morphFromAnchor && anchorBounds != null) {
+                        (p / 0.08f).coerceIn(0f, 1f)
+                    } else {
+                        (p / 0.25f).coerceIn(0f, 1f)
+                    }
+
+                    val useGlass = appearance.liquidGlassEnabled && !appearance.reduceTransparency && isGlassSupported()
+                    val resolvedBackdrop = if (backdrop === emptyBackdrop()) null else backdrop
+                    val surfaceMod = if (useGlass) {
+                        Modifier.interactiveGlassSurface(
+                            shape = animatedShape,
+                            backdropOverride = resolvedBackdrop,
+                            surfaceTint = colors.container,
+                        )
+                    } else {
+                        Modifier.background(colors.elevatedBackground, animatedShape)
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .absoluteOffset {
+                                IntOffset(currentLeft.roundToInt(), currentTop.roundToInt())
+                            }
+                            .size(
+                                width = with(density) { currentWidthPx.toDp() },
+                                height = with(density) { currentHeightPx.toDp() },
+                            )
+                            .onGloballyPositioned { coords ->
+                                val bounds = Rect(
+                                    coords.localToScreen(androidx.compose.ui.geometry.Offset.Zero),
+                                    androidx.compose.ui.geometry.Size(coords.size.width.toFloat(), coords.size.height.toFloat()),
+                                )
+                                panelFlex?.bounds = bounds
+                            }
+                            .graphicsLayer {
+                                alpha = surfaceAlpha
+                                if (panelFlex != null) {
+                                    panelFlex.applyTo(this, contentRevealAlpha)
+                                }
+                            }
+                            .shadow(
+                                elevation = (14f * clampedP).dp,
+                                shape = animatedShape,
+                                ambientColor = Color.Black.copy(alpha = 0.25f),
+                                spotColor = Color.Black.copy(alpha = 0.30f),
+                            )
+                            .clip(animatedShape)
+                            .then(surfaceMod)
+                            .border(
+                                width = 0.5.dp,
+                                color = colors.separator.copy(alpha = 0.45f * clampedP),
+                                shape = animatedShape,
+                            )
+                            .then(panelGesture),
+                        contentAlignment = AbsoluteAlignment.TopLeft,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .requiredWidth(resolvedMenuWidth)
+                                .padding(10.dp)
+                                .graphicsLayer { alpha = contentRevealAlpha }
+                                .then(selectionLayer?.modifier ?: Modifier),
+                        ) {
+                            CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                                MenuDragSelectionContent(selectionLayer) {
+                                    val menuScroll = rememberScrollState()
+                                    AnimatedContent(
+                                        targetState = (stack.size - 1) to currentLevel.title,
+                                        transitionSpec = {
+                                            if (isBackwards) {
+                                                (slideInHorizontally { -it } + fadeIn()) togetherWith
+                                                    (slideOutHorizontally { it } + fadeOut())
+                                            } else {
+                                                (slideInHorizontally { it } + fadeIn()) togetherWith
+                                                    (slideOutHorizontally { -it } + fadeOut())
+                                            }
+                                        },
+                                        label = "FresnelAnchoredCascadingTransition",
+                                    ) { _ ->
+                                        val level = currentLevel
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .verticalScroll(menuScroll, enabled = open && menuScroll.maxValue > 0),
+                                        ) {
+                                            if (stack.size == 1 && headerContent != null) {
+                                                headerContent { action ->
+                                                    closeWithMorph(action)
+                                                }
+                                            }
+
+                                            if (stack.size > 1) {
+                                                val backHighlight = rememberMenuItemHighlight()
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .clip(ContinuousRoundedRectangle(14.dp))
+                                                        .menuDragTarget(open, {
+                                                            isBackwards = true
+                                                            stack.removeAt(stack.lastIndex)
+                                                        }, Capsule()) { backHighlight.pressProgress }
+                                                        .clickable(
+                                                            enabled = open,
+                                                            interactionSource = null,
+                                                            indication = null,
+                                                            role = Role.Button,
+                                                            onClick = {
+                                                                isBackwards = true
+                                                                stack.removeAt(stack.lastIndex)
+                                                            },
+                                                        )
+                                                        .then(if (open) backHighlight.gestureModifier else Modifier)
+                                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                                        contentDescription = "Back",
+                                                        tint = colors.accent,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                    Spacer(Modifier.width(6.dp))
+                                                    Text(
+                                                        text = level.title,
+                                                        style = IosTypography.subheadline,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = colors.accent,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                                FresnelPopupSeparator(height = separatorHeight)
+                                            }
+
+                                            level.items.forEach { item ->
+                                                if (item.effectiveDividerBefore) {
+                                                    FresnelPopupSeparator(height = separatorHeight)
+                                                }
+                                                val rowHighlight = rememberMenuItemHighlight()
+                                                val sub = item.effectiveSubItems
+                                                val rowColor = when {
+                                                    !item.enabled -> colors.tertiaryContent
+                                                    item.effectiveDestructive -> colors.destructive
+                                                    else -> colors.content
+                                                }
+                                                val iconTint = when {
+                                                    !item.enabled -> colors.tertiaryContent
+                                                    item.effectiveDestructive -> colors.destructive
+                                                    useAccentIcons -> colors.accent
+                                                    else -> colors.content
+                                                }
+                                                val rowHeight = menuRowHeight(itemHeight, item.title, item.effectiveSecondary)
+                                                val clickAction = {
+                                                    if (sub.isNotEmpty()) {
+                                                        isBackwards = false
+                                                        stack.add(CascadingMenuLevel(item.title, sub))
+                                                    } else {
+                                                        closeWithMorph { item.onClick?.invoke() }
+                                                    }
+                                                }
+                                                CompositionLocalProvider(
+                                                    LocalMenuItemAutoNavigationDelayMillis provides 500L.takeIf { sub.isNotEmpty() },
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .height(rowHeight)
+                                                            .clip(Capsule())
+                                                            .menuDragTarget(open && item.enabled, clickAction, Capsule()) {
+                                                                rowHighlight.pressProgress
+                                                            }
+                                                            .then(
+                                                                if (open && item.enabled) {
+                                                                    Modifier
+                                                                        .clickable(
+                                                                            interactionSource = null,
+                                                                            indication = null,
+                                                                            role = Role.Button,
+                                                                            onClick = clickAction,
+                                                                        )
+                                                                        .then(
+                                                                            if (sub.isNotEmpty()) {
+                                                                                Modifier.menuLongPressTarget(rowHighlight, clickAction)
+                                                                            } else {
+                                                                                rowHighlight.gestureModifier
+                                                                            },
+                                                                        )
+                                                                } else Modifier,
+                                                            )
+                                                            .padding(horizontal = MenuHorizontalInset),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                    ) {
+                                                        if (columns.checks) {
+                                                            Box(
+                                                                modifier = Modifier.width(MenuCheckWidth),
+                                                                contentAlignment = Alignment.CenterStart,
+                                                            ) {
+                                                                if (item.effectiveChecked) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Rounded.Check,
+                                                                        contentDescription = "Selected",
+                                                                        tint = colors.content,
+                                                                        modifier = Modifier.size(16.dp),
+                                                                    )
+                                                                }
+                                                            }
+                                                            Spacer(Modifier.width(MenuCheckSpacing))
+                                                        }
+
+                                                        if (columns.icons && (item.icon != null || item.systemName != null || item.iconComposable != null)) {
+                                                            Box(
+                                                                modifier = Modifier.width(MenuIconSize),
+                                                                contentAlignment = Alignment.Center,
+                                                            ) {
+                                                                when {
+                                                                    item.icon != null -> Icon(
+                                                                        imageVector = item.icon,
+                                                                        contentDescription = null,
+                                                                        tint = iconTint,
+                                                                        modifier = Modifier.size(MenuIconSize),
+                                                                    )
+                                                                    item.systemName != null -> SfIcon(
+                                                                        systemName = item.systemName,
+                                                                        size = MenuIconSize,
+                                                                        tint = iconTint,
+                                                                    )
+                                                                    item.iconComposable != null -> CompositionLocalProvider(LocalContentColor provides iconTint) {
+                                                                        item.iconComposable.invoke()
+                                                                    }
+                                                                }
+                                                            }
+                                                            Spacer(Modifier.width(12.dp))
+                                                        }
+
+                                                        Column(
+                                                            modifier = Modifier.weight(1f),
+                                                            verticalArrangement = Arrangement.spacedBy(1.dp),
+                                                        ) {
+                                                            Text(
+                                                                text = item.title,
+                                                                style = IosTypography.body,
+                                                                color = rowColor,
+                                                                maxLines = if ('\n' in item.title) 2 else 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                            if (!item.effectiveSecondary.isNullOrBlank()) {
+                                                                Text(
+                                                                    text = item.effectiveSecondary!!,
+                                                                    style = IosTypography.caption1,
+                                                                    color = colors.secondaryContent,
+                                                                    maxLines = 1,
+                                                                    overflow = TextOverflow.Ellipsis,
+                                                                )
+                                                            }
+                                                        }
+
+                                                        if (item.badge != null) {
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Text(
+                                                                text = item.badge,
+                                                                style = IosTypography.footnote,
+                                                                color = colors.secondaryContent,
+                                                            )
+                                                        }
+
+                                                        if (sub.isNotEmpty()) {
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Icon(
+                                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                                contentDescription = if (expandedDescription.isNotBlank()) expandedDescription else "Submenu",
+                                                                tint = colors.secondaryContent,
+                                                                modifier = Modifier.size(18.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FresnelPopupSeparator(
+    modifier: Modifier = Modifier,
+    height: Dp = DefaultMenuSeparatorHeight,
+    horizontalInset: Dp = MenuHorizontalInset,
+) {
+    val color = LocalGlassColors.current.content.copy(alpha = 0.16f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height),
+        contentAlignment = Alignment.Center,
+    ) {
+        HorizontalDivider(
             modifier = Modifier
-                .widthIn(min = 260.dp, max = 320.dp)
+                .padding(horizontal = horizontalInset)
                 .graphicsLayer {
-                    scaleX = scale.value
-                    scaleY = scale.value
-                    alpha = opacity.value
+                    blendMode = BlendMode.Luminosity
+                    compositingStrategy = CompositingStrategy.Offscreen
                 },
+            thickness = 0.5.dp,
+            color = color,
         )
     }
 }

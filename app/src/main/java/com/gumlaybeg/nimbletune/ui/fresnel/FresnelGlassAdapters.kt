@@ -164,6 +164,8 @@ fun Modifier.scrollEdgeContentFade(): Modifier = this
 
 fun ContinuousRoundedRectangle(size: Dp): CornerBasedShape = RoundedCornerShape(size)
 
+fun ContinuousRoundedRectangle(px: Float): CornerBasedShape = RoundedCornerShape(px.coerceAtLeast(0f))
+
 fun ContinuousRoundedRectangle(
     topStart: Dp = 0.dp,
     topEnd: Dp = 0.dp,
@@ -239,6 +241,30 @@ class FresnelInteractiveHighlight(
     val dissipationProgress: Float get() = if (pressCancelled) 0f else dissipationAnimation.value
     val pointerPosition: Offset get() = positionAnimation.value
 
+    private var stopAtRest = false
+
+    fun stopPressProgressAtRest() {
+        stopAtRest = true
+    }
+
+    val gestureModifier: Modifier
+        get() = Modifier.pointerInput(this) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                startPress(down.position)
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val active = event.changes.firstOrNull { it.id == down.id }
+                        if (active == null || !active.pressed) break
+                        movePress(active.position)
+                    }
+                } finally {
+                    endPress()
+                }
+            }
+        }
+
     fun startPress(position: Offset) {
         isPressed = true
         pressCancelled = false
@@ -266,7 +292,9 @@ class FresnelInteractiveHighlight(
             animationScope.launch {
                 launch { pressProgressAnimation.animateTo(0f, FresnelSprings.PressHighlight) }
                 launch { glowProgressAnimation.animateTo(0f, FresnelSprings.GlowOut) }
-                launch { dissipationAnimation.animateTo(1f, FresnelSprings.GlowOut) }
+                if (!stopAtRest) {
+                    launch { dissipationAnimation.animateTo(1f, FresnelSprings.GlowOut) }
+                }
             }
         }
     }
@@ -596,10 +624,14 @@ class FresnelSpringOscillator(
         velocity = 0f
     }
 
-    fun target(nextTarget: Float, spec: FresnelSpringSpec) {
+    fun target(nextTarget: Float, spec: FresnelSpringSpec, impulseSeconds: Float = 0f) {
         target = nextTarget
         dampingRatio = spec.dampingRatio
         response = spec.response.coerceAtLeast(0.01f)
+        if (impulseSeconds > 0f && nextTarget != value) {
+            val angular = (2f * Math.PI.toFloat()) / response
+            velocity += angular * angular * (nextTarget - value) * impulseSeconds
+        }
     }
 
     fun finish() {
@@ -659,10 +691,10 @@ suspend fun AwaitPointerEventScope.awaitHorizontalControlGesture(
         val dx = change.position.x - current.position.x
         totalDragX += dx
         if (!isDragging) {
-            if (abs(totalDragX) >= touchSlop || onDrag != null) {
+            if (onDrag != null && abs(totalDragX) >= touchSlop) {
                 isDragging = true
                 change.consume()
-                onDrag?.invoke(change, change.position, dx)
+                onDrag.invoke(change, change.position, dx)
             }
         } else {
             change.consume()

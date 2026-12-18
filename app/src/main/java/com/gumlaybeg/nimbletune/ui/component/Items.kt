@@ -633,7 +633,7 @@ fun SongFolderItem(
     title = folderTitle,
     thumbnailContent = {
         Icon(
-            Icons.Rounded.Folder,
+            painter = painterResource(R.drawable.folder_linear),
             contentDescription = null,
             modifier = modifier.size(48.dp)
         )
@@ -651,7 +651,7 @@ fun SongFolderItem(
     subtitle = subtitle,
     thumbnailContent = {
         Icon(
-            Icons.Rounded.Folder,
+            painter = painterResource(R.drawable.folder_linear),
             contentDescription = null,
             modifier = modifier.size(48.dp)
         )
@@ -672,7 +672,7 @@ fun SongFolderItem(
     subtitle = subtitle,
     thumbnailContent = {
         Icon(
-            Icons.Rounded.Folder,
+            painter = painterResource(R.drawable.folder_linear),
             contentDescription = null,
             modifier = modifier.size(48.dp)
         )
@@ -796,7 +796,7 @@ fun ArtistListItem(
 
         if (artist.downloadCount > 0) {
             Icon(
-                imageVector = Icons.Rounded.OfflinePin,
+                painter = painterResource(R.drawable.check_circle_bold_duotone),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -846,7 +846,7 @@ fun ArtistGridItem(
 
         if (artist.downloadCount > 0) {
             Icon(
-                imageVector = Icons.Rounded.OfflinePin,
+                painter = painterResource(R.drawable.check_circle_bold_duotone),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -1112,7 +1112,7 @@ fun PlaylistListItem(
 
         if (playlist.downloadCount > 0) {
             Icon(
-                imageVector = Icons.Rounded.OfflinePin,
+                painter = painterResource(R.drawable.check_circle_bold_duotone),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -1126,7 +1126,7 @@ fun PlaylistListItem(
             size = ListThumbnailSize,
             placeHolder = {
                 Icon(
-                    painter = painterResource(R.drawable.queue_music),
+                    painter = painterResource(R.drawable.playlist_2_linear),
                     contentDescription = null,
                     modifier = Modifier.size(ListThumbnailSize)
                 )
@@ -1153,7 +1153,7 @@ fun PlaylistGridItem(
     badges = {
         if (playlist.downloadCount > 0) {
             Icon(
-                imageVector = Icons.Rounded.OfflinePin,
+                painter = painterResource(R.drawable.check_circle_bold_duotone),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 4.dp)
@@ -1168,7 +1168,7 @@ fun PlaylistGridItem(
             size = width,
             placeHolder = {
                 Icon(
-                    painter = painterResource(R.drawable.queue_music),
+                    painter = painterResource(R.drawable.playlist_2_linear),
                     contentDescription = null,
                     tint = LocalContentColor.current.copy(alpha = 0.8f),
                     modifier = Modifier
@@ -1236,7 +1236,7 @@ fun QueueListItem(
     ),
     thumbnailContent = {
         Icon(
-            Icons.AutoMirrored.Rounded.QueueMusic,
+            painter = painterResource(R.drawable.checklist_minimalistic_linear),
             contentDescription = null,
             modifier = Modifier.size(48.dp)
         )
@@ -1760,7 +1760,7 @@ private object Icon {
     fun Download(state: Int?) {
         when (state) {
             STATE_COMPLETED -> Icon(
-                imageVector = Icons.Rounded.OfflinePin,
+                painter = painterResource(R.drawable.check_circle_bold_duotone),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier

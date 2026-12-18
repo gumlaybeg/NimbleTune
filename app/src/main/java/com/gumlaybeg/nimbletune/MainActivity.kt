@@ -93,6 +93,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -912,18 +913,20 @@ class MainActivity : ComponentActivity() {
                                                     }
                                                 },
                                             ) {
-                                                Icon(
-                                                    imageVector =
-                                                    if (active || navBackStackEntry?.destination?.route?.startsWith(
-                                                            "search"
-                                                        ) == true
-                                                    ) {
-                                                        Icons.AutoMirrored.Rounded.ArrowBack
-                                                    } else {
-                                                        Icons.Rounded.Search
-                                                    },
-                                                    contentDescription = null
-                                                )
+                                                if (active || navBackStackEntry?.destination?.route?.startsWith(
+                                                        "search"
+                                                    ) == true
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                                        contentDescription = null
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        painter = painterResource(R.drawable.magnifier_linear),
+                                                        contentDescription = null
+                                                    )
+                                                }
                                             }
                                         },
                                         trailingIcon = {
@@ -946,7 +949,7 @@ class MainActivity : ComponentActivity() {
                                                             }
                                                         ) {
                                                             Icon(
-                                                                imageVector = Icons.Rounded.GraphicEq,
+                                                                painter = painterResource(R.drawable.soundwave_linear),
                                                                 contentDescription = stringResource(R.string.music_recognition)
                                                             )
                                                         }
@@ -957,13 +960,17 @@ class MainActivity : ComponentActivity() {
                                                                 if (searchSource == SearchSource.ONLINE) SearchSource.LOCAL else SearchSource.ONLINE
                                                         }
                                                     ) {
-                                                        Icon(
-                                                            imageVector = when (searchSource) {
-                                                                SearchSource.LOCAL -> Icons.Rounded.LibraryMusic
-                                                                SearchSource.ONLINE -> Icons.Rounded.Language
-                                                            },
-                                                            contentDescription = null
-                                                        )
+                                                        if (searchSource == SearchSource.LOCAL) {
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.music_library_2_bold_duotone),
+                                                                contentDescription = null
+                                                            )
+                                                        } else {
+                                                            Icon(
+                                                                imageVector = Icons.Rounded.Language,
+                                                                contentDescription = null
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             } else if (navBackStackEntry?.destination?.route in listOf(
@@ -984,7 +991,7 @@ class MainActivity : ComponentActivity() {
                                                         modifier = Modifier.testTag("trending_nav_button")
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                                            painter = painterResource(R.drawable.graph_up_linear),
                                                             contentDescription = stringResource(R.string.trending)
                                                         )
                                                     }
@@ -994,7 +1001,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Rounded.GraphicEq,
+                                                            painter = painterResource(R.drawable.soundwave_linear),
                                                             contentDescription = stringResource(R.string.music_recognition)
                                                         )
                                                     }
@@ -1004,7 +1011,7 @@ class MainActivity : ComponentActivity() {
                                                         }
                                                     ) {
                                                         Icon(
-                                                            imageVector = Icons.Rounded.Settings,
+                                                            painter = painterResource(R.drawable.settings_linear),
                                                             contentDescription = null
                                                         )
                                                     }
@@ -1386,11 +1393,15 @@ class MainActivity : ComponentActivity() {
                                             route = screen.route,
                                             label = getString(screen.titleId),
                                             icon = screen.icon,
+                                            iconRes = screen.iconLinearRes,
+                                            selectedIconRes = screen.iconSelectedRes,
                                         )
                                     } + GlassNavTab(
                                         route = "search",
                                         label = searchLabel,
                                         icon = Icons.Rounded.Search,
+                                        iconRes = R.drawable.magnifier_linear,
+                                        selectedIconRes = R.drawable.magnifier_bold_duotone,
                                     )
                                 }
 
@@ -1553,11 +1564,14 @@ class MainActivity : ComponentActivity() {
                                     .background(MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp))
                             ) {
                                 navigationItems.fastForEach { screen ->
+                                    val selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true
                                     NavigationBarItem(
-                                        selected = navBackStackEntry?.destination?.hierarchy?.any { it.route == screen.route } == true,
+                                        selected = selected,
                                         icon = {
                                             Icon(
-                                                screen.icon,
+                                                painter = painterResource(
+                                                    if (selected) screen.iconSelectedRes else screen.iconLinearRes
+                                                ),
                                                 contentDescription = null
                                             )
                                         },

@@ -35,7 +35,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEditableText
-import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTextSelectionHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -163,31 +162,25 @@ fun TextFieldDialog(
             }
         }
     ) {
-        FresnelTextSelectionHost(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(weight = 1f, fill = false)
-        ) {
-            FresnelEditableText(
-                value = textFieldValue,
-                onValueChange = onTextFieldValueChange,
-                placeholderContent = placeholder,
-                singleLine = singleLine,
-                maxLines = maxLines,
-                keyboardOptions = KeyboardOptions(
-                    imeAction = if (singleLine) ImeAction.Done else ImeAction.None,
-                    keyboardType = keyboardType
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        onDone(textFieldValue.text)
-                        onDismiss()
-                    }
-                ),
-                focusRequester = focusRequester,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        FresnelEditableText(
+            value = textFieldValue,
+            onValueChange = onTextFieldValueChange,
+            placeholderContent = placeholder,
+            singleLine = singleLine,
+            maxLines = maxLines,
+            keyboardOptions = KeyboardOptions(
+                imeAction = if (singleLine) ImeAction.Done else ImeAction.None,
+                keyboardType = keyboardType
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    onDone(textFieldValue.text)
+                    onDismiss()
+                }
+            ),
+            focusRequester = focusRequester,
+            modifier = Modifier.fillMaxWidth(),
+        )
 
         extraContent?.invoke()
     }

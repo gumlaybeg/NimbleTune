@@ -655,7 +655,7 @@ fun SetupWizard(
                                         selected = false,
                                         icon = {
                                             Icon(
-                                                screen.icon,
+                                                painter = painterResource(screen.iconLinearRes),
                                                 contentDescription = null
                                             )
                                         },
