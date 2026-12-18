@@ -1031,17 +1031,54 @@ class MusicService : MediaLibraryService(),
         queueTitle = title
         queuePlaylistId = queue.playlistId
 
+        val preloadItem = queue.preloadItem?.takeUnless { it.id.startsWith("ytp_") }
+        if (preloadItem != null && !queue.startShuffled) {
+            CoroutineScope(Dispatchers.Main).launch {
+                trackTitleArtistCache[preloadItem.id] = (preloadItem.title to preloadItem.artists.joinToString { it.name })
+                queueBoard.addQueue(
+                    queueTitle ?: preloadItem.title,
+                    listOf(preloadItem),
+                    player = this@MusicService,
+                    shuffled = false,
+                    startIndex = 0,
+                    replace = replace,
+                    isRadio = isRadio
+                )
+                queueBoard.setCurrQueue(this@MusicService)
+                player.prepare()
+                player.playWhenReady = playWhenReady
+
+                val initialStatus = runCatching {
+                    withContext(Dispatchers.IO) { queue.getInitialStatus() }
+                }.getOrNull() ?: return@launch
+                if (player.isReleased || player.currentMediaItem?.mediaId != preloadItem.id) return@launch
+                if (queueTitle == null && initialStatus.title != null) {
+                    queueTitle = initialStatus.title
+                }
+                val upcomingItems = initialStatus.items
+                    .drop(1)
+                    .filterNot { it.id.startsWith("ytp_") || it.id == preloadItem.id }
+                if (upcomingItems.isNotEmpty()) {
+                    upcomingItems.forEach { meta ->
+                        trackTitleArtistCache[meta.id] = (meta.title to meta.artists.joinToString { it.name })
+                    }
+                    queueBoard.enqueueEnd(upcomingItems, this@MusicService, isRadio = isRadio)
+                }
+            }
+            return
+        }
+
         CoroutineScope(Dispatchers.Main).launch {
             val initialStatus = withContext(Dispatchers.IO) { queue.getInitialStatus() }
             if (queueTitle == null && initialStatus.title != null) {
                 queueTitle = initialStatus.title
             }
             val items = ArrayList<MediaMetadata>()
-            val preloadItem = queue.preloadItem
+            val queuePreload = queue.preloadItem
 
             if (initialStatus.items.isEmpty()) return@launch
-            if (preloadItem != null) {
-                items.add(preloadItem)
+            if (queuePreload != null) {
+                items.add(queuePreload)
                 items.addAll(initialStatus.items.subList(1, initialStatus.items.size))
             } else {
                 items.addAll(initialStatus.items)

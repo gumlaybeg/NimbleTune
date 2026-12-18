@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -118,6 +119,7 @@ import com.gumlaybeg.nimbletune.LocalDownloadUtil
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.AnimatedAlbumArtworkKey
 import com.gumlaybeg.nimbletune.constants.CONTENT_TYPE_HEADER
 import com.gumlaybeg.nimbletune.db.entities.Album
 import com.gumlaybeg.nimbletune.db.entities.Song
@@ -126,6 +128,7 @@ import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.ExoDownloadService
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
+import com.gumlaybeg.nimbletune.ui.component.AnimatedAlbumArtwork
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.PlayingIndicator
@@ -142,6 +145,7 @@ import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.utils.makeTimeString
+import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.AlbumViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -373,11 +377,18 @@ fun AlbumScreen(
         label = "albumPlayFg"
     )
 
+    val animatedAlbumArtworkEnabled by rememberPreference(AnimatedAlbumArtworkKey, defaultValue = true)
+
     val showTopBarTitle by remember {
         derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 620
+            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 520
         }
     }
+    val topBarBackdropAlpha by animateFloatAsState(
+        targetValue = if (showTopBarTitle) 0.94f else 0f,
+        animationSpec = tween(220),
+        label = "albumTopBarBackdropAlpha"
+    )
     val playerAwareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
 
@@ -417,6 +428,13 @@ fun AlbumScreen(
                                 model = albumData.album.thumbnailUrl?.resize(1080, 1080),
                                 contentDescription = albumData.album.title,
                                 contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+
+                            AnimatedAlbumArtwork(
+                                albumTitle = albumData.album.title,
+                                artistName = albumData.artists.firstOrNull()?.name,
+                                enabled = animatedAlbumArtworkEnabled,
                                 modifier = Modifier.fillMaxSize()
                             )
 
@@ -931,6 +949,23 @@ fun AlbumScreen(
             }
         }
 
+        // Solid frosted tonal top-bar backdrop when scrolled so hero buttons & tracks never collide with the bar
+        if (topBarBackdropAlpha > 0.01f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(statusBarTop + 62.dp)
+                    .align(Alignment.TopCenter)
+                    .background(backdropColor.copy(alpha = topBarBackdropAlpha))
+            ) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = dividerColor.copy(alpha = topBarBackdropAlpha),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
+            }
+        }
+
         // iOS 26.4 floating Liquid Glass top bar: circular < left, unified [Share | ...] capsule right
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -941,7 +976,7 @@ fun AlbumScreen(
                 .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            val topIconTint = if (albumPalette.isLight && !showTopBarTitle) Color(0xFF111114) else Color.White
+            val topIconTint = if (albumPalette.isLight) Color(0xFF111114) else Color.White
             val topGlassFill = if (albumPalette.isLight) {
                 Color.White.copy(alpha = 0.72f)
             } else {

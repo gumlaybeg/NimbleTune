@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.AnimatedAlbumArtworkKey
 import com.gumlaybeg.nimbletune.constants.ClassicItemsDesignKey
 import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
 import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
@@ -717,6 +718,59 @@ fun AppearanceSettings(
                         )
                     }
                 }
+            }
+
+            FresnelHairlineDivider(insetStart = 54.dp)
+
+            // Animated album artwork
+            val (animatedAlbumArtwork, onAnimatedAlbumArtworkChange) = rememberPreference(
+                key = AnimatedAlbumArtworkKey,
+                defaultValue = true
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                        onClick = { onAnimatedAlbumArtworkChange(!animatedAlbumArtwork) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+                    .testTag("animated_album_artwork_setting_row"),
+            ) {
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_video),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = "Animated album artwork",
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = fresnelColors.content,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    )
+                    Text(
+                        text = "Play Apple Music motion covers on album pages when available",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = fresnelColors.secondaryContent,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                ModernSwitch(
+                    checked = animatedAlbumArtwork,
+                    onCheckedChange = onAnimatedAlbumArtworkChange,
+                )
             }
 
             FresnelHairlineDivider(insetStart = 54.dp)

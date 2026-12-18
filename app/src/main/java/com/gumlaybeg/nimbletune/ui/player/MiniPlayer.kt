@@ -107,6 +107,9 @@ import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
+import com.gumlaybeg.nimbletune.ui.component.GlassNowPlaying
+import com.gumlaybeg.nimbletune.ui.component.glassContentColor
+import com.gumlaybeg.nimbletune.ui.component.liquidGlass
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
@@ -188,140 +191,60 @@ fun MiniPlayer(
     position: Long,
     duration: Long,
     modifier: Modifier = Modifier,
+    onExpand: () -> Unit = {},
+    onDismiss: () -> Unit = {},
+    onPullDelta: (Float) -> Unit = {},
+    onPullEnd: (Float) -> Unit = {},
 ) {
-    val pureBlack by rememberPreference(PureBlackKey, defaultValue = false)
-
     val playerConnection = LocalPlayerConnection.current ?: return
-    val layoutDirection = LocalLayoutDirection.current
-    val coroutineScope = rememberCoroutineScope()
-    val swipeSensitivity = 0.73f
-    val swipeThumbnail by rememberPreference(SwipeToSkip, true)
-
-    val playerBackground by rememberEnumPreference(
-        key = PlayerBackgroundStyleKey,
-        defaultValue = PlayerBackgroundStyle.DEFAULT
-    )
+    val swipeToSkipEnabled by rememberPreference(SwipeToSkip, true)
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
-    val currentSong by playerConnection.currentSong.collectAsState(initial = null)
-    val rawMediaMetadata = mediaMetadata ?: playerConnection.player.currentMediaItem?.metadata ?: playerConnection.player.currentMetadata
-    val currentSongMetadata = currentSong?.toMediaMetadata()
-    val currentMediaId = rawMediaMetadata?.id ?: currentSongMetadata?.id
-    val currentAlbumId = rawMediaMetadata?.album?.id ?: currentSongMetadata?.album?.id
+    val isPlaying by playerConnection.isPlaying.collectAsState()
+    val playbackState by playerConnection.playbackState.collectAsState()
+    val canSkipNext by playerConnection.canSkipNext.collectAsState()
+    val canSkipPrevious by playerConnection.canSkipPrevious.collectAsState()
+    val currentMeta = mediaMetadata
+        ?: playerConnection.player.currentMediaItem?.metadata
+        ?: playerConnection.player.currentMetadata
+        ?: return
 
-    var fetchedExplicit by remember(currentMediaId) {
-        mutableStateOf(currentMediaId?.let { miniPlayerExplicitStatusCache[it] })
-    }
+    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    val contentColor = glassContentColor()
 
-    LaunchedEffect(currentMediaId, currentAlbumId) {
-        val id = currentMediaId ?: return@LaunchedEffect
-        if (id.startsWith("LA")) {
-            fetchedExplicit = false
-            return@LaunchedEffect
-        }
-        miniPlayerExplicitStatusCache[id]?.let { cached ->
-            fetchedExplicit = cached
-            return@LaunchedEffect
-        }
-
-        val resolvedExplicit = withContext(Dispatchers.IO) {
-            val queueResult = YouTube.queue(listOf(id)).getOrNull()
-                ?.firstOrNull { it.id == id }
-            if (queueResult?.explicit == true) {
-                return@withContext true
-            }
-
-            val fromAlbum = currentAlbumId?.takeIf { it.isNotBlank() && !it.startsWith("LA") }?.let { albumId ->
-                YouTube.album(albumId).getOrNull()?.songs?.find { it.id == id }?.explicit
-            }
-            if (fromAlbum == true) {
-                return@withContext true
-            }
-
-            if (queueResult == null) {
-                val fromNext = YouTube.next(WatchEndpoint(videoId = id)).getOrNull()
-                    ?.items?.firstOrNull { it.id == id }?.explicit
-                if (fromNext != null) {
-                    return@withContext fromNext
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        GlassNowPlaying(
+            mediaMetadata = currentMeta,
+            isInline = false,
+            isPlaying = isPlaying,
+            isLoading = playbackState == Player.STATE_BUFFERING,
+            canSkipNext = canSkipNext,
+            canSkipPrevious = canSkipPrevious,
+            swipeToSkipEnabled = swipeToSkipEnabled,
+            contentColor = contentColor,
+            onPlayPause = {
+                if (playbackState == Player.STATE_ENDED) {
+                    playerConnection.player.seekTo(0, 0)
+                    playerConnection.player.playWhenReady = true
+                } else {
+                    playerConnection.player.togglePlayPause()
                 }
-            }
-
-            if (queueResult != null || fromAlbum != null) false else null
-        }
-
-        if (resolvedExplicit != null) {
-            miniPlayerExplicitStatusCache[id] = resolvedExplicit
-            fetchedExplicit = resolvedExplicit
-        }
-    }
-
-    val isExplicit = fetchedExplicit == true ||
-        currentSong?.song?.title?.contains("explicit", ignoreCase = true) == true ||
-        rawMediaMetadata?.title?.contains("explicit", ignoreCase = true) == true
-
-    val isLiveMesh = playerBackground == PlayerBackgroundStyle.LIVE_MESH
-
-    SwipeableMiniPlayerBox(
-        modifier = modifier,
-        swipeSensitivity = swipeSensitivity,
-        swipeThumbnail = swipeThumbnail,
-        playerConnection = playerConnection,
-        layoutDirection = layoutDirection,
-        coroutineScope = coroutineScope,
-        pureBlack = pureBlack,
-        useLegacyBackground = false
-    ) { offsetX ->
-        val fresnelColors = FresnelTheme.colors
-        val defaultBg = if (isLiveMesh) Color.Black else fresnelColors.container
-        Box(
+            },
+            onNext = { playerConnection.player.seekToNext() },
+            onPrevious = { playerConnection.player.seekToPrevious() },
+            onExpand = onExpand,
+            onDismiss = onDismiss,
+            onPullDelta = onPullDelta,
+            onPullEnd = onPullEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(64.dp)
-                .offset { IntOffset(offsetX.roundToInt(), 0) }
-                .fresnelInteractiveSurface(
-                    shape = RoundedCornerShape(32.dp),
-                    enabled = false,
-                    surfaceTint = if (isLiveMesh) Color.Black else null,
-                    fallbackColor = defaultBg,
-                )
-        ) {
-            if (isLiveMesh && mediaMetadata?.thumbnailUrl != null && mediaMetadata?.isLocal != true) {
-                val infiniteTransition = rememberInfiniteTransition(label = "mini_mesh")
-                val rotation by infiniteTransition.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 360f,
-                    animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing)),
-                    label = "mini_mesh_rot"
-                )
-                val saturationMatrix = remember { ColorMatrix().apply { setToSaturation(1.6f) } }
-
-                Box(modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }) {
-                    AsyncImage(
-                        model = ImageRequest.Builder(LocalContext.current)
-                            .data(mediaMetadata?.thumbnailUrl)
-                            .size(128, 128)
-                            .allowHardware(false)
-                            .build(),
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        colorFilter = ColorFilter.colorMatrix(saturationMatrix),
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .blur(40.dp)
-                            .graphicsLayer { rotationZ = rotation }
-                    )
-                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.3f)))
-                }
-            }
-
-            NewMiniPlayerContent(
-                pureBlack = pureBlack,
-                position = position,
-                duration = duration,
-                playerConnection = playerConnection,
-                isLiveMesh = isLiveMesh,
-                isExplicit = isExplicit
-            )
-        }
+                .liquidGlass(shape = pillShape),
+        )
     }
 }
 

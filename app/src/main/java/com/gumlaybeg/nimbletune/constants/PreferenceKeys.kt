@@ -164,6 +164,7 @@ val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
 val LyricsProviderPriorityKey = stringPreferencesKey("lyricsProviderPriority")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")
+val AnimatedAlbumArtworkKey = booleanPreferencesKey("animatedAlbumArtwork")
 
 enum class LyricsFont {
     SYSTEM, ROBOTO, INTER

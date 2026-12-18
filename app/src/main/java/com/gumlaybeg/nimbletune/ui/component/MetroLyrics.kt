@@ -772,8 +772,8 @@ private fun WordLevelCanvasLyrics(
                         val t = (timeSinceStart - 125f) / 625f
                         cos(t * PI.toFloat() * 0.5f) * exp(-2.8f * t)
                     }
-                    wordWobbleXArr[wIdx] = wobble * 0.025f
-                    wordWobbleYArr[wIdx] = wobble * 0.015f
+                    wordWobbleXArr[wIdx] = wobble * 0.032f
+                    wordWobbleYArr[wIdx] = wobble * 0.022f
                 } else {
                     wordWobbleXArr[wIdx] = 0f
                     wordWobbleYArr[wIdx] = 0f
@@ -800,7 +800,7 @@ private fun WordLevelCanvasLyrics(
                         val distFromEnd = (hGroup.groupEndMs + 350L - smoothPosition).toFloat() / 350f
                         (gProgress * distFromEnd.coerceIn(0f, 1f)).coerceIn(0f, 1f)
                     } else 0f
-                    wordWaveYArr[wIdx] = sin(wallTime * 0.006 + hGroup.pos * 0.4).toFloat() * 3.24f * waveFade * (0.4f + 0.6f * posRatio)
+                    wordWaveYArr[wIdx] = sin(wallTime * 0.006 + hGroup.pos * 0.4).toFloat() * 2.2.dp.toPx() * waveFade * (0.4f + 0.6f * posRatio)
                 } else {
                     wordScaleExtraArr[wIdx] = 0f
                     wordWaveYArr[wIdx] = 0f
@@ -826,7 +826,7 @@ private fun WordLevelCanvasLyrics(
                     val charEnd = (charInWord + 1).toFloat() / wordLen.coerceAtLeast(1)
                     val charLp = ((p - charStart) / (charEnd - charStart).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
                     val nudge = if (charLp > 0f && charLp < 1f) {
-                        0.038f * sin(charLp * PI.toFloat()) * exp(-3f * charLp)
+                        0.052f * sin(charLp * PI.toFloat()) * exp(-3f * charLp)
                     } else 0f
                     val scaleX = 1f + wordWobbleXArr[wIdx] + wordScaleExtraArr[wIdx] + nudge
                     if (scaleX > 1f) {
@@ -865,7 +865,7 @@ private fun WordLevelCanvasLyrics(
                     val extraScale = if (wIdx in 0 until wordCount) wordScaleExtraArr[wIdx] else 0f
                     val waveY = if (wIdx in 0 until wordCount) wordWaveYArr[wIdx] else 0f
                     val nudge = if (charProgress > 0f && charProgress < 1f) {
-                        0.038f * sin(charProgress * PI.toFloat()) * exp(-3f * charProgress)
+                        0.052f * sin(charProgress * PI.toFloat()) * exp(-3f * charProgress)
                     } else 0f
 
                     val sx = 1f + wobbleX + extraScale + nudge
@@ -876,7 +876,7 @@ private fun WordLevelCanvasLyrics(
                     val pivotX = letterLayout.size.width * 0.5f
                     val pivotY = letterLayout.size.height * 0.85f
                     val liftY = if (charProgress > 0f && charProgress < 1f) {
-                        -2.6f * sin(charProgress * PI.toFloat())
+                        -1.65.dp.toPx() * sin(charProgress * PI.toFloat())
                     } else 0f
 
                     val isSustained = wIdx in 0 until wordCount && (wordEndMsArr[wIdx] - wordStartMsArr[wIdx]) >= 450L
@@ -892,37 +892,45 @@ private fun WordLevelCanvasLyrics(
                     }) {
                         // Sustained-syllable soft bloom
                         if (impactFactor > 0.05f) {
-                            scale(scaleX = 1.04f, scaleY = 1.04f, pivot = Offset(pivotX, letterLayout.size.height * 0.5f)) {
+                            scale(scaleX = 1.055f, scaleY = 1.055f, pivot = Offset(pivotX, letterLayout.size.height * 0.5f)) {
                                 drawText(
                                     letterLayout,
-                                    color = expressiveAccent.copy(alpha = 0.22f * impactFactor)
+                                    color = expressiveAccent.copy(alpha = 0.28f * impactFactor)
                                 )
                             }
                         }
 
                         // Base glyph with focused/sung alpha interpolation
                         val sungFactor = if (charProgress >= 1f) 1f else 0f
-                        val baseAlpha = focusedAlpha + (1f - focusedAlpha) * sungFactor
-                        drawText(letterLayout, color = expressiveAccent.copy(alpha = if (charProgress >= 1f) 1f else focusedAlpha.coerceAtLeast(baseAlpha * 0.99f)))
+                        drawText(letterLayout, color = expressiveAccent.copy(alpha = if (sungFactor >= 1f) 1f else focusedAlpha))
 
-                        // 2-pass feathered horizontal sweep inside active grapheme
+                        // 3-step soft feathered horizontal sweep inside active grapheme
                         if (charProgress > 0f && charProgress < 1f) {
                             val gw = letterLayout.size.width.toFloat().coerceAtLeast(1f)
                             val gh = letterLayout.size.height.toFloat()
-                            val featherWidth = 0.25f
-                            val leadEdge = (gw * (charProgress + featherWidth * 0.5f)).coerceIn(0f, gw)
+                            val featherWidth = 0.34f
                             val coreEdge = (gw * (charProgress - featherWidth * 0.5f)).coerceIn(0f, gw)
+                            val midEdge = (gw * charProgress).coerceIn(coreEdge, gw)
+                            val leadEdge = (gw * (charProgress + featherWidth * 0.5f)).coerceIn(midEdge, gw)
 
                             if (coreEdge > 0f) {
                                 clipRect(left = -2f, top = -4f, right = coreEdge, bottom = gh + 4f) {
                                     drawText(letterLayout, color = expressiveAccent)
                                 }
                             }
-                            if (leadEdge > coreEdge) {
-                                clipRect(left = coreEdge, top = -4f, right = leadEdge, bottom = gh + 4f) {
+                            if (midEdge > coreEdge) {
+                                clipRect(left = coreEdge, top = -4f, right = midEdge, bottom = gh + 4f) {
                                     drawText(
                                         letterLayout,
-                                        color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.55f)
+                                        color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.72f)
+                                    )
+                                }
+                            }
+                            if (leadEdge > midEdge) {
+                                clipRect(left = midEdge, top = -4f, right = leadEdge, bottom = gh + 4f) {
+                                    drawText(
+                                        letterLayout,
+                                        color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.34f)
                                     )
                                 }
                             }

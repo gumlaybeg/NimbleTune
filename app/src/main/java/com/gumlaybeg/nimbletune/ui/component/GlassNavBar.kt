@@ -246,7 +246,7 @@ fun GlassNavBar(
 }
 
 @Composable
-private fun GlassNowPlaying(
+internal fun GlassNowPlaying(
     mediaMetadata: MediaMetadata,
     isInline: Boolean,
     isPlaying: Boolean,

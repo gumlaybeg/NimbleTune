@@ -828,7 +828,16 @@ fun BottomSheetPlayer(
             if (showCollapsedContent) {
                 MiniPlayer(
                     position = position,
-                    duration = duration
+                    duration = duration,
+                    onExpand = { state.expandSoft() },
+                    onDismiss = {
+                        playerConnection.player.stop()
+                        playerConnection.player.clearMediaItems()
+                        playerConnection.service.deInitQueue()
+                        state.dismiss()
+                    },
+                    onPullDelta = { dy -> state.dispatchRawDelta(dy) },
+                    onPullEnd = { velocity -> state.performFling(velocity, null) },
                 )
             }
         }

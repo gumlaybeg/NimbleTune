@@ -534,7 +534,8 @@ object YTPlayerUtils {
                     candidateUrl += "&pot=$webStreamingPot"
                 }
 
-                if (index == candidateClients.lastIndex || validateStatus(
+                val skipPreProbe = index == 0 && client.isNativeClient()
+                if (skipPreProbe || index == candidateClients.lastIndex || validateStatus(
                         url = candidateUrl,
                         client = client,
                         expectedContentLength = foundFormat.contentLength,
