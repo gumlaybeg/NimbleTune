@@ -200,7 +200,13 @@ fun encodeLyricsProviderPriority(order: List<LyricsProviderId>): String =
     order.distinct().joinToString(",") { it.id }
 
 enum class LyricsAnimationStyle {
-    METRO_LYRICS
+    METRO_LYRICS,
+    APPLE,
+    KARAOKE,
+    GLOW,
+    SLIDE,
+    FADE,
+    NONE
 }
 
 

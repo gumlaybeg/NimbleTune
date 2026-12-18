@@ -57,7 +57,9 @@ fun SwipeToQueueBox(
     item: MediaItem,
     content: @Composable BoxScope.() -> Unit,
     snackbarHostState: SnackbarHostState,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    containerColor: Color = Color.Transparent,
+    swipeBackgroundColor: Color = MaterialTheme.colorScheme.surface,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -183,7 +185,7 @@ fun SwipeToQueueBox(
                 modifier = Modifier
                     .offset { IntOffset(swipeOffset.floatValue.roundToInt(), 0) }
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface),
+                    .background(if (swipeOffset.floatValue > 0f) swipeBackgroundColor else containerColor),
                 content = content
             )
         }

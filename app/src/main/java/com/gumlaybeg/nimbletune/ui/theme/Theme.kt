@@ -197,19 +197,45 @@ fun Bitmap.extractThemeColor(): Color {
 }
 
 fun Bitmap.extractGradientColors(): List<Color> {
-    val extractedColors = Palette.from(this)
-        .maximumColorCount(16)
+    val palette = Palette.from(this)
+        .maximumColorCount(24)
         .generate()
-        .swatches
+
+    val extractedColors = palette.swatches
         .associate { it.rgb to it.population }
 
-    val orderedColors = Score.score(extractedColors, 2, 0xff4285f4.toInt(), true)
-        .sortedByDescending { Color(it).luminance() }
+    val scored = if (extractedColors.isNotEmpty()) {
+        Score.score(extractedColors, 4, 0xff4285f4.toInt(), true)
+            .map { Color(it) }
+    } else {
+        emptyList()
+    }
 
-    return if (orderedColors.size >= 2)
-        listOf(Color(orderedColors[0]), Color(orderedColors[1]))
-    else
-        listOf(Color(0xFF595959), Color(0xFF0D0D0D))
+    val swatches = buildList {
+        addAll(scored)
+        palette.vibrantSwatch?.rgb?.let { add(Color(it)) }
+        palette.darkVibrantSwatch?.rgb?.let { add(Color(it)) }
+        palette.mutedSwatch?.rgb?.let { add(Color(it)) }
+        palette.dominantSwatch?.rgb?.let { add(Color(it)) }
+    }.distinct()
+
+    if (swatches.isEmpty()) {
+        return listOf(Color(0xFF4A4E69), Color(0xFF22223B), Color(0xFF6C5B7B), Color(0xFF1A1A2E))
+    }
+
+    val primary = swatches.first()
+    val secondary = swatches.getOrElse(1) {
+        androidx.compose.ui.graphics.lerp(primary, Color(0xFF12121A), 0.48f)
+    }
+    val tertiary = swatches.getOrElse(2) {
+        androidx.compose.ui.graphics.lerp(primary, Color(0xFFFFFFFF), 0.14f)
+    }
+    val quaternary = swatches.getOrElse(3) {
+        androidx.compose.ui.graphics.lerp(secondary, Color(0xFF0A0A12), 0.45f)
+    }
+
+    return listOf(primary, secondary, tertiary, quaternary)
+        .sortedByDescending { it.luminance() }
 }
 
 fun DynamicScheme.toColorScheme() = ColorScheme(

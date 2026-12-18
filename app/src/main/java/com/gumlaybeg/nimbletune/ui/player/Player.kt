@@ -125,8 +125,8 @@ import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Player.STATE_READY
 import androidx.media3.common.VideoSize
 import androidx.navigation.NavController
-import coil.ImageLoader
 import coil.compose.AsyncImage
+import coil.imageLoader
 import coil.request.ImageRequest
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
@@ -220,20 +220,39 @@ object PlayerSliderColors {
 fun LiveMeshBackground(
     colors: List<Color>,
     isPlaying: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    animate: Boolean = true,
+    glowBoost: Boolean = false,
 ) {
-    val activeColors = if (colors.size >= 2) colors else listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
-    val infiniteTransition = rememberInfiniteTransition(label = "LiveMeshTransition")
-
-    val progress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isPlaying) 18000 else 32000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "meshProgress"
+    val activeColors = if (colors.size >= 2) colors else listOf(
+        MaterialTheme.colorScheme.primary,
+        MaterialTheme.colorScheme.secondary,
+        MaterialTheme.colorScheme.tertiary,
+        Color(0xFF1A1A2E),
     )
+
+    val progress = if (animate) {
+        val infiniteTransition = rememberInfiniteTransition(label = "LiveMeshTransition")
+        val animated by infiniteTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when {
+                        glowBoost && isPlaying -> 12000
+                        isPlaying -> 18000
+                        else -> 32000
+                    },
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "meshProgress"
+        )
+        animated
+    } else {
+        0.18f
+    }
 
     fun colorAt(index: Int): Color {
         val count = activeColors.size
@@ -255,19 +274,25 @@ fun LiveMeshBackground(
 
     val o1x = osc(0.05f, 0.95f, 0.00f, 1.0f)
     val o1y = osc(0.05f, 0.55f, 0.12f, 1.0f)
-    val r1 = osc(0.7f, 1.4f, 0.15f, 1.0f)
+    val r1 = osc(0.75f, if (glowBoost) 1.55f else 1.40f, 0.15f, 1.0f)
 
     val o2x = osc(0.95f, 0.10f, 0.25f, 0.8f)
     val o2y = osc(0.40f, 0.95f, 0.30f, 0.8f)
-    val r2 = osc(0.6f, 1.3f, 0.22f, 1.0f)
+    val r2 = osc(0.65f, if (glowBoost) 1.45f else 1.30f, 0.22f, 1.0f)
 
     val o3x = osc(0.15f, 0.85f, 0.45f, 1.2f)
     val o3y = osc(0.75f, 0.25f, 0.50f, 1.2f)
-    val r3 = osc(0.65f, 1.35f, 0.40f, 1.0f)
+    val r3 = osc(0.70f, if (glowBoost) 1.50f else 1.35f, 0.40f, 1.0f)
 
     val o4x = osc(0.35f, 0.65f, 0.65f, 0.9f)
     val o4y = osc(0.10f, 0.90f, 0.70f, 0.9f)
-    val r4 = osc(0.8f, 1.5f, 0.60f, 1.0f)
+    val r4 = osc(0.85f, 1.55f, 0.60f, 1.0f)
+
+    val baseTone = lerp(Color(0xFF0A0A0E), activeColors.last(), if (glowBoost) 0.34f else 0.26f)
+    val a1 = if (glowBoost) 0.95f else 0.88f
+    val a2 = if (glowBoost) 0.90f else 0.82f
+    val a3 = if (glowBoost) 0.84f else 0.78f
+    val a4 = if (glowBoost) 0.78f else 0.72f
 
     Box(
         modifier = modifier
@@ -275,15 +300,30 @@ fun LiveMeshBackground(
             .drawWithCache {
                 val w = size.width
                 val h = size.height
-                val base = Color(0xFF0A0A0E)
 
-                val b1 = Brush.radialGradient(listOf(c1.copy(alpha = 0.85f), c1.copy(alpha = 0.35f), Color.Transparent), Offset(w * o1x, h * o1y), w * r1)
-                val b2 = Brush.radialGradient(listOf(c2.copy(alpha = 0.80f), c2.copy(alpha = 0.30f), Color.Transparent), Offset(w * o2x, h * o2y), w * r2)
-                val b3 = Brush.radialGradient(listOf(c3.copy(alpha = 0.75f), c3.copy(alpha = 0.25f), Color.Transparent), Offset(w * o3x, h * o3y), w * r3)
-                val b4 = Brush.radialGradient(listOf(c4.copy(alpha = 0.70f), c4.copy(alpha = 0.20f), Color.Transparent), Offset(w * o4x, h * o4y), w * r4)
+                val b1 = Brush.radialGradient(
+                    listOf(c1.copy(alpha = a1), c1.copy(alpha = a1 * 0.45f), Color.Transparent),
+                    Offset(w * o1x, h * o1y),
+                    (w * r1).coerceAtLeast(1f)
+                )
+                val b2 = Brush.radialGradient(
+                    listOf(c2.copy(alpha = a2), c2.copy(alpha = a2 * 0.42f), Color.Transparent),
+                    Offset(w * o2x, h * o2y),
+                    (w * r2).coerceAtLeast(1f)
+                )
+                val b3 = Brush.radialGradient(
+                    listOf(c3.copy(alpha = a3), c3.copy(alpha = a3 * 0.38f), Color.Transparent),
+                    Offset(w * o3x, h * o3y),
+                    (w * r3).coerceAtLeast(1f)
+                )
+                val b4 = Brush.radialGradient(
+                    listOf(c4.copy(alpha = a4), c4.copy(alpha = a4 * 0.32f), Color.Transparent),
+                    Offset(w * o4x, h * o4y),
+                    (w * r4).coerceAtLeast(1f)
+                )
 
                 onDrawBehind {
-                    drawRect(base)
+                    drawRect(baseTone)
                     drawRect(b1)
                     drawRect(b2)
                     drawRect(b3)
@@ -713,21 +753,26 @@ fun BottomSheetPlayer(
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
 
-    LaunchedEffect(mediaMetadata) {
-        if (powerManager.isPowerSaveMode) return@LaunchedEffect
+    LaunchedEffect(mediaMetadata?.id, mediaMetadata?.thumbnailUrl, mediaMetadata?.localPath) {
         withContext(Dispatchers.IO) {
-            if (mediaMetadata?.isLocal == true) {
-                imageCache.getLocalThumbnail(mediaMetadata?.localPath)?.extractGradientColors()?.let {
-                    gradientColors = it
+            runCatching {
+                if (mediaMetadata?.isLocal == true) {
+                    imageCache.getLocalThumbnail(mediaMetadata.localPath)?.extractGradientColors()?.let {
+                        gradientColors = it
+                    }
+                } else {
+                    val url = mediaMetadata?.thumbnailUrl?.resize(544, 544) ?: mediaMetadata?.thumbnailUrl
+                    if (!url.isNullOrBlank()) {
+                        val result = (context.imageLoader.execute(
+                            ImageRequest.Builder(context)
+                                .data(url)
+                                .size(256)
+                                .allowHardware(false)
+                                .build()
+                        ).drawable as? BitmapDrawable)?.bitmap?.extractGradientColors()
+                        result?.let { gradientColors = it }
+                    }
                 }
-            } else {
-                val result = (ImageLoader(context).execute(
-                    ImageRequest.Builder(context)
-                        .data(mediaMetadata?.thumbnailUrl)
-                        .allowHardware(false)
-                        .build()
-                ).drawable as? BitmapDrawable)?.bitmap?.extractGradientColors()
-                result?.let { gradientColors = it }
             }
         }
     }
@@ -788,65 +833,110 @@ fun BottomSheetPlayer(
         }
     ) {
         AnimatedVisibility(
-            visible = (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK || !powerManager.isPowerSaveMode) &&
-                (state.value > state.collapsedBound),
+            visible = state.value > state.collapsedBound,
             enter = fadeIn(tween(300)),
             exit = fadeOut(tween(200))
         ) {
-            if (playerBackground == PlayerBackgroundStyle.IMMERSIVE_ARTWORK) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    ImmersiveArtworkBackground(
-                        mediaMetadata = currentSong?.toMediaMetadata() ?: mediaMetadata,
-                        disableBlur = false,
-                        animateScale = !powerManager.isPowerSaveMode
+            when (playerBackground) {
+                PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        ImmersiveArtworkBackground(
+                            mediaMetadata = currentSong?.toMediaMetadata() ?: mediaMetadata,
+                            disableBlur = false,
+                            animateScale = !powerManager.isPowerSaveMode
+                        )
+                        if (immersiveDimAlpha > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Color.Black.copy(alpha = immersiveDimAlpha))
+                            )
+                        }
+                    }
+                }
+                PlayerBackgroundStyle.LIVE_MESH -> {
+                    LiveMeshBackground(
+                        colors = gradientColors,
+                        isPlaying = isPlaying,
+                        animate = !powerManager.isPowerSaveMode,
+                        glowBoost = false,
                     )
-                    if (immersiveDimAlpha > 0f) {
+                }
+                PlayerBackgroundStyle.GLOW_ANIMATED -> {
+                    LiveMeshBackground(
+                        colors = gradientColors,
+                        isPlaying = isPlaying,
+                        animate = !powerManager.isPowerSaveMode,
+                        glowBoost = true,
+                    )
+                }
+                PlayerBackgroundStyle.BLUR -> {
+                    val blurModel = remember(mediaMetadata?.thumbnailUrl) {
+                        mediaMetadata?.thumbnailUrl?.resize(544, 544) ?: mediaMetadata?.thumbnailUrl
+                    }
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (mediaMetadata?.isLocal == true) {
+                            mediaMetadata.let {
+                                AsyncImageLocal(
+                                    image = { imageCache.getLocalThumbnail(it.localPath) },
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .graphicsLayer {
+                                            scaleX = 1.25f
+                                            scaleY = 1.25f
+                                        }
+                                        .blur(90.dp)
+                                )
+                            }
+                        } else {
+                            AsyncImage(
+                                model = blurModel,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        scaleX = 1.25f
+                                        scaleY = 1.25f
+                                    }
+                                    .blur(90.dp)
+                            )
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = immersiveDimAlpha))
+                                .background(
+                                    Brush.verticalGradient(
+                                        0f to Color.Black.copy(alpha = 0.22f),
+                                        0.55f to Color.Black.copy(alpha = 0.28f),
+                                        1f to Color.Black.copy(alpha = 0.42f),
+                                    )
+                                )
                         )
                     }
                 }
-            } else if (playerBackground == PlayerBackgroundStyle.LIVE_MESH || playerBackground == PlayerBackgroundStyle.GLOW_ANIMATED) {
-                LiveMeshBackground(
-                    colors = gradientColors,
-                    isPlaying = isPlaying
-                )
-            } else if (playerBackground == PlayerBackgroundStyle.BLUR) {
-                if (mediaMetadata?.isLocal == true) {
-                    mediaMetadata?.let {
-                        AsyncImageLocal(
-                            image = { imageCache.getLocalThumbnail(it.localPath) },
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .blur(150.dp)
-                        )
-                    }
-                } else {
-                    AsyncImage(
-                        model = mediaMetadata?.thumbnailUrl,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
+                PlayerBackgroundStyle.GRADIENT -> {
+                    val fallbackGradient = listOf(
+                        MaterialTheme.colorScheme.primary,
+                        MaterialTheme.colorScheme.secondary,
+                        MaterialTheme.colorScheme.tertiary,
+                    )
+                    val stops = if (gradientColors.size >= 2) gradientColors else fallbackGradient
+                    Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .blur(150.dp)
+                            .background(Brush.verticalGradient(stops))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.16f))
                     )
                 }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.40f))
-                )
-            } else if (playerBackground == PlayerBackgroundStyle.GRADIENT && gradientColors.size >= 2) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Brush.verticalGradient(gradientColors), alpha = 0.85f)
-                )
+                PlayerBackgroundStyle.DEFAULT -> Unit
             }
         }
 

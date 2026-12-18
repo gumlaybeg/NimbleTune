@@ -93,9 +93,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -482,9 +484,31 @@ fun AlbumScreen(
                                                 color = onBackdrop.copy(alpha = 0.92f),
                                             )
                                         ) {
+                                            val artistLinkColor = onBackdrop.copy(alpha = 0.92f)
+                                            val artistLinkStyles = TextLinkStyles(
+                                                style = SpanStyle(
+                                                    color = artistLinkColor,
+                                                    textDecoration = TextDecoration.None,
+                                                ),
+                                                focusedStyle = SpanStyle(
+                                                    color = artistLinkColor,
+                                                    textDecoration = TextDecoration.None,
+                                                ),
+                                                hoveredStyle = SpanStyle(
+                                                    color = artistLinkColor,
+                                                    textDecoration = TextDecoration.None,
+                                                ),
+                                                pressedStyle = SpanStyle(
+                                                    color = artistLinkColor.copy(alpha = 0.65f),
+                                                    textDecoration = TextDecoration.None,
+                                                ),
+                                            )
                                             albumData.artists.fastForEachIndexed { idx, artist ->
                                                 withLink(
-                                                    LinkAnnotation.Clickable(artist.id) {
+                                                    LinkAnnotation.Clickable(
+                                                        tag = artist.id,
+                                                        styles = artistLinkStyles,
+                                                    ) {
                                                         navController.navigate("artist/${artist.id}")
                                                     }
                                                 ) {
@@ -683,6 +707,7 @@ fun AlbumScreen(
                         onBackdrop = onBackdrop,
                         onBackdropSecondary = onBackdropSecondary,
                         dividerColor = dividerColor,
+                        swipeBackgroundColor = backdropColor,
                         accentTint = if (albumPalette.isLight) fresnelColors.accent else Color.White,
                         snackbarHostState = snackbarHostState,
                         onPlay = {
@@ -1241,6 +1266,7 @@ private fun AppleMusicTrackRow(
     onBackdrop: Color,
     onBackdropSecondary: Color,
     dividerColor: Color,
+    swipeBackgroundColor: Color,
     accentTint: Color,
     snackbarHostState: SnackbarHostState,
     onPlay: () -> Unit,
@@ -1263,6 +1289,8 @@ private fun AppleMusicTrackRow(
         item = song.toMediaItem(),
         snackbarHostState = snackbarHostState,
         enabled = !isPremiumTrack,
+        containerColor = Color.Transparent,
+        swipeBackgroundColor = swipeBackgroundColor,
         modifier = modifier,
         content = {
             Column(

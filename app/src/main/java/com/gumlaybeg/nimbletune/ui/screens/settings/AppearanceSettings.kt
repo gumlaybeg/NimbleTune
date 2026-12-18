@@ -1,9 +1,18 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
 import android.os.Build
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +45,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -107,6 +117,8 @@ import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertDialog
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelGroupedSection
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
@@ -555,64 +567,212 @@ fun AppearanceSettings(
             modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)
         )
 
-        ExpressiveSettingGroup(
+        val isSystemDark = isSystemInDarkTheme()
+        val isDarkThemeActive = darkMode == DarkMode.ON || (darkMode == DarkMode.AUTO && isSystemDark)
+
+        FresnelGroupedSection(
             title = stringResource(R.string.theme),
-            items = listOf(
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.solar_palette),
-                    title = { Text(stringResource(R.string.enable_dynamic_theme)) },
-                    trailingContent = {
-                        ModernSwitch(
-                            checked = dynamicTheme,
-                            onCheckedChange = onDynamicThemeChange
-                        )
-                    },
-                    onClick = { onDynamicThemeChange(!dynamicTheme) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.solar_moon),
-                    title = { Text(stringResource(R.string.dark_theme)) },
-                    description = {
+            cornerRadius = 18.dp,
+        ) {
+            // Dynamic theme
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                        onClick = { onDynamicThemeChange(!dynamicTheme) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+            ) {
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_palette),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = stringResource(R.string.enable_dynamic_theme),
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        color = fresnelColors.content,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                ModernSwitch(
+                    checked = dynamicTheme,
+                    onCheckedChange = onDynamicThemeChange,
+                )
+            }
+
+            FresnelHairlineDivider(insetStart = 54.dp)
+
+            // Dark theme
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                        onClick = { showDarkModeDialog = true },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+            ) {
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_moon),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.dark_theme),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = fresnelColors.content,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    )
+                    Text(
+                        text = when (darkMode) {
+                            DarkMode.ON -> stringResource(R.string.dark_theme_on)
+                            DarkMode.OFF -> stringResource(R.string.dark_theme_off)
+                            DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = fresnelColors.secondaryContent,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.solar_chevron_right),
+                    contentDescription = null,
+                    tint = fresnelColors.tertiaryContent,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+
+            // Pure black — hidden when dark theme is off, revealed with iOS spring animation
+            AnimatedVisibility(
+                visible = isDarkThemeActive,
+                enter = expandVertically(
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                    expandFrom = Alignment.Top,
+                ) + fadeIn(animationSpec = tween(durationMillis = 220)),
+                exit = shrinkVertically(
+                    animationSpec = spring(dampingRatio = 0.94f, stiffness = 420f),
+                    shrinkTowards = Alignment.Top,
+                ) + fadeOut(animationSpec = tween(durationMillis = 150)),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    FresnelHairlineDivider(insetStart = 54.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                                onClick = { onPureBlackChange(!pureBlack) },
+                            )
+                            .padding(horizontal = 16.dp, vertical = 13.dp)
+                            .testTag("pure_black_setting_row"),
+                    ) {
+                        Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                            Icon(
+                                painter = painterResource(R.drawable.solar_contrast),
+                                contentDescription = null,
+                                tint = fresnelColors.accent,
+                                modifier = Modifier.size(21.dp),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
                         Text(
-                            when (darkMode) {
-                                DarkMode.ON -> stringResource(R.string.dark_theme_on)
-                                DarkMode.OFF -> stringResource(R.string.dark_theme_off)
-                                DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
-                            }
+                            text = stringResource(R.string.pure_black),
+                            style = MaterialTheme.typography.bodyLarge.copy(
+                                color = fresnelColors.content,
+                                fontWeight = FontWeight.Normal,
+                            ),
+                            modifier = Modifier.weight(1f),
                         )
-                    },
-                    onClick = { showDarkModeDialog = true }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.solar_contrast),
-                    title = { Text(stringResource(R.string.pure_black)) },
-                    trailingContent = {
+                        Spacer(Modifier.width(12.dp))
                         ModernSwitch(
                             checked = pureBlack,
-                            onCheckedChange = onPureBlackChange
+                            onCheckedChange = onPureBlackChange,
                         )
-                    },
-                    onClick = { onPureBlackChange(!pureBlack) }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.solar_blur),
-                    title = { Text(stringResource(R.string.player_background_style)) },
-                    description = {
-                        Text(
-                            when (playerBackground) {
-                                PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.player_background_default)
-                                PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.player_background_gradient)
-                                PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
-                                PlayerBackgroundStyle.GLOW_ANIMATED -> "Glow Animated"
-                                PlayerBackgroundStyle.LIVE_MESH -> "Live Mesh"
-                                PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> "Immersive Artwork"
-                            }
-                        )
-                    },
-                    onClick = { showPlayerBackgroundDialog = true }
+                    }
+                }
+            }
+
+            FresnelHairlineDivider(insetStart = 54.dp)
+
+            // Player background style
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                        onClick = { showPlayerBackgroundDialog = true },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 13.dp),
+            ) {
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_blur),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.player_background_style),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = fresnelColors.content,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    )
+                    Text(
+                        text = when (playerBackground) {
+                            PlayerBackgroundStyle.DEFAULT -> stringResource(R.string.player_background_default)
+                            PlayerBackgroundStyle.GRADIENT -> stringResource(R.string.player_background_gradient)
+                            PlayerBackgroundStyle.BLUR -> stringResource(R.string.player_background_blur)
+                            PlayerBackgroundStyle.GLOW_ANIMATED -> "Glow Animated"
+                            PlayerBackgroundStyle.LIVE_MESH -> "Live Mesh"
+                            PlayerBackgroundStyle.IMMERSIVE_ARTWORK -> "Immersive Artwork"
+                        },
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = fresnelColors.secondaryContent,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Icon(
+                    painter = painterResource(R.drawable.solar_chevron_right),
+                    contentDescription = null,
+                    tint = fresnelColors.tertiaryContent,
+                    modifier = Modifier.size(20.dp),
                 )
-            )
-        )
+            }
+        }
 
         if (!dynamicTheme) {
             Box(

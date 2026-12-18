@@ -666,6 +666,7 @@ fun Lyrics(
                 lyricsTextSize = lyricsTextSize,
                 lyricsLineSpacing = lyricsLineSpacing,
                 lyricsFont = lyricsFont,
+                animationStyle = lyricsAnimationStyle,
                 activeLineIndices = activeLineIndices,
                 isSelectionModeActive = isSelectionModeActive,
                 selectedIndices = selectedIndices,
@@ -943,6 +944,7 @@ private fun MetroLyricsContent(
     lyricsTextSize: Float,
     lyricsLineSpacing: Float,
     lyricsFont: LyricsFont,
+    animationStyle: LyricsAnimationStyle = LyricsAnimationStyle.METRO_LYRICS,
     activeLineIndices: Set<Int>,
     isSelectionModeActive: Boolean,
     selectedIndices: SnapshotStateList<Int>,
@@ -1303,6 +1305,7 @@ private fun MetroLyricsContent(
                                 lyricsTextSize = lyricsTextSize,
                                 lyricsLineSpacing = lyricsLineSpacing,
                                 lyricsFont = lyricsFont,
+                                animationStyle = animationStyle,
                                 onClick = {
                                     if (isSelectionModeActive) {
                                         onToggleSelection(index)
