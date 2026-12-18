@@ -967,7 +967,7 @@ fun QueueScreen(
             when (screenState) {
                 QueueScreenState.Loading -> CircularProgressIndicator()
                 QueueScreenState.Empty -> {
-                    Icon(painter = painterResource(R.drawable.playlist_2_linear), null, Modifier.size(48.dp))
+                    Icon(painter = painterResource(R.drawable.playlist_2_linear), contentDescription = null, Modifier.size(48.dp))
                     Text(stringResource(R.string.queues_empty), style = MaterialTheme.typography.titleLarge)
                 }
                 is QueueScreenState.Error -> {
@@ -1089,7 +1089,7 @@ fun QueueScreen(
                                                     Alignment.CenterEnd
                                                 },
                                             ) {
-                                                Icon(painter = painterResource(R.drawable.solar_trash), null, tint = MaterialTheme.colorScheme.onErrorContainer)
+                                                Icon(painter = painterResource(R.drawable.solar_trash), contentDescription = null, tint = MaterialTheme.colorScheme.onErrorContainer)
                                             }
                                         }
                                     },
@@ -1180,7 +1180,7 @@ private fun QueueSongRow(
                     modifier = handle.size(40.dp).semantics { contentDescription = reorderDescription },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(painter = painterResource(R.drawable.solar_drag_handle), null, tint = rowSubtitleColor, modifier = Modifier.size(24.dp))
+                    Icon(painter = painterResource(R.drawable.solar_drag_handle), contentDescription = null, tint = rowSubtitleColor, modifier = Modifier.size(24.dp))
                 }
             }
 
@@ -1229,7 +1229,7 @@ private fun QueueSongRow(
                     }
                 }
                 IconButton(onClick = menu) {
-                    Icon(painter = painterResource(R.drawable.solar_more_vert), null, tint = rowSubtitleColor)
+                    Icon(painter = painterResource(R.drawable.solar_more_vert), contentDescription = null, tint = rowSubtitleColor)
                 }
             }
         }
@@ -1272,16 +1272,16 @@ private fun QueueSelectionToolbar(model: QueueUiModel, onAction: (QueueAction) -
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { onAction(QueueAction.SelectAll) }) {
-                    Icon(painter = painterResource(R.drawable.solar_select_all), null)
+                    Icon(painter = painterResource(R.drawable.solar_select_all), contentDescription = null)
                 }
                 IconButton(onClick = { onAction(QueueAction.AddToPlaylist) }) {
-                    Icon(painter = painterResource(R.drawable.solar_playlist_add), null)
+                    Icon(painter = painterResource(R.drawable.solar_playlist_add), contentDescription = null)
                 }
                 IconButton(onClick = { onAction(QueueAction.NewPlaylist) }) {
-                    Icon(painter = painterResource(R.drawable.playlist_2_linear), null)
+                    Icon(painter = painterResource(R.drawable.playlist_2_linear), contentDescription = null)
                 }
                 IconButton(onClick = { onAction(QueueAction.RemoveSelection) }, enabled = !model.guest) {
-                    Icon(painter = painterResource(R.drawable.solar_trash), null, tint = MaterialTheme.colorScheme.error)
+                    Icon(painter = painterResource(R.drawable.solar_trash), contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 }
                 val clearFabInteractionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 FloatingActionButton(
@@ -1294,7 +1294,7 @@ private fun QueueSelectionToolbar(model: QueueUiModel, onAction: (QueueAction) -
                         pressedPercent = 24
                     )
                 ) {
-                    Icon(painter = painterResource(R.drawable.solar_close), null, Modifier.size(20.dp))
+                    Icon(painter = painterResource(R.drawable.solar_close), contentDescription = null, Modifier.size(20.dp))
                 }
             }
         }

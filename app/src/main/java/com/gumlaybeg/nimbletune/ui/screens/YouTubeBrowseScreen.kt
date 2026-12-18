@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -60,6 +58,7 @@ import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
+import androidx.compose.ui.res.painterResource
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -199,7 +198,7 @@ fun YouTubeBrowseScreen(
                                         }
                                     ) {
                                         Icon(
-                                            Icons.Rounded.MoreVert,
+                                            painter = painterResource(R.drawable.solar_more_vert),
                                             contentDescription = stringResource(R.string.more_options),
                                             modifier = Modifier.size(18.dp),
                                         )

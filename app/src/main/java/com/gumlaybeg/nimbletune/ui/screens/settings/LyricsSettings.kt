@@ -26,18 +26,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Sort
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.ContentCut
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.rounded.FormatAlignLeft
-import androidx.compose.material.icons.rounded.LowPriority
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -60,7 +48,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -107,6 +94,7 @@ import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.ui.res.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -274,7 +262,7 @@ fun LyricsSettings(
                             .background(sheetColors.accent.copy(alpha = 0.14f), RoundedCornerShape(14.dp))
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.LowPriority,
+                            painter = painterResource(R.drawable.solar_sort),
                             contentDescription = null,
                             tint = sheetColors.accent,
                             modifier = Modifier.size(22.dp)
@@ -402,7 +390,7 @@ fun LyricsSettings(
                                         size = 36.dp,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.ArrowUpward,
+                                            painter = painterResource(R.drawable.solar_arrow_up),
                                             contentDescription = stringResource(R.string.move_up),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -416,7 +404,7 @@ fun LyricsSettings(
                                         size = 36.dp,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.ArrowDownward,
+                                            painter = painterResource(R.drawable.solar_arrow_down),
                                             contentDescription = stringResource(R.string.move_down),
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -428,7 +416,7 @@ fun LyricsSettings(
                                             .draggableHandle()
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.DragHandle,
+                                            painter = painterResource(R.drawable.solar_drag_handle),
                                             contentDescription = stringResource(R.string.reorder),
                                             tint = sheetColors.secondaryContent
                                         )
@@ -512,7 +500,7 @@ fun LyricsSettings(
             title = stringResource(R.string.grp_lyrics_source),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.LowPriority),
+                    icon = painterResource(R.drawable.solar_sort),
                     title = { Text(stringResource(R.string.lyrics_provider_priority)) },
                     description = {
                         Text(
@@ -525,7 +513,7 @@ fun LyricsSettings(
                     modifier = Modifier.testTag("lyrics_provider_priority_setting")
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                    icon = painterResource(R.drawable.solar_lyrics),
                     title = { Text("Enable Paxsenix") },
                     description = { Text("Apple Music word-synced lyrics") },
                     trailingContent = {
@@ -537,7 +525,7 @@ fun LyricsSettings(
                     onClick = { onEnablePaxsenixChange(!enablePaxsenix) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                    icon = painterResource(R.drawable.solar_lyrics),
                     title = { Text("Enable YouLyPlus") },
                     description = { Text("Multi-server syllable-synced lyrics") },
                     trailingContent = {
@@ -549,7 +537,7 @@ fun LyricsSettings(
                     onClick = { onEnableYouLyPlusChange(!enableYouLyPlus) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                    icon = painterResource(R.drawable.solar_lyrics),
                     title = { Text(stringResource(R.string.enable_lrclib)) },
                     trailingContent = {
                         ModernSwitch(
@@ -560,7 +548,7 @@ fun LyricsSettings(
                     onClick = { onEnableLrcLibChange(!enableLrcLib) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Lyrics),
+                    icon = painterResource(R.drawable.solar_lyrics),
                     title = { Text(stringResource(R.string.enable_kugou)) },
                     trailingContent = {
                         ModernSwitch(
@@ -571,7 +559,7 @@ fun LyricsSettings(
                     onClick = { onEnableKugouChange(!enableKugou) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.ContentCut),
+                    icon = painterResource(R.drawable.solar_cut),
                     title = { Text(stringResource(R.string.lyrics_prefer_local)) },
                     description = { Text(stringResource(R.string.lyrics_prefer_local_description)) },
                     trailingContent = {
@@ -589,7 +577,7 @@ fun LyricsSettings(
             title = stringResource(R.string.grp_lyrics_parser),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Animation),
+                    icon = painterResource(R.drawable.solar_magic_wand),
                     title = { Text("Lyrics Animation Style") },
                     description = {
                         Text(
@@ -601,7 +589,7 @@ fun LyricsSettings(
                     onClick = { showAnimationStyleDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Sort),
+                    icon = painterResource(R.drawable.solar_sort),
                     title = { Text(stringResource(R.string.lyrics_multiline_title)) },
                     description = { Text(stringResource(R.string.lyrics_multiline_description)) },
                     trailingContent = {
@@ -613,7 +601,7 @@ fun LyricsSettings(
                     onClick = { onMultilineLrcChange(!multilineLrc) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.ContentCut),
+                    icon = painterResource(R.drawable.solar_cut),
                     title = { Text(stringResource(R.string.lyrics_trim_title)) },
                     trailingContent = {
                         ModernSwitch(
@@ -624,7 +612,7 @@ fun LyricsSettings(
                     onClick = { onLyricTrimChange(!lyricTrim) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.FormatAlignLeft),
+                    icon = painterResource(R.drawable.solar_align_left),
                     title = { Text(stringResource(R.string.lyrics_text_position)) },
                     description = {
                         Text(
@@ -638,13 +626,13 @@ fun LyricsSettings(
                     onClick = { showPositionDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.TextFields),
+                    icon = painterResource(R.drawable.solar_text),
                     title = { Text(stringResource(R.string.lyrics_font_Size)) },
                     description = { Text("$lyricFontSize sp") },
                     onClick = { showFontSizeDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.FontDownload),
+                    icon = painterResource(R.drawable.solar_font),
                     title = { Text(stringResource(R.string.lyrics_font)) },
                     description = {
                         Text(

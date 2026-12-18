@@ -131,19 +131,19 @@ fun AboutScreen(
                 title = stringResource(R.string.info),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Person),
+                        icon = painterResource(R.drawable.user_rounded_linear),
                         title = { Text("Developer") },
                         description = { Text("gumlaybeg") },
                         onClick = { uriHandler.openUri("https://github.com/gumlaybeg") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Code),
+                        icon = painterResource(R.drawable.solar_code),
                         title = { Text("GitHub Repository") },
                         description = { Text("gumlaybeg/NimbleTune") },
                         onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Favorite),
+                        icon = painterResource(R.drawable.solar_heart_bold),
                         title = { Text("Special Thanks") },
                         description = { Text("Zion Huang (InnerTune) & Samyak Kamble (Simple-Tube)") },
                         onClick = { uriHandler.openUri("https://github.com/z-huang/InnerTune") }
@@ -155,19 +155,19 @@ fun AboutScreen(
                 title = "App Information",
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.History),
+                        icon = painterResource(R.drawable.solar_history),
                         title = { Text(stringResource(R.string.Changelog)) },
                         description = { Text("View releases, beta builds, and commits") },
                         onClick = { navController.navigate("settings/changelog") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Description),
+                        icon = painterResource(R.drawable.solar_description),
                         title = { Text("License") },
                         description = { Text("GNU General Public License v3.0") },
                         onClick = { uriHandler.openUri("https://github.com/gumlaybeg/NimbleTune/blob/main/LICENSE") }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Info),
+                        icon = painterResource(R.drawable.solar_info),
                         title = { Text("Version Code") },
                         trailingContent = { Text(BuildConfig.VERSION_CODE.toString()) }
                     )

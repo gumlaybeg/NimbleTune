@@ -16,8 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -249,7 +247,7 @@ fun ArtistSongsScreen(
         if (playableSongs.isNotEmpty()) {
             HideOnScrollFAB(
                 lazyListState = lazyListState,
-                icon = Icons.Rounded.Shuffle,
+                icon = R.drawable.solar_shuffle,
                 onClick = {
                     playerConnection.playQueue(
                         ListQueue(

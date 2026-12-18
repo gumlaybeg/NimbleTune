@@ -18,23 +18,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AllInclusive
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.Dns
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.NoCell
-import androidx.compose.material.icons.rounded.Remove
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -264,14 +246,14 @@ fun PlayerSettings(
                                 enabled = selectedTenths > 0,
                                 size = 38.dp,
                             ) {
-                                Icon(Icons.Rounded.Remove, contentDescription = "-0.1s", modifier = Modifier.size(18.dp))
+                                Icon(painter = painterResource(R.drawable.solar_minus), contentDescription = "-0.1s", modifier = Modifier.size(18.dp))
                             }
                             FresnelIconButton(
                                 onClick = { sliderTenths = ((selectedTenths + 1).coerceAtMost(120)) / 10f },
                                 enabled = selectedTenths < 120,
                                 size = 38.dp,
                             ) {
-                                Icon(Icons.Rounded.Add, contentDescription = "+0.1s", modifier = Modifier.size(18.dp))
+                                Icon(painter = painterResource(R.drawable.solar_add), contentDescription = "+0.1s", modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -364,14 +346,14 @@ fun PlayerSettings(
             title = stringResource(R.string.grp_audio),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Equalizer),
+                    icon = painterResource(R.drawable.solar_equalizer),
                     title = { Text(stringResource(R.string.equalizer)) },
                     description = { Text(stringResource(R.string.equalizer_desc)) },
                     onClick = { navController.navigate("equalizer") },
                     modifier = Modifier.testTag("equalizer_setting")
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.GraphicEq),
+                    icon = painterResource(R.drawable.soundwave_linear),
                     title = { Text(stringResource(R.string.audio_quality)) },
                     description = {
                         Text(
@@ -385,14 +367,14 @@ fun PlayerSettings(
                     onClick = { showAudioQualityDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Dns),
+                    icon = painterResource(R.drawable.solar_server),
                     title = { Text(stringResource(R.string.playback_client)) },
                     description = { Text(playbackClient.displayName()) },
                     onClick = { showPlaybackClientDialog = true },
                     modifier = Modifier.testTag("playback_client_setting")
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.VolumeUp),
+                    icon = painterResource(R.drawable.solar_volume_up),
                     title = { Text(stringResource(R.string.audio_normalization)) },
                     trailingContent = {
                         ModernSwitch(
@@ -414,7 +396,7 @@ fun PlayerSettings(
                     onClick = { onSkipSilenceChange(!skipSilence) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.AllInclusive),
+                    icon = painterResource(R.drawable.solar_all_inclusive),
                     title = { Text(stringResource(R.string.gapless_playback)) },
                     description = { Text(stringResource(R.string.gapless_playback_desc)) },
                     trailingContent = {
@@ -427,7 +409,7 @@ fun PlayerSettings(
                     modifier = Modifier.testTag("gapless_playback_setting")
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Waves),
+                    icon = painterResource(R.drawable.solar_waves),
                     title = { Text(stringResource(R.string.crossfade)) },
                     description = {
                         val tenths = (effectiveCrossfadeMs / 100f).roundToInt().coerceIn(0, 120)
@@ -444,7 +426,7 @@ fun PlayerSettings(
                     modifier = Modifier.testTag("crossfade_setting")
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.FastForward),
+                    icon = painterResource(R.drawable.solar_fast_forward),
                     title = { Text(stringResource(R.string.auto_skip_next_on_error)) },
                     description = { Text(stringResource(R.string.auto_skip_next_on_error_desc)) },
                     trailingContent = {
@@ -456,7 +438,7 @@ fun PlayerSettings(
                     onClick = { onSkipOnErrorChange(!skipOnErrorKey) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Bolt),
+                    icon = painterResource(R.drawable.solar_bolt),
                     title = { Text(stringResource(R.string.audio_offload)) },
                     description = { Text(stringResource(R.string.audio_offload_description)) },
                     trailingContent = {
@@ -474,7 +456,7 @@ fun PlayerSettings(
             title = stringResource(R.string.grp_general),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.QueueMusic),
+                    icon = painterResource(R.drawable.playlist_2_linear),
                     title = { Text(stringResource(R.string.persistent_queue)) },
                     description = { Text(stringResource(R.string.persistent_queue_desc_ot)) },
                     trailingContent = {
@@ -486,7 +468,7 @@ fun PlayerSettings(
                     onClick = { onPersistentQueueChange(!persistentQueue) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Autorenew),
+                    icon = painterResource(R.drawable.solar_refresh),
                     title = { Text(stringResource(R.string.auto_load_more)) },
                     description = { Text(stringResource(R.string.auto_load_more_desc)) },
                     trailingContent = {
@@ -498,7 +480,7 @@ fun PlayerSettings(
                     onClick = { onAutoLoadMoreChange(!autoLoadMore) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Sync),
+                    icon = painterResource(R.drawable.solar_sync_alt),
                     title = { Text(stringResource(R.string.min_playback_duration)) },
                     description = { Text("$minPlaybackDur%") },
                     onClick = { showMinPlaybackDur = true }
@@ -510,7 +492,7 @@ fun PlayerSettings(
             title = stringResource(R.string.prefs_advanced),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.ClearAll),
+                    icon = painterResource(R.drawable.solar_clear_all),
                     title = { Text(stringResource(R.string.stop_music_on_task_clear)) },
                     trailingContent = {
                         ModernSwitch(
@@ -521,7 +503,7 @@ fun PlayerSettings(
                     onClick = { onStopMusicOnTaskClearChange(!stopMusicOnTaskClear) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.NoCell),
+                    icon = painterResource(R.drawable.solar_cloud_off),
                     title = { Text(stringResource(R.string.keep_alive_title)) },
                     description = { Text(stringResource(R.string.keep_alive_description)) },
                     trailingContent = {

@@ -12,15 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -75,6 +65,7 @@ import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.music.innertube.YouTube
 import com.music.innertube.utils.parseCookieString
 import java.net.Proxy
+import androidx.compose.ui.res.painterResource
 
 @SuppressLint("PrivateResource")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -250,7 +241,7 @@ fun ContentSettings(
             items = buildList {
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Person),
+                        icon = painterResource(R.drawable.user_rounded_linear),
                         title = { Text(if (isLoggedIn) accountName else stringResource(R.string.login)) },
                         description = if (isLoggedIn) {
                             {
@@ -266,7 +257,7 @@ fun ContentSettings(
                 if (isLoggedIn) {
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.Logout),
+                            icon = painterResource(R.drawable.solar_logout),
                             title = { Text(stringResource(R.string.logout)) },
                             onClick = { forgetAccount(context) }
                         )
@@ -275,7 +266,7 @@ fun ContentSettings(
 
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Key),
+                        icon = painterResource(R.drawable.solar_key),
                         title = {
                             Text(
                                 if (showToken) stringResource(R.string.token_shown)
@@ -299,7 +290,7 @@ fun ContentSettings(
 
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Sync),
+                        icon = painterResource(R.drawable.solar_sync_alt),
                         title = { Text(stringResource(R.string.ytm_sync)) },
                         enabled = isLoggedIn,
                         trailingContent = {
@@ -315,7 +306,7 @@ fun ContentSettings(
 
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Favorite),
+                        icon = painterResource(R.drawable.solar_heart_bold),
                         title = { Text(stringResource(R.string.like_autodownload)) },
                         description = {
                             Text(
@@ -332,7 +323,7 @@ fun ContentSettings(
 
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Person),
+                        icon = painterResource(R.drawable.user_rounded_linear),
                         title = { Text(stringResource(R.string.use_login_for_browse)) },
                         description = { Text(stringResource(R.string.use_login_for_browse_desc)) },
                         trailingContent = {
@@ -358,7 +349,7 @@ fun ContentSettings(
             title = stringResource(R.string.grp_localization),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Language),
+                    icon = painterResource(R.drawable.solar_globe),
                     title = { Text(stringResource(R.string.content_language)) },
                     description = {
                         Text(
@@ -368,7 +359,7 @@ fun ContentSettings(
                     onClick = { showContentLanguageDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.LocationOn),
+                    icon = painterResource(R.drawable.solar_location),
                     title = { Text(stringResource(R.string.content_country)) },
                     description = {
                         Text(
@@ -385,7 +376,7 @@ fun ContentSettings(
             items = buildList {
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Wifi),
+                        icon = painterResource(R.drawable.solar_wifi),
                         title = { Text(stringResource(R.string.enable_proxy)) },
                         trailingContent = {
                             ModernSwitch(

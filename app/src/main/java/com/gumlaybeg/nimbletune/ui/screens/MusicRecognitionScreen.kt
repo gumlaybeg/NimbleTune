@@ -47,15 +47,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -118,6 +109,7 @@ import com.gumlaybeg.nimbletune.viewmodels.MusicRecognitionViewModel
 import com.gumlaybeg.nimbletune.viewmodels.RecognitionPhase
 import com.music.innertube.models.WatchEndpoint
 import java.util.Locale
+import androidx.compose.ui.res.painterResource
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -338,7 +330,7 @@ fun MusicRecognitionScreen(
                                     .background(fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.22f else 0.12f))
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Mic,
+                                    painter = painterResource(R.drawable.solar_microphone),
                                     contentDescription = null,
                                     tint = fresnelColors.accent,
                                     modifier = Modifier.size(30.dp)
@@ -423,7 +415,7 @@ fun MusicRecognitionScreen(
                                     .testTag("search_sung_lyrics_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Search,
+                                    painter = painterResource(R.drawable.magnifier_linear),
                                     contentDescription = stringResource(R.string.recognition_search_lyrics_action),
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -458,7 +450,7 @@ fun MusicRecognitionScreen(
                                     .testTag("search_hum_hint_button")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Search,
+                                    painter = painterResource(R.drawable.magnifier_linear),
                                     contentDescription = stringResource(R.string.search),
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -517,7 +509,7 @@ fun MusicRecognitionScreen(
                                 size = FresnelButtonSize.Medium,
                                 modifier = Modifier.testTag("recognition_retry_button")
                             ) {
-                                Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(painter = painterResource(R.drawable.solar_refresh), contentDescription = null, modifier = Modifier.size(18.dp))
                                 Text(stringResource(R.string.recognition_try_again))
                             }
                         }
@@ -726,12 +718,12 @@ private fun RecognitionOrbHero(
                             ContainedLoadingIndicator(modifier = Modifier.size(52.dp))
                         } else {
                             Icon(
-                                imageVector = when {
-                                    isListening -> Icons.Rounded.Stop
-                                    mode == MusicRecognitionMode.MATCH_AUDIO -> Icons.Rounded.GraphicEq
-                                    mode == MusicRecognitionMode.SING -> Icons.Rounded.Mic
-                                    else -> Icons.Rounded.MusicNote
-                                },
+                                painter = painterResource(when {
+                                    isListening -> R.drawable.solar_stop
+                                    mode == MusicRecognitionMode.MATCH_AUDIO -> R.drawable.soundwave_linear
+                                    mode == MusicRecognitionMode.SING -> R.drawable.solar_microphone
+                                    else -> R.drawable.music_note_2_linear
+                                }),
                                 contentDescription = stringResource(
                                     if (isListening) R.string.recognition_stop else R.string.music_recognition
                                 ),
@@ -935,7 +927,7 @@ private fun PrimaryMatchCard(
                         .weight(1f)
                         .testTag("recognition_play_now_button")
                 ) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Icon(painter = painterResource(R.drawable.solar_play), contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(stringResource(R.string.recognition_play_now), fontWeight = FontWeight.Bold)
                 }
                 if (track.youtubeSong?.isPremiumLocked == false) {
@@ -948,7 +940,7 @@ private fun PrimaryMatchCard(
                             .testTag("recognition_play_next_button")
                     ) {
                         Icon(
-                            Icons.AutoMirrored.Rounded.PlaylistAdd,
+                            painter = painterResource(R.drawable.solar_playlist_add),
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
@@ -967,7 +959,7 @@ private fun PrimaryMatchCard(
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
-                            Icons.Rounded.Search,
+                            painter = painterResource(R.drawable.magnifier_linear),
                             contentDescription = null,
                             tint = colors.accent,
                             modifier = Modifier.size(18.dp)
@@ -1059,7 +1051,7 @@ private fun MatchListRow(
                         .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f))
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        painter = painterResource(R.drawable.solar_play),
                         contentDescription = stringResource(R.string.recognition_play_now),
                         tint = colors.accent,
                         modifier = Modifier.size(18.dp)

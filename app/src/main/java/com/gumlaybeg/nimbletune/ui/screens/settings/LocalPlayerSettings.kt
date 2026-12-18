@@ -25,13 +25,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,7 +44,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -106,6 +98,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import androidx.compose.ui.res.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -284,7 +277,7 @@ fun LocalPlayerSettings(
                             },
                             size = 36.dp,
                         ) {
-                            Icon(imageVector = Icons.Rounded.Close, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(painter = painterResource(R.drawable.solar_close), contentDescription = null, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -333,7 +326,7 @@ fun LocalPlayerSettings(
             title = stringResource(R.string.auto_scanner_title),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Autorenew),
+                    icon = painterResource(R.drawable.solar_refresh),
                     title = { Text(stringResource(R.string.auto_scanner_title)) },
                     description = { Text(stringResource(R.string.auto_scanner_description)) },
                     trailingContent = {
@@ -345,7 +338,7 @@ fun LocalPlayerSettings(
                     onClick = { onAutoScanChange(!autoScan) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.FolderOpen),
+                    icon = painterResource(R.drawable.solar_folder),
                     title = { Text(stringResource(R.string.scan_paths_title)) },
                     description = { Text("Configure directories included or excluded from scanning") },
                     onClick = { showAddFolderDialog = true }
@@ -357,7 +350,7 @@ fun LocalPlayerSettings(
             title = stringResource(R.string.grp_manual_scanner),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Speed),
+                    icon = painterResource(R.drawable.solar_speed),
                     title = {
                         Text(
                             if (isScannerActive || showLoading) stringResource(R.string.action_cancel)
@@ -465,7 +458,7 @@ fun LocalPlayerSettings(
             title = stringResource(R.string.grp_extra_scanner_settings),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.GraphicEq),
+                    icon = painterResource(R.drawable.soundwave_linear),
                     title = { Text(stringResource(R.string.scanner_sensitivity_title)) },
                     description = {
                         Text(
@@ -479,7 +472,7 @@ fun LocalPlayerSettings(
                     onClick = { showSensitivityDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.TextFields),
+                    icon = painterResource(R.drawable.solar_text),
                     title = { Text(stringResource(R.string.scanner_strict_file_name_title)) },
                     description = { Text(stringResource(R.string.scanner_strict_file_name_description)) },
                     trailingContent = {
@@ -491,7 +484,7 @@ fun LocalPlayerSettings(
                     onClick = { onStrictExtensionsChange(!strictExtensions) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Speed),
+                    icon = painterResource(R.drawable.solar_speed),
                     title = { Text(stringResource(R.string.scanner_type_title)) },
                     description = {
                         Text(

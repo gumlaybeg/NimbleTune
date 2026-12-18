@@ -40,15 +40,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.Album
-import androidx.compose.material.icons.rounded.Casino
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
@@ -82,7 +73,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -833,7 +823,7 @@ fun HomeScreen(
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                        painter = painterResource(R.drawable.solar_trending_up),
                                         contentDescription = stringResource(R.string.trending),
                                         tint = colors.accent,
                                         modifier = Modifier.size(22.dp)
@@ -855,7 +845,7 @@ fun HomeScreen(
                                 )
                             }
                             Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
+                                painter = painterResource(R.drawable.solar_chevron_right),
                                 contentDescription = stringResource(R.string.trending),
                                 tint = colors.tertiaryContent,
                             )
@@ -1181,7 +1171,7 @@ fun HomeScreen(
                                                             }
                                                         ) {
                                                             Icon(
-                                                                imageVector = Icons.Rounded.MoreVert,
+                                                                painter = painterResource(R.drawable.solar_more_vert),
                                                                 contentDescription = null
                                                             )
                                                         }
@@ -1369,8 +1359,8 @@ fun HomeScreen(
                                                         .diskCacheKey(url)
                                                         .crossfade(false)
                                                         .build(),
-                                                    placeholder = rememberVectorPainter(Icons.Rounded.Person),
-                                                    error = rememberVectorPainter(Icons.Rounded.Person),
+                                                    placeholder = painterResource(R.drawable.user_rounded_linear),
+                                                    error = painterResource(R.drawable.user_rounded_linear),
                                                     contentDescription = null,
                                                     contentScale = ContentScale.Crop,
                                                     modifier = Modifier
@@ -1379,7 +1369,7 @@ fun HomeScreen(
                                                 )
                                             } else {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.Person,
+                                                    painter = painterResource(R.drawable.user_rounded_linear),
                                                     contentDescription = null,
                                                     modifier = Modifier.size(ListThumbnailSize)
                                                 )
@@ -1616,7 +1606,7 @@ fun HomeScreen(
                                                                 }
                                                             ) {
                                                                 Icon(
-                                                                    imageVector = Icons.Rounded.MoreVert,
+                                                                    painter = painterResource(R.drawable.solar_more_vert),
                                                                     contentDescription = null
                                                                 )
                                                             }
@@ -1912,7 +1902,7 @@ fun SpeedDialGridItem(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.PushPin,
+                    painter = painterResource(R.drawable.solar_pin),
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(13.dp)
@@ -1922,7 +1912,7 @@ fun SpeedDialGridItem(
 
         if (item is AlbumItem || item is PlaylistItem) {
             Icon(
-                imageVector = if (item is AlbumItem) Icons.Rounded.Album else Icons.AutoMirrored.Rounded.QueueMusic,
+                painter = painterResource(if (item is AlbumItem) R.drawable.vinyl_record_linear else R.drawable.playlist_2_linear),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.85f),
                 modifier = Modifier
@@ -1990,7 +1980,7 @@ fun RandomizeGridItem(
                 modifier = Modifier.padding(8.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Casino,
+                    painter = painterResource(R.drawable.solar_dice),
                     contentDescription = null,
                     tint = colors.accent,
                     modifier = Modifier.size(30.dp)

@@ -46,14 +46,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Translate
 import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
@@ -129,6 +121,7 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import androidx.compose.ui.res.painterResource
 
 private const val GITHUB_REPO = "gumlaybeg/NimbleTune"
 
@@ -457,7 +450,7 @@ fun EmptySearchResultsView(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.Search,
+                painter = painterResource(R.drawable.magnifier_linear),
                 contentDescription = null,
                 modifier = Modifier.size(28.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
@@ -582,7 +575,7 @@ fun ChangelogScreen(
                                     size = 36.dp,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                        painter = painterResource(R.drawable.solar_arrow_left),
                                         contentDescription = stringResource(R.string.action_back),
                                         modifier = Modifier.size(18.dp),
                                     )
@@ -595,7 +588,7 @@ fun ChangelogScreen(
                                         size = 36.dp,
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Close,
+                                            painter = painterResource(R.drawable.solar_close),
                                             contentDescription = stringResource(R.string.clear),
                                             modifier = Modifier.size(18.dp),
                                         )
@@ -621,7 +614,7 @@ fun ChangelogScreen(
                             size = 40.dp,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Search,
+                                painter = painterResource(R.drawable.magnifier_linear),
                                 contentDescription = stringResource(R.string.search),
                                 modifier = Modifier.size(20.dp),
                             )
@@ -631,7 +624,7 @@ fun ChangelogScreen(
                             size = 40.dp,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Sync,
+                                painter = painterResource(R.drawable.solar_sync_alt),
                                 contentDescription = stringResource(R.string.action_retry),
                                 modifier = Modifier.size(20.dp),
                             )
@@ -1123,7 +1116,7 @@ fun ReleasesContent(
                                     )
                                 } else {
                                     Icon(
-                                        imageVector = Icons.Rounded.Translate,
+                                        painter = painterResource(R.drawable.solar_translate),
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                         tint = if (currentChangelog.isTranslated) MaterialTheme.colorScheme.onPrimaryContainer
@@ -1163,7 +1156,7 @@ fun ReleasesContent(
             if (currentHasError && !currentIsLoading) {
                 Box(modifier = Modifier.fillMaxWidth().heightIn(min = 400.dp), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                        Icon(Icons.Default.Error, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+                        Icon(painter = painterResource(R.drawable.solar_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
                         Spacer(Modifier.height(16.dp))
                         Text(stringResource(R.string.error_loading_changelog), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
 
@@ -1344,7 +1337,7 @@ fun ReleasesContent(
                         Spacer(Modifier.height(24.dp))
                         Surface(color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f), shape = RoundedCornerShape(12.dp)) {
                             Row(modifier = Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Icon(Icons.Default.Error, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
+                                Icon(painter = painterResource(R.drawable.solar_warning), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp))
                                 val annotatedWarning = buildAnnotatedString {
                                     append(warning)
                                     if (searchQuery.isNotBlank()) {
@@ -1543,7 +1536,7 @@ fun CommitsContent(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
                         Icon(
-                            Icons.Default.Error,
+                            painter = painterResource(R.drawable.solar_warning),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(48.dp)
@@ -1675,7 +1668,7 @@ fun CommitItem(
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Rounded.History,
+                painter = painterResource(R.drawable.solar_history),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 modifier = Modifier.size(20.dp)

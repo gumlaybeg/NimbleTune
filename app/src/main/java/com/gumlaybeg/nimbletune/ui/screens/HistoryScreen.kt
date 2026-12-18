@@ -29,9 +29,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -101,6 +98,7 @@ import com.gumlaybeg.nimbletune.viewmodels.DateAgo
 import com.gumlaybeg.nimbletune.viewmodels.HistoryViewModel
 import com.music.innertube.utils.parseCookieString
 import java.time.format.DateTimeFormatter
+import androidx.compose.ui.res.painterResource
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -253,7 +251,7 @@ fun HistoryScreen(
                                 onClick = { isSearching = true }
                             ) {
                                 Icon(
-                                    Icons.Rounded.Search,
+                                    painter = painterResource(R.drawable.magnifier_linear),
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp),
                                 )
@@ -389,7 +387,7 @@ fun HistoryScreen(
                                                     }
                                                 ) {
                                                     Icon(
-                                                        Icons.Rounded.MoreVert,
+                                                        painter = painterResource(R.drawable.solar_more_vert),
                                                         contentDescription = null,
                                                         modifier = Modifier.size(18.dp),
                                                     )
@@ -596,7 +594,7 @@ fun HistoryScreen(
                         onClick = { isSearching = true }
                     ) {
                         Icon(
-                            Icons.Rounded.Search,
+                            painter = painterResource(R.drawable.magnifier_linear),
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )

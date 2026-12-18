@@ -20,14 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowOutward
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -81,6 +73,7 @@ import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import kotlinx.coroutines.flow.drop
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun OnlineSearchScreen(
@@ -163,7 +156,7 @@ fun OnlineSearchScreen(
                                     .background(fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.22f else 0.12f))
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.GraphicEq,
+                                    painter = painterResource(R.drawable.soundwave_linear),
                                     contentDescription = stringResource(R.string.music_recognition),
                                     tint = fresnelColors.accent,
                                     modifier = Modifier.size(22.dp)
@@ -183,7 +176,7 @@ fun OnlineSearchScreen(
                                 )
                             }
                             Icon(
-                                imageVector = Icons.Rounded.ChevronRight,
+                                painter = painterResource(R.drawable.solar_chevron_right),
                                 contentDescription = null,
                                 tint = fresnelColors.tertiaryContent
                             )
@@ -356,7 +349,7 @@ fun OnlineSearchScreen(
                                             }
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.MoreVert,
+                                                painter = painterResource(R.drawable.solar_more_vert),
                                                 contentDescription = stringResource(R.string.more_options)
                                             )
                                         }
@@ -450,7 +443,7 @@ fun SuggestionItem(
             .padding(end = SearchBarIconOffsetX)
     ) {
         Icon(
-            if (online) Icons.Rounded.Search else Icons.Rounded.History,
+            painter = painterResource(if (online) R.drawable.magnifier_linear else R.drawable.solar_history),
             contentDescription = null,
             tint = FresnelTheme.colors.secondaryContent,
             modifier = Modifier.padding(horizontal = 16.dp)
@@ -470,7 +463,7 @@ fun SuggestionItem(
                 modifier = Modifier.alpha(0.6f)
             ) {
                 Icon(
-                    Icons.Rounded.Close,
+                    painter = painterResource(R.drawable.solar_close),
                     contentDescription = stringResource(R.string.delete)
                 )
             }
@@ -481,7 +474,7 @@ fun SuggestionItem(
             modifier = Modifier.alpha(0.6f)
         ) {
             Icon(
-                Icons.Rounded.ArrowOutward,
+                painter = painterResource(R.drawable.solar_arrow_outward),
                 contentDescription = query
             )
         }

@@ -45,17 +45,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Radio
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -152,6 +141,7 @@ import com.music.innertube.models.WatchEndpoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.painterResource
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -434,7 +424,7 @@ fun ArtistScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Person,
+                            painter = painterResource(R.drawable.user_rounded_linear),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(52.dp),
@@ -494,7 +484,7 @@ fun ArtistScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.Person,
+                                    painter = painterResource(R.drawable.user_rounded_linear),
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f),
                                     modifier = Modifier.size(96.dp),
@@ -611,7 +601,7 @@ fun ArtistScreen(
                                         modifier = Modifier.padding(horizontal = 12.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
+                                            painter = painterResource(R.drawable.solar_play),
                                             contentDescription = stringResource(R.string.play),
                                             tint = MaterialTheme.colorScheme.onPrimary,
                                             modifier = Modifier.size(22.dp),
@@ -664,7 +654,7 @@ fun ArtistScreen(
                                         modifier = Modifier.padding(horizontal = 12.dp),
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.Shuffle,
+                                            painter = painterResource(R.drawable.solar_shuffle),
                                             contentDescription = stringResource(R.string.shuffle),
                                             tint = contentTint,
                                             modifier = Modifier.size(20.dp),
@@ -689,7 +679,7 @@ fun ArtistScreen(
                                 } else null,
                             ) {
                                 Icon(
-                                    imageVector = if (isSubscribed) Icons.Rounded.NotificationsActive else Icons.Rounded.NotificationsNone,
+                                    painter = painterResource(if (isSubscribed) R.drawable.solar_bell else R.drawable.solar_bell_off),
                                     contentDescription = if (isSubscribed) "Subscribed" else "Subscribe",
                                     tint = if (isSubscribed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(22.dp),
@@ -708,7 +698,7 @@ fun ArtistScreen(
                                     size = 48.dp,
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Radio,
+                                        painter = painterResource(R.drawable.solar_radio),
                                         contentDescription = stringResource(R.string.radio),
                                         tint = MaterialTheme.colorScheme.onSurface,
                                         modifier = Modifier.size(22.dp),
@@ -798,7 +788,7 @@ fun ArtistScreen(
                                         }
                                     }
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        painter = painterResource(R.drawable.solar_chevron_right),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -873,7 +863,7 @@ fun ArtistScreen(
                                         )
                                     }
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        painter = painterResource(R.drawable.solar_chevron_right),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -1027,7 +1017,7 @@ fun ArtistScreen(
                                                     },
                                                 ) {
                                                     Icon(
-                                                        imageVector = Icons.Rounded.MoreVert,
+                                                        painter = painterResource(R.drawable.solar_more_vert),
                                                         contentDescription = null,
                                                     )
                                                 }
@@ -1279,7 +1269,7 @@ fun ArtistScreen(
                     size = 42.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        painter = painterResource(R.drawable.solar_arrow_left),
                         contentDescription = stringResource(R.string.action_back),
                         tint = FresnelTheme.colors.content,
                         modifier = Modifier.size(20.dp),
@@ -1312,7 +1302,7 @@ fun ArtistScreen(
                         size = 42.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Link,
+                            painter = painterResource(R.drawable.solar_link),
                             contentDescription = stringResource(R.string.share),
                             tint = FresnelTheme.colors.content,
                             modifier = Modifier.size(20.dp),
@@ -1371,7 +1361,7 @@ private fun AppleSectionHeader(
             if (onClick != null) {
                 Spacer(Modifier.width(2.dp))
                 Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    painter = painterResource(R.drawable.solar_chevron_right),
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),

@@ -14,11 +14,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -36,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -67,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.painterResource
 
 @SuppressLint("PrivateResource")
 @OptIn(ExperimentalCoilApi::class, ExperimentalMaterial3Api::class)
@@ -211,14 +206,14 @@ fun StorageSettings(
                 title = stringResource(R.string.downloaded_songs),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Storage),
+                        icon = painterResource(R.drawable.solar_storage),
                         title = { Text(stringResource(R.string.downloaded_songs)) },
                         description = {
                             Text(stringResource(R.string.size_used, formatFileSize(downloadCacheSize)))
                         }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Delete),
+                        icon = painterResource(R.drawable.solar_trash),
                         title = { Text(stringResource(R.string.clear_all_downloads)) },
                         onClick = { showClearDownloadsDialog = true }
                     )
@@ -229,7 +224,7 @@ fun StorageSettings(
                 title = stringResource(R.string.image_cache),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Image),
+                        icon = painterResource(R.drawable.solar_image),
                         title = { Text(stringResource(R.string.image_cache)) },
                         description = {
                             Column {
@@ -255,7 +250,7 @@ fun StorageSettings(
                         onClick = { showMaxImageCacheDialog = true }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.ClearAll),
+                        icon = painterResource(R.drawable.solar_clear_all),
                         title = { Text(stringResource(R.string.clear_image_cache)) },
                         onClick = { showClearImageCacheDialog = true }
                     )

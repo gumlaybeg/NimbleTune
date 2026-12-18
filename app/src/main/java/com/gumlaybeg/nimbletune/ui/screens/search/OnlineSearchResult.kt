@@ -23,9 +23,6 @@ import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -85,6 +82,7 @@ import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import kotlinx.coroutines.launch
+import androidx.compose.ui.res.painterResource
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -183,7 +181,7 @@ fun OnlineSearchResult(
                                         }
                                     ) {
                                         Icon(
-                                            Icons.Rounded.MoreVert,
+                                            painter = painterResource(R.drawable.solar_more_vert),
                                             contentDescription = stringResource(R.string.more_options)
                                         )
                                     }
@@ -299,7 +297,7 @@ fun OnlineSearchResult(
                                 .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
-                                icon = Icons.Rounded.Search,
+                                icon = R.drawable.magnifier_linear,
                                 text = stringResource(R.string.no_results_found),
                             )
                         }
@@ -319,7 +317,7 @@ fun OnlineSearchResult(
                                 .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
-                                icon = Icons.Rounded.Search,
+                                icon = R.drawable.magnifier_linear,
                                 text = stringResource(R.string.error_no_internet),
                             )
                         }
@@ -360,7 +358,7 @@ fun OnlineSearchResult(
                                 .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
-                                icon = Icons.Rounded.Search,
+                                icon = R.drawable.magnifier_linear,
                                 text = stringResource(R.string.no_results_found),
                             )
                         }

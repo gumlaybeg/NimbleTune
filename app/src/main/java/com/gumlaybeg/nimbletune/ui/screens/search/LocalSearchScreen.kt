@@ -17,9 +17,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.NavigateNext
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -62,6 +59,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.viewmodels.LocalFilter
 import com.gumlaybeg.nimbletune.viewmodels.LocalSearchViewModel
 import kotlinx.coroutines.flow.drop
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun LocalSearchScreen(
@@ -150,7 +148,7 @@ fun LocalSearchScreen(
                                 )
 
                                 Icon(
-                                    Icons.AutoMirrored.Rounded.NavigateNext,
+                                    painter = painterResource(R.drawable.solar_chevron_right),
                                     contentDescription = null,
                                     tint = fresnelColors.tertiaryContent,
                                     modifier = Modifier.size(22.dp)
@@ -255,7 +253,7 @@ fun LocalSearchScreen(
                                 .border(0.5.dp, fresnelColors.separator.copy(alpha = 0.5f), cardShape)
                         ) {
                             EmptyPlaceholder(
-                                icon = Icons.Rounded.Search,
+                                icon = R.drawable.magnifier_linear,
                                 text = stringResource(R.string.no_results_found),
                             )
                         }

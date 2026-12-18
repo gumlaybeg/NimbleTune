@@ -11,11 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ManageSearch
-import androidx.compose.material.icons.rounded.ClearAll
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -26,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -46,6 +40,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.rememberPreference
+import androidx.compose.ui.res.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -130,7 +125,7 @@ fun PrivacySettings(
                 title = stringResource(R.string.history),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.History),
+                        icon = painterResource(R.drawable.solar_history),
                         title = { Text(stringResource(R.string.pause_listen_history)) },
                         trailingContent = {
                             ModernSwitch(
@@ -141,7 +136,7 @@ fun PrivacySettings(
                         onClick = { onPauseListenHistoryChange(!pauseListenHistory) }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.History),
+                        icon = painterResource(R.drawable.solar_history),
                         title = { Text(stringResource(R.string.pause_remote_listen_history)) },
                         enabled = !pauseListenHistory,
                         trailingContent = {
@@ -154,7 +149,7 @@ fun PrivacySettings(
                         onClick = { if (!pauseListenHistory) onPauseRemoteListenHistoryChange(!pauseRemoteListenHistory) }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.ClearAll),
+                        icon = painterResource(R.drawable.solar_clear_all),
                         title = { Text(stringResource(R.string.clear_listen_history)) },
                         onClick = { showClearListenHistoryDialog = true }
                     )
@@ -165,7 +160,7 @@ fun PrivacySettings(
                 title = stringResource(R.string.search),
                 items = listOf(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.SearchOff),
+                        icon = painterResource(R.drawable.solar_search_off),
                         title = { Text(stringResource(R.string.pause_search_history)) },
                         trailingContent = {
                             ModernSwitch(
@@ -176,7 +171,7 @@ fun PrivacySettings(
                         onClick = { onPauseSearchHistoryChange(!pauseSearchHistory) }
                     ),
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.ManageSearch),
+                        icon = painterResource(R.drawable.solar_manage_search),
                         title = { Text(stringResource(R.string.clear_search_history)) },
                         onClick = { showClearSearchHistoryDialog = true }
                     )

@@ -20,17 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -132,6 +121,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
+import androidx.compose.ui.res.painterResource
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -187,7 +177,7 @@ fun LocalPlaylistScreen(
     if (showEditDialog) {
         playlist?.playlist?.let { playlistEntity ->
             TextFieldDialog(
-                icon = { Icon(imageVector = Icons.Rounded.Edit, contentDescription = null) },
+                icon = { Icon(painter = painterResource(R.drawable.solar_edit), contentDescription = null) },
                 title = { Text(text = stringResource(R.string.edit_playlist)) },
                 onDismiss = { showEditDialog = false },
                 initialTextFieldValue = TextFieldValue(playlistEntity.name, TextRange(playlistEntity.name.length)),
@@ -387,7 +377,7 @@ fun LocalPlaylistScreen(
                 if (playlist.songCount == 0) {
                     item {
                         EmptyPlaceholder(
-                            icon = Icons.Rounded.MusicNote,
+                            icon = R.drawable.music_note_2_linear,
                             text = stringResource(R.string.playlist_is_empty),
                             modifier = Modifier.animateItem()
                         )
@@ -454,7 +444,7 @@ fun LocalPlaylistScreen(
                                         modifier = Modifier.padding(horizontal = 6.dp)
                                     ) {
                                         Icon(
-                                            imageVector = if (locked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
+                                            painter = painterResource(if (locked) R.drawable.solar_lock else R.drawable.solar_unlock),
                                             contentDescription = null
                                         )
                                     }
@@ -682,7 +672,7 @@ fun LocalPlaylistHeader(
                     ) {
                         if (playlist.downloadCount > 0) {
                             Icon(
-                                imageVector = Icons.Rounded.OfflinePin,
+                                painter = painterResource(R.drawable.solar_offline_pin),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(16.dp)
@@ -711,7 +701,7 @@ fun LocalPlaylistHeader(
             ) {
                 FresnelIconButton(onClick = onShowEditDialog, size = 40.dp) {
                     Icon(
-                        imageVector = Icons.Rounded.Edit,
+                        painter = painterResource(R.drawable.solar_edit),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -744,7 +734,7 @@ fun LocalPlaylistHeader(
                         size = 40.dp,
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Sync,
+                            painter = painterResource(R.drawable.solar_sync_alt),
                             contentDescription = null,
                             modifier = Modifier.size(20.dp),
                         )
@@ -755,7 +745,7 @@ fun LocalPlaylistHeader(
                     Download.STATE_COMPLETED -> {
                         FresnelIconButton(onClick = onShowRemoveDownloadDialog, size = 40.dp) {
                             Icon(
-                                imageVector = Icons.Rounded.OfflinePin,
+                                painter = painterResource(R.drawable.solar_offline_pin),
                                 contentDescription = null,
                                 tint = fresnelColors.accent,
                                 modifier = Modifier.size(20.dp),
@@ -806,7 +796,7 @@ fun LocalPlaylistHeader(
                             size = 40.dp,
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Download,
+                                painter = painterResource(R.drawable.solar_download),
                                 contentDescription = null,
                                 modifier = Modifier.size(20.dp),
                             )
@@ -824,7 +814,7 @@ fun LocalPlaylistHeader(
                     size = 40.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.QueueMusic,
+                        painter = painterResource(R.drawable.playlist_2_linear),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
                     )
@@ -850,7 +840,7 @@ fun LocalPlaylistHeader(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.PlayArrow,
+                        painter = painterResource(R.drawable.solar_play),
                         contentDescription = null,
                         modifier = Modifier.size(22.dp)
                     )
@@ -876,7 +866,7 @@ fun LocalPlaylistHeader(
                     modifier = Modifier.weight(1f),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Shuffle,
+                        painter = painterResource(R.drawable.solar_shuffle),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )

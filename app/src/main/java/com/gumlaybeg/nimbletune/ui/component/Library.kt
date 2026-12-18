@@ -115,7 +115,7 @@ fun LibraryAlbumListItem(
             }
         ) {
             Icon(
-                Icons.Rounded.MoreVert,
+                painter = painterResource(R.drawable.solar_more_vert),
                 contentDescription = null
             )
         }
@@ -214,7 +214,7 @@ fun LibraryPlaylistListItem(
             }
         ) {
             Icon(
-                Icons.Rounded.MoreVert,
+                painter = painterResource(R.drawable.solar_more_vert),
                 contentDescription = null
             )
         }

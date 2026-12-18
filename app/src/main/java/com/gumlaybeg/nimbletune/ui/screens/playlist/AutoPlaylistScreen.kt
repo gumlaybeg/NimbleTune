@@ -22,13 +22,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -107,6 +100,7 @@ import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.AutoPlaylistViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.res.painterResource
 
 enum class PlaylistType {
     LIKE, DOWNLOAD, OTHER
@@ -362,7 +356,7 @@ fun AutoPlaylistScreen(
                                             }
                                             if (playlistType == PlaylistType.LIKE && downloadCount > 0) {
                                                 Icon(
-                                                    imageVector = Icons.Rounded.OfflinePin,
+                                                    painter = painterResource(R.drawable.solar_offline_pin),
                                                     contentDescription = null,
                                                     tint = fresnelColors.accent,
                                                     modifier = Modifier.size(15.dp)
@@ -397,7 +391,7 @@ fun AutoPlaylistScreen(
                                                         modifier = Modifier.testTag("auto_playlist_remove_download")
                                                     ) {
                                                         Icon(
-                                                            Icons.Rounded.OfflinePin,
+                                                            painter = painterResource(R.drawable.solar_offline_pin),
                                                             contentDescription = stringResource(R.string.remove_download),
                                                             tint = fresnelColors.accent,
                                                             modifier = Modifier.size(20.dp),
@@ -437,7 +431,7 @@ fun AutoPlaylistScreen(
                                                         modifier = Modifier.testTag("auto_playlist_download")
                                                     ) {
                                                         Icon(
-                                                            Icons.Rounded.Download,
+                                                            painter = painterResource(R.drawable.solar_download),
                                                             contentDescription = stringResource(R.string.download),
                                                             modifier = Modifier.size(20.dp),
                                                         )
@@ -455,7 +449,7 @@ fun AutoPlaylistScreen(
                                                 modifier = Modifier.testTag("auto_playlist_enqueue")
                                             ) {
                                                 Icon(
-                                                    Icons.AutoMirrored.Rounded.QueueMusic,
+                                                    painter = painterResource(R.drawable.playlist_2_linear),
                                                     contentDescription = stringResource(R.string.add_to_queue),
                                                     modifier = Modifier.size(20.dp),
                                                 )
@@ -487,7 +481,7 @@ fun AutoPlaylistScreen(
                                             .testTag("auto_playlist_play")
                                     ) {
                                         Icon(
-                                            imageVector = Icons.Rounded.PlayArrow,
+                                            painter = painterResource(R.drawable.solar_play),
                                             contentDescription = null,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -515,7 +509,7 @@ fun AutoPlaylistScreen(
                                             .testTag("auto_playlist_shuffle")
                                     ) {
                                         Icon(
-                                            Icons.Rounded.Shuffle,
+                                            painter = painterResource(R.drawable.solar_shuffle),
                                             contentDescription = null,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -608,7 +602,7 @@ fun AutoPlaylistScreen(
                             .padding(16.dp)
                     ) {
                         EmptyPlaceholder(
-                            icon = Icons.Rounded.MusicNote,
+                            icon = R.drawable.music_note_2_linear,
                             text = stringResource(R.string.playlist_is_empty)
                         )
                     }

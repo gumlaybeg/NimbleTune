@@ -20,12 +20,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.OfflinePin
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -408,7 +402,7 @@ fun OnlinePlaylistScreen(
                                                         size = 40.dp,
                                                     ) {
                                                         Icon(
-                                                            Icons.Rounded.OfflinePin,
+                                                            painter = painterResource(R.drawable.solar_offline_pin),
                                                             contentDescription = null,
                                                             tint = fresnelColors.accent,
                                                             modifier = Modifier.size(20.dp),
@@ -452,7 +446,7 @@ fun OnlinePlaylistScreen(
                                                         size = 40.dp,
                                                     ) {
                                                         Icon(
-                                                            Icons.Rounded.Download,
+                                                            painter = painterResource(R.drawable.solar_download),
                                                             contentDescription = null,
                                                             modifier = Modifier.size(20.dp),
                                                         )
@@ -491,7 +485,7 @@ fun OnlinePlaylistScreen(
                                             size = 40.dp,
                                         ) {
                                             Icon(
-                                                Icons.Rounded.MoreVert,
+                                                painter = painterResource(R.drawable.solar_more_vert),
                                                 contentDescription = null,
                                                 modifier = Modifier.size(20.dp),
                                             )
@@ -519,7 +513,7 @@ fun OnlinePlaylistScreen(
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.PlayArrow,
+                                                    painter = painterResource(R.drawable.solar_play),
                                                     contentDescription = null,
                                                     modifier = Modifier.size(22.dp)
                                                 )
@@ -548,7 +542,7 @@ fun OnlinePlaylistScreen(
                                                 modifier = Modifier.weight(1f),
                                             ) {
                                                 Icon(
-                                                    Icons.Rounded.Shuffle,
+                                                    painter = painterResource(R.drawable.solar_shuffle),
                                                     contentDescription = null,
                                                     modifier = Modifier.size(20.dp)
                                                 )
@@ -649,7 +643,7 @@ fun OnlinePlaylistScreen(
                                                             }
                                                         ) {
                                                             Icon(
-                                                                Icons.Rounded.MoreVert,
+                                                                painter = painterResource(R.drawable.solar_more_vert),
                                                                 contentDescription = null
                                                             )
                                                         }

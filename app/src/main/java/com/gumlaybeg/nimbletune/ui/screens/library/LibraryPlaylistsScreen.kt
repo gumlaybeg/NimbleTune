@@ -23,13 +23,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CloudDownload
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -84,6 +77,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.LibraryPlaylistsViewModel
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun LibraryPlaylistsScreen(
@@ -170,10 +164,12 @@ fun LibraryPlaylistsScreen(
                 size = 38.dp,
             ) {
                 Icon(
-                    imageVector = when (playlistViewType) {
-                        LibraryViewType.LIST -> Icons.AutoMirrored.Rounded.List
-                        LibraryViewType.GRID -> Icons.Rounded.GridView
-                    },
+                    painter = painterResource(
+                        when (playlistViewType) {
+                        LibraryViewType.LIST -> R.drawable.solar_list
+                        LibraryViewType.GRID -> R.drawable.solar_grid
+                    }
+                    ),
                     contentDescription = stringResource(R.string.playlists),
                     modifier = Modifier.size(19.dp),
                 )
@@ -278,7 +274,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 AutoPlaylistListItem(
                                     playlist = likedPlaylist,
-                                    thumbnail = Icons.Rounded.Favorite,
+                                    thumbnail = R.drawable.solar_heart_bold,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
@@ -304,7 +300,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 AutoPlaylistListItem(
                                     playlist = downloadedPlaylist,
-                                    thumbnail = Icons.Rounded.CloudDownload,
+                                    thumbnail = R.drawable.solar_download,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable {
@@ -329,7 +325,7 @@ fun LibraryPlaylistsScreen(
                                         .animateItem()
                                 ) {
                                     EmptyPlaceholder(
-                                        icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                                        icon = R.drawable.playlist_2_linear,
                                         text = stringResource(R.string.library_playlist_empty),
                                     )
                                 }
@@ -363,7 +359,7 @@ fun LibraryPlaylistsScreen(
 
                 HideOnScrollFAB(
                     lazyListState = lazyListState,
-                    icon = Icons.Rounded.Add,
+                    icon = R.drawable.solar_add,
                     onClick = {
                         showCreatePlaylistDialog = true
                     }
@@ -414,7 +410,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 AutoPlaylistGridItem(
                                     playlist = likedPlaylist,
-                                    thumbnail = Icons.Rounded.Favorite,
+                                    thumbnail = R.drawable.solar_heart_bold,
                                     fillMaxWidth = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -438,7 +434,7 @@ fun LibraryPlaylistsScreen(
                             ) {
                                 AutoPlaylistGridItem(
                                     playlist = downloadedPlaylist,
-                                    thumbnail = Icons.Rounded.CloudDownload,
+                                    thumbnail = R.drawable.solar_download,
                                     fillMaxWidth = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -495,7 +491,7 @@ fun LibraryPlaylistsScreen(
 
                 HideOnScrollFAB(
                     lazyListState = lazyGridState,
-                    icon = Icons.Rounded.Add,
+                    icon = R.drawable.solar_add,
                     onClick = {
                         showCreatePlaylistDialog = true
                     }

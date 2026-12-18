@@ -30,17 +30,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -193,7 +182,7 @@ fun DebugLogsScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     if (errorCount > 0 || !crashLog.isNullOrBlank()) {
                                         Icon(
-                                            imageVector = Icons.Rounded.BugReport,
+                                            painter = painterResource(R.drawable.solar_bug),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onErrorContainer,
                                         )
@@ -241,7 +230,7 @@ fun DebugLogsScreen(
                                     .weight(1f)
                                     .testTag("debug_logs_copy_all")
                             ) {
-                                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(painter = painterResource(R.drawable.solar_copy), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Text(stringResource(R.string.debug_logs_copy_all), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
 
@@ -260,7 +249,7 @@ fun DebugLogsScreen(
                                     .weight(1f)
                                     .testTag("debug_logs_share")
                             ) {
-                                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(painter = painterResource(R.drawable.solar_share), contentDescription = null, modifier = Modifier.size(16.dp))
                                 Text(stringResource(R.string.share), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -314,7 +303,7 @@ fun DebugLogsScreen(
                                 .padding(vertical = 4.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.ErrorOutline,
+                                painter = painterResource(R.drawable.solar_warning),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -327,7 +316,7 @@ fun DebugLogsScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Icon(
-                                imageVector = if (crashExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                painter = painterResource(if (crashExpanded) R.drawable.solar_chevron_up else R.drawable.solar_chevron_down),
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onErrorContainer
                             )
@@ -443,7 +432,7 @@ fun DebugLogsScreen(
                     modifier = Modifier.testTag("debug_logs_clear_all")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
+                        painter = painterResource(R.drawable.solar_trash),
                         contentDescription = stringResource(R.string.debug_logs_clear_all),
                         modifier = Modifier.size(20.dp)
                     )
@@ -474,9 +463,9 @@ private fun DebugLogEntryRow(
         DebugLogLevel.INFO -> fresnelColors.accent
     }
     val levelIcon = when (entry.level) {
-        DebugLogLevel.ERROR -> Icons.Rounded.ErrorOutline
-        DebugLogLevel.WARN -> Icons.Rounded.WarningAmber
-        DebugLogLevel.INFO -> Icons.Rounded.Info
+        DebugLogLevel.ERROR -> R.drawable.solar_warning
+        DebugLogLevel.WARN -> R.drawable.solar_warning
+        DebugLogLevel.INFO -> R.drawable.solar_info
     }
 
     Surface(
@@ -499,7 +488,7 @@ private fun DebugLogEntryRow(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(
-                    imageVector = levelIcon,
+                    painter = painterResource(levelIcon),
                     contentDescription = entry.level.label,
                     tint = badgeColor,
                     modifier = Modifier.size(20.dp)
@@ -524,7 +513,7 @@ private fun DebugLogEntryRow(
                     size = 34.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
+                        painter = painterResource(R.drawable.solar_copy),
                         contentDescription = stringResource(R.string.debug_logs_copy),
                         modifier = Modifier.size(16.dp),
                         tint = fresnelColors.secondaryContent

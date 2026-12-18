@@ -35,12 +35,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Equalizer
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Speaker
-import androidx.compose.material.icons.rounded.SurroundSound
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +83,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun EqualizerScreen(
@@ -206,7 +201,7 @@ fun EqualizerScreen(
                         val shape = listItemShape(effectIdx++, effectCount, cornerRadius = 18.dp, innerRadius = 4.dp)
                         EffectStrengthCard(
                             title = stringResource(R.string.equalizer_bass_boost),
-                            icon = Icons.Rounded.Speaker,
+                            icon = R.drawable.solar_speaker,
                             strength = eqState.bassBoostStrength,
                             enabled = eqState.enabled,
                             shape = shape,
@@ -218,7 +213,7 @@ fun EqualizerScreen(
                         val shape = listItemShape(effectIdx, effectCount, cornerRadius = 18.dp, innerRadius = 4.dp)
                         EffectStrengthCard(
                             title = stringResource(R.string.equalizer_virtualizer),
-                            icon = Icons.Rounded.SurroundSound,
+                            icon = R.drawable.solar_surround,
                             strength = eqState.virtualizerStrength,
                             enabled = eqState.enabled,
                             shape = shape,
@@ -245,7 +240,7 @@ fun EqualizerScreen(
                     modifier = Modifier.testTag("equalizer_reset_button")
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.RestartAlt,
+                        painter = painterResource(R.drawable.solar_refresh),
                         contentDescription = stringResource(R.string.reset),
                         modifier = Modifier.size(20.dp)
                     )
@@ -290,7 +285,7 @@ private fun EqualizerHeroCard(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = Icons.Rounded.GraphicEq,
+                    painter = painterResource(R.drawable.soundwave_linear),
                     contentDescription = null,
                     tint = if (isActive) Color.White else fresnelColors.secondaryContent,
                     modifier = Modifier.size(26.dp)
@@ -516,7 +511,7 @@ private fun EqualizerBandsCard(
             modifier = Modifier.padding(horizontal = 4.dp)
         ) {
             Icon(
-                imageVector = Icons.Rounded.Equalizer,
+                painter = painterResource(R.drawable.solar_equalizer),
                 contentDescription = null,
                 tint = fresnelColors.accent,
                 modifier = Modifier.size(20.dp)
@@ -692,7 +687,7 @@ private fun VerticalBandFader(
 @Composable
 private fun EffectStrengthCard(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @androidx.annotation.DrawableRes icon: Int,
     strength: Int,
     enabled: Boolean,
     shape: androidx.compose.foundation.shape.CornerBasedShape,
@@ -727,7 +722,7 @@ private fun EffectStrengthCard(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = icon,
+                        painter = painterResource(icon),
                         contentDescription = null,
                         tint = if (enabled && strength > 0) Color.White else fresnelColors.secondaryContent,
                         modifier = Modifier.size(18.dp)

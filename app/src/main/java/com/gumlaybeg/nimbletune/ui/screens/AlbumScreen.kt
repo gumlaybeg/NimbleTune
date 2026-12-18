@@ -39,13 +39,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -397,7 +390,7 @@ fun AlbumScreen(
                             ) {
                                 AppleMusicActionButton(
                                     label = stringResource(R.string.play),
-                                    icon = Icons.Rounded.PlayArrow,
+                                    icon = R.drawable.solar_play,
                                     enabled = playableSongs.isNotEmpty(),
                                     onClick = {
                                         if (playableSongs.isEmpty()) return@AppleMusicActionButton
@@ -416,7 +409,7 @@ fun AlbumScreen(
 
                                 AppleMusicActionButton(
                                     label = stringResource(R.string.shuffle),
-                                    icon = Icons.Rounded.Shuffle,
+                                    icon = R.drawable.solar_shuffle,
                                     enabled = playableSongs.isNotEmpty(),
                                     onClick = {
                                         if (playableSongs.isEmpty()) return@AppleMusicActionButton
@@ -678,11 +671,11 @@ fun AlbumScreen(
                             .testTag("album_favorite_button")
                     ) {
                         Icon(
-                            imageVector = if (albumData.album.bookmarkedAt != null) {
-                                Icons.Rounded.Favorite
+                            painter = painterResource(if (albumData.album.bookmarkedAt != null) {
+                                R.drawable.solar_heart_bold
                             } else {
-                                Icons.Rounded.FavoriteBorder
-                            },
+                                R.drawable.solar_heart_linear
+                            }),
                             contentDescription = stringResource(R.string.album_favorite),
                             tint = if (albumData.album.bookmarkedAt != null) {
                                 fresnelColors.accent
@@ -727,7 +720,7 @@ fun AlbumScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             else -> Icon(
-                                imageVector = Icons.Rounded.ArrowDownward,
+                                painter = painterResource(R.drawable.solar_arrow_down),
                                 contentDescription = stringResource(R.string.album_download),
                                 tint = fresnelColors.content,
                                 modifier = Modifier.size(20.dp)
@@ -753,7 +746,7 @@ fun AlbumScreen(
                         modifier = Modifier.testTag("album_more_button")
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.MoreHoriz,
+                            painter = painterResource(R.drawable.solar_more_horiz),
                             contentDescription = stringResource(R.string.album_more_options),
                             tint = fresnelColors.content,
                             modifier = Modifier.size(20.dp)
@@ -776,7 +769,7 @@ fun AlbumScreen(
 @Composable
 private fun AppleMusicActionButton(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    @androidx.annotation.DrawableRes icon: Int,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -818,7 +811,7 @@ private fun AppleMusicActionButton(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = icon,
+                painter = painterResource(icon),
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(20.dp),
@@ -972,7 +965,7 @@ private fun AppleMusicTrackRow(
                     ) {
                         if (song.song.liked) {
                             Icon(
-                                imageVector = Icons.Rounded.Favorite,
+                                painter = painterResource(R.drawable.solar_heart_bold),
                                 contentDescription = null,
                                 tint = fresnelColors.accent,
                                 modifier = Modifier.size(13.dp)
@@ -1007,7 +1000,7 @@ private fun AppleMusicTrackRow(
                                 modifier = Modifier.testTag("track_more_button_$trackNumber")
                             ) {
                                 Icon(
-                                    imageVector = Icons.Rounded.MoreHoriz,
+                                    painter = painterResource(R.drawable.solar_more_horiz),
                                     contentDescription = stringResource(R.string.track_more_options),
                                     tint = fresnelColors.secondaryContent,
                                     modifier = Modifier.size(20.dp)

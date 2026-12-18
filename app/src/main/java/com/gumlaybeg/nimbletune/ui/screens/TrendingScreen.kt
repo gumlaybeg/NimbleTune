@@ -2,9 +2,6 @@
 
 package com.gumlaybeg.nimbletune.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,18 +24,9 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -63,11 +50,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -80,10 +69,10 @@ import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
@@ -140,7 +129,7 @@ fun TrendingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(fresnelColors.groupedBackground)
+            .background(fresnelColors.groupedBackground),
     ) {
         PullToRefreshBox(
             state = pullToRefreshState,
@@ -152,16 +141,16 @@ fun TrendingScreen(
                     isRefreshing = isRefreshing,
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = statusBarTop + 58.dp)
+                        .padding(top = statusBarTop + 58.dp),
                 )
             },
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(
                     LocalPlayerAwareWindowInsets.current.only(
-                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
-                    )
-                )
+                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                    ),
+                ),
         ) {
             LazyColumn(
                 state = lazyListState,
@@ -171,7 +160,7 @@ fun TrendingScreen(
                     start = 16.dp,
                     end = 16.dp,
                 ),
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
             ) {
                 item(key = "apple_charts_header") {
                     AppleChartsHeader(
@@ -188,7 +177,7 @@ fun TrendingScreen(
                         onSelectCountry = { code ->
                             showCountryMenu = false
                             viewModel.selectCountry(code)
-                        }
+                        },
                     )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
@@ -203,10 +192,10 @@ fun TrendingScreen(
                         onSelected = viewModel::selectTab,
                         itemModifier = { _, tab ->
                             Modifier.testTag(
-                                if (tab == TrendingTab.SONGS) "trending_tab_songs" else "trending_tab_artists"
+                                if (tab == TrendingTab.SONGS) "trending_tab_songs" else "trending_tab_artists",
                             )
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                 }
@@ -222,16 +211,16 @@ fun TrendingScreen(
                                 .padding(vertical = 8.dp)
                                 .border(
                                     width = 0.5.dp,
-                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
+                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.4f else 0.55f),
                                     shape = cardShape,
-                                )
+                                ),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(14.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 52.dp, horizontal = 24.dp)
+                                    .padding(vertical = 52.dp, horizontal = 24.dp),
                             ) {
                                 ContainedLoadingIndicator(modifier = Modifier.size(48.dp))
                                 Text(
@@ -259,29 +248,29 @@ fun TrendingScreen(
                                 .padding(vertical = 8.dp)
                                 .border(
                                     width = 0.5.dp,
-                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.45f else 0.55f),
+                                    color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.4f else 0.55f),
                                     shape = cardShape,
-                                )
+                                ),
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 36.dp, horizontal = 24.dp)
+                                    .padding(vertical = 36.dp, horizontal = 24.dp),
                             ) {
                                 Box(
                                     contentAlignment = Alignment.Center,
                                     modifier = Modifier
                                         .size(56.dp)
                                         .clip(CircleShape)
-                                        .background(fresnelColors.destructive.copy(alpha = 0.14f))
+                                        .background(fresnelColors.destructive.copy(alpha = 0.14f)),
                                 ) {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
+                                        painter = painterResource(R.drawable.solar_trending_up),
                                         contentDescription = null,
                                         tint = fresnelColors.destructive,
-                                        modifier = Modifier.size(28.dp)
+                                        modifier = Modifier.size(28.dp),
                                     )
                                 }
                                 Text(
@@ -289,20 +278,24 @@ fun TrendingScreen(
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = fresnelColors.content,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                                 Text(
                                     text = errorMessage.orEmpty(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = fresnelColors.secondaryContent,
-                                    textAlign = TextAlign.Center
+                                    textAlign = TextAlign.Center,
                                 )
                                 FresnelButton(
                                     onClick = viewModel::refresh,
-                                    emphasis = GlassEmphasis.Prominent,
+                                    emphasis = FresnelEmphasis.Prominent,
                                     size = FresnelButtonSize.Medium,
                                 ) {
-                                    Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(
+                                        painter = painterResource(R.drawable.solar_refresh),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
                                     Text(stringResource(R.string.retry))
                                 }
                             }
@@ -323,27 +316,43 @@ fun TrendingScreen(
                                 },
                                 onPlayAll = {
                                     playerConnection?.let { viewModel.playTopChartsQueue(it) }
-                                }
+                                },
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
                         }
                     }
 
                     val restSongs = if (songs.size > 1) songs.drop(1) else emptyList()
-                    itemsIndexed(
-                        items = restSongs,
-                        key = { _, song -> "song_${song.rank}_${song.id}" }
-                    ) { index, song ->
-                        AppleTrendingSongRow(
-                            song = song,
-                            isFirst = index == 0,
-                            isLast = index == restSongs.lastIndex,
-                            isResolving = resolvingItemId == song.id,
-                            onClick = {
-                                playerConnection?.let { viewModel.playTrendingSong(song, it) }
-                            },
-                            modifier = Modifier.animateItem()
-                        )
+                    if (restSongs.isNotEmpty()) {
+                        item(key = "trending_songs_card") {
+                            val listShape = RoundedCornerShape(20.dp)
+                            Surface(
+                                shape = listShape,
+                                color = fresnelColors.elevatedBackground,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.38f else 0.5f),
+                                        shape = listShape,
+                                    ),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    restSongs.forEachIndexed { index, song ->
+                                        AppleTrendingSongRow(
+                                            song = song,
+                                            isResolving = resolvingItemId == song.id,
+                                            onClick = {
+                                                playerConnection?.let { viewModel.playTrendingSong(song, it) }
+                                            },
+                                        )
+                                        if (index < restSongs.lastIndex) {
+                                            FresnelHairlineDivider(insetStart = 110.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 } else {
                     val artists = trendingData?.artists.orEmpty()
@@ -353,27 +362,43 @@ fun TrendingScreen(
                             AppleArtistSpotlightCard(
                                 artist = spotlightArtist,
                                 isResolving = resolvingItemId == "artist_${spotlightArtist.id}",
-                                onClick = { viewModel.openTrendingArtist(spotlightArtist, navController) }
+                                onClick = { viewModel.openTrendingArtist(spotlightArtist, navController) },
                             )
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(18.dp))
                         }
                     }
 
                     val restArtists = if (artists.size > 1) artists.drop(1) else emptyList()
-                    itemsIndexed(
-                        items = restArtists,
-                        key = { _, artist -> "artist_${artist.rank}_${artist.id}" }
-                    ) { index, artist ->
-                        AppleTrendingArtistRow(
-                            artist = artist,
-                            isFirst = index == 0,
-                            isLast = index == restArtists.lastIndex,
-                            isResolving = resolvingItemId == "artist_${artist.id}",
-                            onClick = {
-                                viewModel.openTrendingArtist(artist, navController)
-                            },
-                            modifier = Modifier.animateItem()
-                        )
+                    if (restArtists.isNotEmpty()) {
+                        item(key = "trending_artists_card") {
+                            val listShape = RoundedCornerShape(20.dp)
+                            Surface(
+                                shape = listShape,
+                                color = fresnelColors.elevatedBackground,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = fresnelColors.separator.copy(alpha = if (fresnelColors.isDark) 0.38f else 0.5f),
+                                        shape = listShape,
+                                    ),
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    restArtists.forEachIndexed { index, artist ->
+                                        AppleTrendingArtistRow(
+                                            artist = artist,
+                                            isResolving = resolvingItemId == "artist_${artist.id}",
+                                            onClick = {
+                                                viewModel.openTrendingArtist(artist, navController)
+                                            },
+                                        )
+                                        if (index < restArtists.lastIndex) {
+                                            FresnelHairlineDivider(insetStart = 110.dp)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -390,7 +415,7 @@ fun TrendingScreen(
                     size = 40.dp,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Refresh,
+                        painter = painterResource(R.drawable.solar_refresh),
                         contentDescription = stringResource(R.string.retry),
                         modifier = Modifier.size(20.dp),
                     )
@@ -416,40 +441,40 @@ private fun AppleChartsHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .padding(horizontal = 4.dp, vertical = 2.dp),
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(2.dp),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         ) {
             Text(
                 text = stringResource(R.string.trending_apple_music_subtitle),
                 style = MaterialTheme.typography.displaySmall.copy(
-                    fontSize = 32.sp,
+                    fontSize = 33.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-0.5).sp,
+                    letterSpacing = (-0.6).sp,
                 ),
                 color = colors.content,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Text(
                     text = countryName,
                     style = MaterialTheme.typography.bodyMedium,
                     color = colors.secondaryContent,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (itemCount > 0) {
                     Text(
                         text = "· ${stringResource(R.string.trending_top_count, itemCount)}",
                         style = MaterialTheme.typography.labelMedium,
                         color = colors.accent,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
@@ -460,28 +485,28 @@ private fun AppleChartsHeader(
 
             FresnelButton(
                 onClick = onOpenCountryMenu,
-                emphasis = GlassEmphasis.Regular,
+                emphasis = FresnelEmphasis.Regular,
                 size = FresnelButtonSize.Medium,
                 modifier = Modifier
                     .onGloballyPositioned { countryAnchorBounds = it.boundsInWindow() }
-                    .testTag("trending_country_selector")
+                    .testTag("trending_country_selector"),
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Public,
+                    painter = painterResource(R.drawable.solar_globe),
                     contentDescription = stringResource(R.string.trending_region),
                     tint = colors.accent,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = countryCode.uppercase(),
                     fontWeight = FontWeight.SemiBold,
-                    color = colors.content
+                    color = colors.content,
                 )
                 Icon(
-                    imageVector = Icons.Rounded.ExpandMore,
+                    painter = painterResource(R.drawable.solar_chevron_down),
                     contentDescription = null,
                     tint = colors.secondaryContent,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(14.dp),
                 )
             }
 
@@ -514,7 +539,7 @@ private fun AppleSongSpotlightCard(
     onPlayAll: () -> Unit,
 ) {
     val colors = FresnelTheme.colors
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
     Surface(
         shape = cardShape,
         color = colors.elevatedBackground,
@@ -522,162 +547,172 @@ private fun AppleSongSpotlightCard(
             .fillMaxWidth()
             .border(
                 width = 0.5.dp,
-                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                color = colors.separator.copy(alpha = if (colors.isDark) 0.42f else 0.55f),
                 shape = cardShape,
             )
-            .testTag("trending_song_item_1")
+            .clip(cardShape)
+            .clickable(enabled = canPlay && !isResolvingSingle, onClick = onPlaySpotlight)
+            .testTag("trending_song_item_1"),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.12f),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(
-                        text = "#1 · ${stringResource(R.string.trending_spotlight_badge)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
+                    Box(
+                        modifier = Modifier
+                            .size(92.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(colors.systemGray5)
+                            .border(
+                                0.5.dp,
+                                colors.separator.copy(alpha = 0.45f),
+                                RoundedCornerShape(12.dp),
+                            ),
+                    ) {
+                        AsyncImage(
+                            model = song.artworkUrl,
+                            contentDescription = song.title,
+                            contentScale = ContentScale.Crop,
+                            placeholder = painterResource(R.drawable.music_note_2_linear),
+                            error = painterResource(R.drawable.music_note_2_linear),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
 
-                if (song.genres.isNotEmpty()) {
-                    Text(
-                        text = song.genres.first(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AsyncImage(
-                    model = song.artworkUrl,
-                    contentDescription = song.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.systemGray5)
-                        .border(0.5.dp, colors.separator.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.content,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
+                            text = "#1",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.4.sp,
+                            ),
+                            color = colors.accent,
                         )
-                        if (song.isExplicit) {
-                            ExplicitBadge()
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = song.title,
+                                style = MaterialTheme.typography.titleLarge.copy(
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.3).sp,
+                                ),
+                                color = colors.content,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
+                            )
+                            if (song.isExplicit) {
+                                ExplicitBadge()
+                            }
+                        }
+                        Text(
+                            text = song.artistName,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.secondaryContent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        song.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { genre ->
+                            Text(
+                                text = genre,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.tertiaryContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                    Text(
-                        text = song.artistName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
-            }
 
-            AnimatedVisibility(visible = canPlay, enter = fadeIn(), exit = fadeOut()) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     FresnelButton(
                         onClick = onPlaySpotlight,
-                        enabled = !isResolvingSingle,
-                        emphasis = GlassEmphasis.Prominent,
+                        enabled = canPlay && !isResolvingSingle,
+                        emphasis = FresnelEmphasis.Prominent,
                         size = FresnelButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("trending_play_number_one")
+                            .testTag("trending_play_number_one"),
                     ) {
                         if (isResolvingSingle) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
                                 color = Color.White,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(18.dp),
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.Rounded.PlayArrow,
+                                painter = painterResource(R.drawable.solar_play),
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp),
                             )
                         }
                         Text(
-                            text = stringResource(R.string.trending_play_number_one),
-                            fontWeight = FontWeight.Bold,
+                            text = stringResource(R.string.play),
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
 
                     FresnelButton(
                         onClick = onPlayAll,
-                        enabled = !isResolvingQueue,
-                        emphasis = GlassEmphasis.Regular,
+                        enabled = canPlay && !isResolvingQueue,
+                        emphasis = FresnelEmphasis.Regular,
                         size = FresnelButtonSize.Large,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("trending_play_all_button")
+                            .testTag("trending_play_all_button"),
                     ) {
                         if (isResolvingQueue) {
                             CircularProgressIndicator(
                                 strokeWidth = 2.dp,
                                 color = colors.accent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.trending_resolving),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.size(18.dp),
                             )
                         } else {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.PlaylistPlay,
+                                painter = painterResource(R.drawable.solar_playlist_play),
                                 contentDescription = null,
                                 tint = colors.accent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.trending_play_all),
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.accent,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                modifier = Modifier.size(19.dp),
                             )
                         }
+                        Text(
+                            text = stringResource(R.string.trending_play_all),
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.accent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -692,7 +727,7 @@ private fun AppleArtistSpotlightCard(
     onClick: () -> Unit,
 ) {
     val colors = FresnelTheme.colors
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
     Surface(
         shape = cardShape,
         color = colors.elevatedBackground,
@@ -700,109 +735,131 @@ private fun AppleArtistSpotlightCard(
             .fillMaxWidth()
             .border(
                 width = 0.5.dp,
-                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                color = colors.separator.copy(alpha = if (colors.isDark) 0.42f else 0.55f),
                 shape = cardShape,
             )
             .clip(cardShape)
-            .clickable(onClick = onClick)
-            .testTag("trending_artist_item_1")
+            .clickable(enabled = !isResolving, onClick = onClick)
+            .testTag("trending_artist_item_1"),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
+                            Color.Transparent,
+                        ),
+                    ),
+                ),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.12f),
-                ) {
-                    Text(
-                        text = "#1 · ${stringResource(R.string.trending_spotlight_badge)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.accent,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                    )
-                }
-                Text(
-                    text = stringResource(R.string.trending_chart_tracks, artist.chartCount),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.secondaryContent,
-                )
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                AsyncImage(
-                    model = artist.artworkUrl,
-                    contentDescription = artist.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(92.dp)
-                        .clip(CircleShape)
-                        .background(colors.systemGray5)
-                        .border(0.5.dp, colors.separator.copy(alpha = 0.4f), CircleShape)
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        text = artist.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.content,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${artist.topTitle} · #${artist.bestChartRank}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (artist.genres.isNotEmpty()) {
-                        Text(
-                            text = artist.genres.joinToString(" · "),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.accent,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            }
-
-            FresnelButton(
-                onClick = onClick,
-                enabled = !isResolving,
-                emphasis = GlassEmphasis.Prominent,
-                size = FresnelButtonSize.Large,
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .testTag("trending_open_artist_one")
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                if (isResolving) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = Color.White,
-                        modifier = Modifier.size(18.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(88.dp)
+                            .clip(CircleShape)
+                            .background(colors.systemGray5)
+                            .border(0.5.dp, colors.separator.copy(alpha = 0.45f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AsyncImage(
+                            model = artist.artworkUrl,
+                            contentDescription = artist.name,
+                            contentScale = ContentScale.Crop,
+                            placeholder = painterResource(R.drawable.user_rounded_linear),
+                            error = painterResource(R.drawable.user_rounded_linear),
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(
+                            text = "#1",
+                            style = MaterialTheme.typography.labelLarge.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.4.sp,
+                            ),
+                            color = colors.accent,
+                        )
+                        Text(
+                            text = artist.name,
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.3).sp,
+                            ),
+                            color = colors.content,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        artist.topTitle?.takeIf { it.isNotBlank() }?.let { topTitle ->
+                            Text(
+                                text = topTitle,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.secondaryContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        val metaParts = buildList {
+                            if (artist.chartCount > 0) add("${artist.chartCount} charting")
+                            artist.genres.firstOrNull()?.takeIf { it.isNotBlank() }?.let { add(it) }
+                        }
+                        if (metaParts.isNotEmpty()) {
+                            Text(
+                                text = metaParts.joinToString(" · "),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.tertiaryContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+
+                FresnelButton(
+                    onClick = onClick,
+                    enabled = !isResolving,
+                    emphasis = FresnelEmphasis.Prominent,
+                    size = FresnelButtonSize.Large,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("trending_open_artist_one"),
+                ) {
+                    if (isResolving) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = Color.White,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.user_rounded_linear),
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.view_artist),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Text(
-                    text = stringResource(R.string.trending_open_artist),
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
     }
@@ -811,111 +868,86 @@ private fun AppleArtistSpotlightCard(
 @Composable
 private fun AppleTrendingSongRow(
     song: AppleTrendingSong,
-    isFirst: Boolean,
-    isLast: Boolean,
     isResolving: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val colors = FresnelTheme.colors
-    val rowShape = RoundedCornerShape(
-        topStart = if (isFirst) 18.dp else 0.dp,
-        topEnd = if (isFirst) 18.dp else 0.dp,
-        bottomStart = if (isLast) 18.dp else 0.dp,
-        bottomEnd = if (isLast) 18.dp else 0.dp,
-    )
-    Surface(
-        shape = rowShape,
-        color = colors.elevatedBackground,
-        modifier = modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(rowShape)
-            .clickable(onClick = onClick)
-            .testTag("trending_song_item_${song.rank}")
+            .clickable(enabled = !isResolving, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("trending_song_item_${song.rank}"),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        AppleChartRankText(rank = song.rank)
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(colors.systemGray5)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = song.artworkUrl,
+                contentDescription = song.title,
+                contentScale = ContentScale.Crop,
+                placeholder = painterResource(R.drawable.music_note_2_linear),
+                error = painterResource(R.drawable.music_note_2_linear),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f),
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 64.dp)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                AppleChartRankText(rank = song.rank)
-
-                AsyncImage(
-                    model = song.artworkUrl,
-                    contentDescription = song.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.systemGray5)
+                Text(
+                    text = song.title,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                    color = colors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = song.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = colors.content,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (song.isExplicit) {
-                            ExplicitBadge()
-                        }
-                    }
-                    Text(
-                        text = buildString {
-                            append(song.artistName)
-                            if (song.genres.isNotEmpty()) {
-                                append(" · ")
-                                append(song.genres.first())
-                            }
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f))
-                ) {
-                    if (isResolving) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            color = colors.accent,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    } else {
-                        Icon(
-                            imageVector = Icons.Rounded.PlayArrow,
-                            contentDescription = stringResource(R.string.recognition_play_now),
-                            tint = colors.accent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
+                if (song.isExplicit) {
+                    ExplicitBadge()
                 }
             }
-            if (!isLast) {
-                FresnelHairlineDivider(insetStart = 104.dp)
-            }
+            Text(
+                text = song.artistName,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        if (isResolving) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.solar_play),
+                contentDescription = stringResource(R.string.play),
+                tint = colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -923,101 +955,82 @@ private fun AppleTrendingSongRow(
 @Composable
 private fun AppleTrendingArtistRow(
     artist: AppleTrendingArtist,
-    isFirst: Boolean,
-    isLast: Boolean,
     isResolving: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val colors = FresnelTheme.colors
-    val rowShape = RoundedCornerShape(
-        topStart = if (isFirst) 18.dp else 0.dp,
-        topEnd = if (isFirst) 18.dp else 0.dp,
-        bottomStart = if (isLast) 18.dp else 0.dp,
-        bottomEnd = if (isLast) 18.dp else 0.dp,
-    )
-    Surface(
-        shape = rowShape,
-        color = colors.elevatedBackground,
-        modifier = modifier
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
             .fillMaxWidth()
-            .clip(rowShape)
-            .clickable(onClick = onClick)
-            .testTag("trending_artist_item_${artist.rank}")
+            .clickable(enabled = !isResolving, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .testTag("trending_artist_item_${artist.rank}"),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 64.dp)
-                    .padding(horizontal = 14.dp, vertical = 9.dp)
-            ) {
-                AppleChartRankText(rank = artist.rank)
+        AppleChartRankText(rank = artist.rank)
 
-                AsyncImage(
-                    model = artist.artworkUrl,
-                    contentDescription = artist.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(50.dp)
-                        .clip(CircleShape)
-                        .background(colors.systemGray5)
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(CircleShape)
+                .background(colors.systemGray5)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.4f), CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            AsyncImage(
+                model = artist.artworkUrl,
+                contentDescription = artist.name,
+                contentScale = ContentScale.Crop,
+                placeholder = painterResource(R.drawable.user_rounded_linear),
+                error = painterResource(R.drawable.user_rounded_linear),
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f),
+        ) {
+            Text(
+                text = artist.name,
+                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                color = colors.content,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val subtitle = artist.topTitle?.takeIf { it.isNotBlank() }
+                ?: artist.genres.firstOrNull()?.takeIf { it.isNotBlank() }
+                ?: if (artist.chartCount > 0) "${artist.chartCount} songs · Best #${artist.bestChartRank}" else ""
+            if (subtitle.isNotBlank()) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.secondaryContent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = artist.name,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = colors.content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${artist.topTitle} · #${artist.bestChartRank}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = buildString {
-                            append(stringResource(R.string.trending_chart_tracks, artist.chartCount))
-                            if (artist.genres.isNotEmpty()) {
-                                append(" · ")
-                                append(artist.genres.first())
-                            }
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = colors.accent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                if (isResolving) {
-                    CircularProgressIndicator(
-                        strokeWidth = 2.dp,
-                        color = colors.accent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronRight,
-                        contentDescription = null,
-                        tint = colors.tertiaryContent,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
             }
-            if (!isLast) {
-                FresnelHairlineDivider(insetStart = 104.dp)
-            }
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
+
+        if (isResolving) {
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.solar_chevron_right),
+                contentDescription = null,
+                tint = colors.tertiaryContent,
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }
@@ -1026,30 +1039,35 @@ private fun AppleTrendingArtistRow(
 private fun AppleChartRankText(rank: Int) {
     val colors = FresnelTheme.colors
     Text(
-        text = "$rank",
-        style = MaterialTheme.typography.titleMedium.copy(
+        text = rank.toString(),
+        style = MaterialTheme.typography.bodyLarge.copy(
+            fontWeight = if (rank <= 10) FontWeight.Bold else FontWeight.Medium,
             fontFeatureSettings = "tnum",
-            fontWeight = if (rank <= 3) FontWeight.Bold else FontWeight.SemiBold,
         ),
         color = if (rank <= 3) colors.accent else colors.secondaryContent,
         textAlign = TextAlign.Center,
-        modifier = Modifier.width(28.dp)
+        modifier = Modifier.width(26.dp),
     )
 }
 
 @Composable
 private fun ExplicitBadge() {
     val colors = FresnelTheme.colors
-    Surface(
-        shape = RoundedCornerShape(4.dp),
-        color = colors.systemGray5
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(15.dp)
+            .clip(RoundedCornerShape(3.dp))
+            .background(colors.secondaryContent.copy(alpha = 0.22f)),
     ) {
         Text(
             text = "E",
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                lineHeight = 10.sp,
+            ),
             color = colors.secondaryContent,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
         )
     }
 }

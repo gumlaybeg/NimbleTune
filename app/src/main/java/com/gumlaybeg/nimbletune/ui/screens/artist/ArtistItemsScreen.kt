@@ -25,8 +25,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +87,7 @@ import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
+import androidx.compose.ui.res.painterResource
 
 @OptIn(
     ExperimentalFoundationApi::class,
@@ -300,7 +299,7 @@ fun ArtistItemsScreen(
                                                     contentColor = colors.secondaryContent,
                                                 ) {
                                                     Icon(
-                                                        Icons.Rounded.MoreVert,
+                                                        painter = painterResource(R.drawable.solar_more_vert),
                                                         contentDescription = stringResource(R.string.more_options),
                                                         modifier = Modifier.size(18.dp),
                                                     )

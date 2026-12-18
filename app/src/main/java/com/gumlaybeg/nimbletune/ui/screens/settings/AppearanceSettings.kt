@@ -29,33 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
-import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
-import androidx.compose.material.icons.rounded.Animation
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BlurOff
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.ColorLens
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material.icons.rounded.FolderCopy
-import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.rounded.FormatColorFill
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Reorder
-import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.Style
-import androidx.compose.material.icons.rounded.Tab
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material.icons.rounded.Wallpaper
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,7 +50,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -147,6 +119,7 @@ import com.gumlaybeg.nimbletune.utils.rememberPreference
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyListState
 import kotlin.math.roundToInt
+import androidx.compose.ui.res.painterResource
 
 const val DEFAULT_ENABLED_TABS = "HSABLF"
 
@@ -543,7 +516,7 @@ fun AppearanceSettings(
                                 }
                             )
                             Icon(
-                                imageVector = Icons.Rounded.DragHandle,
+                                painter = painterResource(R.drawable.solar_drag_handle),
                                 contentDescription = null,
                                 modifier = Modifier.draggableHandle()
                             )
@@ -586,7 +559,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.theme),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Palette),
+                    icon = painterResource(R.drawable.solar_palette),
                     title = { Text(stringResource(R.string.enable_dynamic_theme)) },
                     trailingContent = {
                         ModernSwitch(
@@ -597,7 +570,7 @@ fun AppearanceSettings(
                     onClick = { onDynamicThemeChange(!dynamicTheme) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.DarkMode),
+                    icon = painterResource(R.drawable.solar_moon),
                     title = { Text(stringResource(R.string.dark_theme)) },
                     description = {
                         Text(
@@ -611,7 +584,7 @@ fun AppearanceSettings(
                     onClick = { showDarkModeDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Contrast),
+                    icon = painterResource(R.drawable.solar_contrast),
                     title = { Text(stringResource(R.string.pure_black)) },
                     trailingContent = {
                         ModernSwitch(
@@ -622,7 +595,7 @@ fun AppearanceSettings(
                     onClick = { onPureBlackChange(!pureBlack) }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.BlurOn),
+                    icon = painterResource(R.drawable.solar_blur),
                     title = { Text(stringResource(R.string.player_background_style)) },
                     description = {
                         Text(
@@ -724,7 +697,7 @@ fun AppearanceSettings(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         add(
                             Material3SettingsItem(
-                                icon = rememberVectorPainter(Icons.Rounded.Wallpaper),
+                                icon = painterResource(R.drawable.solar_wallpaper),
                                 title = { Text(stringResource(R.string.custom_theme_follow_system)) },
                                 description = { Text(stringResource(R.string.custom_theme_follow_system_desc)) },
                                 trailingContent = {
@@ -739,7 +712,7 @@ fun AppearanceSettings(
                     }
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.ColorLens),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_seed)) },
                             description = { Text(String.format("#%06X", 0xFFFFFF and customSeedColor)) },
                             trailingContent = { ColorSwatchDot(Color(customSeedColor)) },
@@ -749,7 +722,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.Style),
+                            icon = painterResource(R.drawable.solar_layers),
                             title = { Text(stringResource(R.string.custom_theme_style)) },
                             description = { Text(customThemeStyle.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }) },
                             onClick = { showThemeStyleDialog = true },
@@ -758,7 +731,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.Tune),
+                            icon = painterResource(R.drawable.solar_tuning),
                             title = { Text(stringResource(R.string.custom_theme_contrast)) },
                             description = { Text(String.format("%.2f", customThemeContrast)) },
                             onClick = { showContrastDialog = true }
@@ -766,7 +739,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_primary)) },
                             description = {
                                 Text(
@@ -782,7 +755,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_secondary)) },
                             description = {
                                 Text(
@@ -798,7 +771,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_tertiary)) },
                             description = {
                                 Text(
@@ -814,7 +787,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_background)) },
                             description = {
                                 Text(
@@ -830,7 +803,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.FormatColorFill),
+                            icon = painterResource(R.drawable.solar_palette),
                             title = { Text(stringResource(R.string.custom_theme_surface)) },
                             description = {
                                 Text(
@@ -846,7 +819,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.RestartAlt),
+                            icon = painterResource(R.drawable.solar_refresh),
                             title = { Text(stringResource(R.string.custom_theme_reset_all)) },
                             onClick = {
                                 onCustomUseSystemDynamicChange(false)
@@ -870,7 +843,7 @@ fun AppearanceSettings(
             items = buildList {
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.Palette),
+                        icon = painterResource(R.drawable.solar_palette),
                         title = { Text(stringResource(R.string.new_interface)) },
                         trailingContent = {
                             ModernSwitch(
@@ -883,7 +856,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.ViewAgenda),
+                        icon = painterResource(R.drawable.solar_view_agenda),
                         title = { Text(stringResource(R.string.classic_items_design)) },
                         description = { Text(stringResource(R.string.classic_items_design_desc)) },
                         trailingContent = {
@@ -897,7 +870,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.FontDownload),
+                        icon = painterResource(R.drawable.solar_font),
                         title = { Text(stringResource(R.string.use_system_font)) },
                         description = { Text(stringResource(R.string.use_system_font_desc)) },
                         trailingContent = {
@@ -911,7 +884,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.TextFields),
+                        icon = painterResource(R.drawable.solar_text),
                         title = { Text(stringResource(R.string.app_text_size)) },
                         description = {
                             Text(
@@ -929,7 +902,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.WaterDrop),
+                        icon = painterResource(R.drawable.solar_blur),
                         title = { Text("Liquid Glass") },
                         description = { Text("Floating glass surfaces, morphing scroll bar, interactive lift and squash physics across screens") },
                         trailingContent = {
@@ -944,7 +917,7 @@ fun AppearanceSettings(
                 if (liquidGlass) {
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.Speed),
+                            icon = painterResource(R.drawable.solar_speed),
                             title = { Text("Glass Performance Mode") },
                             description = { Text("Uses frosted blur without the lens refraction shader") },
                             trailingContent = {
@@ -958,7 +931,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.Animation),
+                            icon = painterResource(R.drawable.solar_magic_wand),
                             title = { Text("Reduce Glass Lift & Squash") },
                             description = { Text("Snap interactive controls without lift or squash") },
                             trailingContent = {
@@ -972,7 +945,7 @@ fun AppearanceSettings(
                     )
                     add(
                         Material3SettingsItem(
-                            icon = rememberVectorPainter(Icons.Rounded.BlurOff),
+                            icon = painterResource(R.drawable.solar_blur_off),
                             title = { Text("Reduce Dynamic Blur") },
                             description = { Text("Use a solid surface fill instead of live backdrop blur") },
                             trailingContent = {
@@ -987,7 +960,7 @@ fun AppearanceSettings(
                 }
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.PlaylistPlay),
+                        icon = painterResource(R.drawable.solar_playlist_play),
                         title = { Text(stringResource(R.string.show_liked_and_downloaded_playlist)) },
                         trailingContent = {
                             ModernSwitch(
@@ -1000,7 +973,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.AutoMirrored.Rounded.PlaylistAdd),
+                        icon = painterResource(R.drawable.solar_playlist_add),
                         title = { Text(stringResource(R.string.swipe2Queue)) },
                         description = { Text(stringResource(R.string.swipe2Queue_description)) },
                         trailingContent = {
@@ -1014,7 +987,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.MoreHoriz),
+                        icon = painterResource(R.drawable.solar_more_horiz),
                         title = { Text(stringResource(R.string.slim_navbar_title)) },
                         description = { Text(stringResource(R.string.slim_navbar_description)) },
                         enabled = !liquidGlass,
@@ -1030,7 +1003,7 @@ fun AppearanceSettings(
                 )
                 add(
                     Material3SettingsItem(
-                        icon = rememberVectorPainter(Icons.Rounded.FolderCopy),
+                        icon = painterResource(R.drawable.solar_folder_copy),
                         title = { Text(stringResource(R.string.flat_subfolders_title)) },
                         description = { Text(stringResource(R.string.flat_subfolders_description)) },
                         trailingContent = {
@@ -1049,7 +1022,7 @@ fun AppearanceSettings(
             title = stringResource(R.string.tab_arrangement),
             items = listOf(
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Tab),
+                    icon = painterResource(R.drawable.solar_sidebar),
                     title = { Text(stringResource(R.string.default_open_tab)) },
                     description = {
                         Text(
@@ -1074,7 +1047,7 @@ fun AppearanceSettings(
                     onClick = { showDefaultOpenTabDialog = true }
                 ),
                 Material3SettingsItem(
-                    icon = rememberVectorPainter(Icons.Rounded.Reorder),
+                    icon = painterResource(R.drawable.solar_drag_handle),
                     title = { Text(stringResource(R.string.tab_arrangement)) },
                     onClick = { showTabArrangement = true }
                 )

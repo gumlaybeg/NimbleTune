@@ -31,27 +31,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.automirrored.rounded.NavigateBefore
-import androidx.compose.material.icons.automirrored.rounded.NavigateNext
-import androidx.compose.material.icons.rounded.ArrowDownward
-import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Lyrics
-import androidx.compose.material.icons.rounded.MusicVideo
-import androidx.compose.material.icons.rounded.NotInterested
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.RadioButtonChecked
-import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.SdCard
-import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -223,7 +202,7 @@ fun SetupWizard(
                     size = FresnelButtonSize.Small,
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.NavigateBefore,
+                        painter = painterResource(R.drawable.solar_chevron_left),
                         contentDescription = stringResource(R.string.action_back),
                         modifier = Modifier.size(18.dp),
                     )
@@ -263,7 +242,7 @@ fun SetupWizard(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.NavigateNext,
+                        painter = painterResource(R.drawable.solar_chevron_right),
                         contentDescription = stringResource(R.string.action_next),
                         modifier = Modifier.size(18.dp),
                     )
@@ -346,10 +325,10 @@ fun SetupWizard(
                         Spacer(Modifier.height(12.dp))
 
                         val welcomeHighlights = listOf(
-                            Triple(Icons.Rounded.MusicVideo, MaterialTheme.colorScheme.secondary, stringResource(R.string.oobe_ytm_content_description)),
-                            Triple(Icons.Rounded.NotInterested, MaterialTheme.colorScheme.error, stringResource(R.string.oobe_ad_free_description)),
-                            Triple(Icons.Rounded.Sync, MaterialTheme.colorScheme.tertiary, stringResource(R.string.oobe_ytm_sync_description)),
-                            Triple(Icons.Rounded.SdCard, MaterialTheme.colorScheme.primary, stringResource(R.string.oobe_local_playback_description)),
+                            Triple(R.drawable.solar_video, MaterialTheme.colorScheme.secondary, stringResource(R.string.oobe_ytm_content_description)),
+                            Triple(R.drawable.solar_block, MaterialTheme.colorScheme.error, stringResource(R.string.oobe_ad_free_description)),
+                            Triple(R.drawable.solar_sync_alt, MaterialTheme.colorScheme.tertiary, stringResource(R.string.oobe_ytm_sync_description)),
+                            Triple(R.drawable.solar_sd_card, MaterialTheme.colorScheme.primary, stringResource(R.string.oobe_local_playback_description)),
                         )
 
                         Column(
@@ -378,7 +357,7 @@ fun SetupWizard(
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {
                                                 Icon(
-                                                    imageVector = iconVec,
+                                                    painter = painterResource(iconVec),
                                                     contentDescription = null,
                                                     tint = tintCol,
                                                     modifier = Modifier.size(20.dp)
@@ -469,7 +448,7 @@ fun SetupWizard(
                         // interface style
                         SwitchPreference(
                             title = { Text(stringResource(R.string.new_interface)) },
-                            icon = { Icon(Icons.Rounded.Palette, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_palette), contentDescription = null) },
                             checked = newInterfaceStyle,
                             onCheckedChange = onNewInterfaceStyleChange
                         )
@@ -477,7 +456,7 @@ fun SetupWizard(
                         // light/dark theme
                         EnumListPreference(
                             title = { Text(stringResource(R.string.dark_theme)) },
-                            icon = { Icon(Icons.Rounded.DarkMode, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_moon), contentDescription = null) },
                             selectedValue = darkMode,
                             onValueSelected = onDarkModeChange,
                             valueText = {
@@ -490,7 +469,7 @@ fun SetupWizard(
                         )
                         SwitchPreference(
                             title = { Text(stringResource(R.string.pure_black)) },
-                            icon = { Icon(Icons.Rounded.Contrast, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_contrast), contentDescription = null) },
                             checked = pureBlack,
                             onCheckedChange = onPureBlackChange
                         )
@@ -602,7 +581,7 @@ fun SetupWizard(
                                             modifier = Modifier.padding(end = 6.dp)
                                         ) {
                                             Icon(
-                                                imageVector = Icons.AutoMirrored.Rounded.List,
+                                                painter = painterResource(R.drawable.solar_list),
                                                 contentDescription = null
                                             )
                                         }
@@ -702,13 +681,13 @@ fun SetupWizard(
                                 accountEmail.takeIf { it.isNotEmpty() }
                                     ?: accountChannelHandle.takeIf { it.isNotEmpty() }
                             } else null,
-                            icon = { Icon(Icons.Rounded.Person, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.user_rounded_linear), contentDescription = null) },
                             onClick = { navController.navigate("login") }
                         )
                         if (isLoggedIn) {
                             PreferenceEntry(
                                 title = { Text(stringResource(R.string.logout)) },
-                                icon = { Icon(Icons.AutoMirrored.Rounded.Logout, null) },
+                                icon = { Icon(painter = painterResource(R.drawable.solar_logout), contentDescription = null) },
                                 onClick = {
                                     onInnerTubeCookieChange("")
                                 }
@@ -777,7 +756,7 @@ fun SetupWizard(
                         )
                         SwitchPreference(
                             title = { Text(stringResource(R.string.ytm_sync)) },
-                            icon = { Icon(Icons.Rounded.Lyrics, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_lyrics), contentDescription = null) },
                             checked = ytmSync,
                             onCheckedChange = onYtmSyncChange,
                             isEnabled = isLoggedIn
@@ -800,7 +779,7 @@ fun SetupWizard(
                         SwitchPreference(
                             title = { Text(stringResource(R.string.local_library_enable_title)) },
                             description = stringResource(R.string.local_library_enable_description),
-                            icon = { Icon(Icons.Rounded.SdCard, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_sd_card), contentDescription = null) },
                             checked = localLibEnable,
                             onCheckedChange = onLocalLibEnableChange
                         )
@@ -809,7 +788,7 @@ fun SetupWizard(
                         SwitchPreference(
                             title = { Text(stringResource(R.string.auto_scanner_title)) },
                             description = stringResource(R.string.auto_scanner_description),
-                            icon = { Icon(Icons.Rounded.Autorenew, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_refresh), contentDescription = null) },
                             checked = autoScan,
                             onCheckedChange = onAutoScanChange,
                             isEnabled = localLibEnable
@@ -818,7 +797,7 @@ fun SetupWizard(
 
                         PreferenceEntry(
                             title = { Text(stringResource(R.string.oobe_local_scan_tooltip)) },
-                            icon = { Icon(Icons.Rounded.Backup, null) },
+                            icon = { Icon(painter = painterResource(R.drawable.solar_backup), contentDescription = null) },
                             onClick = {
                                 navController.navigate("settings/local")
                             },
@@ -904,7 +883,7 @@ fun SetupWizard(
                         .align(Alignment.BottomEnd),
                 ) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        painter = painterResource(R.drawable.solar_arrow_right),
                         contentDescription = null
                     )
                 }
@@ -957,7 +936,7 @@ private fun SortHeaderDummy(
                     },
                     trailingIcon = {
                         Icon(
-                            imageVector = if (type == "Name") Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                            painter = painterResource(if (type == "Name") R.drawable.solar_radio_checked else R.drawable.solar_radio_unchecked),
                             contentDescription = null
                         )
                     },
@@ -970,7 +949,7 @@ private fun SortHeaderDummy(
 
 
         ResizableIconButton(
-            icon = if (sortDescending) Icons.Rounded.ArrowDownward else Icons.Rounded.ArrowUpward,
+            icon = if (sortDescending) R.drawable.solar_arrow_down else R.drawable.solar_arrow_up,
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .size(32.dp)
