@@ -403,16 +403,21 @@ fun Lyrics(
 
         // Always run MetroLyrics precision frame tracking loop
         var lastPlayerPos = playerConnection.player.currentPosition
-        var lastUpdateTime = System.currentTimeMillis()
+        var lastUpdateTime = System.nanoTime() / 1_000_000L
         val hasWordTimings = lines.any { !it.words.isNullOrEmpty() }
             var lastEvaluatedPos = Long.MIN_VALUE
             var wasScrubbing = false
             var lastScrubPos = 0L
 
             while (isActive) {
-                withFrameNanos { }
-                val now = System.currentTimeMillis()
                 val sliderPosition = sliderPositionProvider()
+                val playingNow = playerConnection.player.isPlaying
+                if (playingNow || sliderPosition != null || optimisticSeekPos != null) {
+                    withFrameNanos { }
+                } else {
+                    delay(80L)
+                }
+                val now = System.nanoTime() / 1_000_000L
                 val playerPos = playerConnection.player.currentPosition
 
                 if (sliderPosition != null) {
@@ -682,7 +687,7 @@ fun Lyrics(
                 onLineClick = { index, time ->
                     val targetTime = time.coerceAtLeast(0L)
                     optimisticSeekPos = targetTime
-                    optimisticSeekSetAtMs = System.currentTimeMillis()
+                    optimisticSeekSetAtMs = System.nanoTime() / 1_000_000L
                     currentPlaybackPositionState.longValue = targetTime
                     playerConnection.player.seekTo(targetTime)
                     scrollTargetIndex = index
@@ -1199,9 +1204,12 @@ private fun MetroLyricsContent(
             )
         }
 
-        val overscanPx = maxHeightPx * 0.75f
+        val overscanPx = maxHeightPx * 0.85f
+        val quantizedManualOffset by remember {
+            derivedStateOf { (userManualOffset / 120f).roundToInt() * 120f }
+        }
         mergedLyricsList.forEachIndexed { listIndex, listItem ->
-            val rawY = anchorY + (positions[listIndex] ?: ((listIndex - activeListIndex) * lineHeightPx)) + userManualOffset
+            val rawY = anchorY + (positions[listIndex] ?: ((listIndex - activeListIndex) * lineHeightPx)) + quantizedManualOffset
             val inViewportWindow = rawY >= -overscanPx && rawY <= maxHeightPx + overscanPx
             val inInitialWindow = listIndex in (activeListIndex - 8)..(activeListIndex + 12)
             if (!inViewportWindow && !inInitialWindow) return@forEachIndexed

@@ -56,6 +56,7 @@ import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
+import com.gumlaybeg.nimbletune.ui.screens.LyricsTimingDialog
 import com.gumlaybeg.nimbletune.viewmodels.LyricsMenuViewModel
 
 @Composable
@@ -70,6 +71,21 @@ fun LyricsMenu(
 
     var showEditDialog by rememberSaveable {
         mutableStateOf(false)
+    }
+
+    var showTimingStudio by rememberSaveable {
+        mutableStateOf(false)
+    }
+
+    if (showTimingStudio) {
+        LyricsTimingDialog(
+            mediaMetadata = mediaMetadataProvider(),
+            initialLyrics = lyricsProvider()?.lyrics?.takeIf { it != LYRICS_NOT_FOUND }.orEmpty(),
+            onDismiss = {
+                showTimingStudio = false
+                onDismiss()
+            }
+        )
     }
 
     if (showEditDialog) {
@@ -354,6 +370,12 @@ fun LyricsMenu(
             title = R.string.edit
         ) {
             showEditDialog = true
+        }
+        GridMenuItem(
+            icon = R.drawable.solar_speed,
+            title = R.string.lyrics_timing_menu
+        ) {
+            showTimingStudio = true
         }
         GridMenuItem(
             icon = R.drawable.solar_sync_alt,

@@ -403,16 +403,15 @@ private fun WordLevelCanvasLyrics(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
 
-    val (effectiveWords, effectiveToOriginalIdx) = remember(words, isBackground) {
+    val effectiveWords = remember(words, isBackground) {
         val resultWords = ArrayList<MetroWordTimestamp>(words.size)
-        val resultMap = ArrayList<Int>(words.size)
-        words.forEachIndexed { originalIdx, word ->
+        words.forEach { word ->
             val shouldSplit = word.text.contains('-') && word.text.length > 1 &&
                 (!word.hasTrailingSpace || words.size == 1)
             if (shouldSplit) {
                 val segments = mutableListOf<String>()
                 var start = 0
-                for (i in 0 until word.text.length) {
+                for (i in word.text.indices) {
                     if (word.text[i] == '-') {
                         segments.add(word.text.substring(start, i + 1))
                         start = i + 1
@@ -421,7 +420,6 @@ private fun WordLevelCanvasLyrics(
                 if (start < word.text.length) {
                     segments.add(word.text.substring(start))
                 }
-
                 if (segments.size > 1) {
                     val totalDuration = word.endTime - word.startTime
                     val segmentDuration = totalDuration / segments.size
@@ -434,114 +432,44 @@ private fun WordLevelCanvasLyrics(
                                 hasTrailingSpace = if (index == segments.size - 1) word.hasTrailingSpace else false
                             )
                         )
-                        resultMap.add(originalIdx)
                     }
                 } else {
                     resultWords.add(word)
-                    resultMap.add(originalIdx)
                 }
             } else {
                 resultWords.add(word)
-                resultMap.add(originalIdx)
             }
         }
-        resultWords to resultMap.toIntArray()
+        resultWords
     }
 
-    val graphemeClusters = remember(mainText) { mainText.toGraphemeClusters() }
-    val clusterCount = graphemeClusters.size
-
-    val clusterCharOffsets = remember(mainText) {
-        IntArray(clusterCount).also { offsets ->
-            var charOffset = 0
-            graphemeClusters.forEachIndexed { i, cluster ->
-                offsets[i] = charOffset
-                charOffset += cluster.length
-            }
-        }
-    }
-
-    val charToWordData = remember(mainText, effectiveWords, isBackground, graphemeClusters, clusterCharOffsets) {
-        val wordIdxMap = IntArray(clusterCount) { -1 }
-        val charInWordMap = IntArray(clusterCount)
-        val wordLenMap = IntArray(clusterCount) { 1 }
-        var currentPos = 0
-        var clCursor = 0
-        effectiveWords.forEachIndexed { wordIdx, word ->
-            val rawWordText = word.text.let {
-                if (isBackground) {
-                    var t = it
-                    if (wordIdx == 0) t = t.removePrefix("(")
-                    if (wordIdx == effectiveWords.size - 1) t = t.removeSuffix(")")
-                    t
-                } else it
-            }
-            val indexInMain = mainText.indexOf(rawWordText, currentPos)
-            if (indexInMain != -1) {
-                val wordEndInMain = indexInMain + rawWordText.length
-                while (clCursor < clusterCount && clusterCharOffsets[clCursor] < indexInMain) {
-                    clCursor++
-                }
-                val wordClusterIndices = mutableListOf<Int>()
-                while (clCursor < clusterCount && clusterCharOffsets[clCursor] < wordEndInMain) {
-                    wordClusterIndices.add(clCursor)
-                    clCursor++
-                }
-                val wordClusterLen = wordClusterIndices.size
-                wordClusterIndices.forEachIndexed { posInWord, clIdx ->
-                    wordIdxMap[clIdx] = wordIdx
-                    charInWordMap[clIdx] = posInWord
-                    wordLenMap[clIdx] = wordClusterLen
-                }
-                if (clCursor < clusterCount && clusterCharOffsets[clCursor] == wordEndInMain &&
-                    wordEndInMain < mainText.length && mainText[wordEndInMain] == ' '
-                ) {
-                    val spaceClIdx = clCursor
-                    wordIdxMap[spaceClIdx] = wordIdx
-                    charInWordMap[spaceClIdx] = wordClusterLen
-                    wordLenMap[spaceClIdx] = wordClusterLen + 1
-                    clCursor++
-                }
-                currentPos = wordEndInMain
-            }
-        }
-        Triple(wordIdxMap, charInWordMap, wordLenMap)
-    }
-
-    val hyphenGroupData = remember(effectiveWords) {
-        val map = mutableMapOf<Int, HyphenGroupWord>()
-        var currentGroup = mutableListOf<Int>()
-        effectiveWords.forEachIndexed { wordIdx, word ->
-            currentGroup.add(wordIdx)
-            if (!word.text.endsWith("-")) {
-                if (currentGroup.size > 1) {
-                    val groupSize = currentGroup.size
-                    val groupStartMs = (effectiveWords[currentGroup.first()].startTime * 1000).toLong()
-                    val groupEndMs = (word.endTime * 1000).toLong()
-                    currentGroup.forEachIndexed { pos, idx ->
-                        map[idx] = HyphenGroupWord(pos, groupSize, pos == groupSize - 1, groupStartMs, groupEndMs)
-                    }
-                }
-                currentGroup = mutableListOf()
-            }
-        }
-        map
-    }
-
-    val isRtlText = remember(mainText) { mainText.containsRtl() }
-    val isComplexScript = remember(mainText) { mainText.containsComplexScript() }
-
-    // Pre-allocated scratch buffers reused across frames to avoid GC churn inside Canvas.
     val wordCount = effectiveWords.size
-    val wordSungFactors = remember(wordCount) { FloatArray(wordCount) }
-    val wordIsSung = remember(wordCount) { BooleanArray(wordCount) }
-    val wordIsActive = remember(wordCount) { BooleanArray(wordCount) }
     val wordStartMsArr = remember(effectiveWords) { LongArray(wordCount) { (effectiveWords[it].startTime * 1000).toLong() } }
     val wordEndMsArr = remember(effectiveWords) { LongArray(wordCount) { (effectiveWords[it].endTime * 1000).toLong() } }
+    val wordIsHyphen = remember(effectiveWords) { BooleanArray(wordCount) { effectiveWords[it].text.endsWith("-") } }
 
-    val origWordCount = words.size
-    val wordWobbles = remember(origWordCount) { FloatArray(origWordCount) }
-    val origStartMsArr = remember(words) { LongArray(origWordCount) { (words[it].startTime * 1000).toLong() } }
+    // Precompute char ranges for each word once per line text (no BreakIterator per activation)
+    val wordCharRanges = remember(mainText, effectiveWords, isBackground) {
+        val ranges = ArrayList<IntRange>(wordCount)
+        var cursor = 0
+        effectiveWords.forEachIndexed { idx, word ->
+            val rawWord = if (isBackground) {
+                var t = word.text
+                if (idx == 0) t = t.removePrefix("(")
+                if (idx == wordCount - 1) t = t.removeSuffix(")")
+                t
+            } else word.text
+            val start = mainText.indexOf(rawWord, cursor)
+            if (start != -1) {
+                val end = (start + rawWord.length - 1).coerceAtLeast(start)
+                ranges.add(start..end)
+                cursor = (start + rawWord.length).coerceAtMost(mainText.length)
+            } else {
+                ranges.add(IntRange.EMPTY)
+            }
+        }
+        ranges
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val maxWidthPx = constraints.maxWidth
@@ -554,25 +482,57 @@ private fun WordLevelCanvasLyrics(
             )
         }
 
-        val letterLayouts = remember(mainText, lyricStyle, isRtlText, isComplexScript) {
-            if (isRtlText || isComplexScript) emptyList()
-            else graphemeClusters.map { cluster -> textMeasurer.measure(cluster, lyricStyle) }
+        // Group each word into per-line bounding boxes so wrapped words sweep cleanly without per-glyph measurement
+        val wordLineBoxes = remember(layoutResult, wordCharRanges) {
+            val boxesPerWord = Array(wordCount) { emptyList<Rect>() }
+            val textLen = mainText.length
+            for (wIdx in 0 until wordCount) {
+                val range = wordCharRanges[wIdx]
+                if (range.isEmpty() || textLen == 0) continue
+                val startOffset = range.first.coerceIn(0, textLen - 1)
+                val endOffset = range.last.coerceIn(startOffset, textLen - 1)
+                val firstLine = layoutResult.getLineForOffset(startOffset)
+                val lastLine = layoutResult.getLineForOffset(endOffset)
+                if (firstLine == lastLine) {
+                    val bStart = layoutResult.getBoundingBox(startOffset)
+                    val bEnd = layoutResult.getBoundingBox(endOffset)
+                    val left = minOf(bStart.left, bEnd.left)
+                    val right = maxOf(bStart.right, bEnd.right)
+                    val top = layoutResult.getLineTop(firstLine)
+                    val bottom = layoutResult.getLineBottom(firstLine)
+                    boxesPerWord[wIdx] = listOf(Rect(left, top, right, bottom))
+                } else {
+                    val rects = ArrayList<Rect>(lastLine - firstLine + 1)
+                    for (line in firstLine..lastLine) {
+                        val lineStartOff = layoutResult.getLineStart(line)
+                        val lineEndOff = (layoutResult.getLineEnd(line, visibleEnd = true) - 1).coerceAtLeast(lineStartOff)
+                        val segStart = maxOf(startOffset, lineStartOff).coerceIn(0, textLen - 1)
+                        val segEnd = minOf(endOffset, lineEndOff).coerceIn(segStart, textLen - 1)
+                        val bStart = layoutResult.getBoundingBox(segStart)
+                        val bEnd = layoutResult.getBoundingBox(segEnd)
+                        rects.add(
+                            Rect(
+                                left = minOf(bStart.left, bEnd.left),
+                                top = layoutResult.getLineTop(line),
+                                right = maxOf(bStart.right, bEnd.right),
+                                bottom = layoutResult.getLineBottom(line),
+                            )
+                        )
+                    }
+                    boxesPerWord[wIdx] = rects
+                }
+            }
+            boxesPerWord
         }
 
-        val charBoundsArr = remember(layoutResult, clusterCharOffsets) {
-            Array<Rect>(clusterCount) { i ->
-                layoutResult.getBoundingBox(clusterCharOffsets[i])
-            }
-        }
-        val charLineArr = remember(layoutResult, clusterCharOffsets) {
-            IntArray(clusterCount) { i ->
-                layoutResult.getLineForOffset(clusterCharOffsets[i])
-            }
-        }
-
+        val isRtlText = remember(mainText) { mainText.containsRtl() }
+        val wordProgressArr = remember(wordCount) { FloatArray(wordCount) }
+        val isLineFullySungCheck = remember(layoutResult) { layoutResult }
         val lineCount = layoutResult.lineCount
-        val lineCurrentPushes = remember(lineCount) { FloatArray(lineCount) }
-        val lineTotalPushes = remember(lineCount) { FloatArray(lineCount) }
+        val lineLeftArr = remember(isLineFullySungCheck) { FloatArray(lineCount) { layoutResult.getLineLeft(it) } }
+        val lineRightArr = remember(isLineFullySungCheck) { FloatArray(lineCount) { layoutResult.getLineRight(it) } }
+        val lineTopArr = remember(isLineFullySungCheck) { FloatArray(lineCount) { layoutResult.getLineTop(it) } }
+        val lineBottomArr = remember(isLineFullySungCheck) { FloatArray(lineCount) { layoutResult.getLineBottom(it) } }
 
         Canvas(
             modifier = Modifier
@@ -586,290 +546,98 @@ private fun WordLevelCanvasLyrics(
                 return@Canvas
             }
 
-            // Read playbackPositionProvider ONLY on the active line so inactive lines never redraw per frame.
+            // Read playbackPositionProvider strictly in the draw phase for zero recomposition overhead
             val smoothPosition = playbackPositionProvider() + lyricsOffset
-            val wallTime = System.currentTimeMillis()
-            val (wordIdxMap, charInWordMap, wordLenMap) = charToWordData
 
+            // Base dimmed lyric layer (single GPU drawText call!)
+            drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha))
+
+            var anyUnsung = false
+            var lastActiveEndMs = Long.MIN_VALUE
+            var activeWordIdx = -1
             for (wIdx in 0 until wordCount) {
-                val wStartMs = wordStartMsArr[wIdx]
-                val wEndMs = wordEndMsArr[wIdx]
-                val sung = smoothPosition > wEndMs
-                val active = !sung && smoothPosition >= wStartMs
-                wordIsSung[wIdx] = sung
-                wordIsActive[wIdx] = active
-                wordSungFactors[wIdx] = when {
-                    sung -> 1f
-                    active -> ((smoothPosition - wStartMs).toFloat() / (wEndMs - wStartMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
-                    else -> 0f
+                val startMs = wordStartMsArr[wIdx]
+                val endMs = wordEndMsArr[wIdx]
+                val p = when {
+                    smoothPosition >= endMs -> 1f
+                    smoothPosition <= startMs -> 0f
+                    else -> ((smoothPosition - startMs).toFloat() / (endMs - startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
                 }
+                wordProgressArr[wIdx] = p
+                if (p < 1f) anyUnsung = true
+                if (p > 0f && p < 1f) activeWordIdx = wIdx
+                if (endMs > lastActiveEndMs) lastActiveEndMs = endMs
             }
 
-            if (isRtlText) {
-                drawText(layoutResult, color = lineColor.copy(alpha = focusedAlpha))
-                for (wIdx in 0 until wordCount) {
-                    val sungFactor = wordSungFactors[wIdx]
-                    val sung = wordIsSung[wIdx]
-                    val active = wordIsActive[wIdx]
-                    if (!sung && (!active || sungFactor <= 0f)) continue
-
-                    var left = Float.MAX_VALUE
-                    var right = Float.MIN_VALUE
-                    var top = Float.MAX_VALUE
-                    var bottom = Float.MIN_VALUE
-                    var found = false
-
-                    for (i in 0 until clusterCount) {
-                        if (wordIdxMap[i] == wIdx) {
-                            val bounds = charBoundsArr[i]
-                            if (bounds.left < left) left = bounds.left
-                            if (bounds.right > right) right = bounds.right
-                            if (bounds.top < top) top = bounds.top
-                            if (bounds.bottom > bottom) bottom = bounds.bottom
-                            found = true
-                        }
-                    }
-
-                    if (found) {
-                        val color = if (sung) expressiveAccent else expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * sungFactor)
-                        clipRect(left = left, top = top, right = right, bottom = bottom) {
-                            drawText(layoutResult, color = color)
-                        }
-                    }
-                }
+            // Fast path: once every word has been sung, draw full bright text in one call
+            if (!anyUnsung && wordCount > 0) {
+                drawText(layoutResult, color = expressiveAccent)
                 return@Canvas
             }
 
-            if (isComplexScript) {
-                drawText(layoutResult, color = lineColor.copy(alpha = focusedAlpha))
-                for (wIdx in 0 until wordCount) {
-                    val sungFactor = wordSungFactors[wIdx]
-                    val sung = wordIsSung[wIdx]
-                    val active = wordIsActive[wIdx]
-                    if (!sung && (!active || sungFactor <= 0f)) continue
+            // Draw bright sung / sweeping progress per word using precomputed bounding rects
+            for (wIdx in 0 until wordCount) {
+                val progress = wordProgressArr[wIdx]
+                if (progress <= 0f) continue
+                val boxes = wordLineBoxes[wIdx]
+                if (boxes.isEmpty()) continue
 
-                    var left = Float.MAX_VALUE
-                    var right = Float.MIN_VALUE
-                    var top = Float.MAX_VALUE
-                    var bottom = Float.MIN_VALUE
-                    var found = false
+                val isCurrentWord = wIdx == activeWordIdx
+                val liftY = if (isCurrentWord) {
+                    val pulse = sin(progress * PI.toFloat())
+                    -pulse * 2.2f
+                } else 0f
 
-                    for (i in 0 until clusterCount) {
-                        if (wordIdxMap[i] == wIdx) {
-                            val bounds = charBoundsArr[i]
-                            if (bounds.left < left) left = bounds.left
-                            if (bounds.right > right) right = bounds.right
-                            if (bounds.top < top) top = bounds.top
-                            if (bounds.bottom > bottom) bottom = bounds.bottom
-                            found = true
-                        }
-                    }
-
-                    if (found) {
-                        if (sung) {
-                            clipRect(left = left, top = top, right = right, bottom = bottom) {
+                for (rect in boxes) {
+                    val width = (rect.right - rect.left).coerceAtLeast(1f)
+                    if (isRtlText) {
+                        val sweepLeft = if (progress >= 1f) rect.left else rect.right - width * progress
+                        val feather = if (progress >= 1f) 0f else (width * 0.22f).coerceAtLeast(4f)
+                        clipRect(left = sweepLeft, top = rect.top - 4f, right = rect.right + 2f, bottom = rect.bottom + 4f) {
+                            withTransform({
+                                if (liftY != 0f) translate(left = 0f, top = liftY)
+                            }) {
                                 drawText(layoutResult, color = expressiveAccent)
                             }
-                        } else {
-                            val sweepX = left + (right - left) * sungFactor
-                            if (sweepX > left) {
-                                clipRect(left = left, top = top, right = sweepX, bottom = bottom) {
-                                    drawText(layoutResult, color = expressiveAccent)
+                        }
+                        if (feather > 0f && progress < 1f) {
+                            val softLeft = (sweepLeft - feather).coerceAtLeast(rect.left)
+                            if (softLeft < sweepLeft) {
+                                clipRect(left = softLeft, top = rect.top - 4f, right = sweepLeft, bottom = rect.bottom + 4f) {
+                                    drawText(layoutResult, color = expressiveAccent.copy(alpha = 0.72f))
+                                }
+                            }
+                        }
+                    } else {
+                        val sweepRight = if (progress >= 1f) rect.right + 2f else rect.left + width * progress
+                        val softExtend = if (progress < 1f) (width * 0.18f).coerceAtLeast(4f) else 0f
+                        val scaleAmt = if (isCurrentWord && !wordIsHyphen[wIdx]) {
+                            1f + 0.025f * sin(progress * PI.toFloat())
+                        } else 1f
+                        withTransform({
+                            if (liftY != 0f || scaleAmt != 1f) {
+                                translate(left = 0f, top = liftY)
+                                scale(
+                                    scaleX = scaleAmt,
+                                    scaleY = scaleAmt,
+                                    pivot = Offset((rect.left + rect.right) / 2f, rect.bottom)
+                                )
+                            }
+                        }) {
+                            clipRect(left = rect.left - 2f, top = rect.top - 4f, right = sweepRight, bottom = rect.bottom + 4f) {
+                                drawText(layoutResult, color = expressiveAccent)
+                            }
+                            if (softExtend > 0f) {
+                                val featherRight = (sweepRight + softExtend).coerceAtMost(rect.right + 2f)
+                                if (featherRight > sweepRight) {
+                                    clipRect(left = sweepRight, top = rect.top - 4f, right = featherRight, bottom = rect.bottom + 4f) {
+                                        drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.52f))
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                return@Canvas
-            }
-
-            for (wIdx in 0 until origWordCount) {
-                val timeSinceStart = (smoothPosition - origStartMsArr[wIdx]).toFloat()
-                wordWobbles[wIdx] = if (timeSinceStart in 0f..750f) {
-                    if (timeSinceStart < 125f) timeSinceStart / 125f
-                    else (1f - (timeSinceStart - 125f) / 625f).coerceAtLeast(0f)
-                } else 0f
-            }
-
-            for (l in 0 until lineCount) {
-                lineTotalPushes[l] = 0f
-                lineCurrentPushes[l] = 0f
-            }
-
-            // Pass 1: compute total horizontal push per line for center/right alignment correction.
-            for (i in 0 until clusterCount) {
-                val lineIdx = charLineArr[i]
-                val wordIdx = wordIdxMap[i]
-                val originalWordIdx = if (wordIdx != -1) effectiveToOriginalIdx[wordIdx] else -1
-                val sungFactor = if (wordIdx != -1) wordSungFactors[wordIdx] else 0f
-                val isWordSung = if (wordIdx != -1) wordIsSung[wordIdx] else false
-                val wobble = if (originalWordIdx != -1) wordWobbles[originalWordIdx] else 0f
-
-                var crescendoDeltaX = 0f
-                val groupWord = if (wordIdx != -1) hyphenGroupData[wordIdx] else null
-                if (groupWord != null) {
-                    val timeSinceEnd = (smoothPosition - groupWord.groupEndMs).toFloat()
-                    val pOut = (timeSinceEnd / 600f).coerceIn(0f, 1f)
-                    val peakScale = 0.06f
-                    val baseScalePerSegment = 0.012f
-                    if (pOut > 0f) {
-                        val totalAtEnd = groupWord.pos * baseScalePerSegment + peakScale
-                        crescendoDeltaX = totalAtEnd * exp(-2.5f * pOut) * cos(10.0f * pOut * PI.toFloat()) * (1f - pOut)
-                    } else if (groupWord.isLast) {
-                        val base = groupWord.pos * baseScalePerSegment
-                        crescendoDeltaX = base + peakScale * (1f - exp(-2.5f * sungFactor) * cos(10.0f * sungFactor * PI.toFloat()) * (1f - sungFactor))
-                    } else {
-                        val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
-                        crescendoDeltaX = (groupWord.pos * baseScalePerSegment) + boost
-                    }
-                }
-
-                var nudgeScale = 0f
-                if (wordIdx != -1 && !isWordSung && sungFactor > 0f) {
-                    val sMs = wordStartMsArr[wordIdx].toDouble()
-                    val dur = (wordEndMsArr[wordIdx] - wordStartMsArr[wordIdx]).coerceAtLeast(100L).toDouble()
-                    val wProg = (smoothPosition.toDouble() - sMs) / dur
-                    val cInW = charInWordMap[i].toDouble()
-                    val wLen = wordLenMap[i].toDouble()
-                    val charLp = ((wProg - cInW / wLen) * wLen).coerceIn(0.0, 1.0).toFloat()
-                    nudgeScale = 0.038f * sin(charLp * PI.toFloat()) * exp(-3f * charLp)
-                }
-
-                val charScaleX = 1f + (wobble * 0.025f) + crescendoDeltaX + (nudgeScale * 0.3f)
-                lineTotalPushes[lineIdx] += charBoundsArr[i].width * (charScaleX - 1f)
-            }
-
-            // Pass 2: draw each grapheme cluster using hardware-cached TextLayoutResult (zero CPU BlurMaskFilter).
-            for (i in 0 until clusterCount) {
-                val lineIdx = charLineArr[i]
-                val charBounds = charBoundsArr[i]
-                val wordIdx = wordIdxMap[i]
-                val originalWordIdx = if (wordIdx != -1) effectiveToOriginalIdx[wordIdx] else -1
-
-                val alignShift = when (alignment) {
-                    TextAlign.Center -> -lineTotalPushes[lineIdx] / 2f
-                    TextAlign.Right -> -lineTotalPushes[lineIdx]
-                    else -> 0f
-                }
-
-                val sungFactor = if (wordIdx != -1) wordSungFactors[wordIdx] else 0f
-                val isWordSung = if (wordIdx != -1) wordIsSung[wordIdx] else false
-                val wobble = if (originalWordIdx != -1) wordWobbles[originalWordIdx] else 0f
-                val wobbleX = wobble * 0.025f
-                val wobbleY = wobble * 0.015f
-
-                val charLp = if (wordIdx != -1) {
-                    val sMs = wordStartMsArr[wordIdx].toDouble()
-                    val dur = (wordEndMsArr[wordIdx] - wordStartMsArr[wordIdx]).coerceAtLeast(100L).toDouble()
-                    val wProg = (smoothPosition.toDouble() - sMs) / dur
-                    val cInW = charInWordMap[i].toDouble()
-                    val wLen = wordLenMap[i].toDouble()
-                    ((wProg - cInW / wLen) * wLen).coerceIn(0.0, 1.0).toFloat()
-                } else 0f
-
-                var crescendoDeltaX = 0f
-                var crescendoDeltaY = 0f
-                val groupWord = if (wordIdx != -1) hyphenGroupData[wordIdx] else null
-                if (groupWord != null) {
-                    val timeSinceEnd = (smoothPosition - groupWord.groupEndMs).toFloat()
-                    val pOut = (timeSinceEnd / 600f).coerceIn(0f, 1f)
-                    val peakScale = 0.06f
-                    val baseScalePerSegment = 0.012f
-                    if (pOut > 0f) {
-                        val totalAtEnd = groupWord.pos * baseScalePerSegment + peakScale
-                        val springOut = totalAtEnd * exp(-3.5f * pOut) * cos(5.0f * pOut * PI.toFloat()) * (1f - pOut)
-                        crescendoDeltaX = springOut
-                        crescendoDeltaY = springOut
-                    } else if (groupWord.isLast) {
-                        val base = groupWord.pos * baseScalePerSegment
-                        val springPart = peakScale * (1f - exp(-3.5f * sungFactor) * cos(5.0f * sungFactor * PI.toFloat()) * (1f - sungFactor))
-                        crescendoDeltaX = base + springPart
-                        crescendoDeltaY = base + springPart
-                    } else {
-                        val boost = if (sungFactor > 0f) 0.02f * (1f - sungFactor) else 0f
-                        val base = (groupWord.pos * baseScalePerSegment) + boost
-                        crescendoDeltaX = base
-                        crescendoDeltaY = base
-                    }
-                }
-
-                val nudgeScale = if (wordIdx != -1 && !isWordSung && sungFactor > 0f) {
-                    0.038f * sin(charLp * PI.toFloat()) * exp(-3f * charLp)
-                } else 0f
-
-                val charScaleX = 1f + wobbleX + crescendoDeltaX + nudgeScale * 0.3f
-                val charScaleY = 1f + wobbleY + crescendoDeltaY + nudgeScale
-
-                val waveOffset = if (groupWord != null) {
-                    val timeInGroup = (smoothPosition - groupWord.groupStartMs).toFloat()
-                    val timeToGroupEnd = (groupWord.groupEndMs - smoothPosition).toFloat()
-                    val waveFade = (timeInGroup / 200f).coerceIn(0f, 1f) * (timeToGroupEnd / 200f).coerceIn(0f, 1f)
-                    if (waveFade > 0.01f) {
-                        sin(wallTime * 0.006f + i * 0.4f) * 3.24f * waveFade
-                    } else 0f
-                } else 0f
-
-                val letterLayout = letterLayouts[i]
-                withTransform({
-                    translate(
-                        left = alignShift + lineCurrentPushes[lineIdx] + charBounds.left,
-                        top = charBounds.top + waveOffset
-                    )
-                    if (wordIdx != -1 && (charScaleX != 1f || charScaleY != 1f)) {
-                        scale(
-                            charScaleX,
-                            charScaleY,
-                            pivot = Offset(charBounds.width / 2f, charBounds.height)
-                        )
-                    }
-                }) {
-                    // Subtle GPU-cached emphasis bloom for sustained syllables (replaces CPU BlurMaskFilter).
-                    if (wordIdx != -1 && !isWordSung && sungFactor > 0.001f) {
-                        val dur = (wordEndMsArr[wordIdx] - wordStartMsArr[wordIdx]).toFloat()
-                        if (dur > 320f) {
-                            val wordLenText = effectiveWords[wordIdx].text.length.coerceAtLeast(1)
-                            val impactRatio = dur / wordLenText
-                            val fadeFactor = (sungFactor * 5f).coerceIn(0f, 1f) * ((1f - sungFactor) * 8f).coerceIn(0f, 1f)
-                            val impactFactor = (((impactRatio - 100f) / 250f).coerceIn(0f, 1f) * 0.6f +
-                                ((dur - 300f) / 1500f).coerceIn(0f, 1f) * 0.4f).coerceIn(0f, 1f) * fadeFactor
-                            if (impactFactor > 0.02f) {
-                                withTransform({
-                                    scale(1.04f, 1.04f, pivot = Offset(charBounds.width / 2f, charBounds.height / 2f))
-                                }) {
-                                    drawText(
-                                        letterLayout,
-                                        color = expressiveAccent.copy(alpha = (0.22f * impactFactor).coerceIn(0f, 0.25f))
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    val baseAlpha = if (isWordSung || charLp > 0.99f) 1f else (focusedAlpha + (1f - focusedAlpha) * sungFactor)
-                    drawText(
-                        letterLayout,
-                        color = expressiveAccent.copy(alpha = if (wordIdx == -1) focusedAlpha else baseAlpha)
-                    )
-
-                    // Crisp 2-pass left-to-right sweep (replaces 12-pass clipRect gradient).
-                    if (!isWordSung && charLp > 0f && charLp < 1f) {
-                        val fXL = charBounds.width * charLp
-                        val featherWidth = (charBounds.width * 0.25f).coerceAtLeast(1f)
-                        val solidEnd = (fXL - featherWidth).coerceAtLeast(0f)
-                        if (solidEnd > 0.5f) {
-                            clipRect(left = 0f, top = 0f, right = solidEnd, bottom = charBounds.height) {
-                                drawText(letterLayout, color = expressiveAccent)
-                            }
-                        }
-                        val featherEnd = fXL.coerceAtMost(charBounds.width)
-                        if (featherEnd > solidEnd + 0.5f) {
-                            clipRect(left = solidEnd, top = 0f, right = featherEnd, bottom = charBounds.height) {
-                                drawText(letterLayout, color = expressiveAccent.copy(alpha = 0.72f))
-                            }
-                        }
-                    }
-                }
-                lineCurrentPushes[lineIdx] += charBounds.width * (charScaleX - 1f)
             }
         }
     }

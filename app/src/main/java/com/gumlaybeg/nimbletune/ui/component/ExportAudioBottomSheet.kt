@@ -73,7 +73,7 @@ fun ExportAudioBottomSheet(
 
     FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = fresnelColors.background,
+        containerColor = fresnelColors.groupedBackground,
         modifier = Modifier.testTag("export_audio_sheet"),
     ) { dismissSheet ->
         Column(

@@ -1522,6 +1522,7 @@ class MusicService : MediaLibraryService(),
         val currentItem = player.getMediaItemAt(index)
         val currentMeta = currentItem.metadata ?: currentMediaMetadata.value ?: return
         if (currentMeta.isLocal || currentMeta.id.startsWith("LA")) return
+        if (enabled && !currentMeta.isVideo) return
         if (currentMeta.isVideo == enabled) return
 
         val mediaId = currentMeta.id

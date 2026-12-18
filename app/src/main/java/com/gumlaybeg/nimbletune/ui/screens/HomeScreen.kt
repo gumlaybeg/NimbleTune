@@ -873,7 +873,14 @@ fun HomeScreen(
                                     val itemWidth = availableWidth / columns
 
                                     val totalSlots = items.size + 1
-                                    val pagerState = rememberPagerState(pageCount = { (totalSlots + itemsPerPage - 1) / itemsPerPage })
+                                    val totalPages = ((totalSlots + itemsPerPage - 1) / itemsPerPage).coerceAtLeast(1)
+                                    val pagerState = rememberPagerState(pageCount = { totalPages })
+
+                                    LaunchedEffect(pagerState.currentPage, totalPages) {
+                                        if (pagerState.currentPage >= totalPages - 2) {
+                                            viewModel.loadMoreSpeedDial()
+                                        }
+                                    }
 
                                     Column(
                                         modifier = Modifier
@@ -1018,6 +1025,10 @@ fun HomeScreen(
                                         }
 
                                         if (pagerState.pageCount > 1) {
+                                            val maxDots = 7
+                                            val visibleDots = minOf(pagerState.pageCount, maxDots)
+                                            val windowStart = (pagerState.currentPage - visibleDots / 2)
+                                                .coerceIn(0, (pagerState.pageCount - visibleDots).coerceAtLeast(0))
                                             Row(
                                                 modifier = Modifier
                                                     .height(24.dp)
@@ -1025,17 +1036,19 @@ fun HomeScreen(
                                                 horizontalArrangement = Arrangement.Center,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                repeat(pagerState.pageCount) { iteration ->
-                                                    val color = if (pagerState.currentPage == iteration)
+                                                for (dotIdx in 0 until visibleDots) {
+                                                    val pageIdx = windowStart + dotIdx
+                                                    val isSelected = pagerState.currentPage == pageIdx
+                                                    val color = if (isSelected)
                                                         MaterialTheme.colorScheme.primary
                                                     else
-                                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
                                                     Box(
                                                         modifier = Modifier
                                                             .padding(4.dp)
                                                             .clip(CircleShape)
                                                             .background(color)
-                                                            .size(8.dp)
+                                                            .size(if (isSelected) 8.dp else 6.dp)
                                                     )
                                                 }
                                             }

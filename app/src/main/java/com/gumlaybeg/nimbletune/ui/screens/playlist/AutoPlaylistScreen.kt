@@ -318,7 +318,7 @@ fun AutoPlaylistScreen(
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
-                                            imageVector = thumbnail,
+                                            painter = painterResource(thumbnail),
                                             contentDescription = null,
                                             tint = fresnelColors.accent,
                                             modifier = Modifier.size(48.dp)

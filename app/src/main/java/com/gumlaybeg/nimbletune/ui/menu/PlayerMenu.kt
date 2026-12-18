@@ -479,19 +479,8 @@ fun PlayerMenu(
                             onDismiss()
                         },
                     )
-                } else {
-                    AppleMenuRow(
-                        iconRes = R.drawable.solar_video,
-                        title = stringResource(R.string.video_watch),
-                        modifier = Modifier.testTag("player_menu_watch_video"),
-                        onClick = {
-                            playerConnection.setVideoEnabled(true)
-                            onDismiss()
-                            onOpenFullscreenVideo?.invoke()
-                        },
-                    )
+                    FresnelHairlineDivider(insetStart = 50.dp)
                 }
-                FresnelHairlineDivider(insetStart = 50.dp)
                 AppleMenuRow(
                     iconRes = R.drawable.solar_radio,
                     title = stringResource(R.string.start_radio),

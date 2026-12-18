@@ -466,5 +466,26 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="app_text_size_follow_system">Follow system</string>
     <string name="app_text_size_large">Large</string>
     <string name="app_text_size_extra_large">Extra large</string>
+    <string name="lyrics_timing_title">Time lyrics</string>
+    <string name="lyrics_timing_menu">Time</string>
+    <string name="lyrics_timing_mode_edit">Edit</string>
+    <string name="lyrics_timing_mode_line">Line</string>
+    <string name="lyrics_timing_mode_word">Word</string>
+    <string name="lyrics_timing_mode_preview">Preview</string>
+    <string name="lyrics_timing_paste_hint">Paste or type plain lyrics here, one line per lyric line…</string>
+    <string name="lyrics_timing_auto_bg">Auto-tag (bg)</string>
+    <string name="lyrics_timing_split_bg">Split (bg)</string>
+    <string name="lyrics_timing_bg">BG</string>
+    <string name="lyrics_timing_lead">Lead</string>
+    <string name="lyrics_timing_stamp_line">Stamp line</string>
+    <string name="lyrics_timing_stamp_word">Stamp word</string>
+    <string name="lyrics_timing_done">All timed</string>
+    <string name="lyrics_timing_undo">Undo</string>
+    <string name="lyrics_timing_copy">Copy LRC</string>
+    <string name="lyrics_timing_copied">Copied timed lyrics</string>
+    <string name="lyrics_timing_saved">Saved timed lyrics</string>
+    <string name="lyrics_timing_save">Save</string>
+    <string name="lyrics_timing_clear_times">Reset times</string>
+    <string name="lyrics_timing_empty">Add lyrics in the Edit tab to start timing.</string>
 
 </resources>

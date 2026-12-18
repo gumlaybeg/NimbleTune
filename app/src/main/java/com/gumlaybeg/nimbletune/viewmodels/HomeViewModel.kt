@@ -207,85 +207,155 @@ class HomeViewModel @Inject constructor(
             }
             .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    val speedDialExtraItems = MutableStateFlow<List<YTItem>>(emptyList())
+    private var isLoadingMoreSpeedDial = false
+    private var speedDialLoadPage = 0
+    private val speedDialSeedQueries = listOf(
+        "top hits",
+        "trending songs",
+        "new music",
+        "pop hits",
+        "hip hop hits",
+        "indie favorites",
+        "chill vibes",
+        "r&b essentials",
+        "rock classics",
+        "electronic mix",
+    )
+
+    private fun songToYtSongItem(item: Song): SongItem = SongItem(
+        id = item.id,
+        title = item.title,
+        artists = item.artists.map { Artist(name = it.name, id = it.id) },
+        thumbnail = item.thumbnailUrl ?: "",
+        musicVideoType = if (item.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
+        explicit = false
+    )
+
     val speedDialItems: StateFlow<List<YTItem>> =
         combine(
             pinnedSpeedDialItems,
             keepListening,
-            quickPicks
-        ) { pinned, keepListening, quick ->
-            val filled = pinned.map { it.toYTItem() }.toMutableList()
-            val targetSize = 27
+            quickPicks,
+            forgottenFavorites,
+            combine(allYtItems, speedDialExtraItems) { yt, extra -> yt + extra }
+        ) { pinned, keepListening, quick, forgotten, remote ->
+            val seenIds = HashSet<String>()
+            val filled = mutableListOf<YTItem>()
 
-            if (filled.size < targetSize) {
-                keepListening?.let { k ->
-                    val needed = targetSize - filled.size
-                    val available = k.filter { item ->
-                        filled.none { p -> p.id == item.id }
-                    }.mapNotNull { item ->
-                        when (item) {
-                            is Song -> SongItem(
-                                id = item.id,
-                                title = item.title,
-                                artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                thumbnail = item.thumbnailUrl ?: "",
-                                musicVideoType = if (item.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
-                                explicit = false
+            fun addUnique(item: YTItem) {
+                if (item.id.isNotBlank() && seenIds.add(item.id)) {
+                    filled.add(item)
+                }
+            }
+
+            pinned.forEach { addUnique(it.toYTItem()) }
+
+            keepListening?.forEach { item ->
+                when (item) {
+                    is Song -> addUnique(songToYtSongItem(item))
+                    is Album -> {
+                        if (item.id.length == 11 && !item.id.startsWith("MP") && !item.id.startsWith("VL") && !item.id.startsWith("OL")) {
+                            addUnique(
+                                SongItem(
+                                    id = item.id,
+                                    title = item.title,
+                                    artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                    thumbnail = item.thumbnailUrl ?: "",
+                                    explicit = false
+                                )
                             )
-                            is Album -> {
-                                if (item.id.length == 11 && !item.id.startsWith("MP") && !item.id.startsWith("VL") && !item.id.startsWith("OL")) {
-                                    SongItem(
-                                        id = item.id,
-                                        title = item.title,
-                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                        thumbnail = item.thumbnailUrl ?: "",
-                                        explicit = false
-                                    )
-                                } else {
-                                    AlbumItem(
-                                        browseId = item.id,
-                                        playlistId = item.album.playlistId ?: "",
-                                        title = item.title,
-                                        artists = item.artists.map { Artist(name = it.name, id = it.id) },
-                                        year = item.album.year,
-                                        thumbnail = item.thumbnailUrl ?: ""
-                                    )
-                                }
-                            }
-                            is com.gumlaybeg.nimbletune.db.entities.Artist -> ArtistItem(
-                                id = item.id,
-                                title = item.title,
-                                thumbnail = item.thumbnailUrl,
-                                shuffleEndpoint = null,
-                                radioEndpoint = null
+                        } else {
+                            addUnique(
+                                AlbumItem(
+                                    browseId = item.id,
+                                    playlistId = item.album.playlistId ?: "",
+                                    title = item.title,
+                                    artists = item.artists.map { Artist(name = it.name, id = it.id) },
+                                    year = item.album.year,
+                                    thumbnail = item.thumbnailUrl ?: ""
+                                )
                             )
-                            else -> null
                         }
                     }
-                    filled.addAll(available.take(needed))
-                }
-            }
-
-            if (filled.size < targetSize) {
-                quick?.let { q ->
-                    val needed = targetSize - filled.size
-                    val available = q.filter { song ->
-                        filled.none { p -> p.id == song.id }
-                    }.map { song ->
-                        SongItem(
-                            id = song.id,
-                            title = song.title,
-                            artists = song.artists.map { Artist(name = it.name, id = it.id) },
-                            thumbnail = song.thumbnailUrl ?: "",
-                            musicVideoType = if (song.song.isVideo) "MUSIC_VIDEO_TYPE_OMV" else null,
-                            explicit = false
+                    is com.gumlaybeg.nimbletune.db.entities.Artist -> addUnique(
+                        ArtistItem(
+                            id = item.id,
+                            title = item.title,
+                            thumbnail = item.thumbnailUrl,
+                            shuffleEndpoint = null,
+                            radioEndpoint = null
                         )
-                    }
-                    filled.addAll(available.take(needed))
+                    )
+                    else -> {}
                 }
             }
 
-            filled.take(targetSize)
+            quick?.forEach { addUnique(songToYtSongItem(it)) }
+            forgotten?.forEach { addUnique(songToYtSongItem(it)) }
+            remote.forEach { addUnique(it) }
+
+            filled
         }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    fun loadMoreSpeedDial() {
+        if (isLoadingMoreSpeedDial) return
+        isLoadingMoreSpeedDial = true
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+                val existingIds = speedDialItems.value.map { it.id }.toMutableSet()
+                val fetched = mutableListOf<YTItem>()
+
+                // First try related songs seeded from the current tail of speed dial / quick picks
+                val seedSongId = speedDialItems.value
+                    .filterIsInstance<SongItem>()
+                    .shuffled()
+                    .firstOrNull()?.id
+                if (seedSongId != null) {
+                    val endpoint = YouTube.next(WatchEndpoint(videoId = seedSongId)).getOrNull()?.relatedEndpoint
+                    if (endpoint != null) {
+                        YouTube.related(endpoint).onSuccess { page ->
+                            page.songs.filter { !hideVideoSongs || !it.isVideoSong }.forEach {
+                                if (existingIds.add(it.id)) fetched.add(it)
+                            }
+                            page.albums.forEach {
+                                if (existingIds.add(it.id)) fetched.add(it)
+                            }
+                            page.playlists.forEach {
+                                if (existingIds.add(it.id)) fetched.add(it)
+                            }
+                        }
+                    }
+                }
+
+                // Always supplement with rotating discovery queries so scrolling never runs dry
+                if (fetched.size < 12) {
+                    val query = speedDialSeedQueries[speedDialLoadPage % speedDialSeedQueries.size]
+                    speedDialLoadPage++
+                    YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).onSuccess { res ->
+                        res.items.filterIsInstance<SongItem>()
+                            .filter { !hideVideoSongs || !it.isVideoSong }
+                            .shuffled()
+                            .forEach {
+                                if (existingIds.add(it.id)) fetched.add(it)
+                            }
+                    }
+                } else {
+                    speedDialLoadPage++
+                }
+
+                if (fetched.isNotEmpty()) {
+                    val current = speedDialExtraItems.value
+                    speedDialExtraItems.value = (current + fetched).distinctBy { it.id }
+                }
+            } catch (e: Exception) {
+                reportException(e)
+            } finally {
+                isLoadingMoreSpeedDial = false
+            }
+        }
+    }
 
     val accountName = MutableStateFlow("Guest")
     val accountImageUrl = MutableStateFlow<String?>(null)
@@ -461,64 +531,104 @@ class HomeViewModel @Inject constructor(
     }
 
     private suspend fun getQuickPicksLocal() {
+        val targetQuickPicks = 48
         when (quickPicksEnum.first()) {
             QuickPicks.QUICK_PICKS -> {
                 val relatedSongs = database.quickPicks().first()
-                val forgotten = database.forgottenFavorites().first().take(8)
+                val forgotten = database.forgottenFavorites().first()
+                val liked = database.likedSongsByCreateDateAsc().first()
+                val fromTimeStamp = System.currentTimeMillis() - 86400000L * 365
+                val mostPlayed = database.mostPlayedSongs(fromTimeStamp, limit = targetQuickPicks).first()
+                val librarySongs = database.songsByCreateDateAsc().first()
 
-                var combined = (relatedSongs + forgotten)
+                val combined = (relatedSongs + forgotten + liked + mostPlayed + librarySongs)
                     .distinctBy { it.id }
                     .shuffled()
-                    .take(20)
+                    .take(targetQuickPicks)
 
-                if (combined.isEmpty()) {
-                    combined = database.likedSongsByCreateDateAsc().first().shuffled().take(20)
-                }
-
-                if (combined.isEmpty()) {
-                    val fromTimeStamp = System.currentTimeMillis() - 86400000L * 365
-                    combined = database.mostPlayedSongs(fromTimeStamp, limit = 20).first().shuffled().take(20)
-                }
-
-                if (combined.isEmpty()) {
-                    combined = database.songsByCreateDateAsc().first().shuffled().take(20)
-                }
-
-                quickPicks.value = combined.ifEmpty { relatedSongs.shuffled().take(20) }
+                quickPicks.value = combined
             }
             QuickPicks.LAST_LISTEN -> {
                 val song = database.events().first().firstOrNull()?.song
                 if (song != null && database.hasRelatedSongs(song.id)) {
-                    quickPicks.value = database.relatedSongs(song.id).shuffled().take(20)
+                    quickPicks.value = database.relatedSongs(song.id).shuffled().take(targetQuickPicks)
+                } else {
+                    quickPicks.value = database.quickPicks().first().shuffled().take(targetQuickPicks)
                 }
             }
         }
     }
 
     private suspend fun enrichQuickPicksFromNetwork() {
-        if (quickPicksEnum.first() != QuickPicks.QUICK_PICKS) return
-        val recentSong = database.events().first().firstOrNull()?.song ?: return
-        val endpoint = YouTube.next(WatchEndpoint(videoId = recentSong.id)).getOrNull()?.relatedEndpoint ?: return
+        val targetQuickPicks = 48
+        val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
+        val existing = quickPicks.value.orEmpty().toMutableList()
+        val seenIds = existing.map { it.id }.toMutableSet()
 
-        val ytSimilarSongs = mutableListOf<Song>()
-        YouTube.related(endpoint).onSuccess { page ->
-            page.songs.take(10).forEach { ytSong ->
-                val localSong = database.song(ytSong.id).first() ?: run {
-                    database.insert(ytSong.toMediaMetadata())
-                    database.song(ytSong.id).first()
-                }
-                if (localSong != null) {
-                    ytSimilarSongs.add(localSong)
-                }
+        fun SongItem.toLocalSong(): Song = Song(
+            song = SongEntity(
+                id = id,
+                title = title,
+                duration = duration ?: -1,
+                thumbnailUrl = thumbnail,
+                localPath = null,
+                isVideo = isVideoSong,
+            ),
+            artists = artists.map { ArtistEntity(id = it.id ?: "", name = it.name) }
+        )
+
+        // 1) Pull related songs from up to 3 recent played or liked songs
+        val seedIds = (database.events().first().map { it.song.id } +
+            database.likedSongsByCreateDateAsc().first().shuffled().map { it.id } +
+            existing.shuffled().map { it.id })
+            .distinct()
+            .take(3)
+
+        for (seedId in seedIds) {
+            if (existing.size >= targetQuickPicks) break
+            val endpoint = YouTube.next(WatchEndpoint(videoId = seedId)).getOrNull()?.relatedEndpoint ?: continue
+            YouTube.related(endpoint).onSuccess { page ->
+                page.songs
+                    .filter { !hideVideoSongs || !it.isVideoSong }
+                    .forEach { ytSong ->
+                        if (existing.size < targetQuickPicks && seenIds.add(ytSong.id)) {
+                            existing.add(ytSong.toLocalSong())
+                        }
+                    }
             }
         }
 
-        if (ytSimilarSongs.isNotEmpty()) {
-            val existing = quickPicks.value.orEmpty()
-            quickPicks.value = (existing + ytSimilarSongs)
-                .distinctBy { it.id }
+        // 2) Add songs already loaded from the YouTube Music home feed
+        if (existing.size < targetQuickPicks) {
+            allYtItems.value
+                .filterIsInstance<SongItem>()
+                .filter { !hideVideoSongs || !it.isVideoSong }
                 .shuffled()
-                .take(20)
+                .forEach { ytSong ->
+                    if (existing.size < targetQuickPicks && seenIds.add(ytSong.id)) {
+                        existing.add(ytSong.toLocalSong())
+                    }
+                }
+        }
+
+        // 3) Fallback to trending/popular songs when user has little or no history
+        val fallbackQueries = listOf("top songs", "trending music", "popular hits")
+        for (query in fallbackQueries) {
+            if (existing.size >= targetQuickPicks) break
+            YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).onSuccess { res ->
+                res.items.filterIsInstance<SongItem>()
+                    .filter { !hideVideoSongs || !it.isVideoSong }
+                    .shuffled()
+                    .forEach { ytSong ->
+                        if (existing.size < targetQuickPicks && seenIds.add(ytSong.id)) {
+                            existing.add(ytSong.toLocalSong())
+                        }
+                    }
+            }
+        }
+
+        if (existing.isNotEmpty()) {
+            quickPicks.value = existing.distinctBy { it.id }.take(targetQuickPicks)
         }
     }
 

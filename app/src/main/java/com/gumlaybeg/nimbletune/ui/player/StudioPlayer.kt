@@ -275,10 +275,9 @@ internal fun StudioNowPlayingScreen(
     }
 
     val onVideoAction: () -> Unit = {
-        if (!isVideoTrack) {
-            playerConnection.setVideoEnabled(true)
+        if (isVideoTrack) {
+            onEnterFullscreenVideo()
         }
-        onEnterFullscreenVideo()
     }
 
     var previousVolume by remember { mutableFloatStateOf(1f) }
@@ -847,7 +846,7 @@ private fun StudioPortraitPlayer(
                         repeatMode = repeatMode,
                         autoLoadMore = autoLoadMore,
                         isVideoTrack = isVideoTrack,
-                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal,
+                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal && mediaMetadata.isVideo,
                         activeOutput = activeOutput,
                         onToggleLyrics = {
                             onPlayerStateChange(
@@ -1046,7 +1045,7 @@ private fun StudioLandscapePlayer(
                         repeatMode = repeatMode,
                         autoLoadMore = autoLoadMore,
                         isVideoTrack = isVideoTrack,
-                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal,
+                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal && mediaMetadata.isVideo,
                         activeOutput = activeOutput,
                         onToggleLyrics = {
                             onPlayerStateChange(
