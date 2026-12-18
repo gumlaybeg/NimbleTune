@@ -201,24 +201,22 @@ private fun parseInitialTimingLines(raw: String): List<TimingLine> {
 
 private fun formatLinesToEnhancedLrc(lines: List<TimingLine>): String {
     return lines.joinToString("\n") { line ->
-        val baseTime = line.lineStartMs ?: line.words.firstNotNullOfOrNull { it.startMs }
-        if (baseTime == null) {
-            val bgPrefix = if (line.isBackground) "{bg}" else ""
-            "$bgPrefix${line.plainText}"
-        } else {
-            val bgTag = if (line.isBackground) "{bg}" else ""
-            val hasWordTimes = line.words.any { it.startMs != null }
-            if (hasWordTimes) {
-                var fallbackMs = baseTime
-                val wordBody = line.words.joinToString(" ") { w ->
-                    val ts = (w.startMs ?: fallbackMs).coerceAtLeast(0L)
-                    fallbackMs = ts + 250L
-                    "<${formatTimestampMs(ts)}>${w.text}"
-                }
-                "[${formatTimestampMs(baseTime)}]$bgTag$wordBody"
-            } else {
-                "[${formatTimestampMs(baseTime)}]$bgTag${line.plainText}"
+        val baseTime: Long = line.lineStartMs
+            ?: line.words.firstNotNullOfOrNull { it.startMs }
+            ?: return@joinToString "${if (line.isBackground) "{bg}" else ""}${line.plainText}"
+        val bgTag = if (line.isBackground) "{bg}" else ""
+        val hasWordTimes = line.words.any { it.startMs != null }
+        if (hasWordTimes) {
+            var fallbackMs: Long = baseTime
+            val wordBody = line.words.joinToString(" ") { w ->
+                val rawTs: Long = w.startMs ?: fallbackMs
+                val ts = rawTs.coerceAtLeast(0L)
+                fallbackMs = ts + 250L
+                "<${formatTimestampMs(ts)}>${w.text}"
             }
+            "[${formatTimestampMs(baseTime)}]$bgTag$wordBody"
+        } else {
+            "[${formatTimestampMs(baseTime)}]$bgTag${line.plainText}"
         }
     }
 }
