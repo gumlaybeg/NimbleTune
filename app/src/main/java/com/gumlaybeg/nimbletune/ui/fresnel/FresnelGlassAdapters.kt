@@ -588,9 +588,12 @@ fun ProvideFresnelEnvironment(
         performanceMode = performanceMode,
     )
 
+    val textStyles = rememberFresnelTextStyles()
+
     CompositionLocalProvider(
         LocalGlassColors provides colors,
         LocalGlassAppearance provides appearance,
+        LocalFresnelTextStyles provides textStyles,
         LocalLiquidGlassEnabled provides (liquidGlassEnabled && !reduceTransparency),
         content = content,
     )

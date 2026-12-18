@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -38,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -191,6 +193,15 @@ fun FresnelModalBottomSheet(
         controller.revealProgress.animateTo(1f, FresnelSprings.SheetReveal)
     }
 
+    val hostDensity = LocalDensity.current
+    val hostColors = LocalGlassColors.current
+    val hostAppearance = LocalGlassAppearance.current
+    val hostDimensions = LocalGlassDimensions.current
+    val hostTextStyles = LocalFresnelTextStyles.current
+    val hostLetterSpacing = LocalFresnelLetterSpacing.current
+    val hostShapes = LocalFresnelShapes.current
+    val hostSpacing = LocalFresnelSpacing.current
+
     Dialog(
         onDismissRequest = { controller.dismiss() },
         properties = DialogProperties(
@@ -198,17 +209,51 @@ fun FresnelModalBottomSheet(
             decorFitsSystemWindows = false,
         ),
     ) {
-        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-        if (dialogWindow != null) {
-            WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
-            dialogWindow.setDimAmount(0f)
-            dialogWindow.setBackgroundDrawableResource(android.R.color.transparent)
-            dialogWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            dialogWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        val dialogView = LocalView.current
+        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            if (dialogWindow != null) {
+                WindowCompat.setDecorFitsSystemWindows(dialogWindow, false)
+                dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+                dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                dialogWindow.setDimAmount(0f)
+                @Suppress("DEPRECATION")
+                dialogWindow.statusBarColor = android.graphics.Color.TRANSPARENT
+                @Suppress("DEPRECATION")
+                dialogWindow.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    dialogWindow.isStatusBarContrastEnforced = false
+                    dialogWindow.isNavigationBarContrastEnforced = false
+                }
+                dialogWindow.setBackgroundDrawableResource(android.R.color.transparent)
+                dialogWindow.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                dialogWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                val hostActivityWindow = generateSequence(dialogView.context) { (it as? android.content.ContextWrapper)?.baseContext }
+                    .filterIsInstance<android.app.Activity>()
+                    .firstOrNull()
+                    ?.window
+                val hostLightStatus = hostActivityWindow?.let {
+                    WindowCompat.getInsetsController(it, it.decorView.rootView).isAppearanceLightStatusBars
+                } ?: !hostColors.isDark
+                WindowCompat.getInsetsController(dialogWindow, dialogView).apply {
+                    isAppearanceLightStatusBars = hostLightStatus
+                    isAppearanceLightNavigationBars = !hostColors.isDark
+                }
+            }
         }
 
         BackHandler { controller.dismiss() }
 
+        CompositionLocalProvider(
+            LocalDensity provides hostDensity,
+            LocalGlassColors provides hostColors,
+            LocalGlassAppearance provides hostAppearance,
+            LocalGlassDimensions provides hostDimensions,
+            LocalFresnelTextStyles provides hostTextStyles,
+            LocalFresnelLetterSpacing provides hostLetterSpacing,
+            LocalFresnelShapes provides hostShapes,
+            LocalFresnelSpacing provides hostSpacing,
+        ) {
         val colors = LocalGlassColors.current
         val progress = controller.revealProgress.value
         val dragOffset = dragOffsetAnim.value
@@ -216,11 +261,12 @@ fun FresnelModalBottomSheet(
             topStart = LocalGlassDimensions.current.sheetCornerRadius,
             topEnd = LocalGlassDimensions.current.sheetCornerRadius,
         )
+        val scrimAlpha = (if (colors.isDark) 0.44f else 0.18f) * progress
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.40f * progress))
+                .background(Color.Black.copy(alpha = scrimAlpha))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -289,7 +335,7 @@ fun FresnelModalBottomSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
+                                .heightIn(min = 52.dp)
                                 .padding(horizontal = 16.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -318,6 +364,7 @@ fun FresnelModalBottomSheet(
                     content { controller.dismiss() }
                 }
             }
+        }
         }
     }
 }

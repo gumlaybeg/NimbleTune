@@ -281,8 +281,10 @@ internal class FresnelPopupPositionProvider(
 private fun Density.paddedMenuHeight(contentHeightPx: Int): Dp =
     (contentHeightPx + 2 * 10.dp.roundToPx()).toDp()
 
-private fun menuRowHeight(base: Dp, title: String, subtitle: String?): Dp =
-    base + (if (!subtitle.isNullOrBlank()) 12.dp else 0.dp) + (if ('\n' in title) 20.dp else 0.dp)
+private fun menuRowHeight(base: Dp, title: String, subtitle: String?, fontScale: Float = 1f): Dp {
+    val scale = fontScale.coerceAtLeast(1f)
+    return base * scale + (if (!subtitle.isNullOrBlank()) 12.dp * scale else 0.dp) + (if ('\n' in title) 20.dp * scale else 0.dp)
+}
 
 private data class MenuColumns(val checks: Boolean, val icons: Boolean)
 
@@ -610,8 +612,8 @@ fun FresnelCascadingMenu(
     val extraCheckWidth = if (columns.checks && columns.icons) MenuCheckWidth + MenuCheckSpacing else 0.dp
     val windowWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
 
-    val itemHeights by remember(allEntries, itemHeight) {
-        derivedStateOf { allEntries.map { menuRowHeight(itemHeight, it.title, it.effectiveSecondary) } }
+    val itemHeights by remember(allEntries, itemHeight, density.fontScale) {
+        derivedStateOf { allEntries.map { menuRowHeight(itemHeight, it.title, it.effectiveSecondary, density.fontScale) } }
     }
     val longestRowWidth = allEntries.maxOfOrNull {
         textMeasurer.measure(it.title, style = IosTypography.body, maxLines = if ('\n' in it.title) 2 else 1).size.width
@@ -701,6 +703,15 @@ fun FresnelCascadingMenu(
         )
     }
 
+    val hostDensity = LocalDensity.current
+    val hostColors = LocalGlassColors.current
+    val hostAppearance = LocalGlassAppearance.current
+    val hostDimensions = LocalGlassDimensions.current
+    val hostTextStyles = LocalFresnelTextStyles.current
+    val hostLetterSpacing = LocalFresnelLetterSpacing.current
+    val hostShapes = LocalFresnelShapes.current
+    val hostSpacing = LocalFresnelSpacing.current
+
     Popup(
         popupPositionProvider = fullScreenPositionProvider,
         onDismissRequest = {
@@ -713,6 +724,16 @@ fun FresnelCascadingMenu(
         },
         properties = popupProperties,
     ) {
+        CompositionLocalProvider(
+            LocalDensity provides hostDensity,
+            LocalGlassColors provides hostColors,
+            LocalGlassAppearance provides hostAppearance,
+            LocalGlassDimensions provides hostDimensions,
+            LocalFresnelTextStyles provides hostTextStyles,
+            LocalFresnelLetterSpacing provides hostLetterSpacing,
+            LocalFresnelShapes provides hostShapes,
+            LocalFresnelSpacing provides hostSpacing,
+        ) {
         ProvideMenuDragTargets(
             drag = sourceAnchor.dragSelection,
             isReady = { open && progress.value >= 0.5f },
@@ -925,8 +946,8 @@ fun FresnelCascadingMenu(
                                                     useAccentIcons -> colors.accent
                                                     else -> colors.content
                                                 }
-                                                val rowHeight = menuRowHeight(itemHeight, item.title, item.effectiveSecondary)
-                                                val clickAction = {
+                                                val rowHeight = menuRowHeight(itemHeight, item.title, item.effectiveSecondary, density.fontScale)
+                                                val clickAction: () -> Unit = {
                                                     if (sub.isNotEmpty()) {
                                                         isBackwards = false
                                                         stack.add(CascadingMenuLevel(item.title, sub))
@@ -940,7 +961,7 @@ fun FresnelCascadingMenu(
                                                     Row(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
-                                                            .height(rowHeight)
+                                                            .heightIn(min = rowHeight)
                                                             .clip(Capsule())
                                                             .menuDragTarget(open && item.enabled, clickAction, Capsule()) {
                                                                 rowHighlight.pressProgress
@@ -1059,6 +1080,7 @@ fun FresnelCascadingMenu(
                     }
                 }
             }
+        }
         }
     }
 }

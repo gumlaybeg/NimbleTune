@@ -538,7 +538,7 @@ internal fun Modifier.menuDragTarget(
 }
 
 private fun Shape.selectionRadius(size: Size, density: Density): Float = when (this) {
-    is CircleShape -> size.minDimension / 2f
+    CircleShape -> size.minDimension / 2f
     is CornerBasedShape -> topStart.toPx(size, density).coerceIn(0f, size.minDimension / 2f)
     else -> 0f
 }

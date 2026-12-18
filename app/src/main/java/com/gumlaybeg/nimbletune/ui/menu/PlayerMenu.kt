@@ -195,7 +195,7 @@ fun PlayerMenu(
                     contentAlignment = Alignment.CenterStart,
                     modifier = Modifier
                         .fillParentMaxWidth()
-                        .height(ListItemHeight)
+                        .heightIn(min = ListItemHeight)
                         .clickable {
                             navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
@@ -722,7 +722,7 @@ private fun AppleQuickTile(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
         modifier = modifier
-            .height(74.dp)
+            .heightIn(min = 74.dp)
             .clip(shape)
             .background(colors.elevatedBackground)
             .border(
