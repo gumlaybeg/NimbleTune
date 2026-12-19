@@ -508,6 +508,9 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="trending_top_songs">Top Songs</string>
     <string name="trending_top_artists">Top Artists</string>
     <string name="trending_all_genres">All Genres</string>
+    <string name="trending_load_more">Load More</string>
+    <string name="trending_data_from_apple_music">Data from Apple Music</string>
+    <string name="trending_data_from_itunes">Data from iTunes</string>
 
 <!-- App Language -->
     <string name="app_language">App language</string>

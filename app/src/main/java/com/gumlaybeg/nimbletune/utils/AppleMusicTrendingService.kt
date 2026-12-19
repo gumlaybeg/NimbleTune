@@ -50,11 +50,18 @@ data class AppleTrendingArtist(
     val appleUrl: String?,
 )
 
+enum class TrendingDataSource {
+    APPLE_MUSIC,
+    ITUNES,
+}
+
 data class AppleTrendingData(
     val countryCode: String,
     val songs: List<AppleTrendingSong>,
     val artists: List<AppleTrendingArtist>,
     val updated: String?,
+    val source: TrendingDataSource = TrendingDataSource.APPLE_MUSIC,
+    val limit: Int = 50,
 )
 
 data class TrendingCountryOption(
@@ -268,6 +275,8 @@ object AppleMusicTrendingService {
         countryCode: String,
         songsFeed: AppleRssFeed,
         albumsFeed: AppleRssFeed?,
+        source: TrendingDataSource = TrendingDataSource.APPLE_MUSIC,
+        limit: Int = 50,
     ): AppleTrendingData {
         val songs = songsFeed.results.mapIndexed { index, item ->
             AppleTrendingSong(
@@ -315,7 +324,8 @@ object AppleMusicTrendingService {
             val key = primaryArtist.lowercase()
             val art = resizeArtwork(item.artworkUrl100, 600)
             val itemGenres = item.genres.map { it.name }.filter { it.isNotBlank() && !it.equals("Music", ignoreCase = true) }
-            val points = ((55 - rank).coerceAtLeast(1)) * weight
+            val maxScoreRank = maxOf(50, songsFeed.results.size, albumsFeed?.results?.size ?: 0) + 5
+            val points = ((maxScoreRank - rank).coerceAtLeast(1)) * weight
 
             val existing = artistMap[key]
             if (existing == null) {
@@ -373,15 +383,22 @@ object AppleMusicTrendingService {
             songs = songs,
             artists = artists,
             updated = songsFeed.updated,
+            source = source,
+            limit = limit,
         )
     }
 
-    suspend fun fetchTrending(countryCode: String): AppleTrendingData = withContext(Dispatchers.IO) {
+    suspend fun fetchTrending(countryCode: String, limit: Int = 50): AppleTrendingData = withContext(Dispatchers.IO) {
         val normalizedCountry = countryCode.lowercase().ifBlank { "us" }
-        val marketingSongsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/50/songs.json"
-        val marketingAlbumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/25/albums.json"
-        val itunesSongsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topsongs/limit=50/json"
-        val itunesAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=25/json"
+        val appleLimit = limit.coerceIn(1, 100)
+        val appleAlbumsLimit = (appleLimit / 2).coerceIn(25, 50)
+        val itunesLimit = limit.coerceIn(1, 200)
+        val itunesAlbumsLimit = (itunesLimit / 2).coerceIn(25, 100)
+
+        val marketingSongsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/$appleLimit/songs.json"
+        val marketingAlbumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/$appleAlbumsLimit/albums.json"
+        val itunesSongsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topsongs/limit=$itunesLimit/json"
+        val itunesAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=$itunesAlbumsLimit/json"
 
         val primaryResult = runCatching {
             coroutineScope {
@@ -395,11 +412,11 @@ object AppleMusicTrendingService {
                         runCatching { fetchMarketingToolsFeed(marketingAlbumsUrl) }.getOrNull()
                     }
                 }
-                songsDeferred.await() to albumsDeferred.await()
+                Triple(songsDeferred.await(), albumsDeferred.await(), TrendingDataSource.APPLE_MUSIC)
             }
         }
 
-        val (songsFeed, albumsFeed) = primaryResult.getOrElse { primaryErr ->
+        val (songsFeed, albumsFeed, source) = primaryResult.getOrElse { primaryErr ->
             if (primaryErr is CancellationException) throw primaryErr
             DebugLogManager.logWarn("AppleTrending", "Primary chart feed failed for $normalizedCountry (${primaryErr.message}); using iTunes RSS fallback")
             coroutineScope {
@@ -409,10 +426,11 @@ object AppleMusicTrendingService {
                         runCatching { fetchItunesFeed(itunesAlbumsUrl) }.getOrNull()
                     }
                 }
-                itunesSongsDeferred.await() to itunesAlbumsDeferred.await()
+                Triple(itunesSongsDeferred.await(), itunesAlbumsDeferred.await(), TrendingDataSource.ITUNES)
             }
         }
 
-        buildTrendingData(normalizedCountry, songsFeed, albumsFeed)
+        val effectiveLimit = if (source == TrendingDataSource.APPLE_MUSIC) appleLimit else itunesLimit
+        buildTrendingData(normalizedCountry, songsFeed, albumsFeed, source = source, limit = effectiveLimit)
     }
 }

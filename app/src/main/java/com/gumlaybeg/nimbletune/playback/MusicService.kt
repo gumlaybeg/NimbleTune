@@ -293,11 +293,31 @@ class MusicService : MediaLibraryService(),
     val crossfadeState = MutableStateFlow(CrossfadeTransitionState())
     val autoMixState: StateFlow<AutoMixUiState> = AutoMixEngine.uiState
 
+    @Volatile
+    private var isApplyingAutoMixParams = false
+
+    private fun isPlaybackParamsModified(params: PlaybackParameters): Boolean =
+        kotlin.math.abs(params.speed - 1f) > 0.005f || kotlin.math.abs(params.pitch - 1f) > 0.005f
+
     private fun updateAudioOffload() {
         if (!::player.isInitialized || player.isReleased) return
         val isVideo = currentMediaMetadata.value?.isVideo == true || player.currentMediaItem?.isVideoItem == true
         val wantOffload = dataStore.get(AudioOffload, false)
-        player.setOffloadEnabled(wantOffload && !isVideo && crossfadeMs <= 0 && !autoMixEnabled)
+        val paramsModified = isPlaybackParamsModified(player.playbackParameters)
+        player.setOffloadEnabled(wantOffload && !isVideo && crossfadeMs <= 0 && !autoMixEnabled && !paramsModified)
+    }
+
+    override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
+        if (!isApplyingAutoMixParams && autoMixRestoreJob?.isActive == true) {
+            autoMixRestoreJob?.cancel()
+            autoMixRestoreJob = null
+        }
+        val isVideo = currentMediaMetadata.value?.isVideo == true || player.currentMediaItem?.isVideoItem == true
+        val paramsModified = isPlaybackParamsModified(playbackParameters)
+        if (!player.isReleased) {
+            player.skipSilenceEnabled = !isVideo && !paramsModified && dataStore.get(SkipSilenceKey, false)
+        }
+        updateAudioOffload()
     }
 
     override fun onCreate() {
@@ -1879,14 +1899,28 @@ class MusicService : MediaLibraryService(),
                 if (autoMixPlan.hasAdjustment && !player.isReleased) {
                     autoMixRestoreJob?.cancel()
                     autoMixRestoreJob = scope.launch {
-                        val steps = 20
+                        val steps = 12
+                        var lastAppliedSpeed = entryParams.speed
+                        var lastAppliedPitch = entryParams.pitch
                         for (s in 1..steps) {
                             if (player.isReleased || player.currentMediaItemIndex != nextIndex) break
                             val frac = s.toFloat() / steps.toFloat()
-                            val speed = entryParams.speed + (baseParams.speed - entryParams.speed) * frac
-                            val pitch = entryParams.pitch + (baseParams.pitch - entryParams.pitch) * frac
-                            player.playbackParameters = PlaybackParameters(speed, pitch)
-                            delay(150L)
+                            val speed = (entryParams.speed + (baseParams.speed - entryParams.speed) * frac).coerceIn(0.25f, 2.0f)
+                            val pitch = (entryParams.pitch + (baseParams.pitch - entryParams.pitch) * frac).coerceIn(0.25f, 2.0f)
+                            val shouldApply = s == steps ||
+                                kotlin.math.abs(speed - lastAppliedSpeed) > 0.005f ||
+                                kotlin.math.abs(pitch - lastAppliedPitch) > 0.005f
+                            if (shouldApply) {
+                                isApplyingAutoMixParams = true
+                                try {
+                                    player.playbackParameters = PlaybackParameters(speed, pitch)
+                                    lastAppliedSpeed = speed
+                                    lastAppliedPitch = pitch
+                                } finally {
+                                    isApplyingAutoMixParams = false
+                                }
+                            }
+                            delay(250L)
                         }
                     }
                 }
@@ -2478,9 +2512,11 @@ class MusicService : MediaLibraryService(),
         override fun buildAudioSink(
             context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean
         ): AudioSink {
+            // Force software SonicAudioProcessor instead of vendor AudioTrack.setPlaybackParams,
+            // which stalls or glitches playback on extreme tempo/pitch values and rapid slider drags.
             return DefaultAudioSink.Builder(this@MusicService)
                 .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setEnableAudioTrackPlaybackParams(false)
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(
                         emptyArray(),

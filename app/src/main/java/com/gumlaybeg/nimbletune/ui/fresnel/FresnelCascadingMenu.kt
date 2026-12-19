@@ -1,5 +1,11 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
+import android.graphics.Bitmap
+import android.graphics.Rect as AndroidRect
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
@@ -12,6 +18,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,15 +64,20 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -89,12 +101,77 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.ui.component.findHostActivity
 import com.gumlaybeg.nimbletune.ui.component.interactiveGlassSurface
 import com.gumlaybeg.nimbletune.ui.component.isGlassSupported
 import com.kyant.backdrop.Backdrop
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+
+private fun fastBoxBlurBitmap(source: Bitmap, radius: Int, passes: Int = 3): Bitmap {
+    val w = source.width
+    val h = source.height
+    if (w <= 2 || h <= 2 || radius <= 0) return source
+    val srcPixels = IntArray(w * h)
+    val tmpPixels = IntArray(w * h)
+    source.getPixels(srcPixels, 0, w, 0, 0, w, h)
+    val windowSize = radius * 2 + 1
+    repeat(passes) {
+        // Horizontal pass
+        for (y in 0 until h) {
+            val row = y * w
+            var rSum = 0
+            var gSum = 0
+            var bSum = 0
+            for (k in -radius..radius) {
+                val px = srcPixels[row + k.coerceIn(0, w - 1)]
+                rSum += (px ushr 16) and 0xFF
+                gSum += (px ushr 8) and 0xFF
+                bSum += px and 0xFF
+            }
+            for (x in 0 until w) {
+                tmpPixels[row + x] = (0xFF shl 24) or
+                    ((rSum / windowSize) shl 16) or
+                    ((gSum / windowSize) shl 8) or
+                    (bSum / windowSize)
+                val outPx = srcPixels[row + (x - radius).coerceIn(0, w - 1)]
+                val inPx = srcPixels[row + (x + radius + 1).coerceIn(0, w - 1)]
+                rSum += ((inPx ushr 16) and 0xFF) - ((outPx ushr 16) and 0xFF)
+                gSum += ((inPx ushr 8) and 0xFF) - ((outPx ushr 8) and 0xFF)
+                bSum += (inPx and 0xFF) - (outPx and 0xFF)
+            }
+        }
+        // Vertical pass
+        for (x in 0 until w) {
+            var rSum = 0
+            var gSum = 0
+            var bSum = 0
+            for (k in -radius..radius) {
+                val px = tmpPixels[k.coerceIn(0, h - 1) * w + x]
+                rSum += (px ushr 16) and 0xFF
+                gSum += (px ushr 8) and 0xFF
+                bSum += px and 0xFF
+            }
+            for (y in 0 until h) {
+                srcPixels[y * w + x] = (0xFF shl 24) or
+                    ((rSum / windowSize) shl 16) or
+                    ((gSum / windowSize) shl 8) or
+                    (bSum / windowSize)
+                val outPx = tmpPixels[(y - radius).coerceIn(0, h - 1) * w + x]
+                val inPx = tmpPixels[(y + radius + 1).coerceIn(0, h - 1) * w + x]
+                rSum += ((inPx ushr 16) and 0xFF) - ((outPx ushr 16) and 0xFF)
+                gSum += ((inPx ushr 8) and 0xFF) - ((outPx ushr 8) and 0xFF)
+                bSum += (inPx and 0xFF) - (outPx and 0xFF)
+            }
+        }
+    }
+    val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    out.setPixels(srcPixels, 0, w, 0, 0, w, h)
+    return out
+}
 
 @Immutable
 data class FresnelMenuItem(
@@ -801,12 +878,67 @@ fun FresnelCascadingMenu(
 
                     val useGlass = appearance.liquidGlassEnabled && !appearance.reduceTransparency && isGlassSupported()
                     val resolvedBackdrop = if (backdrop === emptyBackdrop()) null else backdrop
-                    val surfaceMod = if (useGlass) {
+                    val hostContext = LocalContext.current
+                    var capturedBlurBitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+                    val canCaptureBlur = useGlass && resolvedBackdrop == null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+
+                    LaunchedEffect(canCaptureBlur, targetRect) {
+                        if (!canCaptureBlur || capturedBlurBitmap != null || targetRect.width < 16f || targetRect.height < 16f) {
+                            return@LaunchedEffect
+                        }
+                        val window = findHostActivity(hostContext)?.window ?: return@LaunchedEffect
+                        val decor = window.decorView
+                        if (decor.width <= 0 || decor.height <= 0) return@LaunchedEffect
+                        val left = targetRect.left.roundToInt().coerceIn(0, decor.width - 2)
+                        val top = targetRect.top.roundToInt().coerceIn(0, decor.height - 2)
+                        val right = targetRect.right.roundToInt().coerceIn(left + 1, decor.width)
+                        val bottom = targetRect.bottom.roundToInt().coerceIn(top + 1, decor.height)
+                        val scale = 8
+                        val bw = ((right - left) / scale).coerceIn(16, 96)
+                        val bh = ((bottom - top) / scale).coerceIn(16, 160)
+                        val rawBmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
+                        val scope = this
+                        runCatching {
+                            PixelCopy.request(
+                                window,
+                                AndroidRect(left, top, right, bottom),
+                                rawBmp,
+                                { status ->
+                                    if (status == PixelCopy.SUCCESS) {
+                                        scope.launch {
+                                            val blurred = withContext(Dispatchers.Default) {
+                                                fastBoxBlurBitmap(rawBmp, radius = 6, passes = 3)
+                                            }
+                                            if (blurred !== rawBmp && !rawBmp.isRecycled) {
+                                                rawBmp.recycle()
+                                            }
+                                            capturedBlurBitmap = blurred.asImageBitmap()
+                                        }
+                                    } else {
+                                        if (!rawBmp.isRecycled) rawBmp.recycle()
+                                    }
+                                },
+                                Handler(Looper.getMainLooper()),
+                            )
+                        }.onFailure {
+                            if (!rawBmp.isRecycled) rawBmp.recycle()
+                        }
+                    }
+
+                    val hasCapturedBlur = capturedBlurBitmap != null
+                    val frostedTint = if (colors.isDark) {
+                        Color(0xFF1C1C22).copy(alpha = if (hasCapturedBlur) 0.72f else 0.92f)
+                    } else {
+                        Color(0xFFF6F6FA).copy(alpha = if (hasCapturedBlur) 0.74f else 0.94f)
+                    }
+                    val surfaceMod = if (useGlass && resolvedBackdrop != null) {
                         Modifier.interactiveGlassSurface(
                             shape = animatedShape,
                             backdropOverride = resolvedBackdrop,
-                            surfaceTint = colors.container,
+                            surfaceTint = frostedTint,
                         )
+                    } else if (useGlass) {
+                        Modifier.background(frostedTint, animatedShape)
                     } else {
                         Modifier.background(colors.elevatedBackground, animatedShape)
                     }
@@ -849,6 +981,27 @@ fun FresnelCascadingMenu(
                             .then(panelGesture),
                         contentAlignment = AbsoluteAlignment.TopLeft,
                     ) {
+                        capturedBlurBitmap?.let { blurredImg ->
+                            Image(
+                                bitmap = blurredImg,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .let { mod ->
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            mod.blur(26.dp)
+                                        } else {
+                                            mod
+                                        }
+                                    },
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .background(frostedTint),
+                            )
+                        }
                         Box(
                             modifier = Modifier
                                 .requiredWidth(resolvedMenuWidth)

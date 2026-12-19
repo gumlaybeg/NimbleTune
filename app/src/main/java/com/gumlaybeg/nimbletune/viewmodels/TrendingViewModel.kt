@@ -18,6 +18,7 @@ import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
 import com.gumlaybeg.nimbletune.utils.AppleTrendingData
 import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
+import com.gumlaybeg.nimbletune.utils.TrendingDataSource
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
@@ -67,6 +68,9 @@ class TrendingViewModel @Inject constructor(
     val trendingData = MutableStateFlow<AppleTrendingData?>(null)
     val isLoading = MutableStateFlow(true)
     val isRefreshing = MutableStateFlow(false)
+    val isLoadingMore = MutableStateFlow(false)
+    val currentLimit = MutableStateFlow(50)
+    val canLoadMore = MutableStateFlow(false)
     val errorMessage = MutableStateFlow<String?>(null)
     val resolvingItemId = MutableStateFlow<String?>(null)
     val isResolvingChartQueue = MutableStateFlow(false)
@@ -76,7 +80,12 @@ class TrendingViewModel @Inject constructor(
     private var loadJob: Job? = null
 
     init {
-        loadTrending(refresh = false)
+        loadTrending(refresh = false, limit = 50)
+    }
+
+    private fun maxLimitFor(source: TrendingDataSource): Int = when (source) {
+        TrendingDataSource.APPLE_MUSIC -> 100
+        TrendingDataSource.ITUNES -> 200
     }
 
     fun selectTab(tab: TrendingTab) {
@@ -90,28 +99,50 @@ class TrendingViewModel @Inject constructor(
     fun selectCountry(countryCode: String) {
         if (selectedCountry.value == countryCode) return
         selectedCountry.value = countryCode
-        loadTrending(refresh = false)
+        currentLimit.value = 50
+        canLoadMore.value = false
+        loadTrending(refresh = false, limit = 50)
     }
 
     fun refresh() {
-        loadTrending(refresh = true)
+        loadTrending(refresh = true, limit = currentLimit.value)
     }
 
-    private fun loadTrending(refresh: Boolean) {
+    fun loadMore() {
+        if (isLoading.value || isRefreshing.value || isLoadingMore.value || !canLoadMore.value) return
+        val current = trendingData.value ?: return
+        val maxLimit = maxLimitFor(current.source)
+        val nextLimit = (currentLimit.value + 50).coerceAtMost(maxLimit)
+        if (nextLimit <= currentLimit.value) {
+            canLoadMore.value = false
+            return
+        }
+        loadTrending(refresh = false, limit = nextLimit, loadingMore = true)
+    }
+
+    private fun loadTrending(
+        refresh: Boolean,
+        limit: Int = currentLimit.value,
+        loadingMore: Boolean = false,
+    ) {
         loadJob?.cancel()
         lateinit var currentJob: Job
         currentJob = viewModelScope.launch {
-            if (refresh) {
-                isRefreshing.value = true
-            } else {
-                isLoading.value = true
+            when {
+                loadingMore -> isLoadingMore.value = true
+                refresh -> isRefreshing.value = true
+                else -> isLoading.value = true
             }
-            errorMessage.value = null
+            if (!loadingMore) {
+                errorMessage.value = null
+            }
             try {
                 val data = withTimeout(20_000L) {
-                    AppleMusicTrendingService.fetchTrending(selectedCountry.value)
+                    AppleMusicTrendingService.fetchTrending(selectedCountry.value, limit = limit)
                 }
                 trendingData.value = data
+                currentLimit.value = data.limit
+                canLoadMore.value = data.songs.size >= data.limit && data.limit < maxLimitFor(data.source)
                 val activeGenre = selectedGenre.value
                 if (activeGenre != null) {
                     val exists = data.songs.any { s -> s.genres.any { it.equals(activeGenre, ignoreCase = true) } } ||
@@ -124,11 +155,17 @@ class TrendingViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 reportException(e)
-                errorMessage.value = e.localizedMessage ?: context.getString(R.string.trending_load_error)
+                val msg = e.localizedMessage ?: context.getString(R.string.trending_load_error)
+                if (loadingMore && trendingData.value != null) {
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                } else {
+                    errorMessage.value = msg
+                }
             } finally {
                 if (loadJob == currentJob) {
                     isLoading.value = false
                     isRefreshing.value = false
+                    isLoadingMore.value = false
                 }
             }
         }

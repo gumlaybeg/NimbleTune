@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -77,6 +78,8 @@ import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -110,6 +113,7 @@ import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
 import com.gumlaybeg.nimbletune.ui.component.GlassNowPlaying
 import com.gumlaybeg.nimbletune.ui.component.glassContentColor
 import com.gumlaybeg.nimbletune.ui.component.liquidGlass
+import com.gumlaybeg.nimbletune.ui.component.rememberAdaptiveMiniPlayerGlassStyle
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
@@ -209,7 +213,8 @@ fun MiniPlayer(
         ?: return
 
     val pillShape = remember { RoundedCornerShape(percent = 50) }
-    val contentColor = glassContentColor()
+    var pillBounds by remember { mutableStateOf<Rect?>(null) }
+    val adaptiveGlass = rememberAdaptiveMiniPlayerGlassStyle(pillBoundsInWindow = pillBounds)
 
     Box(
         contentAlignment = Alignment.Center,
@@ -226,7 +231,7 @@ fun MiniPlayer(
             canSkipNext = canSkipNext,
             canSkipPrevious = canSkipPrevious,
             swipeToSkipEnabled = swipeToSkipEnabled,
-            contentColor = contentColor,
+            contentColor = adaptiveGlass.contentColor,
             onPlayPause = {
                 if (playbackState == Player.STATE_ENDED) {
                     playerConnection.player.seekTo(0, 0)
@@ -243,7 +248,11 @@ fun MiniPlayer(
             onPullEnd = onPullEnd,
             modifier = Modifier
                 .fillMaxWidth()
-                .liquidGlass(shape = pillShape),
+                .onGloballyPositioned { pillBounds = it.boundsInWindow() }
+                .liquidGlass(
+                    shape = pillShape,
+                    surfaceTint = adaptiveGlass.surfaceTint,
+                ),
         )
     }
 }

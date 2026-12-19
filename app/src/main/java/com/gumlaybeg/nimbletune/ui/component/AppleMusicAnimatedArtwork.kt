@@ -25,6 +25,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
@@ -32,6 +33,7 @@ import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -501,14 +503,20 @@ fun AnimatedAlbumArtwork(
 ) {
     if (!enabled || albumTitle.isBlank()) return
 
-    var streamUrl by remember(albumTitle, artistName) { mutableStateOf<String?>(null) }
+    var candidateUrls by remember(albumTitle, artistName) { mutableStateOf<List<String>>(emptyList()) }
+    var candidateIndex by remember(albumTitle, artistName) { mutableIntStateOf(0) }
+
     LaunchedEffect(albumTitle, artistName, enabled) {
         val motion = AppleMusicAnimatedArtworkResolver.resolveMotionArtwork(albumTitle, artistName)
-        val rawUrl = motion?.animatedTall ?: motion?.animated ?: motion?.animatedRaw
-        streamUrl = rawUrl?.let { AppleMusicAnimatedArtworkResolver.selectHighestResHlsVariant(it) }
+        candidateUrls = listOfNotNull(
+            motion?.animatedTall,
+            motion?.animated,
+            motion?.animatedRaw,
+        ).distinct()
+        candidateIndex = 0
     }
 
-    val url = streamUrl ?: return
+    val url = candidateUrls.getOrNull(candidateIndex) ?: return
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -533,12 +541,15 @@ fun AnimatedAlbumArtwork(
                 ),
             )
 
+        // Keep the master HLS playlist so ExoPlayer skips unsupported HDR/Dolby Vision codecs
+        // while selecting the highest decodable H.264/HEVC bitrate (1080p+ when available).
         val trackSelector = DefaultTrackSelector(context).apply {
             parameters = buildUponParameters()
+                .setPreferredVideoMimeTypes("video/avc", "video/hevc")
                 .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-                .setMinVideoSize(1080, 1080)
                 .setForceHighestSupportedBitrate(true)
                 .setExceedVideoConstraintsIfNecessary(true)
+                .setExceedRendererCapabilitiesIfNecessary(false)
                 .build()
         }
 
@@ -572,10 +583,20 @@ fun AnimatedAlbumArtwork(
         label = "animatedAlbumArtworkAlpha",
     )
 
-    DisposableEffect(exoPlayer) {
+    DisposableEffect(exoPlayer, url) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 hasRenderedFirstFrame = true
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                DebugLogManager.logWarn(
+                    "MotionArtwork",
+                    "Failed playing animated cover [$albumTitle] (${error.errorCodeName}): ${error.cause?.message ?: error.message}",
+                )
+                if (candidateIndex + 1 < candidateUrls.size) {
+                    candidateIndex += 1
+                }
             }
 
             override fun onVideoSizeChanged(videoSize: VideoSize) {

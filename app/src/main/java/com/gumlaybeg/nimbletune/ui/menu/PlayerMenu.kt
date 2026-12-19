@@ -848,12 +848,36 @@ fun PitchTempoDialog(
 
     val applyParams: (Float, Float) -> Unit = { speedVal, semitonesVal ->
         val safeSpeed = speedVal.coerceIn(0.25f, 2.0f)
-        val safePitch = 2f.pow(semitonesVal.coerceIn(-12f, 12f) / 12f)
-        playerConnection.player.playbackParameters = PlaybackParameters(safeSpeed, safePitch)
+        val safePitch = 2f.pow(semitonesVal.coerceIn(-12f, 12f) / 12f).coerceIn(0.5f, 2.0f)
+        val current = playerConnection.player.playbackParameters
+        if (abs(current.speed - safeSpeed) > 0.002f || abs(current.pitch - safePitch) > 0.002f) {
+            playerConnection.player.playbackParameters = PlaybackParameters(safeSpeed, safePitch)
+        }
+    }
+
+    var pendingApplyTick by remember { mutableIntStateOf(0) }
+    var lastAppliedTick by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(pendingApplyTick) {
+        if (pendingApplyTick != lastAppliedTick) {
+            kotlinx.coroutines.delay(55L)
+            applyParams(tempo, pitchSemitones)
+            lastAppliedTick = pendingApplyTick
+        }
+    }
+
+    val latestTempo by androidx.compose.runtime.rememberUpdatedState(tempo)
+    val latestPitchSt by androidx.compose.runtime.rememberUpdatedState(pitchSemitones)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            if (pendingApplyTick != lastAppliedTick) {
+                applyParams(latestTempo, latestPitchSt)
+            }
+        }
     }
 
     val updatePlaybackParameters: () -> Unit = {
-        applyParams(tempo, pitchSemitones)
+        pendingApplyTick += 1
     }
 
     val formatPitchValue: (Float, PitchDisplayUnit) -> String = { st, unit ->

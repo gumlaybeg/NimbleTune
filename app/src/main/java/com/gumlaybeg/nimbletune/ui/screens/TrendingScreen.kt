@@ -82,6 +82,7 @@ import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
 import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
+import com.gumlaybeg.nimbletune.utils.TrendingDataSource
 import com.gumlaybeg.nimbletune.viewmodels.TrendingTab
 import com.gumlaybeg.nimbletune.viewmodels.TrendingViewModel
 
@@ -105,6 +106,8 @@ fun TrendingScreen(
     val trendingData by viewModel.trendingData.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
+    val isLoadingMore by viewModel.isLoadingMore.collectAsState()
+    val canLoadMore by viewModel.canLoadMore.collectAsState()
     val errorMessage by viewModel.errorMessage.collectAsState()
     val resolvingItemId by viewModel.resolvingItemId.collectAsState()
     val isResolvingChartQueue by viewModel.isResolvingChartQueue.collectAsState()
@@ -364,6 +367,52 @@ fun TrendingScreen(
                         if (index < filteredArtists.lastIndex) {
                             FresnelHairlineDivider(insetStart = DividerInsetStart)
                         }
+                    }
+                }
+
+                trendingData?.let { data ->
+                    if (canLoadMore && errorMessage == null) {
+                        item(key = "trending_load_more") {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 18.dp, bottom = 6.dp, start = 16.dp, end = 16.dp),
+                            ) {
+                                FresnelButton(
+                                    onClick = viewModel::loadMore,
+                                    enabled = !isLoadingMore,
+                                    emphasis = FresnelEmphasis.Regular,
+                                    size = FresnelButtonSize.Medium,
+                                    modifier = Modifier.testTag("trending_load_more"),
+                                ) {
+                                    if (isLoadingMore) {
+                                        CircularProgressIndicator(
+                                            strokeWidth = 2.dp,
+                                            color = fresnelColors.accent,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    Text(text = stringResource(R.string.trending_load_more))
+                                }
+                            }
+                        }
+                    }
+
+                    item(key = "trending_source_attribution") {
+                        val attributionRes = when (data.source) {
+                            TrendingDataSource.APPLE_MUSIC -> R.string.trending_data_from_apple_music
+                            TrendingDataSource.ITUNES -> R.string.trending_data_from_itunes
+                        }
+                        Text(
+                            text = stringResource(attributionRes),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = fresnelColors.secondaryContent.copy(alpha = 0.72f),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 14.dp, bottom = 8.dp, start = 16.dp, end = 16.dp),
+                        )
                     }
                 }
             }

@@ -1,9 +1,18 @@
 package com.gumlaybeg.nimbletune.ui.component
 
+import android.app.Activity
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.graphics.Rect as AndroidRect
 import android.os.Build
+import android.os.Handler
+import android.os.HandlerThread
+import android.view.PixelCopy
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -40,10 +49,17 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import android.app.ActivityManager
 import android.content.Context
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.drawBackdrop
@@ -119,6 +135,153 @@ fun isLowEndDevice(context: Context): Boolean {
 @Composable
 fun glassContentColor(): Color =
     if (isGlassOverDarkBackdrop()) Color.White else Color.Black
+
+internal fun findHostActivity(context: Context): Activity? {
+    var current: Context? = context
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
+data class AdaptiveMiniPlayerGlassStyle(
+    val contentColor: Color,
+    val surfaceTint: Color?,
+    val isDarkGlass: Boolean,
+)
+
+/**
+ * Samples the actual pixels immediately behind/above a floating Liquid Glass miniplayer pill
+ * and smoothly crossfades its tint and foreground content between light and dark.
+ * Active only when Liquid Glass is enabled.
+ */
+@Composable
+fun rememberAdaptiveMiniPlayerGlassStyle(
+    pillBoundsInWindow: Rect?,
+    enabled: Boolean = true,
+): AdaptiveMiniPlayerGlassStyle {
+    val useGlass = enabled && LocalLiquidGlassEnabled.current && isGlassSupported() && !LocalReduceDynamicBlur.current
+    val fallbackIsDark = isGlassOverDarkBackdrop()
+    if (!useGlass) {
+        return AdaptiveMiniPlayerGlassStyle(
+            contentColor = if (fallbackIsDark) Color.White else Color.Black,
+            surfaceTint = null,
+            isDarkGlass = fallbackIsDark,
+        )
+    }
+
+    val context = LocalContext.current
+    val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lowEndDevice = remember(context) { isLowEndDevice(context) }
+    val glassPerformance = LocalGlassPerformance.current || lowEndDevice
+
+    var sampledIsDark by remember { mutableStateOf<Boolean?>(null) }
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE -> isResumed = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val canSamplePixels = !glassPerformance && isResumed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+    LaunchedEffect(canSamplePixels, pillBoundsInWindow != null, view) {
+        if (!canSamplePixels) {
+            sampledIsDark = null
+            return@LaunchedEffect
+        }
+        val window = findHostActivity(context)?.window ?: return@LaunchedEffect
+        val sampleWidth = 16
+        val sampleHeight = 3
+        val bitmap = Bitmap.createBitmap(sampleWidth, sampleHeight, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(sampleWidth * sampleHeight)
+        val thread = HandlerThread("GlassLumaSampler").apply { start() }
+        val handler = Handler(thread.looper)
+
+        try {
+            while (true) {
+                val bounds = pillBoundsInWindow
+                if (bounds != null && !bounds.isEmpty && view.isAttachedToWindow && view.width > 0 && view.height > 0) {
+                    val left = bounds.left.toInt().coerceIn(0, (view.width - 2).coerceAtLeast(0))
+                    val right = bounds.right.toInt().coerceIn(left + 1, view.width)
+                    // Sample a thin strip just above the floating pill to avoid sampling the pill's own glass tint.
+                    val stripBottom = (bounds.top.toInt() - 3).coerceIn(2, view.height)
+                    val stripTop = (stripBottom - 12).coerceIn(0, stripBottom - 1)
+                    val sampleRect = AndroidRect(left, stripTop, right, stripBottom)
+
+                    runCatching {
+                        PixelCopy.request(
+                            window,
+                            sampleRect,
+                            bitmap,
+                            { result ->
+                                if (result == PixelCopy.SUCCESS) {
+                                    bitmap.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight)
+                                    var lumSum = 0.0
+                                    var count = 0
+                                    for (px in pixels) {
+                                        val a = (px ushr 24) and 0xFF
+                                        if (a < 16) continue
+                                        val r = ((px ushr 16) and 0xFF) / 255.0
+                                        val g = ((px ushr 8) and 0xFF) / 255.0
+                                        val b = (px and 0xFF) / 255.0
+                                        lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
+                                        count++
+                                    }
+                                    if (count > 0) {
+                                        val avgLum = lumSum / count
+                                        val currentDark = sampledIsDark ?: fallbackIsDark
+                                        // Hysteresis prevents rapid flipping on mid-gray content.
+                                        sampledIsDark = when {
+                                            currentDark && avgLum > 0.56 -> false
+                                            !currentDark && avgLum < 0.44 -> true
+                                            else -> currentDark
+                                        }
+                                    }
+                                }
+                            },
+                            handler,
+                        )
+                    }
+                }
+                delay(280L)
+            }
+        } finally {
+            thread.quitSafely()
+            if (!bitmap.isRecycled) bitmap.recycle()
+        }
+    }
+
+    val targetIsDark = if (AmbientGlassBackdrop.isDarkOverride == true) {
+        true
+    } else {
+        sampledIsDark ?: fallbackIsDark
+    }
+
+    val darkFraction by animateFloatAsState(
+        targetValue = if (targetIsDark) 1f else 0f,
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        label = "adaptiveMiniPlayerGlassFade",
+    )
+
+    val lightTint = Color(0xFFFAFAFA).copy(alpha = 0.62f)
+    val darkTint = Color(0xFF121216).copy(alpha = 0.58f)
+    return AdaptiveMiniPlayerGlassStyle(
+        contentColor = lerp(Color.Black, Color.White, darkFraction),
+        surfaceTint = lerp(lightTint, darkTint, darkFraction),
+        isDarkGlass = targetIsDark,
+    )
+}
 
 @Composable
 fun glassIndicatorColor(): Color {

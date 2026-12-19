@@ -35,9 +35,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,7 +50,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -111,6 +116,8 @@ fun GlassNavBar(
     val standaloneIndex = tabs.lastIndex
 
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
+    var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
+    val adaptiveMiniGlass = rememberAdaptiveMiniPlayerGlassStyle(pillBoundsInWindow = miniPlayerBounds)
 
     FloatingTabBar(
         selectedTabKey = selectedIndex,
@@ -133,7 +140,7 @@ fun GlassNavBar(
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
                     swipeToSkipEnabled = swipeToSkipEnabled,
-                    contentColor = contentColor,
+                    contentColor = adaptiveMiniGlass.contentColor,
                     onPlayPause = onPlayPause,
                     onNext = onNext,
                     onPrevious = onPrevious,
@@ -141,7 +148,9 @@ fun GlassNavBar(
                     onDismiss = onDismiss,
                     onPullDelta = onPullDelta,
                     onPullEnd = onPullEnd,
-                    modifier = accessoryModifier.then(glassSurface()),
+                    modifier = accessoryModifier
+                        .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
+                        .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
                 )
             }
         },
@@ -155,7 +164,7 @@ fun GlassNavBar(
                     canSkipNext = canSkipNext,
                     canSkipPrevious = canSkipPrevious,
                     swipeToSkipEnabled = swipeToSkipEnabled,
-                    contentColor = contentColor,
+                    contentColor = adaptiveMiniGlass.contentColor,
                     onPlayPause = onPlayPause,
                     onNext = onNext,
                     onPrevious = onPrevious,
@@ -165,7 +174,8 @@ fun GlassNavBar(
                     onPullEnd = onPullEnd,
                     modifier = accessoryModifier
                         .fillMaxWidth()
-                        .then(glassSurface()),
+                        .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
+                        .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
                 )
             }
         },
