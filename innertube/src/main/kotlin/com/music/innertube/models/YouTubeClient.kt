@@ -74,6 +74,8 @@ data class YouTubeClient(
 
     fun isNativeClient(): Boolean = clientName.uppercase(Locale.US) in NATIVE_CLIENT_NAMES
 
+    fun profileKey(): String = "$clientName:$clientVersion:${friendlyName ?: clientId}"
+
     companion object {
         const val USER_AGENT_WEB = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0"
         const val USER_AGENT_MOBILE_WEB = "Mozilla/5.0 (Android 14; Mobile; rv:140.0) Gecko/140.0 Firefox/140.0"
@@ -164,7 +166,11 @@ data class YouTubeClient(
             clientVersion = "21.03.1",
             clientId = "5",
             userAgent = "com.google.ios.youtube/21.03.1 (iPhone16,2; U; CPU iOS 18_2 like Mac OS X;)",
+            osName = "iOS",
             osVersion = "18.2.22C152",
+            deviceMake = "Apple",
+            deviceModel = "iPhone16,2",
+            friendlyName = "iOS",
         )
 
         val MOBILE = YouTubeClient(
@@ -228,6 +234,7 @@ data class YouTubeClient(
             friendlyName = "Android VR 1.61",
             loginSupported = false,
             useSignatureTimestamp = false,
+            includeUserAgentInContext = true,
         )
 
         val ANDROID_VR_1_43_32 = YouTubeClient(
@@ -246,6 +253,7 @@ data class YouTubeClient(
             friendlyName = "Android VR 1.43",
             loginSupported = false,
             useSignatureTimestamp = false,
+            includeUserAgentInContext = true,
         )
 
         val ANDROID_CREATOR = YouTubeClient(

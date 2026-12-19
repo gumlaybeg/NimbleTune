@@ -7,20 +7,30 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.datasource.DataSpec
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.ConnectionPool
 import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URLEncoder
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -46,6 +56,13 @@ data class TrackAudioAnalysis(
         val KEY_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     }
 }
+
+data class QueueTrackMeta(
+    val mediaId: String,
+    val title: String?,
+    val artist: String?,
+    val durationSec: Int? = null,
+)
 
 data class AutoMixPlan(
     val speedMultiplier: Float = 1f,
@@ -111,16 +128,30 @@ data class AutoMixUiState(
 )
 
 /**
- * Lightweight on-device BPM & musical key analyzer using Android MediaExtractor + MediaCodec.
- * Reads from local files, ExoPlayer SimpleCache, authenticated HTTP headers, or ranged OkHttp cache.
+ * Fast BPM & musical key analyzer powered by batch ReccoBeats API lookups with on-device
+ * MediaExtractor + MediaCodec fallback for offline/unlisted/local tracks.
  */
 object AutoMixEngine {
     private const val TAG = "AutoMixEngine"
+    private const val RECCO_BASE_URL = "https://api.reccobeats.com/v1"
+    private const val RECCO_MISS_TTL_MS = 10 * 60_000L
+    private const val RECCO_RATE_LIMIT_COOLDOWN_MS = 15_000L
+    private const val MAX_PREFETCH_TRACKS = 14
+    private const val BATCH_AUDIO_FEATURES_CHUNK = 25
+
     private const val MAX_DECODE_SECONDS = 22.0
     private const val MAX_SAMPLES = 48_000 * 22
     private const val ENVELOPE_HOP = 1024
     private const val MAX_ATTEMPTS_PER_TRACK = 2
-    private const val PARTIAL_DOWNLOAD_MAX_BYTES = 1_572_864L // 1.5 MB slice (~60-90s of compressed audio)
+    private const val PARTIAL_DOWNLOAD_MAX_BYTES = 1_572_864L // 1.5 MB slice
+
+    private data class ReccoTrackCandidate(
+        val id: String,
+        val spotifyId: String?,
+        val isrc: String?,
+    )
+
+    private class HttpStatusException(val code: Int) : IllegalStateException("HTTP $code")
 
     // Krumhansl-Schmuckler tonal hierarchy templates (C major / C minor)
     private val MAJOR_PROFILE = doubleArrayOf(
@@ -130,9 +161,24 @@ object AutoMixEngine {
         6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17
     )
 
+    private val reccoClient by lazy {
+        YTPlayerUtils.createPlaybackOkHttpClient()
+            .newBuilder()
+            .connectionPool(ConnectionPool(4, 3, TimeUnit.MINUTES))
+            .connectTimeout(6, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
+            .callTimeout(10, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val analysisCache = ConcurrentHashMap<String, TrackAudioAnalysis>()
+    private val reccoCandidateCache = ConcurrentHashMap<String, ReccoTrackCandidate>()
+    private val reccoMissCache = ConcurrentHashMap<String, Long>()
     private val attemptCounts = ConcurrentHashMap<String, Int>()
     private val lastFailureReason = ConcurrentHashMap<String, String>()
+    @Volatile
+    private var reccoRateLimitedUntilMs = 0L
+
     private val _uiState = MutableStateFlow(AutoMixUiState())
     val uiState: StateFlow<AutoMixUiState> = _uiState.asStateFlow()
 
@@ -146,19 +192,126 @@ object AutoMixEngine {
 
     fun clearCache() {
         analysisCache.clear()
+        reccoCandidateCache.clear()
+        reccoMissCache.clear()
         attemptCounts.clear()
         lastFailureReason.clear()
+        reccoRateLimitedUntilMs = 0L
         _uiState.value = AutoMixUiState(enabled = _uiState.value.enabled, crossfadeMs = _uiState.value.crossfadeMs)
+    }
+
+    /**
+     * Searches ReccoBeats in bounded parallel and batch-fetches BPM & key for multiple queued tracks
+     * in a single `/audio-features?ids=...` request.
+     */
+    suspend fun prefetchQueueMetadata(tracks: List<QueueTrackMeta>): Int {
+        if (tracks.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        if (now < reccoRateLimitedUntilMs) return 0
+
+        val pending = tracks
+            .asSequence()
+            .distinctBy { it.mediaId }
+            .filter { track ->
+                !track.title.isNullOrBlank() &&
+                    !track.mediaId.startsWith("LA") &&
+                    analysisCache[track.mediaId] == null &&
+                    (reccoMissCache[track.mediaId]?.let { now - it < RECCO_MISS_TTL_MS } != true)
+            }
+            .take(MAX_PREFETCH_TRACKS)
+            .toList()
+
+        if (pending.isEmpty()) return 0
+
+        val semaphore = Semaphore(4)
+        val matchedPairs: List<Pair<String, ReccoTrackCandidate>> = coroutineScope {
+            pending.map { track ->
+                async {
+                    val existing = reccoCandidateCache[track.mediaId]
+                    if (existing != null) {
+                        track.mediaId to existing
+                    } else {
+                        semaphore.withPermit {
+                            val candidate = runCatching { searchReccoTrack(track) }.getOrNull()
+                            if (candidate != null) {
+                                reccoCandidateCache[track.mediaId] = candidate
+                                track.mediaId to candidate
+                            } else {
+                                reccoMissCache[track.mediaId] = System.currentTimeMillis()
+                                null
+                            }
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+
+        if (matchedPairs.isEmpty()) return 0
+
+        var resolvedCount = 0
+        for (chunk in matchedPairs.chunked(BATCH_AUDIO_FEATURES_CHUNK)) {
+            if (System.currentTimeMillis() < reccoRateLimitedUntilMs) break
+            val fetched = runCatching { fetchBatchAudioFeatures(chunk) }.getOrNull().orEmpty()
+            for ((mediaId, _) in chunk) {
+                val analysis = fetched[mediaId]
+                if (analysis != null) {
+                    analysisCache[mediaId] = analysis
+                    attemptCounts.remove(mediaId)
+                    lastFailureReason.remove(mediaId)
+                    reccoMissCache.remove(mediaId)
+                    resolvedCount++
+                } else {
+                    reccoMissCache[mediaId] = System.currentTimeMillis()
+                }
+            }
+        }
+
+        if (resolvedCount > 0) {
+            DebugLogManager.logInfo(
+                TAG,
+                "Batch fetched BPM & Key via API for $resolvedCount/${pending.size} queue tracks"
+            )
+        }
+        return resolvedCount
     }
 
     fun analyzeIfNeeded(
         context: Context,
         mediaId: String,
+        title: String? = null,
+        artist: String? = null,
+        durationSec: Int? = null,
         localPath: String? = null,
         streamUrl: String? = null,
         downloadCache: SimpleCache? = null,
+        onStreamUrlRejected: ((String) -> Unit)? = null,
     ): TrackAudioAnalysis? {
         analysisCache[mediaId]?.let { return it }
+
+        val hasLocal = !localPath.isNullOrBlank()
+        val now = System.currentTimeMillis()
+        val canTryRecco = !title.isNullOrBlank() &&
+            now >= reccoRateLimitedUntilMs &&
+            (reccoMissCache[mediaId]?.let { now - it < RECCO_MISS_TTL_MS } != true)
+
+        // For streaming tracks, prefer the zero-download ReccoBeats API first.
+        if (!hasLocal && canTryRecco) {
+            val apiResult = runCatching {
+                fetchSingleViaReccoBeats(QueueTrackMeta(mediaId, title, artist, durationSec))
+            }.getOrNull()
+            if (apiResult != null) {
+                analysisCache[mediaId] = apiResult
+                attemptCounts.remove(mediaId)
+                lastFailureReason.remove(mediaId)
+                reccoMissCache.remove(mediaId)
+                DebugLogManager.logInfo(
+                    TAG,
+                    "[$mediaId] Analyzed (${apiResult.source}): BPM=${apiResult.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${apiResult.keyLabel ?: "?"}"
+                )
+                return apiResult
+            }
+            reccoMissCache[mediaId] = System.currentTimeMillis()
+        }
 
         val attempts = attemptCounts[mediaId] ?: 0
         if (attempts >= MAX_ATTEMPTS_PER_TRACK) return null
@@ -166,7 +319,6 @@ object AutoMixEngine {
         val cachedBytes = runCatching {
             downloadCache?.getCachedBytes(mediaId, 0, PARTIAL_DOWNLOAD_MAX_BYTES) ?: 0L
         }.getOrDefault(0L)
-        val hasLocal = !localPath.isNullOrBlank()
         val hasHttp = !streamUrl.isNullOrBlank() && streamUrl.startsWith("http")
         val hasUsableCache = cachedBytes >= 196_608L
         if (!hasLocal && !hasHttp && !hasUsableCache) {
@@ -193,6 +345,13 @@ object AutoMixEngine {
                 }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
             }
 
+            // 1b. If local decode failed and metadata is present, try ReccoBeats API as fallback
+            if (decoded == null && hasLocal && canTryRecco) {
+                decoded = runCatching {
+                    fetchSingleViaReccoBeats(QueueTrackMeta(mediaId, title, artist, durationSec))
+                }.getOrNull()
+            }
+
             // 2. ExoPlayer SimpleCache span reader via MediaDataSource
             if (decoded == null && downloadCache != null && hasUsableCache) {
                 decoded = runCatching {
@@ -214,7 +373,12 @@ object AutoMixEngine {
             if (decoded == null && hasHttp) {
                 decoded = runCatching {
                     analyzeViaRangedDownload(context, mediaId, streamUrl!!)
-                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+                }.onFailure { t ->
+                    errorReason = t.message ?: t.javaClass.simpleName
+                    if (t is HttpStatusException && (t.code == 403 || t.code == 401 || t.code == 410)) {
+                        onStreamUrlRejected?.invoke(mediaId)
+                    }
+                }.getOrNull()
             }
 
             decoded
@@ -240,6 +404,299 @@ object AutoMixEngine {
             null
         }
     }
+
+    private fun fetchSingleViaReccoBeats(meta: QueueTrackMeta): TrackAudioAnalysis? {
+        val candidate = reccoCandidateCache[meta.mediaId] ?: searchReccoTrack(meta)?.also {
+            reccoCandidateCache[meta.mediaId] = it
+        } ?: return null
+        val batch = fetchBatchAudioFeatures(listOf(meta.mediaId to candidate))
+        return batch[meta.mediaId]
+    }
+
+    private fun searchReccoTrack(meta: QueueTrackMeta): ReccoTrackCandidate? {
+        val rawTitle = meta.title?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        val cleanArtist = cleanArtistText(meta.artist.orEmpty())
+        val cleanedTitle = stripLeadingArtist(cleanSearchTitle(rawTitle), cleanArtist)
+        if (cleanedTitle.isBlank()) return null
+
+        val primaryQuery = if (cleanArtist.isNotBlank() && !cleanedTitle.contains(cleanArtist, ignoreCase = true)) {
+            "$cleanedTitle $cleanArtist"
+        } else {
+            cleanedTitle
+        }
+
+        val firstHits = executeTrackSearch(primaryQuery)
+        findBestReccoMatch(firstHits, rawTitle, cleanedTitle, cleanArtist, meta.durationSec)?.let { return it }
+
+        // Retry with base title before dash/colon subtitle if initial query missed
+        val simplifiedTitle = cleanedTitle.substringBefore(" - ").substringBefore(": ").trim()
+        if (simplifiedTitle.isNotBlank() && simplifiedTitle != cleanedTitle) {
+            val fallbackQuery = if (cleanArtist.isNotBlank()) "$simplifiedTitle $cleanArtist" else simplifiedTitle
+            val secondHits = executeTrackSearch(fallbackQuery)
+            findBestReccoMatch(secondHits, rawTitle, simplifiedTitle, cleanArtist, meta.durationSec)?.let { return it }
+        }
+        return null
+    }
+
+    private fun executeTrackSearch(query: String): JSONArray? {
+        if (System.currentTimeMillis() < reccoRateLimitedUntilMs) return null
+        val encoded = URLEncoder.encode(query, "UTF-8")
+        val url = "$RECCO_BASE_URL/track/search?searchText=$encoded&page=0&size=8"
+        val req = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "NimbleTune/1.0 (Android)")
+            .get()
+            .build()
+        reccoClient.newCall(req).execute().use { resp ->
+            if (resp.code == 429) {
+                reccoRateLimitedUntilMs = System.currentTimeMillis() + RECCO_RATE_LIMIT_COOLDOWN_MS
+                return null
+            }
+            if (!resp.isSuccessful) return null
+            val body = resp.body?.string()?.trim().orEmpty()
+            if (body.isEmpty()) return null
+            return when {
+                body.startsWith("{") -> JSONObject(body).optJSONArray("content")
+                body.startsWith("[") -> JSONArray(body)
+                else -> null
+            }
+        }
+    }
+
+    private fun findBestReccoMatch(
+        content: JSONArray?,
+        rawTitle: String,
+        cleanedTitle: String,
+        cleanArtist: String,
+        durationSec: Int?,
+    ): ReccoTrackCandidate? {
+        if (content == null || content.length() == 0) return null
+
+        val normTargetTitle = normalizeForMatch(cleanedTitle)
+        if (normTargetTitle.isBlank()) return null
+        val targetTokens = normTargetTitle.split(' ').filter { it.length > 1 }.toSet()
+            .ifEmpty { normTargetTitle.split(' ').filter { it.isNotBlank() }.toSet() }
+        val rawLower = rawTitle.lowercase(Locale.ROOT)
+        val requiredVersionTags = VERSION_TAGS.filter { rawLower.contains(it) }.toSet()
+        val normTargetArtists = cleanArtist.lowercase(Locale.ROOT)
+            .split(ARTIST_SPLIT_REGEX)
+            .map { normalizeForMatch(it) }
+            .filter { it.isNotBlank() }
+
+        var bestCandidate: ReccoTrackCandidate? = null
+        var bestScore = Int.MIN_VALUE
+
+        for (i in 0 until content.length()) {
+            val item = content.optJSONObject(i) ?: continue
+            val id = item.optString("id").trim()
+            if (id.isEmpty()) continue
+
+            val candRawTitle = item.optString("trackTitle").ifBlank { item.optString("title") }.trim()
+            if (candRawTitle.isEmpty()) continue
+
+            val candLower = candRawTitle.lowercase(Locale.ROOT)
+            val unexpectedTag = VERSION_TAGS.any { tag -> tag !in requiredVersionTags && candLower.contains(tag) }
+            if (unexpectedTag) continue
+
+            val normCandTitle = normalizeForMatch(cleanSearchTitle(candRawTitle))
+            if (normCandTitle.isBlank()) continue
+            val candTokens = normCandTitle.split(' ').filter { it.length > 1 }.toSet()
+                .ifEmpty { normCandTitle.split(' ').filter { it.isNotBlank() }.toSet() }
+
+            val overlap = if (targetTokens.isNotEmpty()) {
+                targetTokens.intersect(candTokens).size.toDouble() / targetTokens.size.toDouble()
+            } else 0.0
+            val exactTitle = normCandTitle == normTargetTitle
+            val containsTitle = normCandTitle.contains(normTargetTitle) || normTargetTitle.contains(normCandTitle)
+            if (!exactTitle && !containsTitle && overlap < 0.55) continue
+
+            var score = when {
+                exactTitle -> 100
+                containsTitle -> 70
+                else -> (overlap * 65.0).roundToInt()
+            }
+
+            if (normTargetArtists.isNotEmpty()) {
+                val artistsArr = item.optJSONArray("artists")
+                val candArtists = buildList {
+                    if (artistsArr != null) {
+                        for (a in 0 until artistsArr.length()) {
+                            val name = artistsArr.optJSONObject(a)?.optString("name")?.trim().orEmpty()
+                            if (name.isNotEmpty()) add(normalizeForMatch(name))
+                        }
+                    }
+                }
+                val candArtistBlob = candArtists.joinToString(" ")
+                val exactArtist = normTargetArtists.any { ta -> candArtists.any { ca -> ca == ta } }
+                val partialArtist = normTargetArtists.any { ta ->
+                    candArtistBlob.contains(ta) || candArtists.any { ca -> ca.isNotBlank() && ta.contains(ca) }
+                }
+                when {
+                    exactArtist -> score += 60
+                    partialArtist -> score += 35
+                    candArtists.isNotEmpty() -> continue
+                }
+            }
+
+            val candDurationMs = item.optLong("durationMs", -1L)
+            if (durationSec != null && durationSec > 0 && candDurationMs > 0L) {
+                val candSec = (candDurationMs / 1000L).toInt()
+                val diff = abs(candSec - durationSec)
+                if (diff > 40 && !exactTitle) continue
+                score += when {
+                    diff <= 5 -> 25
+                    diff <= 15 -> 12
+                    diff <= 30 -> 4
+                    else -> -15
+                }
+            }
+
+            if (score > bestScore) {
+                bestScore = score
+                bestCandidate = ReccoTrackCandidate(
+                    id = id,
+                    spotifyId = extractSpotifyTrackId(item.optString("href")),
+                    isrc = item.optString("isrc").trim().takeIf { it.isNotEmpty() },
+                )
+            }
+        }
+
+        return bestCandidate
+    }
+
+    private fun fetchBatchAudioFeatures(
+        items: List<Pair<String, ReccoTrackCandidate>>,
+    ): Map<String, TrackAudioAnalysis> {
+        if (items.isEmpty() || System.currentTimeMillis() < reccoRateLimitedUntilMs) return emptyMap()
+        val idsParam = items.joinToString(",") { it.second.id }
+        val url = "$RECCO_BASE_URL/audio-features?ids=$idsParam"
+        val req = Request.Builder()
+            .url(url)
+            .header("Accept", "application/json")
+            .header("User-Agent", "NimbleTune/1.0 (Android)")
+            .get()
+            .build()
+
+        val featuresArray: JSONArray? = reccoClient.newCall(req).execute().use { resp ->
+            if (resp.code == 429) {
+                reccoRateLimitedUntilMs = System.currentTimeMillis() + RECCO_RATE_LIMIT_COOLDOWN_MS
+                return emptyMap()
+            }
+            if (!resp.isSuccessful) return emptyMap()
+            val body = resp.body?.string()?.trim().orEmpty()
+            if (body.isEmpty()) return emptyMap()
+            when {
+                body.startsWith("{") -> {
+                    val root = JSONObject(body)
+                    root.optJSONArray("content") ?: root.optJSONArray("data")
+                }
+                body.startsWith("[") -> JSONArray(body)
+                else -> null
+            }
+        }
+
+        if (featuresArray == null || featuresArray.length() == 0) return emptyMap()
+
+        val byTrackId = HashMap<String, MutableList<String>>(items.size)
+        val bySpotifyId = HashMap<String, MutableList<String>>(items.size)
+        val byIsrc = HashMap<String, MutableList<String>>(items.size)
+        for ((mediaId, candidate) in items) {
+            byTrackId.getOrPut(candidate.id) { mutableListOf() }.add(mediaId)
+            candidate.spotifyId?.let { sp ->
+                bySpotifyId.getOrPut(sp) { mutableListOf() }.add(mediaId)
+            }
+            candidate.isrc?.let { isrc ->
+                byIsrc.getOrPut(isrc) { mutableListOf() }.add(mediaId)
+            }
+        }
+
+        val results = HashMap<String, TrackAudioAnalysis>(items.size)
+        for (i in 0 until featuresArray.length()) {
+            val obj = featuresArray.optJSONObject(i) ?: continue
+            val rawTempo = if (obj.has("tempo") && !obj.isNull("tempo")) obj.optDouble("tempo", Double.NaN) else Double.NaN
+            val bpm = rawTempo.takeIf { !it.isNaN() && it in 40.0..240.0 }?.toFloat()
+            val rawKey = if (obj.has("key") && !obj.isNull("key")) obj.optInt("key", -1) else -1
+            val keyIndex = rawKey.takeIf { it in 0..11 }
+            val isMajor: Boolean? = if (obj.has("mode") && !obj.isNull("mode")) obj.optInt("mode", 1) == 1 else null
+            if (bpm == null && keyIndex == null) continue
+
+            val analysis = TrackAudioAnalysis(
+                bpm = bpm,
+                keyIndex = keyIndex,
+                isMajor = isMajor,
+                confidence = 0.95f,
+                source = "api",
+            )
+
+            val featId = obj.optString("id").trim()
+            val featTrackId = obj.optString("trackId").trim()
+            val featSpotifyId = extractSpotifyTrackId(obj.optString("href"))
+            val featIsrc = obj.optString("isrc").trim().takeIf { it.isNotEmpty() }
+
+            val matchedMediaIds = linkedSetOf<String>()
+            byTrackId[featTrackId]?.let(matchedMediaIds::addAll)
+            byTrackId[featId]?.let(matchedMediaIds::addAll)
+            featSpotifyId?.let { bySpotifyId[it]?.let(matchedMediaIds::addAll) }
+            featIsrc?.let { byIsrc[it]?.let(matchedMediaIds::addAll) }
+            if (matchedMediaIds.isEmpty() && items.size == 1 && featuresArray.length() == 1) {
+                matchedMediaIds.add(items[0].first)
+            }
+
+            for (mediaId in matchedMediaIds) {
+                results[mediaId] = analysis
+            }
+        }
+        return results
+    }
+
+    private fun extractSpotifyTrackId(href: String?): String? {
+        if (href.isNullOrBlank()) return null
+        val path = href.substringBefore('?').trimEnd('/')
+        val segment = path.substringAfterLast('/', "").trim()
+        return segment.takeIf { it.isNotEmpty() && it.length in 10..40 }
+    }
+
+    private fun cleanSearchTitle(raw: String): String =
+        raw.replace(TITLE_NOISE_REGEX, " ")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+
+    private fun cleanArtistText(raw: String): String =
+        raw.replace(Regex("""\s*-\s*Topic$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""VEVO$""", RegexOption.IGNORE_CASE), "")
+            .split(ARTIST_SPLIT_REGEX)
+            .firstOrNull()
+            ?.trim()
+            .orEmpty()
+
+    private fun stripLeadingArtist(title: String, artist: String): String {
+        if (artist.isBlank()) return title
+        val prefixPattern = Regex("^${Regex.escape(artist)}\\s*[-–—:]\\s*", RegexOption.IGNORE_CASE)
+        val stripped = title.replace(prefixPattern, "").trim()
+        return stripped.ifBlank { title }
+    }
+
+    private fun normalizeForMatch(raw: String): String =
+        raw.lowercase(Locale.ROOT)
+            .replace(NON_WORD_REGEX, " ")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+
+    private val TITLE_NOISE_REGEX = Regex(
+        """\([^)]*(official|audio|video|lyric|visualizer|remaster|remastered|hd|4k|explicit|clean|album version|radio edit|feat\.?|ft\.?)[^)]*\)|\[[^\]]*(official|audio|video|lyric|visualizer|remaster|remastered|hd|4k|explicit|clean|feat\.?|ft\.?)[^\]]*]""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val ARTIST_SPLIT_REGEX = Regex(
+        """\s*(?:,|&|/|;|\bfeat\.?\b|\bft\.?\b|\band\b|\bx\b|•)\s*""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val NON_WORD_REGEX = Regex("""[^\p{L}\p{N}]+""")
+    private val MULTI_SPACE_REGEX = Regex("""\s+""")
+    private val VERSION_TAGS = listOf(
+        "live", "remix", "cover", "karaoke", "instrumental", "acoustic",
+        "slowed", "reverb", "sped up", "nightcore", "8d", "parody", "tribute", "demo",
+    )
 
     private fun analyzeSimpleCache(
         cache: SimpleCache,
@@ -299,7 +756,7 @@ object AutoMixEngine {
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
-                    throw IllegalStateException("HTTP ${resp.code}")
+                    throw HttpStatusException(resp.code)
                 }
                 val body = resp.body ?: throw IllegalStateException("Empty body")
                 FileOutputStream(tempFile).use { out ->
@@ -353,7 +810,7 @@ object AutoMixEngine {
         val outKey = outgoing.keyIndex
         val inKey = incoming.keyIndex
         if (outKey != null && inKey != null) {
-            val targetKey = if (outgoing.isMajor == incoming.isMajor) {
+            val targetKey = if (outgoing.isMajor == null || incoming.isMajor == null || outgoing.isMajor == incoming.isMajor) {
                 outKey
             } else if (outgoing.isMajor == true) {
                 // Incoming is minor, outgoing is major -> relative minor is +9 semitones (-3)
@@ -420,7 +877,7 @@ object AutoMixEngine {
             } else 0L
 
             extractor.selectTrack(audioTrackIndex)
-            // Skip quiet intros when full duration is available and cached/streamable.
+            // Skip quiet intros when full duration is available locally.
             if (durationUs > 45_000_000L && sourceLabel == "local") {
                 extractor.seekTo((durationUs * 15L) / 100L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
             }

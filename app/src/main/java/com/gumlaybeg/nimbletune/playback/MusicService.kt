@@ -1394,18 +1394,67 @@ class MusicService : MediaLibraryService(),
 
         val curMeta = currentItem.metadata
         val curId = currentItem.mediaId
-        val curTitle = curMeta?.title ?: currentItem.mediaMetadata.title?.toString()
+        val curTitle = curMeta?.title?.takeIf { it.isNotBlank() }
+            ?: currentItem.mediaMetadata.title?.toString()
+            ?: trackTitleArtistCache[curId]?.first
+        val curArtist = curMeta?.artists?.firstOrNull()?.name
+            ?: currentItem.mediaMetadata.artist?.toString()
+            ?: trackTitleArtistCache[curId]?.second
+        val curDurationSec = curMeta?.duration?.takeIf { it > 0 }
         val curLocalPath = if (curMeta?.isLocal == true) curMeta.localPath else null
         val curStreamUrl = songUrlCache[curId]?.takeIf { it.second > System.currentTimeMillis() + 30_000L }?.first
 
         val validNext = nextItem?.takeIf { !it.isVideoItem }
         val nextId = validNext?.mediaId
         val nextMeta = validNext?.metadata
-        val nextTitle = nextMeta?.title ?: validNext?.mediaMetadata?.title?.toString()
+        val nextTitle = nextMeta?.title?.takeIf { it.isNotBlank() }
+            ?: validNext?.mediaMetadata?.title?.toString()
+            ?: nextId?.let { trackTitleArtistCache[it]?.first }
+        val nextArtist = nextMeta?.artists?.firstOrNull()?.name
+            ?: validNext?.mediaMetadata?.artist?.toString()
+            ?: nextId?.let { trackTitleArtistCache[it]?.second }
+        val nextDurationSec = nextMeta?.duration?.takeIf { it > 0 }
         val nextLocalPath = if (nextMeta?.isLocal == true) nextMeta.localPath else null
         val nextStreamUrl = nextId?.let { id ->
             songUrlCache[id]?.takeIf { it.second > System.currentTimeMillis() + 30_000L }?.first
         }
+
+        val upcomingQueueMeta = buildList {
+            fun addItem(item: MediaItem?) {
+                if (item == null || item.isVideoItem) return
+                val m = item.metadata
+                val id = item.mediaId
+                val title = m?.title?.takeIf { it.isNotBlank() }
+                    ?: item.mediaMetadata.title?.toString()
+                    ?: trackTitleArtistCache[id]?.first
+                val artist = m?.artists?.firstOrNull()?.name
+                    ?: item.mediaMetadata.artist?.toString()
+                    ?: trackTitleArtistCache[id]?.second
+                add(
+                    QueueTrackMeta(
+                        mediaId = id,
+                        title = title,
+                        artist = artist,
+                        durationSec = m?.duration?.takeIf { it > 0 },
+                    )
+                )
+            }
+            addItem(currentItem)
+            addItem(validNext)
+            val totalCount = player.mediaItemCount
+            val curIdx = player.currentMediaItemIndex
+            if (totalCount > 0 && curIdx in 0 until totalCount) {
+                for (offset in 1..12) {
+                    val idx = curIdx + offset
+                    if (idx < totalCount) {
+                        addItem(player.getMediaItemAt(idx))
+                    } else if (player.repeatMode == REPEAT_MODE_ALL) {
+                        val wrapped = idx % totalCount
+                        if (wrapped != curIdx) addItem(player.getMediaItemAt(wrapped))
+                    }
+                }
+            }
+        }.distinctBy { it.mediaId }
 
         val cachedCur = AutoMixEngine.getCached(curId)
         val cachedNext = nextId?.let { AutoMixEngine.getCached(it) }
@@ -1434,14 +1483,27 @@ class MusicService : MediaLibraryService(),
             )
         }
 
+        val onStreamRejected: (String) -> Unit = { rejectedId ->
+            songUrlCache.remove(rejectedId)
+            YTPlayerUtils.markLastAudioClientFailed(rejectedId)
+        }
+
         autoMixAnalysisJob?.cancel()
         autoMixAnalysisJob = scope.launch(Dispatchers.IO) {
-            val curResult = cachedCur ?: AutoMixEngine.analyzeIfNeeded(
+            if (upcomingQueueMeta.any { AutoMixEngine.getCached(it.mediaId) == null }) {
+                AutoMixEngine.prefetchQueueMetadata(upcomingQueueMeta)
+            }
+
+            val curResult = cachedCur ?: AutoMixEngine.getCached(curId) ?: AutoMixEngine.analyzeIfNeeded(
                 context = this@MusicService,
                 mediaId = curId,
+                title = curTitle,
+                artist = curArtist,
+                durationSec = curDurationSec,
                 localPath = curLocalPath,
                 streamUrl = curStreamUrl,
                 downloadCache = downloadCache,
+                onStreamUrlRejected = onStreamRejected,
             )
             AutoMixEngine.updateUiState { state ->
                 if (state.currentTrackId != curId) state
@@ -1457,12 +1519,16 @@ class MusicService : MediaLibraryService(),
             }
 
             val nextResult = if (nextId != null) {
-                cachedNext ?: AutoMixEngine.analyzeIfNeeded(
+                cachedNext ?: AutoMixEngine.getCached(nextId) ?: AutoMixEngine.analyzeIfNeeded(
                     context = this@MusicService,
                     mediaId = nextId,
+                    title = nextTitle,
+                    artist = nextArtist,
+                    durationSec = nextDurationSec,
                     localPath = nextLocalPath,
                     streamUrl = nextStreamUrl,
                     downloadCache = downloadCache,
+                    onStreamUrlRejected = onStreamRejected,
                 )
             } else null
 
@@ -1577,9 +1643,16 @@ class MusicService : MediaLibraryService(),
                                     AutoMixEngine.analyzeIfNeeded(
                                         context = this@MusicService,
                                         mediaId = outgoingItem.mediaId,
+                                        title = outMeta?.title ?: outgoingItem.mediaMetadata.title?.toString(),
+                                        artist = outMeta?.artists?.firstOrNull()?.name ?: outgoingItem.mediaMetadata.artist?.toString(),
+                                        durationSec = outMeta?.duration?.takeIf { it > 0 },
                                         localPath = if (outMeta?.isLocal == true) outMeta.localPath else null,
                                         streamUrl = songUrlCache[outgoingItem.mediaId]?.first,
                                         downloadCache = downloadCache,
+                                        onStreamUrlRejected = { id ->
+                                            songUrlCache.remove(id)
+                                            YTPlayerUtils.markLastAudioClientFailed(id)
+                                        },
                                     )
                                 }
                                 val inMeta = nextItem.metadata
@@ -1587,9 +1660,16 @@ class MusicService : MediaLibraryService(),
                                     AutoMixEngine.analyzeIfNeeded(
                                         context = this@MusicService,
                                         mediaId = nextItem.mediaId,
+                                        title = inMeta?.title ?: nextItem.mediaMetadata.title?.toString(),
+                                        artist = inMeta?.artists?.firstOrNull()?.name ?: nextItem.mediaMetadata.artist?.toString(),
+                                        durationSec = inMeta?.duration?.takeIf { it > 0 },
                                         localPath = if (inMeta?.isLocal == true) inMeta.localPath else null,
                                         streamUrl = songUrlCache[nextItem.mediaId]?.first,
                                         downloadCache = downloadCache,
+                                        onStreamUrlRejected = { id ->
+                                            songUrlCache.remove(id)
+                                            YTPlayerUtils.markLastAudioClientFailed(id)
+                                        },
                                     )
                                 }
                             }
@@ -2095,6 +2175,20 @@ class MusicService : MediaLibraryService(),
         }
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
             currentMediaMetadata.value = player.currentMetadata
+        }
+        if (events.contains(EVENT_TIMELINE_CHANGED) && !player.isReleased) {
+            schedulePrefetchNextTrack()
+            if (autoMixEnabled) {
+                val curId = player.currentMediaItem?.mediaId
+                val nextIdx = player.nextMediaItemIndex
+                val nextId = if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until player.mediaItemCount) {
+                    player.getMediaItemAt(nextIdx).takeIf { !it.isVideoItem }?.mediaId
+                } else null
+                val ui = AutoMixEngine.uiState.value
+                if (ui.currentTrackId != curId || ui.nextTrackId != nextId) {
+                    scheduleAutoMixAnalysis()
+                }
+            }
         }
     }
 
