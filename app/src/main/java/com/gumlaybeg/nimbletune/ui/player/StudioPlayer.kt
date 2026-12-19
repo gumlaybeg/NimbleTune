@@ -1250,6 +1250,7 @@ private fun StudioSleeveArtwork(
     val playerConnection = LocalPlayerConnection.current ?: return
     val videoSize by playerConnection.videoSize.collectAsState()
     val hasRenderedVideoFrame by playerConnection.hasRenderedVideoFrame.collectAsState()
+    val crossfadeState by playerConnection.crossfadeState.collectAsState()
 
     val targetScale = when {
         isVideoTrack -> 1f
@@ -1328,6 +1329,11 @@ private fun StudioSleeveArtwork(
             .testTag("studio_artwork_stage"),
         contentAlignment = Alignment.Center,
     ) {
+        val incomingCrossfadeMeta = if (crossfadeState.isActive) crossfadeState.incomingMetadata else null
+        val fadeProgress = crossfadeState.progress.coerceIn(0f, 1f)
+        val outAlpha = if (incomingCrossfadeMeta != null) (1f - fadeProgress * 0.92f).coerceIn(0f, 1f) else 1f
+        val outScale = if (incomingCrossfadeMeta != null) 1f - fadeProgress * 0.05f else 1f
+
         if (isVideoTrack) {
             PlayerVideoStage(
                 playerConnection = playerConnection,
@@ -1342,16 +1348,74 @@ private fun StudioSleeveArtwork(
             AsyncImageLocal(
                 image = { imageCache.getLocalThumbnail(mediaMetadata.localPath, false) },
                 contentDescription = mediaMetadata.title,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = outAlpha
+                        scaleX = outScale
+                        scaleY = outScale
+                    },
                 contentScale = ContentScale.Crop,
             )
         } else {
             AsyncImage(
                 model = mediaMetadata?.thumbnailUrl?.resize(coverResolution.size, coverResolution.size),
                 contentDescription = mediaMetadata?.title,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = outAlpha
+                        scaleX = outScale
+                        scaleY = outScale
+                    },
                 contentScale = ContentScale.Crop,
             )
+        }
+
+        if (incomingCrossfadeMeta != null && !isVideoTrack) {
+            val inScale = 1.05f - fadeProgress * 0.05f
+            if (incomingCrossfadeMeta.isLocal) {
+                AsyncImageLocal(
+                    image = { imageCache.getLocalThumbnail(incomingCrossfadeMeta.localPath, false) },
+                    contentDescription = incomingCrossfadeMeta.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = fadeProgress
+                            scaleX = inScale
+                            scaleY = inScale
+                        },
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                AsyncImage(
+                    model = incomingCrossfadeMeta.thumbnailUrl?.resize(coverResolution.size, coverResolution.size),
+                    contentDescription = incomingCrossfadeMeta.title,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = fadeProgress
+                            scaleX = inScale
+                            scaleY = inScale
+                        },
+                    contentScale = ContentScale.Crop,
+                )
+            }
+            // Subtle bottom progress bar sweeping across the artwork edge during active crossfade
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .background(Color.White.copy(alpha = 0.22f)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(fadeProgress)
+                        .background(Color.White.copy(alpha = 0.92f)),
+                )
+            }
         }
     }
 }
@@ -1431,8 +1495,15 @@ private fun StudioTrackHeaderRow(
     } else {
         Shadow.None
     }
-    val artistsText = remember(mediaMetadata?.artists) {
-        mediaMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
+    val playerConnection = LocalPlayerConnection.current
+    val crossfadeState = playerConnection?.crossfadeState?.collectAsState()?.value
+    val displayMetadata = if (crossfadeState?.isActive == true && crossfadeState.progress >= 0.5f && crossfadeState.incomingMetadata != null) {
+        crossfadeState.incomingMetadata
+    } else {
+        mediaMetadata
+    }
+    val artistsText = remember(displayMetadata?.artists) {
+        displayMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
     }.ifBlank { stringResource(R.string.unknown) }
 
     Row(
@@ -1444,44 +1515,56 @@ private fun StudioTrackHeaderRow(
                 .weight(1f)
                 .additiveChrome(chrome && lightInk && !immersiveArtwork),
         ) {
-            StudioMarqueeText(
-                text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                style = MaterialTheme.typography.titleLarge.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 21.sp,
-                    shadow = inkShadow,
-                ),
-                color = titleColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        mediaMetadata?.album?.id?.let { albumId ->
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onOpenAlbum(albumId) }
-                        } ?: Modifier
+            AnimatedContent(
+                targetState = displayMetadata?.title ?: stringResource(R.string.unknown),
+                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
+                label = "studioTitleCrossfade",
+            ) { titleText ->
+                StudioMarqueeText(
+                    text = titleText,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp,
+                        shadow = inkShadow,
                     ),
-            )
+                    color = titleColor,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            displayMetadata?.album?.id?.let { albumId ->
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onOpenAlbum(albumId) }
+                            } ?: Modifier
+                        ),
+                )
+            }
             Spacer(Modifier.height(2.dp))
-            StudioMarqueeText(
-                text = artistsText,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = 16.sp,
-                    shadow = inkShadow,
-                ),
-                color = artistColor,
-                startDelayMillis = 2800L,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        mediaMetadata?.artists?.firstOrNull()?.id?.let { artistId ->
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable { onOpenArtist(artistId) }
-                        } ?: Modifier
+            AnimatedContent(
+                targetState = artistsText,
+                transitionSpec = { fadeIn(tween(320)) togetherWith fadeOut(tween(240)) },
+                label = "studioArtistCrossfade",
+            ) { artistLine ->
+                StudioMarqueeText(
+                    text = artistLine,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 16.sp,
+                        shadow = inkShadow,
                     ),
-            )
+                    color = artistColor,
+                    startDelayMillis = 2800L,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            displayMetadata?.artists?.firstOrNull()?.id?.let { artistId ->
+                                Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { onOpenArtist(artistId) }
+                            } ?: Modifier
+                        ),
+                )
+            }
         }
 
         Spacer(Modifier.width(12.dp))

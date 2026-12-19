@@ -103,6 +103,7 @@ class PlayerConnection(
     val activeAudioFormat = MutableStateFlow(extractAudioFormat(player.currentTracks))
     val videoSize: StateFlow<VideoSize> = service.videoSize.asStateFlow()
     val hasRenderedVideoFrame: StateFlow<Boolean> = service.hasRenderedFirstVideoFrame.asStateFlow()
+    val crossfadeState: StateFlow<CrossfadeTransitionState> = service.crossfadeState.asStateFlow()
     val currentPlaybackClient: StateFlow<PlaybackClientInfo?> = combine(
         mediaMetadata,
         service.playbackClients

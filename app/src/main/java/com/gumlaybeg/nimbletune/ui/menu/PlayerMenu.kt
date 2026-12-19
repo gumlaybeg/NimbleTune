@@ -1,6 +1,11 @@
 package com.gumlaybeg.nimbletune.ui.menu
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +86,7 @@ import com.gumlaybeg.nimbletune.ui.component.DetailsDialog
 import com.gumlaybeg.nimbletune.ui.component.ExportAudioBottomSheet
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
+import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.component.MorphingButton
 import com.gumlaybeg.nimbletune.ui.component.MorphingOutlinedButton
 import com.gumlaybeg.nimbletune.ui.component.NerdStatsDialog
@@ -802,6 +808,14 @@ private fun AppleMenuRow(
     }
 }
 
+private enum class PitchDisplayUnit(val label: String, val shortLabel: String) {
+    SEMITONES("Semitones", "st"),
+    RATIO("Ratio", "\u00D7"),
+    MICROTONES("Microtones", "qt"),
+    CENTS("Cents", "\u00A2"),
+    OCTAVES("Octaves", "oct"),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PitchTempoDialog(
@@ -811,22 +825,80 @@ fun PitchTempoDialog(
     val fresnelColors = FresnelTheme.colors
     val haptic = LocalHapticFeedback.current
 
+    val initialParams = playerConnection.player.playbackParameters
     var tempo by remember {
         mutableFloatStateOf(
-            (round(playerConnection.player.playbackParameters.speed * 20f) / 20f).coerceIn(0.25f, 2.0f)
+            (round(initialParams.speed * 20f) / 20f).coerceIn(0.25f, 2.0f)
         )
     }
-    var transposeValue by remember {
-        mutableIntStateOf(
-            round(12 * log2(playerConnection.player.playbackParameters.pitch)).toInt().coerceIn(-12, 12)
+    // Store pitch internally in floating-point semitones (-12f..12f) so switching units preserves precision.
+    var pitchSemitones by remember {
+        mutableFloatStateOf(
+            (12f * log2(initialParams.pitch.coerceAtLeast(0.25f))).coerceIn(-12f, 12f)
         )
     }
-    val updatePlaybackParameters: () -> Unit = {
-        playerConnection.player.playbackParameters =
-            PlaybackParameters(tempo, 2f.pow(transposeValue.toFloat() / 12f))
+    var pitchUnit by rememberSaveable { mutableStateOf(PitchDisplayUnit.SEMITONES) }
+    var linkTempoPitch by rememberSaveable {
+        val initialPitchSt = 12f * log2(initialParams.pitch.coerceAtLeast(0.25f))
+        val linkedSpeedSt = 12f * log2(initialParams.speed.coerceAtLeast(0.25f))
+        mutableStateOf(
+            abs(initialParams.speed - 1f) > 0.01f && abs(initialPitchSt - linkedSpeedSt) < 0.08f
+        )
     }
 
-    val isModified = abs(tempo - 1f) > 0.005f || transposeValue != 0
+    val applyParams: (Float, Float) -> Unit = { speedVal, semitonesVal ->
+        val safeSpeed = speedVal.coerceIn(0.25f, 2.0f)
+        val safePitch = 2f.pow(semitonesVal.coerceIn(-12f, 12f) / 12f)
+        playerConnection.player.playbackParameters = PlaybackParameters(safeSpeed, safePitch)
+    }
+
+    val updatePlaybackParameters: () -> Unit = {
+        applyParams(tempo, pitchSemitones)
+    }
+
+    val formatPitchValue: (Float, PitchDisplayUnit) -> String = { st, unit ->
+        when (unit) {
+            PitchDisplayUnit.SEMITONES -> {
+                val rounded = round(st * 10f) / 10f
+                val display = if (abs(rounded - rounded.roundToInt()) < 0.01f) {
+                    rounded.roundToInt().toString()
+                } else {
+                    String.format(Locale.US, "%.1f", rounded)
+                }
+                "${if (rounded > 0.01f) "+" else ""}$display st"
+            }
+            PitchDisplayUnit.RATIO -> {
+                val ratio = 2f.pow(st / 12f)
+                String.format(Locale.US, "%.2f\u00D7", ratio)
+            }
+            PitchDisplayUnit.MICROTONES -> {
+                // Quarter-tones: 1 semitone = 2 quarter-tones (50 cents each).
+                val qt = (st * 2f).roundToInt()
+                "${if (qt > 0) "+" else ""}$qt qt"
+            }
+            PitchDisplayUnit.CENTS -> {
+                val cents = (st * 100f).roundToInt()
+                "${if (cents > 0) "+" else ""}$cents \u00A2"
+            }
+            PitchDisplayUnit.OCTAVES -> {
+                val oct = st / 12f
+                val sign = if (oct > 0.005f) "+" else ""
+                String.format(Locale.US, "%s%.2f oct", sign, oct)
+            }
+        }
+    }
+
+    val pitchSubtitle: (PitchDisplayUnit) -> String = { unit ->
+        when (unit) {
+            PitchDisplayUnit.SEMITONES -> "Transpose in semitones"
+            PitchDisplayUnit.RATIO -> "Playback pitch multiplier (ratio)"
+            PitchDisplayUnit.MICROTONES -> "Quarter-tone microtonal steps (0.5 st)"
+            PitchDisplayUnit.CENTS -> "Fine-tune in cents (100\u00A2 = 1 st)"
+            PitchDisplayUnit.OCTAVES -> "Shift in octaves (1 oct = 12 st)"
+        }
+    }
+
+    val isModified = abs(tempo - 1f) > 0.005f || abs(pitchSemitones) > 0.01f
     val speedPresets = remember { listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f) }
 
     FresnelModalBottomSheet(
@@ -864,7 +936,7 @@ fun PitchTempoDialog(
                         .clickable(enabled = isModified) {
                             haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                             tempo = 1f
-                            transposeValue = 0
+                            pitchSemitones = 0f
                             updatePlaybackParameters()
                         }
                         .padding(horizontal = 14.dp, vertical = 7.dp),
@@ -890,311 +962,636 @@ fun PitchTempoDialog(
 
             Spacer(Modifier.height(14.dp))
 
-            // Unified Apple Music grouped card for Tempo & Pitch
+            // Merge Tempo & Pitch toggle card
             FresnelGroupedSection(cornerRadius = 20.dp) {
-                // Tempo section
-                Column(
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(fresnelColors.accent.copy(alpha = 0.14f)),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.solar_speed),
-                                contentDescription = null,
-                                tint = fresnelColors.accent,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Tempo",
-                                style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
-                                color = fresnelColors.content,
-                            )
-                            Text(
-                                text = "Playback speed",
-                                style = IosTypography.caption1,
-                                color = fresnelColors.secondaryContent,
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (abs(tempo - 1f) > 0.005f) fresnelColors.accent.copy(alpha = 0.14f)
-                                    else fresnelColors.container.copy(alpha = 0.7f)
-                                )
-                                .clickable {
-                                    if (abs(tempo - 1f) > 0.005f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        tempo = 1f
-                                        updatePlaybackParameters()
-                                    }
-                                }
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = String.format(Locale.US, "%.2f\u00D7", tempo),
-                                style = IosTypography.subheadline.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = if (abs(tempo - 1f) > 0.005f) fresnelColors.accent else fresnelColors.content,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        AppleMusicStepperCircle(
-                            iconRes = R.drawable.solar_minus,
-                            enabled = tempo > 0.25f,
-                            onClick = {
-                                val next = (round((tempo - 0.05f) * 20f) / 20f).coerceIn(0.25f, 2.0f)
-                                if (next != tempo) {
-                                    tempo = next
-                                    if (abs(next - 1f) < 0.005f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    }
-                                    updatePlaybackParameters()
-                                }
-                            },
-                        )
-                        FresnelSlider(
-                            value = tempo,
-                            valueRange = 0.25f..2.0f,
-                            onValueChange = { raw ->
-                                val snapped = (round(raw * 20f) / 20f).coerceIn(0.25f, 2.0f)
-                                if (snapped != tempo) {
-                                    if (abs(snapped - 1f) < 0.005f && abs(tempo - 1f) >= 0.005f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    }
-                                    tempo = snapped
-                                    updatePlaybackParameters()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AppleMusicStepperCircle(
-                            iconRes = R.drawable.solar_add,
-                            enabled = tempo < 2.0f,
-                            onClick = {
-                                val next = (round((tempo + 0.05f) * 20f) / 20f).coerceIn(0.25f, 2.0f)
-                                if (next != tempo) {
-                                    tempo = next
-                                    if (abs(next - 1f) < 0.005f) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    }
-                                    updatePlaybackParameters()
-                                }
-                            },
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        speedPresets.forEach { preset ->
-                            val selected = abs(tempo - preset) < 0.01f
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (selected) fresnelColors.accent
-                                        else fresnelColors.container.copy(alpha = 0.65f)
-                                    )
-                                    .border(
-                                        width = 0.5.dp,
-                                        color = if (selected) Color.Transparent else fresnelColors.separator.copy(alpha = 0.5f),
-                                        shape = CircleShape,
-                                    )
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        tempo = preset
-                                        updatePlaybackParameters()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 6.dp),
-                            ) {
-                                Text(
-                                    text = if (preset == 1.0f || preset == 2.0f) {
-                                        "${preset.toInt()}\u00D7"
-                                    } else {
-                                        "${preset.toString().trimEnd('0').trimEnd('.')}\u00D7"
-                                    },
-                                    style = IosTypography.footnote.copy(
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                        fontFeatureSettings = "tnum",
-                                    ),
-                                    color = if (selected) Color.White else fresnelColors.content,
-                                )
+                        .clickable {
+                            val nextLinked = !linkTempoPitch
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            linkTempoPitch = nextLinked
+                            if (nextLinked) {
+                                // Lock pitch to current tempo (turntable varispeed mode).
+                                pitchSemitones = (12f * log2(tempo.coerceAtLeast(0.5f))).coerceIn(-12f, 12f)
+                                updatePlaybackParameters()
                             }
                         }
-                    }
-                }
-
-                FresnelHairlineDivider(insetStart = 56.dp)
-
-                // Pitch section
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth(),
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(fresnelColors.accent.copy(alpha = 0.14f)),
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        Icon(
+                            painter = painterResource(R.drawable.solar_link),
+                            contentDescription = null,
+                            tint = fresnelColors.accent,
+                            modifier = Modifier.size(17.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Merge tempo & pitch",
+                            style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                            color = fresnelColors.content,
+                        )
+                        Text(
+                            text = "Single turntable slider (varispeed)",
+                            style = IosTypography.caption1,
+                            color = fresnelColors.secondaryContent,
+                        )
+                    }
+                    ModernSwitch(
+                        checked = linkTempoPitch,
+                        onCheckedChange = { checked ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            linkTempoPitch = checked
+                            if (checked) {
+                                pitchSemitones = (12f * log2(tempo.coerceAtLeast(0.5f))).coerceIn(-12f, 12f)
+                                updatePlaybackParameters()
+                            }
+                        },
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // Unified Apple Music grouped card for either merged slider or separate Tempo & Pitch sliders
+            AnimatedContent(
+                targetState = linkTempoPitch,
+                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                label = "pitchTempoMode",
+            ) { isLinked ->
+                FresnelGroupedSection(cornerRadius = 20.dp) {
+                    if (isLinked) {
+                        val linkedSpeed = tempo.coerceIn(0.5f, 2.0f)
+                        Column(
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(fresnelColors.accent.copy(alpha = 0.14f)),
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.solar_tuning),
-                                contentDescription = null,
-                                tint = fresnelColors.accent,
-                                modifier = Modifier.size(17.dp),
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Pitch",
-                                style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
-                                color = fresnelColors.content,
-                            )
-                            Text(
-                                text = "Transpose in semitones",
-                                style = IosTypography.caption1,
-                                color = fresnelColors.secondaryContent,
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(
-                                    if (transposeValue != 0) fresnelColors.accent.copy(alpha = 0.14f)
-                                    else fresnelColors.container.copy(alpha = 0.7f)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(fresnelColors.accent.copy(alpha = 0.14f)),
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.solar_speed),
+                                        contentDescription = null,
+                                        tint = fresnelColors.accent,
+                                        modifier = Modifier.size(17.dp),
+                                    )
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Speed & Pitch",
+                                        style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                        color = fresnelColors.content,
+                                    )
+                                    Text(
+                                        text = "Linked varispeed (${formatPitchValue(pitchSemitones, pitchUnit)})",
+                                        style = IosTypography.caption1,
+                                        color = fresnelColors.secondaryContent,
+                                    )
+                                }
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (abs(linkedSpeed - 1f) > 0.005f) fresnelColors.accent.copy(alpha = 0.14f)
+                                            else fresnelColors.container.copy(alpha = 0.7f)
+                                        )
+                                        .clickable {
+                                            if (abs(linkedSpeed - 1f) > 0.005f) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                tempo = 1f
+                                                pitchSemitones = 0f
+                                                updatePlaybackParameters()
+                                            }
+                                        }
+                                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                                ) {
+                                    Text(
+                                        text = String.format(Locale.US, "%.2f\u00D7", linkedSpeed),
+                                        style = IosTypography.subheadline.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        color = if (abs(linkedSpeed - 1f) > 0.005f) fresnelColors.accent else fresnelColors.content,
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(14.dp))
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                AppleMusicStepperCircle(
+                                    iconRes = R.drawable.solar_minus,
+                                    enabled = linkedSpeed > 0.5f,
+                                    onClick = {
+                                        val next = (round((linkedSpeed - 0.05f) * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                        if (next != tempo) {
+                                            tempo = next
+                                            pitchSemitones = (12f * log2(next)).coerceIn(-12f, 12f)
+                                            if (abs(next - 1f) < 0.005f) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            }
+                                            updatePlaybackParameters()
+                                        }
+                                    },
                                 )
-                                .clickable {
-                                    if (transposeValue != 0) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        transposeValue = 0
-                                        updatePlaybackParameters()
+                                FresnelSlider(
+                                    value = linkedSpeed,
+                                    valueRange = 0.5f..2.0f,
+                                    onValueChange = { raw ->
+                                        val snapped = (round(raw * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                        if (snapped != tempo) {
+                                            if (abs(snapped - 1f) < 0.005f && abs(tempo - 1f) >= 0.005f) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            }
+                                            tempo = snapped
+                                            pitchSemitones = (12f * log2(snapped)).coerceIn(-12f, 12f)
+                                            updatePlaybackParameters()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f),
+                                )
+                                AppleMusicStepperCircle(
+                                    iconRes = R.drawable.solar_add,
+                                    enabled = linkedSpeed < 2.0f,
+                                    onClick = {
+                                        val next = (round((linkedSpeed + 0.05f) * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                        if (next != tempo) {
+                                            tempo = next
+                                            pitchSemitones = (12f * log2(next)).coerceIn(-12f, 12f)
+                                            if (abs(next - 1f) < 0.005f) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                            }
+                                            updatePlaybackParameters()
+                                        }
+                                    },
+                                )
+                            }
+
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                            ) {
+                                speedPresets.forEach { preset ->
+                                    val selected = abs(linkedSpeed - preset) < 0.01f
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (selected) fresnelColors.accent
+                                                else fresnelColors.container.copy(alpha = 0.65f)
+                                            )
+                                            .border(
+                                                width = 0.5.dp,
+                                                color = if (selected) Color.Transparent else fresnelColors.separator.copy(alpha = 0.5f),
+                                                shape = CircleShape,
+                                            )
+                                            .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                tempo = preset
+                                                pitchSemitones = (12f * log2(preset)).coerceIn(-12f, 12f)
+                                                updatePlaybackParameters()
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(
+                                            text = if (preset == 1.0f || preset == 2.0f) {
+                                                "${preset.toInt()}\u00D7"
+                                            } else {
+                                                "${preset.toString().trimEnd('0').trimEnd('.')}\u00D7"
+                                            },
+                                            style = IosTypography.footnote.copy(
+                                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = if (selected) Color.White else fresnelColors.content,
+                                        )
                                     }
                                 }
-                                .padding(horizontal = 11.dp, vertical = 5.dp),
-                        ) {
-                            Text(
-                                text = "${if (transposeValue > 0) "+" else ""}$transposeValue st",
-                                style = IosTypography.subheadline.copy(
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = if (transposeValue != 0) fresnelColors.accent else fresnelColors.content,
-                            )
+                            }
                         }
-                    }
-
-                    Spacer(Modifier.height(14.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        AppleMusicStepperCircle(
-                            iconRes = R.drawable.solar_minus,
-                            enabled = transposeValue > -12,
-                            onClick = {
-                                val next = (transposeValue - 1).coerceIn(-12, 12)
-                                if (next != transposeValue) {
-                                    transposeValue = next
-                                    if (next == 0) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    updatePlaybackParameters()
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // Tempo section
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(fresnelColors.accent.copy(alpha = 0.14f)),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_speed),
+                                            contentDescription = null,
+                                            tint = fresnelColors.accent,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Tempo",
+                                            style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                            color = fresnelColors.content,
+                                        )
+                                        Text(
+                                            text = "Playback speed",
+                                            style = IosTypography.caption1,
+                                            color = fresnelColors.secondaryContent,
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (abs(tempo - 1f) > 0.005f) fresnelColors.accent.copy(alpha = 0.14f)
+                                                else fresnelColors.container.copy(alpha = 0.7f)
+                                            )
+                                            .clickable {
+                                                if (abs(tempo - 1f) > 0.005f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    tempo = 1f
+                                                    updatePlaybackParameters()
+                                                }
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                                    ) {
+                                        Text(
+                                            text = String.format(Locale.US, "%.2f\u00D7", tempo),
+                                            style = IosTypography.subheadline.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = if (abs(tempo - 1f) > 0.005f) fresnelColors.accent else fresnelColors.content,
+                                        )
+                                    }
                                 }
-                            },
-                        )
-                        FresnelSlider(
-                            value = transposeValue.toFloat(),
-                            valueRange = -12f..12f,
-                            onValueChange = { raw ->
-                                val next = raw.roundToInt().coerceIn(-12, 12)
-                                if (next != transposeValue) {
-                                    if (next == 0) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    transposeValue = next
-                                    updatePlaybackParameters()
-                                }
-                            },
-                            modifier = Modifier.weight(1f),
-                        )
-                        AppleMusicStepperCircle(
-                            iconRes = R.drawable.solar_add,
-                            enabled = transposeValue < 12,
-                            onClick = {
-                                val next = (transposeValue + 1).coerceIn(-12, 12)
-                                if (next != transposeValue) {
-                                    transposeValue = next
-                                    if (next == 0) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                    updatePlaybackParameters()
-                                }
-                            },
-                        )
-                    }
 
-                    Spacer(Modifier.height(6.dp))
+                                Spacer(Modifier.height(14.dp))
 
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 44.dp),
-                    ) {
-                        Text(
-                            text = "-12",
-                            style = IosTypography.caption2.copy(fontFeatureSettings = "tnum"),
-                            color = fresnelColors.tertiaryContent,
-                        )
-                        Text(
-                            text = "0",
-                            style = IosTypography.caption2.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = if (transposeValue == 0) fresnelColors.secondaryContent else fresnelColors.tertiaryContent,
-                        )
-                        Text(
-                            text = "+12",
-                            style = IosTypography.caption2.copy(fontFeatureSettings = "tnum"),
-                            color = fresnelColors.tertiaryContent,
-                        )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    AppleMusicStepperCircle(
+                                        iconRes = R.drawable.solar_minus,
+                                        enabled = tempo > 0.25f,
+                                        onClick = {
+                                            val next = (round((tempo - 0.05f) * 20f) / 20f).coerceIn(0.25f, 2.0f)
+                                            if (next != tempo) {
+                                                tempo = next
+                                                if (abs(next - 1f) < 0.005f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                }
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                    )
+                                    FresnelSlider(
+                                        value = tempo,
+                                        valueRange = 0.25f..2.0f,
+                                        onValueChange = { raw ->
+                                            val snapped = (round(raw * 20f) / 20f).coerceIn(0.25f, 2.0f)
+                                            if (snapped != tempo) {
+                                                if (abs(snapped - 1f) < 0.005f && abs(tempo - 1f) >= 0.005f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                }
+                                                tempo = snapped
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AppleMusicStepperCircle(
+                                        iconRes = R.drawable.solar_add,
+                                        enabled = tempo < 2.0f,
+                                        onClick = {
+                                            val next = (round((tempo + 0.05f) * 20f) / 20f).coerceIn(0.25f, 2.0f)
+                                            if (next != tempo) {
+                                                tempo = next
+                                                if (abs(next - 1f) < 0.005f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                }
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(Modifier.height(12.dp))
+
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                ) {
+                                    speedPresets.forEach { preset ->
+                                        val selected = abs(tempo - preset) < 0.01f
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (selected) fresnelColors.accent
+                                                    else fresnelColors.container.copy(alpha = 0.65f)
+                                                )
+                                                .border(
+                                                    width = 0.5.dp,
+                                                    color = if (selected) Color.Transparent else fresnelColors.separator.copy(alpha = 0.5f),
+                                                    shape = CircleShape,
+                                                )
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    tempo = preset
+                                                    updatePlaybackParameters()
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = if (preset == 1.0f || preset == 2.0f) {
+                                                    "${preset.toInt()}\u00D7"
+                                                } else {
+                                                    "${preset.toString().trimEnd('0').trimEnd('.')}\u00D7"
+                                                },
+                                                style = IosTypography.footnote.copy(
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    fontFeatureSettings = "tnum",
+                                                ),
+                                                color = if (selected) Color.White else fresnelColors.content,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            FresnelHairlineDivider(insetStart = 56.dp)
+
+                            // Pitch section with selectable units
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(fresnelColors.accent.copy(alpha = 0.14f)),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_tuning),
+                                            contentDescription = null,
+                                            tint = fresnelColors.accent,
+                                            modifier = Modifier.size(17.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Pitch",
+                                            style = IosTypography.body.copy(fontWeight = FontWeight.SemiBold),
+                                            color = fresnelColors.content,
+                                        )
+                                        Text(
+                                            text = pitchSubtitle(pitchUnit),
+                                            style = IosTypography.caption1,
+                                            color = fresnelColors.secondaryContent,
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (abs(pitchSemitones) > 0.01f) fresnelColors.accent.copy(alpha = 0.14f)
+                                                else fresnelColors.container.copy(alpha = 0.7f)
+                                            )
+                                            .clickable {
+                                                if (abs(pitchSemitones) > 0.01f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    pitchSemitones = 0f
+                                                    updatePlaybackParameters()
+                                                }
+                                            }
+                                            .padding(horizontal = 11.dp, vertical = 5.dp),
+                                    ) {
+                                        Text(
+                                            text = formatPitchValue(pitchSemitones, pitchUnit),
+                                            style = IosTypography.subheadline.copy(
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontFeatureSettings = "tnum",
+                                            ),
+                                            color = if (abs(pitchSemitones) > 0.01f) fresnelColors.accent else fresnelColors.content,
+                                        )
+                                    }
+                                }
+
+                                Spacer(Modifier.height(10.dp))
+
+                                // Pitch unit selector pills
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                ) {
+                                    PitchDisplayUnit.entries.forEach { unit ->
+                                        val selected = pitchUnit == unit
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (selected) fresnelColors.accent
+                                                    else fresnelColors.container.copy(alpha = 0.65f)
+                                                )
+                                                .border(
+                                                    width = 0.5.dp,
+                                                    color = if (selected) Color.Transparent else fresnelColors.separator.copy(alpha = 0.5f),
+                                                    shape = CircleShape,
+                                                )
+                                                .clickable {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    pitchUnit = unit
+                                                }
+                                                .padding(horizontal = 11.dp, vertical = 5.dp),
+                                        ) {
+                                            Text(
+                                                text = unit.label,
+                                                style = IosTypography.caption1.copy(
+                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                                ),
+                                                color = if (selected) Color.White else fresnelColors.content,
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(Modifier.height(14.dp))
+
+                                val stepSemitones = when (pitchUnit) {
+                                    PitchDisplayUnit.SEMITONES -> 1f
+                                    PitchDisplayUnit.MICROTONES -> 0.5f
+                                    PitchDisplayUnit.CENTS -> 0.1f
+                                    PitchDisplayUnit.OCTAVES -> 0.6f // 0.05 octave
+                                    PitchDisplayUnit.RATIO -> 0f // special multiplicative step
+                                }
+
+                                val currentRatio = 2f.pow(pitchSemitones / 12f)
+                                val sliderMin = if (pitchUnit == PitchDisplayUnit.RATIO) 0.5f else -12f
+                                val sliderMax = if (pitchUnit == PitchDisplayUnit.RATIO) 2.0f else 12f
+                                val sliderValue = if (pitchUnit == PitchDisplayUnit.RATIO) currentRatio else pitchSemitones
+
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    AppleMusicStepperCircle(
+                                        iconRes = R.drawable.solar_minus,
+                                        enabled = pitchSemitones > -12f,
+                                        onClick = {
+                                            val nextSt = if (pitchUnit == PitchDisplayUnit.RATIO) {
+                                                val nextRatio = (round((currentRatio - 0.05f) * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                                (12f * log2(nextRatio)).coerceIn(-12f, 12f)
+                                            } else {
+                                                (round((pitchSemitones - stepSemitones) / stepSemitones) * stepSemitones).coerceIn(-12f, 12f)
+                                            }
+                                            if (abs(nextSt - pitchSemitones) > 0.001f) {
+                                                pitchSemitones = nextSt
+                                                if (abs(nextSt) < 0.01f) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                    )
+                                    FresnelSlider(
+                                        value = sliderValue.coerceIn(sliderMin, sliderMax),
+                                        valueRange = sliderMin..sliderMax,
+                                        onValueChange = { raw ->
+                                            val nextSt = when (pitchUnit) {
+                                                PitchDisplayUnit.SEMITONES -> raw.roundToInt().toFloat().coerceIn(-12f, 12f)
+                                                PitchDisplayUnit.MICROTONES -> (round(raw * 2f) / 2f).coerceIn(-12f, 12f)
+                                                PitchDisplayUnit.CENTS -> (round(raw * 10f) / 10f).coerceIn(-12f, 12f)
+                                                PitchDisplayUnit.OCTAVES -> {
+                                                    val oct = (round((raw / 12f) * 20f) / 20f).coerceIn(-1f, 1f)
+                                                    oct * 12f
+                                                }
+                                                PitchDisplayUnit.RATIO -> {
+                                                    val snappedRatio = (round(raw * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                                    (12f * log2(snappedRatio)).coerceIn(-12f, 12f)
+                                                }
+                                            }
+                                            if (abs(nextSt - pitchSemitones) > 0.001f) {
+                                                if (abs(nextSt) < 0.01f && abs(pitchSemitones) >= 0.01f) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                }
+                                                pitchSemitones = nextSt
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    AppleMusicStepperCircle(
+                                        iconRes = R.drawable.solar_add,
+                                        enabled = pitchSemitones < 12f,
+                                        onClick = {
+                                            val nextSt = if (pitchUnit == PitchDisplayUnit.RATIO) {
+                                                val nextRatio = (round((currentRatio + 0.05f) * 20f) / 20f).coerceIn(0.5f, 2.0f)
+                                                (12f * log2(nextRatio)).coerceIn(-12f, 12f)
+                                            } else {
+                                                (round((pitchSemitones + stepSemitones) / stepSemitones) * stepSemitones).coerceIn(-12f, 12f)
+                                            }
+                                            if (abs(nextSt - pitchSemitones) > 0.001f) {
+                                                pitchSemitones = nextSt
+                                                if (abs(nextSt) < 0.01f) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                                                updatePlaybackParameters()
+                                            }
+                                        },
+                                    )
+                                }
+
+                                Spacer(Modifier.height(6.dp))
+
+                                val (minTick, zeroTick, maxTick) = when (pitchUnit) {
+                                    PitchDisplayUnit.SEMITONES -> Triple("-12", "0", "+12")
+                                    PitchDisplayUnit.RATIO -> Triple("0.5\u00D7", "1.0\u00D7", "2.0\u00D7")
+                                    PitchDisplayUnit.MICROTONES -> Triple("-24", "0", "+24")
+                                    PitchDisplayUnit.CENTS -> Triple("-1200", "0", "+1200")
+                                    PitchDisplayUnit.OCTAVES -> Triple("-1", "0", "+1")
+                                }
+                                Row(
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 44.dp),
+                                ) {
+                                    Text(
+                                        text = minTick,
+                                        style = IosTypography.caption2.copy(fontFeatureSettings = "tnum"),
+                                        color = fresnelColors.tertiaryContent,
+                                    )
+                                    Text(
+                                        text = zeroTick,
+                                        style = IosTypography.caption2.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum",
+                                        ),
+                                        color = if (abs(pitchSemitones) < 0.01f) fresnelColors.secondaryContent else fresnelColors.tertiaryContent,
+                                    )
+                                    Text(
+                                        text = maxTick,
+                                        style = IosTypography.caption2.copy(fontFeatureSettings = "tnum"),
+                                        color = fresnelColors.tertiaryContent,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

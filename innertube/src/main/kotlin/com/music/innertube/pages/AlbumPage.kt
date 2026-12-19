@@ -26,23 +26,42 @@ data class AlbumPage(
 ) {
     companion object {
         fun getPlaylistId(response: BrowseResponse): String? {
-            var playlistId = response.microformat?.microformatDataRenderer?.urlCanonical?.substringAfterLast('=')
-            if (playlistId == null)
-            {
+            val canonicalUrl = response.microformat?.microformatDataRenderer?.urlCanonical
+            var playlistId = if (canonicalUrl != null && "list=" in canonicalUrl) {
+                canonicalUrl.substringAfter("list=").substringBefore('&')
+            } else null
+
+            if (playlistId == null) {
                 playlistId = response.header?.musicDetailHeaderRenderer?.menu?.menuRenderer?.topLevelButtons?.firstOrNull()
                     ?.buttonRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
             }
-            return playlistId
+            if (playlistId == null) {
+                val header = getHeader(response)
+                playlistId = header?.buttons?.firstNotNullOfOrNull { button ->
+                    button.musicPlayButtonRenderer?.playNavigationEndpoint?.watchPlaylistEndpoint?.playlistId
+                        ?: button.menuRenderer?.items?.firstNotNullOfOrNull { item ->
+                            item.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint?.playlistId
+                        }
+                }
+            }
+            return playlistId?.takeIf { it.isNotBlank() }
         }
 
         fun getTitle(response: BrowseResponse): String? {
-            val title = getHeader(response)?.title ?: response.header?.musicDetailHeaderRenderer?.title
-            return title?.runs?.firstOrNull()?.text
+            val header = getHeader(response)
+            return header?.title?.runs?.firstOrNull()?.text
+                ?: response.header?.musicDetailHeaderRenderer?.title?.runs?.firstOrNull()?.text
+                ?: response.header?.musicImmersiveHeaderRenderer?.title?.runs?.firstOrNull()?.text
+                ?: response.header?.musicVisualHeaderRenderer?.title?.runs?.firstOrNull()?.text
+                ?: response.header?.musicHeaderRenderer?.title?.runs?.firstOrNull()?.text
         }
 
         fun getYear(response: BrowseResponse): Int? {
-            val title = getHeader(response)?.subtitle ?: response.header?.musicDetailHeaderRenderer?.subtitle
-            return title?.runs?.lastOrNull()?.text?.toIntOrNull()
+            val header = getHeader(response)
+            return header?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
+                ?: header?.secondSubtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
+                ?: response.header?.musicDetailHeaderRenderer?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
+                ?: response.header?.musicHeaderRenderer?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
         }
 
         fun getThumbnail(response: BrowseResponse): String? {
@@ -52,10 +71,20 @@ data class AlbumPage(
                 ?: headerThumbnail?.musicAnimatedThumbnailRenderer?.backupRenderer?.getThumbnailUrl()
                 ?: response.background?.musicThumbnailRenderer?.getThumbnailUrl()
                 ?: response.header?.musicDetailHeaderRenderer?.thumbnail?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
+                ?: response.header?.musicDetailHeaderRenderer?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: response.header?.musicVisualHeaderRenderer?.foregroundThumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: response.header?.musicImmersiveHeaderRenderer?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: response.header?.musicHeaderRenderer?.thumbnail?.thumbnails?.lastOrNull()?.url
         }
 
         fun getArtists(response: BrowseResponse): List<Artist> {
-            val artists = getHeader(response)?.straplineTextOne?.runs?.oddElements()?.map {
+            val header = getHeader(response)
+            return header?.straplineTextOne?.runs?.oddElements()?.map {
+                Artist(
+                    name = it.text,
+                    id = it.navigationEndpoint?.browseEndpoint?.browseId
+                )
+            } ?: header?.subtitle?.runs?.splitBySeparator()?.firstOrNull()?.oddElements()?.map {
                 Artist(
                     name = it.text,
                     id = it.navigationEndpoint?.browseEndpoint?.browseId
@@ -66,8 +95,6 @@ data class AlbumPage(
                     id = it.navigationEndpoint?.browseEndpoint?.browseId
                 )
             } ?: emptyList()
-
-            return artists
         }
 
         private fun getHeader(response: BrowseResponse): MusicResponsiveHeaderRenderer? {
@@ -75,8 +102,10 @@ data class AlbumPage(
                 ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs
             val section =
                 tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()
-            val header = section?.musicResponsiveHeaderRenderer
-            return header
+            return section?.musicResponsiveHeaderRenderer
+                ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.mapNotNull { it.musicResponsiveHeaderRenderer }?.firstOrNull()
+                ?: response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.mapNotNull { it.musicResponsiveHeaderRenderer }?.firstOrNull()
+                ?: response.header?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicResponsiveHeaderRenderer
         }
 
         fun getSongs(response: BrowseResponse, album: AlbumItem): List<SongItem> {
@@ -101,22 +130,29 @@ data class AlbumPage(
                     ?: emptyList()
             }
 
-            val items = (primaryItems + secondaryItems)
+            val items = primaryItems + secondaryItems
             if (items.isEmpty()) return emptyList()
 
-            return items.mapNotNull { getSong(it, album) }
+            return items.mapIndexedNotNull { index, item ->
+                getSong(item, album, index)
+            }
         }
 
-        fun getSong(renderer: MusicResponsiveListItemRenderer, album: AlbumItem? = null): SongItem? {
+        fun getSong(
+            renderer: MusicResponsiveListItemRenderer,
+            album: AlbumItem? = null,
+            trackIndex: Int? = null,
+        ): SongItem? {
             // Extract library tokens using the new method that properly handles multiple toggle items
             val libraryTokens = PageHelper.extractLibraryTokensFromMenuItems(renderer.menu?.menuRenderer?.items)
 
-            val title = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO")
-                .joinToString("") { it.text }
-                .takeIf { it.isNotBlank() }
-                ?: renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
-                    ?.joinToString("") { it.text }
-                    ?.takeIf { it.isNotBlank() }
+            // Read the full first flex column first so unlinked version suffixes like "(Original Version)" are preserved.
+            val title = renderer.flexColumns.firstOrNull()?.musicResponsiveListItemFlexColumnRenderer?.text?.runs
+                ?.joinToString("") { it.text }
+                ?.takeIf { it.isNotBlank() }
+                ?: PageHelper.extractRuns(renderer.flexColumns, "MUSIC_VIDEO")
+                    .joinToString("") { it.text }
+                    .takeIf { it.isNotBlank() }
                 ?: return null
 
             val artists = PageHelper.extractRuns(renderer.flexColumns, "MUSIC_PAGE_TYPE_ARTIST").map {
@@ -128,12 +164,31 @@ data class AlbumPage(
                 // Fallback to album artists if no artists found in song data
                 album?.artists ?: emptyList()
             }
+
+            val duration = renderer.fixedColumns?.firstOrNull()
+                ?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()
+                ?.text?.parseTime()
+
+            val variantHint = buildString {
+                if (!album?.browseId.isNullOrBlank()) append(album?.browseId).append(':')
+                if (duration != null) append(duration).append(':')
+                if (trackIndex != null) append(trackIndex)
+            }
+
             val isHardUnplayable = renderer.musicItemRendererDisplayPolicy?.contains("GREY_OUT", ignoreCase = true) == true ||
                 renderer.musicItemRendererDisplayPolicy?.contains("UNPLAYABLE", ignoreCase = true) == true
-            val songId = if (isHardUnplayable) {
-                MusicResponsiveListItemRenderer.generateSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
-            } else {
-                renderer.resolvedOrSyntheticId(title, artists.firstOrNull()?.name.orEmpty())
+            val rawVideoId = renderer.videoId
+            val songId = when {
+                isHardUnplayable -> MusicResponsiveListItemRenderer.generateSyntheticId(
+                    title,
+                    artists.firstOrNull()?.name.orEmpty(),
+                    variantHint = rawVideoId ?: variantHint,
+                )
+                else -> renderer.resolvedOrSyntheticId(
+                    title,
+                    artists.firstOrNull()?.name.orEmpty(),
+                    variantHint = variantHint,
+                )
             }
 
             return SongItem(
@@ -150,9 +205,7 @@ data class AlbumPage(
                         )
                     }
                 },
-                duration = renderer.fixedColumns?.firstOrNull()
-                    ?.musicResponsiveListItemFlexColumnRenderer?.text?.runs?.firstOrNull()
-                    ?.text?.parseTime(),
+                duration = duration,
                 musicVideoType = renderer.musicVideoType,
                 thumbnail = renderer.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl() ?: album?.thumbnail.orEmpty(),
                 explicit = renderer.badges?.find {

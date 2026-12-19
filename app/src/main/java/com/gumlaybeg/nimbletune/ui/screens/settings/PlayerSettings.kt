@@ -49,6 +49,7 @@ import com.gumlaybeg.nimbletune.constants.AudioOffload
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
+import com.gumlaybeg.nimbletune.constants.AutoMixKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationMsKey
 import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
@@ -95,6 +96,7 @@ fun PlayerSettings(
     val (gaplessPlayback, onGaplessPlaybackChange) = rememberPreference(key = GaplessPlaybackKey, defaultValue = true)
     val (crossfadeDurationSec, onCrossfadeDurationSecChange) = rememberPreference(key = CrossfadeDurationKey, defaultValue = 0)
     val (crossfadeDurationMsPref, onCrossfadeDurationMsChange) = rememberPreference(key = CrossfadeDurationMsKey, defaultValue = -1)
+    val (autoMix, onAutoMixChange) = rememberPreference(key = AutoMixKey, defaultValue = false)
     val effectiveCrossfadeMs = if (crossfadeDurationMsPref >= 0) {
         crossfadeDurationMsPref.coerceIn(0, 12_000)
     } else {
@@ -424,6 +426,19 @@ fun PlayerSettings(
                     },
                     onClick = { showCrossfadeSheet = true },
                     modifier = Modifier.testTag("crossfade_setting")
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_magic_wand),
+                    title = { Text(stringResource(R.string.auto_mix)) },
+                    description = { Text(stringResource(R.string.auto_mix_desc)) },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = autoMix,
+                            onCheckedChange = onAutoMixChange
+                        )
+                    },
+                    onClick = { onAutoMixChange(!autoMix) },
+                    modifier = Modifier.testTag("auto_mix_setting")
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.solar_fast_forward),

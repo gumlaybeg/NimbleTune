@@ -180,15 +180,27 @@ object YouTube {
         fun titleArtistKey(song: SongItem) =
             "${song.title.trim().lowercase()}:${song.artists.firstOrNull()?.name?.trim()?.lowercase().orEmpty()}"
 
+        fun matchesSameVersion(a: SongItem, b: SongItem): Boolean {
+            if (a.id == b.id) return true
+            if (titleArtistKey(a) != titleArtistKey(b)) return false
+            val dA = a.duration
+            val dB = b.duration
+            return dA == null || dB == null || kotlin.math.abs(dA - dB) <= 6
+        }
+
         val guestById = guest.associateBy { it.id }
-        val guestByTitleArtist = guest.associateBy(::titleArtistKey)
+        val guestByTitleArtist = guest.groupBy(::titleArtistKey)
         val seenIds = HashSet<String>(primary.size + guest.size)
         val merged = ArrayList<SongItem>(primary.size + guest.size)
 
-        // Preserve primary (album tracklist) order first, upgrading unplayable stubs or music-video (OMV) variants to official ATV songs.
+        // Preserve primary (album tracklist) order first, upgrading unplayable stubs or music-video (OMV) variants
+        // only when the guest track is clearly the exact same version (never collapsing distinct Deluxe/Original tracks).
         for (primaryItem in primary) {
             val tKey = titleArtistKey(primaryItem)
-            val matchedGuest = guestById[primaryItem.id] ?: guestByTitleArtist[tKey]
+            val matchedGuest = guestById[primaryItem.id]
+                ?: guestByTitleArtist[tKey]?.firstOrNull { candidate ->
+                    candidate.id !in seenIds && matchesSameVersion(primaryItem, candidate)
+                }
             val chosen = when {
                 matchedGuest == null -> primaryItem
                 !matchedGuest.id.startsWith("ytp_") && primaryItem.id.startsWith("ytp_") -> matchedGuest.copy(
@@ -209,12 +221,14 @@ object YouTube {
                 merged.add(chosen)
             }
         }
-        val mergedTitleKeys = merged.mapTo(HashSet()) { titleArtistKey(it) }
+        val mergedSignatureKeys = merged.mapTo(HashSet()) { "${titleArtistKey(it)}:${it.duration ?: -1}" }
         for (guestItem in guest) {
-            val tKey = titleArtistKey(guestItem)
-            if (guestItem.id !in seenIds && tKey !in mergedTitleKeys) {
+            if (guestItem.id in seenIds) continue
+            val sigKey = "${titleArtistKey(guestItem)}:${guestItem.duration ?: -1}"
+            val alreadyMatchedByVersion = guestItem.id.startsWith("ytp_") && merged.any { matchesSameVersion(it, guestItem) }
+            if (!alreadyMatchedByVersion && sigKey !in mergedSignatureKeys) {
                 seenIds.add(guestItem.id)
-                mergedTitleKeys.add(tKey)
+                mergedSignatureKeys.add(sigKey)
                 merged.add(guestItem)
             }
         }
@@ -226,6 +240,21 @@ object YouTube {
             .replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ")
             .replace(Regex("""[^a-z0-9\p{L}]+"""), " ")
             .trim()
+
+    private fun extractVersionQualifiers(value: String): Set<String> {
+        val keywords = listOf(
+            "original", "deluxe", "remix", "demo", "acoustic", "live",
+            "instrumental", "extended", "radio edit", "single version",
+            "remaster", "remastered", "bonus", "edit", "alternate", "mix",
+            "sped up", "slowed", "reprise", "interlude", "version"
+        )
+        val lower = value.lowercase()
+        val bracketText = Regex("""\(([^)]*)\)|\[([^\]]*)]""")
+            .findAll(lower)
+            .joinToString(" ") { it.groupValues[1] + " " + it.groupValues[2] }
+        if (bracketText.isBlank()) return emptySet()
+        return keywords.filter { kw -> Regex("""\b${Regex.escape(kw)}\b""").containsMatchIn(bracketText) }.toSet()
+    }
 
     private suspend fun resolveAlbumAudioSongs(
         songs: List<SongItem>,
@@ -239,6 +268,7 @@ object YouTube {
                 }
                 val artistHint = song.artists.firstOrNull()?.name.orEmpty()
                 val rawTitleNorm = normalizeTrackText(song.title)
+                val sourceQualifiers = extractVersionQualifiers(song.title)
                 if (rawTitleNorm.isBlank()) return@async song
 
                 val queries = buildList {
@@ -260,6 +290,7 @@ object YouTube {
                     val best = candidates.firstOrNull { candidate ->
                         !candidate.isVideoSong &&
                             !candidate.id.startsWith("ytp_") &&
+                            extractVersionQualifiers(candidate.title) == sourceQualifiers &&
                             (
                                 normalizeTrackText(candidate.title) == rawTitleNorm ||
                                     normalizeTrackText(candidate.title).contains(rawTitleNorm) ||
@@ -276,7 +307,7 @@ object YouTube {
                             (
                                 song.duration == null ||
                                     candidate.duration == null ||
-                                    kotlin.math.abs(song.duration - candidate.duration) <= 15
+                                    kotlin.math.abs(song.duration - candidate.duration) <= 12
                                 )
                     }
                     if (best != null) {
@@ -614,10 +645,8 @@ object YouTube {
                 descriptionRuns = descriptionRuns
             )
         } else {
-            val playlistId =
-                response.microformat?.microformatDataRenderer?.urlCanonical?.substringAfterLast('=')
-                    ?: AlbumPage.getPlaylistId(response)
-                    ?: browseId
+            val playlistId = AlbumPage.getPlaylistId(response)
+                ?: browseId.removePrefix("VL")
             val title = AlbumPage.getTitle(response)
                 ?: response.contents?.twoColumnBrowseResultsRenderer?.tabs?.firstOrNull()?.tabRenderer?.content?.sectionListRenderer?.contents?.firstOrNull()?.musicResponsiveHeaderRenderer?.title?.runs?.firstOrNull()?.text
                 ?: ""
@@ -691,21 +720,36 @@ object YouTube {
         }
     }
 
+    private fun extractAlbumShelfContinuation(response: BrowseResponse): String? {
+        return response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer
+            ?.contents?.firstNotNullOfOrNull {
+                it.musicPlaylistShelfRenderer?.contents?.getContinuation()
+                    ?: it.musicShelfRenderer?.contents?.getContinuation()
+            }
+            ?: response.contents?.singleColumnBrowseResultsRenderer?.tabs?.firstOrNull()
+                ?.tabRenderer?.content?.sectionListRenderer?.contents?.firstNotNullOfOrNull {
+                    it.musicPlaylistShelfRenderer?.contents?.getContinuation()
+                        ?: it.musicShelfRenderer?.contents?.getContinuation()
+                }
+            ?: response.continuationContents?.musicPlaylistShelfContinuation?.continuations?.getContinuation()
+            ?: response.continuationContents?.musicShelfContinuation?.continuations?.getContinuation()
+    }
+
     suspend fun albumSongs(playlistId: String, album: AlbumItem? = null): Result<List<SongItem>> = runCatching {
+        val cleanPlaylistId = if (playlistId.startsWith("VL")) playlistId else "VL$playlistId"
         coroutineScope {
             val guestDeferred = if (innerTube.isLoggedIn) {
                 async {
                     runCatching {
                         val guestResp = innerTube.browse(
                             client = WEB_REMIX,
-                            browseId = "VL$playlistId",
+                            browseId = cleanPlaylistId,
                             setLogin = false
                         ).body<BrowseResponse>()
                         val guestSongs = extractAlbumShelfItems(guestResp)
-                            .mapNotNull { AlbumPage.getSong(it, album) }
+                            .mapIndexedNotNull { index, item -> AlbumPage.getSong(item, album, index) }
                             .toMutableList()
-                        var guestCont = guestResp.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer
-                            ?.contents?.firstOrNull()?.musicPlaylistShelfRenderer?.contents?.getContinuation()
+                        var guestCont = extractAlbumShelfContinuation(guestResp)
                         val seenGuestCont = mutableSetOf<String>()
                         var count = 0
                         while (guestCont != null && count < 50 && guestCont !in seenGuestCont) {
@@ -716,24 +760,24 @@ object YouTube {
                                 continuation = guestCont,
                                 setLogin = false
                             ).body<BrowseResponse>()
+                            val baseIndex = guestSongs.size
                             guestSongs += contResp.onResponseReceivedActions?.firstOrNull()
-                                ?.appendContinuationItemsAction?.continuationItems?.getItems()?.mapNotNull {
-                                    AlbumPage.getSong(it, album)
+                                ?.appendContinuationItemsAction?.continuationItems?.getItems()?.mapIndexedNotNull { idx, item ->
+                                    AlbumPage.getSong(item, album, baseIndex + idx)
                                 }.orEmpty()
-                            guestCont = contResp.continuationContents?.musicPlaylistShelfContinuation?.continuations?.getContinuation()
+                            guestCont = extractAlbumShelfContinuation(contResp)
                         }
                         guestSongs.toList()
                     }.getOrNull().orEmpty()
                 }
             } else null
 
-            var response = innerTube.browse(WEB_REMIX, "VL$playlistId").body<BrowseResponse>()
+            var response = innerTube.browse(WEB_REMIX, cleanPlaylistId).body<BrowseResponse>()
             val songs = extractAlbumShelfItems(response)
-                .mapNotNull { AlbumPage.getSong(it, album) }
+                .mapIndexedNotNull { index, item -> AlbumPage.getSong(item, album, index) }
                 .toMutableList()
 
-            var continuation = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer
-                ?.contents?.firstOrNull()?.musicPlaylistShelfRenderer?.contents?.getContinuation()
+            var continuation = extractAlbumShelfContinuation(response)
             val seenContinuations = mutableSetOf<String>()
             var requestCount = 0
             val maxRequests = 50 // Prevent excessive API calls
@@ -749,10 +793,11 @@ object YouTube {
                     client = WEB_REMIX,
                     continuation = continuation,
                 ).body<BrowseResponse>()
-                songs += response.onResponseReceivedActions?.firstOrNull()?.appendContinuationItemsAction?.continuationItems?.getItems()?.mapNotNull {
-                    AlbumPage.getSong(it, album)
+                val baseIndex = songs.size
+                songs += response.onResponseReceivedActions?.firstOrNull()?.appendContinuationItemsAction?.continuationItems?.getItems()?.mapIndexedNotNull { idx, item ->
+                    AlbumPage.getSong(item, album, baseIndex + idx)
                 }.orEmpty()
-                continuation = response.continuationContents?.musicPlaylistShelfContinuation?.continuations?.getContinuation()
+                continuation = extractAlbumShelfContinuation(response)
             }
 
             val guestSongs = guestDeferred?.await().orEmpty()

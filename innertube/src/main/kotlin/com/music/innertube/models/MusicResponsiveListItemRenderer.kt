@@ -113,15 +113,16 @@ data class MusicResponsiveListItemRenderer(
             ?: thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
                 ?.let { RESPONSIVE_THUMB_VIDEO_ID_REGEX.find(it)?.groupValues?.getOrNull(1) }
 
-    fun resolvedOrSyntheticId(title: String, artistHint: String = ""): String {
+    fun resolvedOrSyntheticId(title: String, artistHint: String = "", variantHint: String = ""): String {
         val vid = videoId
         if (!vid.isNullOrBlank()) return vid
-        return generateSyntheticId(title, artistHint)
+        return generateSyntheticId(title, artistHint, variantHint)
     }
 
     companion object {
-        fun generateSyntheticId(title: String, artistHint: String = ""): String {
-            val clean = "$title|$artistHint".trim().lowercase()
+        fun generateSyntheticId(title: String, artistHint: String = "", variantHint: String = ""): String {
+            val base = "$title|$artistHint".trim().lowercase()
+            val clean = if (variantHint.isBlank()) base else "$base|${variantHint.trim().lowercase()}"
             val hash = try {
                 val md = java.security.MessageDigest.getInstance("SHA-1")
                 md.digest(clean.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }.take(11)
