@@ -297,4 +297,22 @@
     <string name="filter_bookmarked">Lesezeichen</string>
     <string name="use_login_for_browse">Anmeldung zum Durchsuchen von Inhalten verwenden</string>
     <string name="use_login_for_browse_desc">Dies kann Einfluss darauf haben, welche Inhalte Sie sehen und zeigt zum Beispiel nur Premium-Alben an, wenn Sie mit einem Premium-Konto angemeldet sind</string>
+    <string name="library_empty">Ihre Bibliotheksinhalte werden hier angezeigt</string>
+    <string name="refetch_audio">Audio neu laden</string>
+    <string name="err_sign_in_required">Zum Abspielen ist eine Anmeldung erforderlich. Bitte überprüfen Sie Ihre Kontoeinstellungen.</string>
+    <string name="err_network_timeout">Netzwerk-Zeitüberschreitung. Bitte versuchen Sie es erneut.</string>
+    <string name="err_playback_failed">Wiedergabe fehlgeschlagen. Bitte versuchen Sie es erneut.</string>
+    <string name="premium_only">Premium</string>
+    <string name="premium_badge_desc">YouTube Premium</string>
+    <string name="equalizer_desc">Klangbalance, Voreinstellungen, Bassverstärkung und Raumklang anpassen</string>
+    <string name="equalizer_presets">Voreinstellungen</string>
+    <string name="equalizer_custom">Benutzerdefiniert</string>
+    <string name="equalizer_bands">Frequenzbänder</string>
+    <string name="equalizer_bass_boost">Bassverstärkung</string>
+    <string name="equalizer_virtualizer">Virtualisierer</string>
+    <string name="equalizer_session_active">Audio-Engine aktiv</string>
+    <string name="equalizer_session_pending">Gespeichert · Wird bei Wiedergabe aktiv</string>
+    <string name="equalizer_unsupported">Hardware-Equalizer auf diesem Gerät nicht verfügbar</string>
+    <string name="please_wait">Bitte warten…</string>
+    <string name="more_options">Weitere Optionen</string>
 </resources>

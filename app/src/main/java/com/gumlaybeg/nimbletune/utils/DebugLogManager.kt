@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.io.FileOutputStream
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.text.SimpleDateFormat
@@ -46,7 +47,7 @@ object DebugLogManager {
     fun init(context: Context) {
         synchronized(lock) {
             if (appContext != null) return
-            appContext = context.applicationContext
+            appContext = context.applicationContext ?: context
             loadPersistedErrors()
         }
     }
@@ -56,17 +57,33 @@ object DebugLogManager {
             StringWriter().also { sw -> it.printStackTrace(PrintWriter(sw)) }.toString().trim()
         }
         Log.e(tag, message, throwable)
-        appendEntry(DebugLogLevel.ERROR, tag, message, stack)
+        appendEntry(DebugLogLevel.ERROR, tag, message, stack, syncFlush = false)
+    }
+
+    fun recordCrashSync(context: Context, threadName: String, throwable: Throwable) {
+        init(context)
+        val stack = StringWriter().also { sw -> throwable.printStackTrace(PrintWriter(sw)) }.toString().trim()
+        val msg = "FATAL CRASH on [$threadName]: ${throwable.javaClass.simpleName}: ${throwable.message ?: "(no message)"}"
+        appendEntry(DebugLogLevel.ERROR, "UncaughtCrash", msg, stack, syncFlush = true)
     }
 
     fun logWarn(tag: String, message: String) {
         Log.w(tag, message)
-        appendEntry(DebugLogLevel.WARN, tag, message, null)
+        appendEntry(DebugLogLevel.WARN, tag, message, null, syncFlush = false)
     }
 
     fun logInfo(tag: String, message: String) {
         Log.d(tag, message)
-        appendEntry(DebugLogLevel.INFO, tag, message, null)
+        appendEntry(DebugLogLevel.INFO, tag, message, null, syncFlush = false)
+    }
+
+    fun recentBreadcrumbs(limit: Int = 20): List<String> {
+        val formatter = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
+        return synchronized(lock) {
+            entriesBuffer.take(limit).reversed().map { entry ->
+                "[${formatter.format(Date(entry.timestampMs))}] [${entry.level.label}] [${entry.tag}] ${entry.message}"
+            }
+        }
     }
 
     private fun appendEntry(
@@ -74,6 +91,7 @@ object DebugLogManager {
         tag: String,
         message: String,
         stackTrace: String?,
+        syncFlush: Boolean,
     ) {
         val cleanMessage = message.ifBlank { "(no message)" }
         val entry = DebugLogEntry(
@@ -90,8 +108,8 @@ object DebugLogManager {
             }
             entriesBuffer.addFirst(entry)
             _logs.value = entriesBuffer.toList()
-            if (level == DebugLogLevel.ERROR || level == DebugLogLevel.WARN) {
-                persistLogsLocked()
+            if (level == DebugLogLevel.ERROR || level == DebugLogLevel.WARN || syncFlush) {
+                persistLogsLocked(syncFlush = syncFlush)
             }
         }
     }
@@ -110,7 +128,7 @@ object DebugLogManager {
     fun exportAllText(context: Context): String {
         val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
         val snapshot = logs.value
-        val crashLog = CrashRecorder.getCrashLog(context)
+        val crashLog = CrashRecorder.getCrashHistory(context) ?: CrashRecorder.getCrashLog(context)
         return buildString {
             appendLine("=== NimbleTune Debug & Error Logs ===")
             appendLine("Generated: ${formatter.format(Date())}")
@@ -119,7 +137,7 @@ object DebugLogManager {
             appendLine("Android: ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
             appendLine()
             if (!crashLog.isNullOrBlank()) {
-                appendLine("--- LAST UNCAUGHT CRASH ---")
+                appendLine("--- CRASH HISTORY ---")
                 appendLine(crashLog.trim())
                 appendLine()
             }
@@ -138,7 +156,7 @@ object DebugLogManager {
         }
     }
 
-    private fun persistLogsLocked() {
+    private fun persistLogsLocked(syncFlush: Boolean = false) {
         val ctx = appContext ?: return
         try {
             val errorEntries = entriesBuffer.filter { it.level == DebugLogLevel.ERROR || it.level == DebugLogLevel.WARN }.take(120)
@@ -156,7 +174,14 @@ object DebugLogManager {
                     append('\n')
                 }
             }
-            File(ctx.filesDir, LOG_FILE_NAME).writeText(content)
+            val file = File(ctx.filesDir, LOG_FILE_NAME)
+            FileOutputStream(file).use { fos ->
+                fos.write(content.toByteArray(Charsets.UTF_8))
+                fos.flush()
+                if (syncFlush) {
+                    fos.fd.sync()
+                }
+            }
         } catch (_: Throwable) {
         }
     }

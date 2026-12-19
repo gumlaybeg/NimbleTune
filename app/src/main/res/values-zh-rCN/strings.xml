@@ -290,4 +290,22 @@
 \nInnerTune 只提取您的令牌，其他内容都存储在本地。</string>
     <string name="use_login_for_browse_desc">这可能会影响您看到的内容，例如，如果您使用会员账号登录，则会显示仅会员专辑</string>
     <string name="use_login_for_browse">登录账号浏览内容</string>
+    <string name="library_empty">您的媒体库内容将显示在这里</string>
+    <string name="refetch_audio">重新获取音频</string>
+    <string name="err_sign_in_required">播放需要登录。请确认您的账号设置。</string>
+    <string name="err_network_timeout">网络连接超时，请重试。</string>
+    <string name="err_playback_failed">播放失败，请重试。</string>
+    <string name="premium_only">Premium</string>
+    <string name="premium_badge_desc">YouTube Premium</string>
+    <string name="equalizer_desc">自定义声道平衡、预设、低音增强和环绕音效</string>
+    <string name="equalizer_presets">预设</string>
+    <string name="equalizer_custom">自定义</string>
+    <string name="equalizer_bands">频段</string>
+    <string name="equalizer_bass_boost">低音增强</string>
+    <string name="equalizer_virtualizer">环绕虚拟器</string>
+    <string name="equalizer_session_active">音频引擎已激活</string>
+    <string name="equalizer_session_pending">已保存 · 播放时生效</string>
+    <string name="equalizer_unsupported">此设备不支持硬件均衡器</string>
+    <string name="please_wait">请稍候…</string>
+    <string name="more_options">更多选项</string>
 </resources>

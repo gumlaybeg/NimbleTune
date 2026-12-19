@@ -95,6 +95,7 @@ fun NerdStatsDialog(
     val activeAudioFormat by playerConnection.activeAudioFormat.collectAsState()
     val playbackClientInfo by playerConnection.currentPlaybackClient.collectAsState()
     val playerError by playerConnection.error.collectAsState()
+    val autoMixState by playerConnection.autoMixState.collectAsState()
 
     val preferredClient by rememberEnumPreference(PlaybackClientKey, PlaybackClient.AUTO)
     val audioOffload by rememberPreference(AudioOffload, false)
@@ -249,6 +250,35 @@ fun NerdStatsDialog(
         }
         add(stringResource(R.string.nerd_stats_offload) to offloadText)
         add(stringResource(R.string.nerd_stats_normalization) to normText)
+        add(
+            stringResource(R.string.auto_mix) to when {
+                !autoMixState.enabled -> stringResource(androidx.compose.ui.R.string.state_off)
+                autoMixState.isTransitionActive -> stringResource(R.string.auto_mix_status_blending)
+                autoMixState.plannedTransition != null -> autoMixState.plannedTransition!!.formatCompactSummary()
+                autoMixState.currentAnalysis != null -> {
+                    val cur = autoMixState.currentAnalysis!!
+                    "${cur.bpm?.roundToInt() ?: "?"} BPM · ${cur.keyLabel ?: "?"}"
+                }
+                else -> autoMixState.detailMessage ?: stringResource(R.string.auto_mix_status_analyzing)
+            }
+        )
+        if (autoMixState.enabled && autoMixState.currentAnalysis != null) {
+            val cur = autoMixState.currentAnalysis!!
+            add(
+                stringResource(R.string.auto_mix_current_track) to
+                    "${cur.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${cur.keyLabel ?: "?"} (${(cur.confidence * 100).roundToInt()}%)"
+            )
+        }
+        if (autoMixState.enabled && autoMixState.nextAnalysis != null) {
+            val nxt = autoMixState.nextAnalysis!!
+            add(
+                stringResource(R.string.auto_mix_next_track) to
+                    "${nxt.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${nxt.keyLabel ?: "?"} (${(nxt.confidence * 100).roundToInt()}%)"
+            )
+        }
+        if (!autoMixState.lastTransitionSummary.isNullOrBlank()) {
+            add(stringResource(R.string.auto_mix_last_blend) to autoMixState.lastTransitionSummary!!)
+        }
         add(stringResource(R.string.media_id) to mediaMetadata.id)
     }
 

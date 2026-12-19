@@ -12,15 +12,10 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve source file & line numbers in release crash reports
+-keepattributes SourceFile,LineNumberTable,Signature,InnerClasses,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
-
-## Kotlin Serialization
+## Kotlin Serialization & Reflection
 # Keep `Companion` object fields of serializable classes.
 # This avoids serializer lookup through `getDeclaredClasses` as done for named companion objects.
 -if @kotlinx.serialization.Serializable class **
@@ -48,6 +43,20 @@
 # @Serializable and @Polymorphic are used at runtime for polymorphic serialization.
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 
+## Innertube / Ktor / Coroutines / Media3 / Backdrop
+-keep class com.music.innertube.** { *; }
+-keep class com.zionhuang.kugou.** { *; }
+-keep class com.zionhuang.lrclib.** { *; }
+-keep class io.ktor.** { *; }
+-keep class androidx.media3.** { *; }
+-keep class com.kyant.backdrop.** { *; }
+-keepnames class kotlin.coroutines.**
+-keep class kotlinx.coroutines.android.** { *; }
+
+-dontwarn io.ktor.**
+-dontwarn javax.naming.**
+-dontwarn java.awt.**
+-dontwarn java.lang.instrument.**
 -dontwarn javax.servlet.ServletContainerInitializer
 -dontwarn org.bouncycastle.jsse.BCSSLParameters
 -dontwarn org.bouncycastle.jsse.BCSSLSocket
@@ -58,7 +67,7 @@
 -dontwarn org.openjsse.javax.net.ssl.SSLParameters
 -dontwarn org.openjsse.javax.net.ssl.SSLSocket
 -dontwarn org.openjsse.net.ssl.OpenJSSE
--dontwarn org.slf4j.impl.StaticLoggerBinder
+-dontwarn org.slf4j.**
 
 ## Rules for NewPipeExtractor
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }

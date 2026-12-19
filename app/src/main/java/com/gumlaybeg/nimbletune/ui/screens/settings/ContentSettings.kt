@@ -36,6 +36,7 @@ import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AccountChannelHandleKey
 import com.gumlaybeg.nimbletune.constants.AccountEmailKey
 import com.gumlaybeg.nimbletune.constants.AccountNameKey
+import com.gumlaybeg.nimbletune.constants.AppLanguageKey
 import com.gumlaybeg.nimbletune.constants.ContentCountryKey
 import com.gumlaybeg.nimbletune.constants.ContentLanguageKey
 import com.gumlaybeg.nimbletune.constants.CountryCodeToName
@@ -51,6 +52,7 @@ import com.gumlaybeg.nimbletune.constants.SYSTEM_DEFAULT
 import com.gumlaybeg.nimbletune.constants.UseLoginForBrowse
 import com.gumlaybeg.nimbletune.constants.VisitorDataKey
 import com.gumlaybeg.nimbletune.constants.YtmSyncKey
+import com.gumlaybeg.nimbletune.ui.component.AppLanguageBottomSheet
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.InfoLabel
@@ -60,6 +62,7 @@ import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.gumlaybeg.nimbletune.utils.LocaleHelper
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.music.innertube.YouTube
@@ -90,6 +93,11 @@ fun ContentSettings(
     val (likedAutoDownload, onLikedAutoDownload) = rememberEnumPreference(LikedAutoDownloadKey, LikedAutodownloadMode.OFF)
     val (contentLanguage, onContentLanguageChange) = rememberPreference(key = ContentLanguageKey, defaultValue = "system")
     val (contentCountry, onContentCountryChange) = rememberPreference(key = ContentCountryKey, defaultValue = "system")
+    val (storedAppLanguage) = rememberPreference(key = AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
+    val activeAppLanguageTag = remember(storedAppLanguage) {
+        if (storedAppLanguage != SYSTEM_DEFAULT) LocaleHelper.normalizeTag(storedAppLanguage)
+        else LocaleHelper.getSavedLanguageTag(context)
+    }
 
     val (proxyEnabled, onProxyEnabledChange) = rememberPreference(key = ProxyEnabledKey, defaultValue = false)
     val (proxyType, onProxyTypeChange) = rememberEnumPreference(key = ProxyTypeKey, defaultValue = Proxy.Type.HTTP)
@@ -98,11 +106,18 @@ fun ContentSettings(
 
     var showToken by remember { mutableStateOf(false) }
     var showTokenEditor by remember { mutableStateOf(false) }
+    var showAppLanguageSheet by rememberSaveable { mutableStateOf(false) }
     var showContentLanguageDialog by rememberSaveable { mutableStateOf(false) }
     var showContentCountryDialog by rememberSaveable { mutableStateOf(false) }
     var showAutoDownloadDialog by rememberSaveable { mutableStateOf(false) }
     var showProxyTypeDialog by rememberSaveable { mutableStateOf(false) }
     var showProxyUrlDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showAppLanguageSheet) {
+        AppLanguageBottomSheet(
+            onDismissRequest = { showAppLanguageSheet = false }
+        )
+    }
 
     if (showContentLanguageDialog) {
         EnumDialog(
@@ -348,6 +363,20 @@ fun ContentSettings(
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_localization),
             items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_globe),
+                    title = { Text(stringResource(R.string.app_language)) },
+                    description = {
+                        Text(
+                            if (activeAppLanguageTag == SYSTEM_DEFAULT) {
+                                stringResource(R.string.system_default)
+                            } else {
+                                LocaleHelper.findOption(activeAppLanguageTag).nativeName
+                            }
+                        )
+                    },
+                    onClick = { showAppLanguageSheet = true }
+                ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.solar_globe),
                     title = { Text(stringResource(R.string.content_language)) },

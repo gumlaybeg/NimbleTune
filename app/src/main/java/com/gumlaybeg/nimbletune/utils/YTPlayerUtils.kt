@@ -184,6 +184,36 @@ object YTPlayerUtils {
     private fun isNativeAppClientParam(clientParam: String?): Boolean =
         clientParam?.uppercase() in YouTubeClient.NATIVE_CLIENT_NAMES
 
+    fun headersForStreamUrl(streamUrl: String): Map<String, String> {
+        val httpUrl = streamUrl.toHttpUrlOrNull() ?: return emptyMap()
+        val host = httpUrl.host
+        if (!host.contains("googlevideo.com") && !host.contains("youtube.com")) {
+            return mapOf("Accept-Encoding" to "identity")
+        }
+        val hintedClient = urlClientHints[streamUrl]
+        val clientParam = httpUrl.queryParameter("c")?.uppercase()
+        val userAgent = hintedClient?.userAgent ?: userAgentForClientParam(clientParam)
+        val isNative = hintedClient?.isNativeClient() ?: isNativeAppClientParam(clientParam)
+        val headers = linkedMapOf(
+            "User-Agent" to userAgent,
+            "Accept-Encoding" to "identity",
+        )
+        if (!isNative) {
+            val isMusic = clientParam == "WEB_REMIX"
+            val origin = hintedClient?.requestOrigin()
+                ?: if (isMusic) YouTubeClient.ORIGIN_YOUTUBE_MUSIC else YouTubeClient.ORIGIN_YOUTUBE
+            val referer = hintedClient?.requestReferer()
+                ?: when {
+                    isMusic -> YouTubeClient.REFERER_YOUTUBE_MUSIC
+                    clientParam?.startsWith("TVHTML5") == true -> YouTubeClient.REFERER_YOUTUBE_TV
+                    else -> YouTubeClient.REFERER_YOUTUBE
+                }
+            headers["Referer"] = referer
+            headers["Origin"] = origin
+        }
+        return headers
+    }
+
     fun createPlaybackOkHttpClient(): OkHttpClient {
         return OkHttpClient.Builder()
             .proxySelector(dynamicProxySelector)

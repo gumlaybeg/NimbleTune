@@ -490,4 +490,23 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="lyrics_timing_clear_times">Reset times</string>
     <string name="lyrics_timing_empty">Add lyrics in the Edit tab to start timing.</string>
 
+<!-- Auto-Mix Telemetry & Proof -->
+    <string name="auto_mix_live_title">Auto-Mix Live Status</string>
+    <string name="auto_mix_status_blending">Blending</string>
+    <string name="auto_mix_status_analyzing">Analyzing</string>
+    <string name="auto_mix_status_synced">Synced</string>
+    <string name="auto_mix_status_standby">Standby</string>
+    <string name="auto_mix_needs_crossfade">Crossfade is currently Off. Enable Crossfade so Auto-Mix can blend speed &amp; pitch across track transitions.</string>
+    <string name="auto_mix_enable_3s">Enable 3s Crossfade</string>
+    <string name="auto_mix_current_track">Current track</string>
+    <string name="auto_mix_next_track">Next track</string>
+    <string name="auto_mix_match_plan">Match plan</string>
+    <string name="auto_mix_last_blend">Last blend</string>
+
+<!-- App Language -->
+    <string name="app_language">App language</string>
+    <string name="app_language_desc">Choose the display language for menus, labels, and settings</string>
+    <string name="app_language_done">Done</string>
+    <string name="app_language_system_subtitle">Follow device language</string>
+
 </resources>

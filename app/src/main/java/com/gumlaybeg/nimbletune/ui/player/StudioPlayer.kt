@@ -128,6 +128,8 @@ import com.gumlaybeg.nimbletune.constants.PlaylistEditLockKey
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.gumlaybeg.nimbletune.db.entities.Song
+import com.gumlaybeg.nimbletune.playback.AutoMixAnalysisStage
+import com.gumlaybeg.nimbletune.playback.AutoMixUiState
 import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.extensions.move
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
@@ -665,6 +667,15 @@ private fun StudioPortraitPlayer(
                                     .testTag("studio_lyric_strip"),
                             )
 
+                            val autoMixState by playerConnection.autoMixState.collectAsState()
+                            StudioAutoMixTelemetryStrip(
+                                state = autoMixState,
+                                lightInk = lightInk,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp),
+                            )
+
                             Spacer(Modifier.height(6.dp))
                         }
                     } else {
@@ -1130,6 +1141,15 @@ private fun StudioLandscapePlayer(
                                             .fillMaxWidth()
                                             .padding(top = 6.dp)
                                             .testTag("studio_lyric_strip"),
+                                    )
+
+                                    val autoMixState by playerConnection.autoMixState.collectAsState()
+                                    StudioAutoMixTelemetryStrip(
+                                        state = autoMixState,
+                                        lightInk = lightInk,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(top = 4.dp),
                                     )
 
                                     Spacer(Modifier.height(if (compactHeight) 4.dp else 10.dp))
@@ -2104,6 +2124,83 @@ private fun StudioLiveLyricStrip(
                 lyricsFont = lyricsFont,
                 animationStyle = animationStyle,
                 modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudioAutoMixTelemetryStrip(
+    state: AutoMixUiState,
+    lightInk: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    AnimatedVisibility(
+        visible = state.enabled,
+        enter = fadeIn(tween(220)) + expandVertically(tween(220)),
+        exit = fadeOut(tween(180)) + shrinkVertically(tween(180)),
+        modifier = modifier,
+    ) {
+        val inkColor = if (lightInk) Color.White.copy(alpha = 0.86f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f)
+        val badgeBg = if (state.isTransitionActive) {
+            if (lightInk) Color.White.copy(alpha = 0.22f) else MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        } else {
+            if (lightInk) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+        }
+        val summaryText = buildString {
+            append(stringResource(R.string.auto_mix))
+            append(" · ")
+            when {
+                state.isTransitionActive && state.activeAppliedPlan != null -> {
+                    append(stringResource(R.string.auto_mix_status_blending))
+                    append(" · ")
+                    append(state.activeAppliedPlan.formatCompactSummary())
+                }
+                state.currentAnalysis != null -> {
+                    val cur = state.currentAnalysis
+                    append(cur.bpm?.let { "${it.roundToInt()} BPM" } ?: "? BPM")
+                    cur.keyLabel?.let { append(" · $it") }
+                    val plan = state.plannedTransition
+                    if (plan != null && state.nextAnalysis != null) {
+                        append(" → ")
+                        append(plan.formatCompactSummary())
+                    } else if (state.nextStage == AutoMixAnalysisStage.ANALYZING) {
+                        append(" · ")
+                        append(stringResource(R.string.auto_mix_status_analyzing))
+                    } else if (state.crossfadeMs <= 0) {
+                        append(" · ")
+                        append(stringResource(R.string.crossfade_off))
+                    }
+                }
+                state.currentStage == AutoMixAnalysisStage.ANALYZING -> {
+                    append(stringResource(R.string.auto_mix_status_analyzing))
+                }
+                else -> {
+                    append(state.detailMessage ?: stringResource(R.string.auto_mix_status_standby))
+                }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(badgeBg, RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+                .testTag("studio_automix_telemetry"),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.solar_magic_wand),
+                contentDescription = null,
+                tint = inkColor,
+                modifier = Modifier.size(13.dp),
+            )
+            Text(
+                text = summaryText,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
+                color = inkColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

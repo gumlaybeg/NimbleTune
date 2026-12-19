@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.extensions
 
+import com.gumlaybeg.nimbletune.utils.reportException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -18,4 +19,6 @@ fun <T> Flow<T>.collectLatest(scope: CoroutineScope, action: suspend (value: T) 
     }
 }
 
-val SilentHandler = CoroutineExceptionHandler { _, _ -> }
+val SilentHandler = CoroutineExceptionHandler { _, throwable ->
+    reportException(throwable)
+}

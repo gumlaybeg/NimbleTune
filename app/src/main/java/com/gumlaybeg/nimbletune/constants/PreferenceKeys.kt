@@ -69,6 +69,7 @@ val CustomSurfaceColorKey = intPreferencesKey("customSurfaceColor")
  * Content
  */
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
+val AppLanguageKey = stringPreferencesKey("appLanguage")
 val YtmSyncKey = booleanPreferencesKey("ytmSync")
 val LikedAutoDownloadKey = stringPreferencesKey("likedAutoDownloadKey")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")

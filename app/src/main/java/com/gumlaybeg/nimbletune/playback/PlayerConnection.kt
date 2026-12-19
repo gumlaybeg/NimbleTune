@@ -104,6 +104,7 @@ class PlayerConnection(
     val videoSize: StateFlow<VideoSize> = service.videoSize.asStateFlow()
     val hasRenderedVideoFrame: StateFlow<Boolean> = service.hasRenderedFirstVideoFrame.asStateFlow()
     val crossfadeState: StateFlow<CrossfadeTransitionState> = service.crossfadeState.asStateFlow()
+    val autoMixState: StateFlow<AutoMixUiState> = service.autoMixState
     val currentPlaybackClient: StateFlow<PlaybackClientInfo?> = combine(
         mediaMetadata,
         service.playbackClients

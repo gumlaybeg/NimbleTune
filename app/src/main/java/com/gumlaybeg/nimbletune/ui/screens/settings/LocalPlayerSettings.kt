@@ -409,7 +409,6 @@ fun LocalPlayerSettings(
 
                                 if (lookupYtmArtists && !isScannerActive) {
                                     coroutineScope.launch(Dispatchers.IO) {
-                                        Looper.prepare()
                                         runCatching { scanner.localToRemoteArtist(database) }
                                     }
                                 }

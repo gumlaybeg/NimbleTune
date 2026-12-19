@@ -90,7 +90,7 @@ fun DebugLogsScreen(
 ) {
     val context = LocalContext.current
     val allLogs by DebugLogManager.logs.collectAsState()
-    var crashLog by remember { mutableStateOf(CrashRecorder.getCrashLog(context)) }
+    var crashLog by remember { mutableStateOf(CrashRecorder.getCrashHistory(context) ?: CrashRecorder.getCrashLog(context)) }
     var selectedFilter by remember { mutableStateOf(LogFilterTab.ALL) }
     var crashExpanded by remember { mutableStateOf(false) }
     val expandedIds = remember { mutableStateMapOf<Long, Boolean>() }

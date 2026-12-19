@@ -308,4 +308,22 @@
 \nInnerTune extraira uniquement votre jeton, et tout le reste sera stocké localement.</string>
     <string name="use_login_for_browse">Utiliser le compte connecté pour parcourir le contenu</string>
     <string name="use_login_for_browse_desc">Ceci peut influencer le contenu que vous voyez et affiche par exemple les albums Premium si vous êtes connecté avec un compte Premium</string>
+    <string name="library_empty">Le contenu de votre bibliothèque s\'affichera ici</string>
+    <string name="refetch_audio">Recharger l\'audio</string>
+    <string name="err_sign_in_required">Connexion requise pour la lecture. Veuillez vérifier les paramètres de votre compte.</string>
+    <string name="err_network_timeout">Délai de connexion réseau dépassé. Veuillez réessayer.</string>
+    <string name="err_playback_failed">Échec de la lecture. Veuillez réessayer.</string>
+    <string name="premium_only">Premium</string>
+    <string name="premium_badge_desc">YouTube Premium</string>
+    <string name="equalizer_desc">Personnalisez l\'équilibre sonore, les préréglages, l\'amplification des basses et le son surround</string>
+    <string name="equalizer_presets">Préréglages</string>
+    <string name="equalizer_custom">Personnalisé</string>
+    <string name="equalizer_bands">Bandes de fréquence</string>
+    <string name="equalizer_bass_boost">Amplification des basses</string>
+    <string name="equalizer_virtualizer">Virtualiseur</string>
+    <string name="equalizer_session_active">Moteur audio actif</string>
+    <string name="equalizer_session_pending">Enregistré · S\'applique à la lecture</string>
+    <string name="equalizer_unsupported">Égaliseur matériel indisponible sur cet appareil</string>
+    <string name="please_wait">Veuillez patienter…</string>
+    <string name="more_options">Plus d\'options</string>
 </resources>

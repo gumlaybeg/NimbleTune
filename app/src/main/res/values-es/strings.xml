@@ -307,4 +307,22 @@
     <string name="add_all_to_library">Añadir todo a la biblioteca</string>
     <string name="use_login_for_browse">Utilice el inicio de sesión para ver el contenido</string>
     <string name="use_login_for_browse_desc">Esto puede influir en el contenido que ve y, por ejemplo, muestra álbumes exclusivos si ha iniciado sesión con una cuenta Premium</string>
+    <string name="library_empty">El contenido de tu biblioteca aparecerá aquí</string>
+    <string name="refetch_audio">Volver a obtener audio</string>
+    <string name="err_sign_in_required">Se requiere iniciar sesión para reproducir. Por favor, confirma la configuración de tu cuenta.</string>
+    <string name="err_network_timeout">Tiempo de espera de conexión agotado. Inténtalo de nuevo.</string>
+    <string name="err_playback_failed">Error de reproducción. Inténtalo de nuevo.</string>
+    <string name="premium_only">Premium</string>
+    <string name="premium_badge_desc">YouTube Premium</string>
+    <string name="equalizer_desc">Personaliza el balance de sonido, preajustes, refuerzo de graves y sonido envolvente</string>
+    <string name="equalizer_presets">Preajustes</string>
+    <string name="equalizer_custom">Personalizado</string>
+    <string name="equalizer_bands">Bandas de frecuencia</string>
+    <string name="equalizer_bass_boost">Refuerzo de graves</string>
+    <string name="equalizer_virtualizer">Virtualizador</string>
+    <string name="equalizer_session_active">Motor de audio activo</string>
+    <string name="equalizer_session_pending">Guardado · Se aplica al reproducir</string>
+    <string name="equalizer_unsupported">Ecualizador de hardware no disponible en este dispositivo</string>
+    <string name="please_wait">Espera un momento…</string>
+    <string name="more_options">Más opciones</string>
 </resources>

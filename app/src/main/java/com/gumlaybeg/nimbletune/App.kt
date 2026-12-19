@@ -14,6 +14,7 @@ import com.gumlaybeg.nimbletune.constants.*
 import com.gumlaybeg.nimbletune.extensions.*
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
+import com.gumlaybeg.nimbletune.utils.LocaleHelper
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
@@ -46,6 +47,13 @@ import java.util.concurrent.TimeUnit
 
 @HiltAndroidApp
 class App : Application(), ImageLoaderFactory {
+    override fun attachBaseContext(base: Context) {
+        val localized = LocaleHelper.wrapBaseContext(base)
+        super.attachBaseContext(localized)
+        CrashRecorder.install(localized)
+        DebugLogManager.init(localized)
+    }
+
     @OptIn(DelicateCoroutinesApi::class)
     override fun onCreate() {
         super.onCreate()
@@ -53,6 +61,16 @@ class App : Application(), ImageLoaderFactory {
         CrashRecorder.install(this)
         DebugLogManager.init(this)
         Timber.plant(Timber.DebugTree())
+        Timber.plant(object : Timber.Tree() {
+            override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
+                when (priority) {
+                    android.util.Log.ERROR, android.util.Log.ASSERT ->
+                        DebugLogManager.logError(tag ?: "Timber", message, t)
+                    android.util.Log.WARN ->
+                        DebugLogManager.logWarn(tag ?: "Timber", message)
+                }
+            }
+        })
 
         val locale = Locale.getDefault()
         val languageTag = locale.toLanguageTag().replace("-Hant", "")

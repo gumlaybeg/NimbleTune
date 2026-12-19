@@ -2,6 +2,7 @@ package com.gumlaybeg.nimbletune
 
 import android.annotation.SuppressLint
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
@@ -254,6 +255,7 @@ import com.gumlaybeg.nimbletune.ui.utils.resetHeightOffset
 import com.gumlaybeg.nimbletune.utils.ActivityLauncherHelper
 import com.gumlaybeg.nimbletune.utils.CrashLogDialog
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
+import com.gumlaybeg.nimbletune.utils.LocaleHelper
 import com.gumlaybeg.nimbletune.utils.NetworkConnectivityObserver
 import com.gumlaybeg.nimbletune.utils.SyncUtils
 import com.gumlaybeg.nimbletune.utils.dataStore
@@ -282,6 +284,9 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LocaleHelper.wrapBaseContext(newBase))
+    }
     @Inject
     lateinit var database: MusicDatabase
 
@@ -484,22 +489,24 @@ class MainActivity : ComponentActivity() {
                                         try {
                                             scanner.localToRemoteArtist(database)
                                         } catch (e: ScannerAbortException) {
-                                            Looper.prepare()
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                "${this@MainActivity.getString(R.string.scanner_scan_fail)}: ${e.message}",
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            withContext(Dispatchers.Main) {
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    "${this@MainActivity.getString(R.string.scanner_scan_fail)}: ${e.message}",
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
                                     }
                                 }
                             } catch (e: ScannerAbortException) {
-                                Looper.prepare()
-                                Toast.makeText(
-                                    this@MainActivity,
-                                    "${this@MainActivity.getString(R.string.scanner_scan_fail)}: ${e.message}",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                withContext(Dispatchers.Main) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "${this@MainActivity.getString(R.string.scanner_scan_fail)}: ${e.message}",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
                             } finally {
                                 destroyScanner()
                             }
@@ -1659,6 +1666,10 @@ class MainActivity : ComponentActivity() {
                         CrashLogDialog(
                             crashLog = crashLog,
                             onDismiss = {
+                                CrashRecorder.dismissCrashPopup(this@MainActivity)
+                                pendingCrashLog = null
+                            },
+                            onClear = {
                                 CrashRecorder.clearCrashLog(this@MainActivity)
                                 pendingCrashLog = null
                             }

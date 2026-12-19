@@ -2,11 +2,24 @@ package com.gumlaybeg.nimbletune.playback
 
 import android.content.Context
 import android.media.MediaCodec
+import android.media.MediaDataSource
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import android.util.Log
+import androidx.media3.datasource.cache.CacheDataSource
+import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.datasource.DataSpec
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
+import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
 import java.nio.ByteOrder
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.abs
@@ -21,6 +34,7 @@ data class TrackAudioAnalysis(
     val keyIndex: Int?,
     val isMajor: Boolean?,
     val confidence: Float,
+    val source: String = "audio",
 ) {
     val keyLabel: String?
         get() = keyIndex?.let { idx ->
@@ -39,21 +53,74 @@ data class AutoMixPlan(
     val pitchSemitones: Float = 0f,
     val sourceBpm: Float? = null,
     val targetBpm: Float? = null,
+    val sourceKey: String? = null,
+    val targetKey: String? = null,
     val keyShiftLabel: String? = null,
+    val statusNote: String? = null,
 ) {
     val hasAdjustment: Boolean
         get() = abs(speedMultiplier - 1f) > 0.005f || abs(pitchSemitones) > 0.05f
+
+    fun formatCompactSummary(): String {
+        val parts = mutableListOf<String>()
+        if (abs(speedMultiplier - 1f) > 0.005f) {
+            val pct = (speedMultiplier - 1f) * 100f
+            val sign = if (pct >= 0f) "+" else ""
+            val bpmPart = if (sourceBpm != null && targetBpm != null) {
+                "${targetBpm.roundToInt()} → ${sourceBpm.roundToInt()} BPM (${sign}${String.format(Locale.US, "%.1f", pct)}%)"
+            } else {
+                String.format(Locale.US, "%.2fx tempo", speedMultiplier)
+            }
+            parts += bpmPart
+        } else if (sourceBpm != null && targetBpm != null) {
+            parts += "${sourceBpm.roundToInt()} ↔ ${targetBpm.roundToInt()} BPM"
+        }
+        if (keyShiftLabel != null) {
+            parts += keyShiftLabel
+        } else if (sourceKey != null && targetKey != null) {
+            parts += "$sourceKey / $targetKey"
+        }
+        return if (parts.isNotEmpty()) parts.joinToString(" · ") else (statusNote ?: "Exact beat/key match")
+    }
 }
+
+enum class AutoMixAnalysisStage {
+    IDLE,
+    ANALYZING,
+    READY,
+    UNAVAILABLE,
+}
+
+data class AutoMixUiState(
+    val enabled: Boolean = false,
+    val crossfadeMs: Int = 0,
+    val currentTrackId: String? = null,
+    val currentTrackTitle: String? = null,
+    val currentAnalysis: TrackAudioAnalysis? = null,
+    val currentStage: AutoMixAnalysisStage = AutoMixAnalysisStage.IDLE,
+    val nextTrackId: String? = null,
+    val nextTrackTitle: String? = null,
+    val nextAnalysis: TrackAudioAnalysis? = null,
+    val nextStage: AutoMixAnalysisStage = AutoMixAnalysisStage.IDLE,
+    val plannedTransition: AutoMixPlan? = null,
+    val isTransitionActive: Boolean = false,
+    val activeAppliedPlan: AutoMixPlan? = null,
+    val lastTransitionSummary: String? = null,
+    val lastTransitionTimestampMs: Long = 0L,
+    val detailMessage: String? = null,
+)
 
 /**
  * Lightweight on-device BPM & musical key analyzer using Android MediaExtractor + MediaCodec.
- * Zero extra native/third-party dependencies; safely falls back when audio isn't accessible.
+ * Reads from local files, ExoPlayer SimpleCache, authenticated HTTP headers, or ranged OkHttp cache.
  */
 object AutoMixEngine {
     private const val TAG = "AutoMixEngine"
     private const val MAX_DECODE_SECONDS = 22.0
     private const val MAX_SAMPLES = 48_000 * 22
     private const val ENVELOPE_HOP = 1024
+    private const val MAX_ATTEMPTS_PER_TRACK = 2
+    private const val PARTIAL_DOWNLOAD_MAX_BYTES = 1_572_864L // 1.5 MB slice (~60-90s of compressed audio)
 
     // Krumhansl-Schmuckler tonal hierarchy templates (C major / C minor)
     private val MAJOR_PROFILE = doubleArrayOf(
@@ -64,13 +131,24 @@ object AutoMixEngine {
     )
 
     private val analysisCache = ConcurrentHashMap<String, TrackAudioAnalysis>()
-    private val failedIds = ConcurrentHashMap.newKeySet<String>()
+    private val attemptCounts = ConcurrentHashMap<String, Int>()
+    private val lastFailureReason = ConcurrentHashMap<String, String>()
+    private val _uiState = MutableStateFlow(AutoMixUiState())
+    val uiState: StateFlow<AutoMixUiState> = _uiState.asStateFlow()
 
     fun getCached(mediaId: String): TrackAudioAnalysis? = analysisCache[mediaId]
 
+    fun getLastFailureReason(mediaId: String): String? = lastFailureReason[mediaId]
+
+    fun updateUiState(transform: (AutoMixUiState) -> AutoMixUiState) {
+        _uiState.value = transform(_uiState.value)
+    }
+
     fun clearCache() {
         analysisCache.clear()
-        failedIds.clear()
+        attemptCounts.clear()
+        lastFailureReason.clear()
+        _uiState.value = AutoMixUiState(enabled = _uiState.value.enabled, crossfadeMs = _uiState.value.crossfadeMs)
     }
 
     fun analyzeIfNeeded(
@@ -78,45 +156,183 @@ object AutoMixEngine {
         mediaId: String,
         localPath: String? = null,
         streamUrl: String? = null,
+        downloadCache: SimpleCache? = null,
     ): TrackAudioAnalysis? {
         analysisCache[mediaId]?.let { return it }
-        if (mediaId in failedIds) return null
 
-        val result = try {
-            when {
-                !localPath.isNullOrBlank() -> analyzeDataSource { extractor ->
-                    if (localPath.startsWith("content://") || localPath.startsWith("file://")) {
-                        extractor.setDataSource(context, Uri.parse(localPath), null)
-                    } else {
-                        extractor.setDataSource(localPath)
+        val attempts = attemptCounts[mediaId] ?: 0
+        if (attempts >= MAX_ATTEMPTS_PER_TRACK) return null
+
+        val cachedBytes = runCatching {
+            downloadCache?.getCachedBytes(mediaId, 0, PARTIAL_DOWNLOAD_MAX_BYTES) ?: 0L
+        }.getOrDefault(0L)
+        val hasLocal = !localPath.isNullOrBlank()
+        val hasHttp = !streamUrl.isNullOrBlank() && streamUrl.startsWith("http")
+        val hasUsableCache = cachedBytes >= 196_608L
+        if (!hasLocal && !hasHttp && !hasUsableCache) {
+            lastFailureReason[mediaId] = "Waiting for stream URL or cached audio"
+            return null
+        }
+
+        attemptCounts[mediaId] = attempts + 1
+        var errorReason: String? = null
+
+        val result: TrackAudioAnalysis? = try {
+            var decoded: TrackAudioAnalysis? = null
+
+            // 1. Direct local file or Content URI
+            if (decoded == null && hasLocal) {
+                decoded = runCatching {
+                    analyzeDataSource(sourceLabel = "local") { extractor ->
+                        if (localPath!!.startsWith("content://") || localPath.startsWith("file://")) {
+                            extractor.setDataSource(context, Uri.parse(localPath), null)
+                        } else {
+                            extractor.setDataSource(localPath)
+                        }
                     }
-                }
-                !streamUrl.isNullOrBlank() && streamUrl.startsWith("http") -> analyzeDataSource { extractor ->
-                    extractor.setDataSource(streamUrl, emptyMap())
-                }
-                else -> null
+                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
             }
+
+            // 2. ExoPlayer SimpleCache span reader via MediaDataSource
+            if (decoded == null && downloadCache != null && hasUsableCache) {
+                decoded = runCatching {
+                    analyzeSimpleCache(downloadCache, mediaId, cachedBytes)
+                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+            }
+
+            // 3. Stream URL via MediaExtractor with YouTube/GoogleVideo playback headers
+            if (decoded == null && hasHttp) {
+                val headers = YTPlayerUtils.headersForStreamUrl(streamUrl!!)
+                decoded = runCatching {
+                    analyzeDataSource(sourceLabel = "stream") { extractor ->
+                        extractor.setDataSource(streamUrl, headers)
+                    }
+                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+            }
+
+            // 4. Reliable OkHttp ranged download (first ~1.5 MB) to temp file + local MediaExtractor
+            if (decoded == null && hasHttp) {
+                decoded = runCatching {
+                    analyzeViaRangedDownload(context, mediaId, streamUrl!!)
+                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+            }
+
+            decoded
         } catch (t: Throwable) {
-            Log.d(TAG, "[$mediaId] Auto-Mix analysis skipped: ${t.message}")
+            errorReason = t.message ?: t.javaClass.simpleName
+            Log.w(TAG, "[$mediaId] Auto-Mix analysis failed: $errorReason")
             null
         }
 
         return if (result != null && (result.bpm != null || result.keyIndex != null)) {
             analysisCache[mediaId] = result
+            attemptCounts.remove(mediaId)
+            lastFailureReason.remove(mediaId)
+            DebugLogManager.logInfo(
+                TAG,
+                "[$mediaId] Analyzed (${result.source}): BPM=${result.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${result.keyLabel ?: "?"} (${(result.confidence * 100).roundToInt()}%)"
+            )
             result
         } else {
-            failedIds.add(mediaId)
+            val reason = errorReason ?: "Audio frames could not be decoded"
+            lastFailureReason[mediaId] = reason
+            DebugLogManager.logWarn(TAG, "[$mediaId] Auto-Mix analysis attempt ${attempts + 1} failed: $reason")
             null
         }
     }
 
+    private fun analyzeSimpleCache(
+        cache: SimpleCache,
+        mediaId: String,
+        cachedBytes: Long,
+    ): TrackAudioAnalysis? {
+        val dataSource = CacheDataSource.Factory()
+            .setCache(cache)
+            .setUpstreamDataSourceFactory(null)
+            .createDataSource()
+        val maxRead = cachedBytes.coerceAtMost(PARTIAL_DOWNLOAD_MAX_BYTES)
+        val buffer = ByteArray(maxRead.toInt())
+        var totalRead = 0
+        try {
+            val spec = DataSpec.Builder()
+                .setKey(mediaId)
+                .setUri(Uri.parse("cache://$mediaId"))
+                .setPosition(0L)
+                .setLength(maxRead)
+                .build()
+            dataSource.open(spec)
+            while (totalRead < buffer.size) {
+                val n = dataSource.read(buffer, totalRead, buffer.size - totalRead)
+                if (n <= 0) break
+                totalRead += n
+            }
+        } finally {
+            runCatching { dataSource.close() }
+        }
+        if (totalRead < 65_536) return null
+        val mediaDataSource = object : MediaDataSource() {
+            override fun getSize(): Long = totalRead.toLong()
+            override fun readAt(position: Long, out: ByteArray, offset: Int, size: Int): Int {
+                if (position >= totalRead) return -1
+                val available = (totalRead - position.toInt()).coerceAtMost(size)
+                System.arraycopy(buffer, position.toInt(), out, offset, available)
+                return available
+            }
+            override fun close() {}
+        }
+        return analyzeDataSource(sourceLabel = "cache") { extractor ->
+            extractor.setDataSource(mediaDataSource)
+        }
+    }
+
+    private fun analyzeViaRangedDownload(
+        context: Context,
+        mediaId: String,
+        streamUrl: String,
+    ): TrackAudioAnalysis? {
+        val client = YTPlayerUtils.createPlaybackOkHttpClient()
+        val tempFile = File(context.cacheDir, "automix_${mediaId.hashCode()}.tmp")
+        try {
+            val req = Request.Builder()
+                .url(streamUrl)
+                .header("Range", "bytes=0-${PARTIAL_DOWNLOAD_MAX_BYTES - 1L}")
+                .build()
+            client.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful && resp.code != 206) {
+                    throw IllegalStateException("HTTP ${resp.code}")
+                }
+                val body = resp.body ?: throw IllegalStateException("Empty body")
+                FileOutputStream(tempFile).use { out ->
+                    body.byteStream().use { input ->
+                        val chunk = ByteArray(16_384)
+                        var copied = 0L
+                        while (copied < PARTIAL_DOWNLOAD_MAX_BYTES) {
+                            val read = input.read(chunk)
+                            if (read <= 0) break
+                            out.write(chunk, 0, read)
+                            copied += read
+                        }
+                    }
+                    out.flush()
+                }
+            }
+            if (!tempFile.exists() || tempFile.length() < 65_536L) return null
+            return analyzeDataSource(sourceLabel = "http-range") { extractor ->
+                extractor.setDataSource(tempFile.absolutePath)
+            }
+        } finally {
+            runCatching { tempFile.delete() }
+        }
+    }
+
     fun computeTransitionPlan(outgoingId: String, incomingId: String): AutoMixPlan {
-        val outgoing = analysisCache[outgoingId] ?: return AutoMixPlan()
-        val incoming = analysisCache[incomingId] ?: return AutoMixPlan()
+        val outgoing = analysisCache[outgoingId] ?: return AutoMixPlan(statusNote = "Outgoing track not analyzed yet")
+        val incoming = analysisCache[incomingId] ?: return AutoMixPlan(statusNote = "Next track not analyzed yet")
 
         var speedMultiplier = 1f
         val outBpm = outgoing.bpm
         val inBpm = incoming.bpm
+        var bpmNote: String? = null
         if (outBpm != null && inBpm != null && outBpm in 55f..210f && inBpm in 55f..210f) {
             val candidates = listOf(
                 outBpm / inBpm,
@@ -127,6 +343,8 @@ object AutoMixEngine {
             // Match smoothly within DJ range (+/- 8%) when BPMs are reasonably close.
             if (bestRatio in 0.85f..1.18f) {
                 speedMultiplier = bestRatio.coerceIn(0.92f, 1.08f)
+            } else {
+                bpmNote = "BPM gap too large (${outBpm.roundToInt()} vs ${inBpm.roundToInt()})"
             }
         }
 
@@ -150,6 +368,8 @@ object AutoMixEngine {
             if (delta in -2..2 && delta != 0) {
                 pitchSemitones = delta.toFloat()
                 keyShiftLabel = "${if (delta > 0) "+" else ""}$delta st (${incoming.keyLabel ?: "?"} -> ${outgoing.keyLabel ?: "?"})"
+            } else if (delta == 0 && incoming.keyLabel != null) {
+                keyShiftLabel = "Harmonic (${incoming.keyLabel})"
             }
         }
 
@@ -160,11 +380,17 @@ object AutoMixEngine {
             pitchSemitones = pitchSemitones,
             sourceBpm = outBpm,
             targetBpm = inBpm,
+            sourceKey = outgoing.keyLabel,
+            targetKey = incoming.keyLabel,
             keyShiftLabel = keyShiftLabel,
+            statusNote = bpmNote,
         )
     }
 
-    private fun analyzeDataSource(configure: (MediaExtractor) -> Unit): TrackAudioAnalysis? {
+    private fun analyzeDataSource(
+        sourceLabel: String,
+        configure: (MediaExtractor) -> Unit,
+    ): TrackAudioAnalysis? {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -194,8 +420,8 @@ object AutoMixEngine {
             } else 0L
 
             extractor.selectTrack(audioTrackIndex)
-            // Skip quiet intros by starting ~15% into the track when duration is long enough.
-            if (durationUs > 45_000_000L) {
+            // Skip quiet intros when full duration is available and cached/streamable.
+            if (durationUs > 45_000_000L && sourceLabel == "local") {
                 extractor.seekTo((durationUs * 15L) / 100L, MediaExtractor.SEEK_TO_CLOSEST_SYNC)
             }
 
@@ -277,6 +503,7 @@ object AutoMixEngine {
                 keyIndex = keyIndex,
                 isMajor = isMajor,
                 confidence = confidence,
+                source = sourceLabel,
             )
         } finally {
             runCatching { codec?.stop() }

@@ -1,5 +1,10 @@
 package com.gumlaybeg.nimbletune.ui.screens.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,10 +45,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
+import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AudioNormalizationKey
 import com.gumlaybeg.nimbletune.constants.AudioOffload
@@ -61,6 +70,8 @@ import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
 import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
+import com.gumlaybeg.nimbletune.playback.AutoMixAnalysisStage
+import com.gumlaybeg.nimbletune.playback.AutoMixEngine
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
@@ -68,6 +79,7 @@ import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
 import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelChip
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
@@ -467,6 +479,139 @@ fun PlayerSettings(
             )
         )
 
+        val playerConnection = LocalPlayerConnection.current
+        val autoMixState by (playerConnection?.autoMixState ?: AutoMixEngine.uiState).collectAsState()
+        AnimatedVisibility(
+            visible = autoMix,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(fresnelColors.elevatedBackground, RoundedCornerShape(18.dp))
+                    .border(0.5.dp, fresnelColors.separator, RoundedCornerShape(18.dp))
+                    .padding(16.dp)
+                    .testTag("auto_mix_live_proof_card"),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_magic_wand),
+                            contentDescription = null,
+                            tint = fresnelColors.accent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = stringResource(R.string.auto_mix_live_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = fresnelColors.content
+                        )
+                    }
+                    Text(
+                        text = when {
+                            autoMixState.isTransitionActive -> stringResource(R.string.auto_mix_status_blending)
+                            autoMixState.currentStage == AutoMixAnalysisStage.ANALYZING ||
+                                autoMixState.nextStage == AutoMixAnalysisStage.ANALYZING -> stringResource(R.string.auto_mix_status_analyzing)
+                            autoMixState.plannedTransition != null -> stringResource(R.string.auto_mix_status_synced)
+                            else -> stringResource(R.string.auto_mix_status_standby)
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fresnelColors.accent
+                    )
+                }
+
+                if (effectiveCrossfadeMs <= 0) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.auto_mix_needs_crossfade),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp)
+                        )
+                        FresnelButton(
+                            onClick = {
+                                onCrossfadeDurationMsChange(3000)
+                                onCrossfadeDurationSecChange(3)
+                            },
+                            emphasis = GlassEmphasis.Prominent,
+                            size = FresnelButtonSize.Small,
+                        ) {
+                            Text(stringResource(R.string.auto_mix_enable_3s))
+                        }
+                    }
+                }
+
+                val formatAnalysis: (com.gumlaybeg.nimbletune.playback.TrackAudioAnalysis?, AutoMixAnalysisStage) -> String = { analysis, stage ->
+                    when {
+                        analysis != null -> buildString {
+                            append(analysis.bpm?.let { "${it.roundToInt()} BPM" } ?: "? BPM")
+                            append(" · ")
+                            append(analysis.keyLabel ?: "?")
+                            append(" (${(analysis.confidence * 100).roundToInt()}%)")
+                        }
+                        stage == AutoMixAnalysisStage.ANALYZING -> stringResource(R.string.auto_mix_status_analyzing)
+                        stage == AutoMixAnalysisStage.UNAVAILABLE -> stringResource(R.string.unknown)
+                        else -> "—"
+                    }
+                }
+
+                AutoMixTelemetryRow(
+                    label = stringResource(R.string.auto_mix_current_track),
+                    title = autoMixState.currentTrackTitle,
+                    value = formatAnalysis(autoMixState.currentAnalysis, autoMixState.currentStage),
+                )
+                AutoMixTelemetryRow(
+                    label = stringResource(R.string.auto_mix_next_track),
+                    title = autoMixState.nextTrackTitle,
+                    value = formatAnalysis(autoMixState.nextAnalysis, autoMixState.nextStage),
+                )
+
+                val plan = autoMixState.activeAppliedPlan ?: autoMixState.plannedTransition
+                if (plan != null) {
+                    AutoMixTelemetryRow(
+                        label = stringResource(R.string.auto_mix_match_plan),
+                        title = null,
+                        value = plan.formatCompactSummary(),
+                    )
+                }
+
+                val lastSummary = autoMixState.lastTransitionSummary
+                if (!lastSummary.isNullOrBlank()) {
+                    AutoMixTelemetryRow(
+                        label = stringResource(R.string.auto_mix_last_blend),
+                        title = null,
+                        value = lastSummary,
+                    )
+                } else if (!autoMixState.detailMessage.isNullOrBlank()) {
+                    Text(
+                        text = autoMixState.detailMessage!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = fresnelColors.secondaryContent
+                    )
+                }
+            }
+        }
+
         ExpressiveSettingGroup(
             title = stringResource(R.string.grp_general),
             items = listOf(
@@ -540,6 +685,47 @@ fun PlayerSettings(
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.player_and_audio),
             titleAlpha = titleAlpha,
+        )
+    }
+}
+
+@Composable
+private fun AutoMixTelemetryRow(
+    label: String,
+    title: String?,
+    value: String,
+) {
+    val fresnelColors = FresnelTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = fresnelColors.secondaryContent,
+            )
+            if (!title.isNullOrBlank()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = fresnelColors.content,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = fresnelColors.content,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
