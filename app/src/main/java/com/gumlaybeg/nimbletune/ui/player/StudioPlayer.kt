@@ -1883,28 +1883,34 @@ private fun StudioInlineQueuePanel(
                                 state = dismissState,
                                 enableDismissFromStartToEnd = false,
                                 backgroundContent = {
-                                    val bgColor by animateColorAsState(
-                                        targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            Color.Transparent
-                                        },
-                                        label = "studioQueueDismissColor",
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(vertical = 4.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(bgColor),
-                                        contentAlignment = Alignment.CenterEnd,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.solar_trash),
-                                            contentDescription = stringResource(R.string.studio_remove_from_queue),
-                                            tint = MaterialTheme.colorScheme.onError,
-                                            modifier = Modifier.padding(end = 16.dp),
+                                    if (dismissState.dismissDirection != SwipeToDismissBoxValue.Settled) {
+                                        val bgColor by animateColorAsState(
+                                            targetValue = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
+                                                MaterialTheme.colorScheme.error
+                                            } else {
+                                                MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f)
+                                            },
+                                            label = "studioQueueDismissColor",
                                         )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(vertical = 4.dp)
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .background(bgColor),
+                                            contentAlignment = Alignment.CenterEnd,
+                                        ) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.solar_trash),
+                                                contentDescription = stringResource(R.string.studio_remove_from_queue),
+                                                tint = if (dismissState.targetValue != SwipeToDismissBoxValue.Settled) {
+                                                    MaterialTheme.colorScheme.onError
+                                                } else {
+                                                    MaterialTheme.colorScheme.onErrorContainer
+                                                },
+                                                modifier = Modifier.padding(end = 16.dp),
+                                            )
+                                        }
                                     }
                                 },
                                 content = { rowContent() },

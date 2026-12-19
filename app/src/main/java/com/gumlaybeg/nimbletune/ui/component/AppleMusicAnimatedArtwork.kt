@@ -4,6 +4,7 @@ import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.view.Surface
 import android.view.TextureView
+import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -25,129 +26,411 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import io.ktor.client.HttpClient
+import io.ktor.client.call.body
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.cache.HttpCache
+import io.ktor.client.plugins.compression.ContentEncoding
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.request.parameter
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.net.URLEncoder
-import java.util.Collections
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.util.Base64
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
+data class MotionArtwork(
+    val staticUrl: String? = null,
+    val animated: String? = null,
+    val animatedTall: String? = null,
+    val animatedRaw: String? = null,
+)
+
+private fun normalizeForComparison(value: String): String =
+    value.lowercase(Locale.ROOT)
+        .replace(
+            Regex(
+                """\([^)]*(deluxe|remaster|edition|expanded|bonus|version|explicit|clean|single|ep|mono|stereo)[^)]*\)|\[[^\]]*(deluxe|remaster|edition|expanded|bonus|version|explicit|clean|single|ep|mono|stereo)[^\]]*\]""",
+            ),
+            "",
+        )
+        .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+        .trim()
+
+/**
+ * Resolves Apple Music editorial motion artwork (.m3u8 HLS streams) via Apple Music's
+ * public AMP web player API, following Vivi Music's working implementation.
+ */
 object AppleMusicAnimatedArtworkResolver {
+    private const val AMP_API_BASE = "https://amp-api.music.apple.com"
+    private const val MUSIC_WEB_BASE = "https://music.apple.com"
+    private const val ORIGIN = "https://music.apple.com"
+    private const val REFERER = "https://music.apple.com/"
     private const val USER_AGENT =
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15"
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
-        .callTimeout(10, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private const val FALLBACK_JWT =
+        "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IldlYlBsYXlLaWQifQ." +
+            "eyJpc3MiOiJBTVBXZWJQbGF5IiwiaWF0IjoxNzgxMDMyODU1LCJleHAiOjE3ODQwNTY4NTUsInJvb3RfaHR0cHNfb3JpZ2luIjpbImFwcGxlLmNvbSJdfQ." +
+            "fiMFcJWkfSlxKP9NVA0UW9CbItD1Rge0SISuepz203XcpU762OqdCpU9M-YkmtKkjRmaIWtjsfGgqZPrlMonpA"
 
-    // Caches resolved MP4 URL (or empty string as a negative cache marker)
-    private val cache: MutableMap<String, String> = Collections.synchronizedMap(
-        object : LinkedHashMap<String, String>(96, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > 96
+    private const val CACHE_TTL_MS = 24L * 60L * 60L * 1000L // 24 hours
+    private const val MAX_CACHE_ENTRIES = 160
+
+    private val blacklistKeywords = listOf(
+        "essentials",
+        "set list",
+        "setlist",
+        "playlist",
+        "dj mix",
+        "next up",
+        "deep cuts",
+        "inspired",
+        "influences",
+        "pure ",
+        "best of",
+    )
+
+    private val jsAssetRegex = Regex("""/assets/index(?:-legacy)?[~-][a-zA-Z0-9_-]+\.js""")
+    private val jwtRegex = Regex("""eyJhbGciOiJFUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6IldlYlBsYXlLaWQifQ\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+""")
+    private val jwtAltRegex = Regex("""eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IldlYlBsYXlLaWQifQ\.[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+""")
+
+    private val jsonParser = Json {
+        ignoreUnknownKeys = true
+        isLenient = true
+        coerceInputValues = true
+    }
+
+    private val httpClient by lazy {
+        HttpClient(OkHttp) {
+            expectSuccess = false
+            install(HttpCache)
+            install(ContentEncoding) {
+                gzip()
+                deflate()
+            }
+            install(HttpTimeout) {
+                requestTimeoutMillis = 12_000L
+                connectTimeoutMillis = 8_000L
+                socketTimeoutMillis = 12_000L
+            }
+            install(ContentNegotiation) {
+                json(jsonParser, contentType = ContentType.Application.Json)
+                json(jsonParser, contentType = ContentType("text", "javascript"))
+            }
         }
+    }
+
+    private data class CacheEntry(
+        val artwork: MotionArtwork?,
+        val timestampMs: Long,
     )
 
-    private val directMp4Regex = Regex(
-        """https://mvod\.itunes\.apple\.com/[^"'\\\s<>]+?\.mp4""",
-        RegexOption.IGNORE_CASE,
-    )
+    private val cache = ConcurrentHashMap<String, CacheEntry>()
+    private val tokenMutex = Mutex()
 
-    suspend fun resolveMp4Url(albumTitle: String, artistName: String?): String? {
+    @Volatile
+    private var cachedToken: String? = null
+
+    @Volatile
+    private var tokenExpiresAtMs: Long = 0L
+
+    private fun currentStorefront(): String {
+        val country = Locale.getDefault().country.lowercase(Locale.ROOT)
+        return if (country.length == 2 && country.all { it in 'a'..'z' }) country else "us"
+    }
+
+    private fun parseJwtExpiryMs(jwt: String): Long {
+        return runCatching {
+            val parts = jwt.split('.')
+            if (parts.size < 2) return@runCatching 0L
+            val payloadBytes = Base64.getUrlDecoder().decode(parts[1])
+            val payload = jsonParser.parseToJsonElement(String(payloadBytes, Charsets.UTF_8)).jsonObject
+            val expSec = payload["exp"]?.jsonPrimitive?.contentOrNull?.toLongOrNull() ?: return@runCatching 0L
+            expSec * 1000L
+        }.getOrDefault(0L)
+    }
+
+    private suspend fun getDeveloperToken(forceRefresh: Boolean = false): String = tokenMutex.withLock {
+        val now = System.currentTimeMillis()
+        val existing = cachedToken
+        if (!forceRefresh && existing != null && (tokenExpiresAtMs == 0L || now < tokenExpiresAtMs - 60_000L)) {
+            return existing
+        }
+
+        val fetched = runCatching {
+            val browseHtml = httpClient.get("$MUSIC_WEB_BASE/us/browse") {
+                header("User-Agent", USER_AGENT)
+                header("Accept-Language", "en-US,en;q=0.9")
+            }.body<String>()
+
+            val scriptPaths = jsAssetRegex.findAll(browseHtml)
+                .map { it.value }
+                .distinct()
+                .take(4)
+                .toList()
+
+            for (path in scriptPaths) {
+                val jsBody = runCatching {
+                    httpClient.get("$MUSIC_WEB_BASE$path") {
+                        header("User-Agent", USER_AGENT)
+                    }.body<String>()
+                }.getOrNull() ?: continue
+
+                val token = jwtRegex.find(jsBody)?.value ?: jwtAltRegex.find(jsBody)?.value
+                if (!token.isNullOrBlank()) {
+                    val exp = parseJwtExpiryMs(token)
+                    if (exp == 0L || exp > now + 60_000L) {
+                        return@runCatching token
+                    }
+                }
+            }
+            null
+        }.getOrNull()
+
+        val resolved = fetched ?: FALLBACK_JWT
+        cachedToken = resolved
+        tokenExpiresAtMs = parseJwtExpiryMs(resolved).let { if (it > now) it else now + TimeUnit.HOURS.toMillis(6) }
+        resolved
+    }
+
+    suspend fun resolveMotionArtwork(albumTitle: String, artistName: String?): MotionArtwork? {
         val cleanTitle = albumTitle.trim()
         if (cleanTitle.isEmpty()) return null
         val cleanArtist = artistName?.trim().orEmpty()
-        val cacheKey = "${cleanTitle.lowercase()}|${cleanArtist.lowercase()}"
+        val storefront = currentStorefront()
+        val cacheKey = "${storefront}|${normalizeForComparison(cleanTitle)}|${normalizeForComparison(cleanArtist)}"
 
-        cache[cacheKey]?.let { cached ->
-            return cached.ifEmpty { null }
+        val now = System.currentTimeMillis()
+        cache[cacheKey]?.let { entry ->
+            if (now - entry.timestampMs < CACHE_TTL_MS) {
+                return entry.artwork
+            }
         }
 
         val resolved = withContext(Dispatchers.IO) {
-            runCatching {
-                val query = buildString {
-                    append(cleanTitle)
-                    if (cleanArtist.isNotEmpty()) {
-                        append(' ')
-                        append(cleanArtist)
-                    }
-                }
-                val encoded = URLEncoder.encode(query, Charsets.UTF_8.name())
-                val searchUrl = "https://itunes.apple.com/search?term=$encoded&entity=album&limit=5"
-
-                val searchJson = executeGet(searchUrl) ?: return@runCatching null
-                val results = JSONObject(searchJson).optJSONArray("results") ?: return@runCatching null
-
-                val targetTitleNorm = normalize(cleanTitle)
-                val targetArtistNorm = normalize(cleanArtist)
-                var bestCollectionUrl: String? = null
-
-                for (i in 0 until results.length()) {
-                    val obj = results.optJSONObject(i) ?: continue
-                    val collUrl = obj.optString("collectionViewUrl").takeIf { it.startsWith("https://music.apple.com") }
-                        ?: continue
-                    val collNameNorm = normalize(obj.optString("collectionName"))
-                    val artNameNorm = normalize(obj.optString("artistName"))
-
-                    val titleMatches = collNameNorm == targetTitleNorm ||
-                        collNameNorm.contains(targetTitleNorm) ||
-                        targetTitleNorm.contains(collNameNorm)
-                    val artistMatches = targetArtistNorm.isEmpty() ||
-                        artNameNorm == targetArtistNorm ||
-                        artNameNorm.contains(targetArtistNorm) ||
-                        targetArtistNorm.contains(artNameNorm)
-
-                    if (titleMatches && artistMatches) {
-                        bestCollectionUrl = collUrl
-                        break
-                    }
-                }
-
-                val pageUrl = bestCollectionUrl ?: return@runCatching null
-                val html = executeGet(pageUrl) ?: return@runCatching null
-
-                val candidates = directMp4Regex.findAll(html)
-                    .map { it.value }
-                    .distinct()
-                    .toList()
-
-                if (candidates.isEmpty()) return@runCatching null
-
-                // Prefer 1080x1080 square or high-res sdr motion artwork when multiple renditions exist
-                candidates.firstOrNull { it.contains("1080x1080", ignoreCase = true) }
-                    ?: candidates.firstOrNull { it.contains("sdr", ignoreCase = true) }
-                    ?: candidates.first()
-            }.getOrNull()
+            try {
+                fetchMotionArtwork(cleanTitle, cleanArtist, storefront)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                null
+            }
         }
 
-        cache[cacheKey] = resolved.orEmpty()
+        if (cache.size >= MAX_CACHE_ENTRIES) {
+            val oldestKey = cache.entries.minByOrNull { it.value.timestampMs }?.key
+            if (oldestKey != null) cache.remove(oldestKey)
+        }
+        cache[cacheKey] = CacheEntry(resolved, System.currentTimeMillis())
         return resolved
     }
 
-    private fun executeGet(url: String): String? {
-        val request = Request.Builder()
-            .url(url)
-            .header("User-Agent", USER_AGENT)
-            .header("Accept-Language", "en-US,en;q=0.9")
-            .build()
-        return client.newCall(request).execute().use { resp ->
-            if (!resp.isSuccessful) return null
-            resp.body?.string()
-        }
+    suspend fun resolveMp4Url(albumTitle: String, artistName: String?): String? {
+        val motion = resolveMotionArtwork(albumTitle, artistName) ?: return null
+        return motion.animatedTall ?: motion.animated ?: motion.animatedRaw
     }
 
-    private fun normalize(value: String): String =
-        value.lowercase()
-            .replace(Regex("""\([^)]*deluxe[^)]*\)|\([^)]*remaster[^)]*\)|\([^)]*edition[^)]*\)|\([^)]*expanded[^)]*\)"""), "")
-            .replace(Regex("""[^a-z0-9]+"""), " ")
-            .trim()
+    private suspend fun fetchMotionArtwork(
+        albumTitle: String,
+        artistName: String,
+        storefront: String,
+    ): MotionArtwork? {
+        val term = if (artistName.isNotEmpty()) "$albumTitle $artistName" else albumTitle
+        val storefronts = if (storefront == "us") listOf("us") else listOf(storefront, "us")
+
+        for (sf in storefronts) {
+            val searchObj = ampGetJson(
+                url = "$AMP_API_BASE/v1/catalog/$sf/search",
+                params = mapOf(
+                    "term" to term,
+                    "types" to "albums",
+                    "limit" to "10",
+                ),
+            ) ?: continue
+
+            val albums = searchObj["results"]
+                ?.jsonObject
+                ?.get("albums")
+                ?.jsonObject
+                ?.get("data")
+                ?.jsonArray
+                ?: continue
+
+            val bestAlbumId = pickBestAlbumId(albums, albumTitle, artistName) ?: continue
+
+            val albumDetail = ampGetJson(
+                url = "$AMP_API_BASE/v1/catalog/$sf/albums/$bestAlbumId",
+                params = mapOf(
+                    "extend" to "editorialVideo",
+                    "include" to "tracks",
+                ),
+            ) ?: continue
+
+            val dataObj = albumDetail["data"]
+                ?.jsonArray
+                ?.firstOrNull()
+                ?.jsonObject
+                ?: continue
+
+            val motion = extractMotionArtwork(dataObj)
+            if (motion?.animatedTall != null || motion?.animated != null || motion?.animatedRaw != null) {
+                return motion
+            }
+        }
+        return null
+    }
+
+    private suspend fun ampGetJson(url: String, params: Map<String, String>): JsonObject? {
+        var token = getDeveloperToken(forceRefresh = false)
+        repeat(2) { attempt ->
+            val response = try {
+                httpClient.get(url) {
+                    header("Authorization", "Bearer $token")
+                    header("Origin", ORIGIN)
+                    header("Referer", REFERER)
+                    header("User-Agent", USER_AGENT)
+                    header("Accept-Language", "en-US,en;q=0.9")
+                    params.forEach { (k, v) -> parameter(k, v) }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (_: Throwable) {
+                return null
+            }
+
+            if (response.status == HttpStatusCode.Unauthorized && attempt == 0) {
+                token = getDeveloperToken(forceRefresh = true)
+                return@repeat
+            }
+            if (response.status != HttpStatusCode.OK) return null
+            return runCatching {
+                val bodyText = response.body<String>()
+                jsonParser.parseToJsonElement(bodyText).jsonObject
+            }.getOrNull()
+        }
+        return null
+    }
+
+    private fun pickBestAlbumId(
+        albums: JsonArray,
+        targetTitle: String,
+        targetArtist: String,
+    ): String? {
+        val normTargetTitle = normalizeForComparison(targetTitle)
+        val targetArtists = splitArtists(targetArtist)
+        val targetTokens = normTargetTitle.split(' ').filter { it.isNotBlank() }.toSet()
+
+        var bestId: String? = null
+        var bestScore = Int.MIN_VALUE
+
+        for (elem in albums) {
+            val obj = elem as? JsonObject ?: continue
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: continue
+            val attrs = obj["attributes"]?.jsonObject ?: continue
+            val rawName = attrs["name"]?.jsonPrimitive?.contentOrNull ?: continue
+            val rawArtist = attrs["artistName"]?.jsonPrimitive?.contentOrNull.orEmpty()
+
+            val lowerName = rawName.lowercase(Locale.ROOT)
+            if (blacklistKeywords.any { lowerName.contains(it) }) continue
+
+            val normName = normalizeForComparison(rawName)
+            val candidateArtists = splitArtists(rawArtist)
+
+            var score = 0
+            if (normName == normTargetTitle) {
+                score += 120
+            } else if (normName.contains(normTargetTitle) || normTargetTitle.contains(normName)) {
+                score += 75
+            } else {
+                val candTokens = normName.split(' ').filter { it.isNotBlank() }.toSet()
+                val overlap = targetTokens.intersect(candTokens).size
+                if (overlap == 0) continue
+                score += overlap * 18
+            }
+
+            if (targetArtists.isNotEmpty()) {
+                val exactArtist = targetArtists.any { ta -> candidateArtists.any { ca -> ca == ta } }
+                val partialArtist = targetArtists.any { ta -> candidateArtists.any { ca -> ca.contains(ta) || ta.contains(ca) } }
+                val rawArtistNorm = normalizeForComparison(rawArtist)
+                val fullContains = targetArtists.any { ta -> rawArtistNorm.contains(ta) }
+                when {
+                    exactArtist -> score += 90
+                    partialArtist || fullContains -> score += 50
+                    else -> score -= 80
+                }
+            }
+
+            val isSingle = attrs["isSingle"]?.jsonPrimitive?.contentOrNull?.toBooleanStrictOrNull() == true
+            if (isSingle && !normTargetTitle.contains("single")) {
+                score -= 10
+            }
+
+            if (score > bestScore) {
+                bestScore = score
+                bestId = id
+            }
+        }
+
+        return if (bestScore >= 40) bestId else null
+    }
+
+    private fun splitArtists(raw: String): List<String> =
+        raw.split(Regex("""\s*(?:,|&|/|;|\bfeat\.?\b|\bft\.?\b|\band\b|\bx\b)\s*""", RegexOption.IGNORE_CASE))
+            .map { normalizeForComparison(it) }
+            .filter { it.isNotBlank() }
+
+    private fun extractMotionArtwork(albumObj: JsonObject): MotionArtwork? {
+        val attrs = albumObj["attributes"]?.jsonObject ?: return null
+        val editorialVideo = attrs["editorialVideo"]?.jsonObject
+
+        val motionSquare = editorialVideo?.get("motionDetailSquare")?.jsonObject
+        val motionTall = editorialVideo?.get("motionDetailTall")?.jsonObject
+        val motionRaw = editorialVideo?.get("motionDetailRaw")?.jsonObject
+        val motionStatic = editorialVideo?.get("motionDetailStatic")?.jsonObject
+
+        val animatedSquareUrl = motionSquare?.get("video")?.jsonPrimitive?.contentOrNull
+        val animatedTallUrl = motionTall?.get("video")?.jsonPrimitive?.contentOrNull
+        val animatedRawUrl = motionRaw?.get("video")?.jsonPrimitive?.contentOrNull
+        val staticUrl = motionStatic?.get("previewFrame")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+            ?: motionTall?.get("previewFrame")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+            ?: motionSquare?.get("previewFrame")?.jsonObject?.get("url")?.jsonPrimitive?.contentOrNull
+
+        if (animatedSquareUrl == null && animatedTallUrl == null && animatedRawUrl == null && staticUrl == null) {
+            return null
+        }
+
+        return MotionArtwork(
+            staticUrl = staticUrl,
+            animated = animatedSquareUrl,
+            animatedTall = animatedTallUrl,
+            animatedRaw = animatedRawUrl,
+        )
+    }
 }
 
+@OptIn(UnstableApi::class)
 @Composable
 fun AnimatedAlbumArtwork(
     albumTitle: String,
@@ -157,12 +440,13 @@ fun AnimatedAlbumArtwork(
 ) {
     if (!enabled || albumTitle.isBlank()) return
 
-    var mp4Url by remember(albumTitle, artistName) { mutableStateOf<String?>(null) }
+    var streamUrl by remember(albumTitle, artistName) { mutableStateOf<String?>(null) }
     LaunchedEffect(albumTitle, artistName, enabled) {
-        mp4Url = AppleMusicAnimatedArtworkResolver.resolveMp4Url(albumTitle, artistName)
+        val motion = AppleMusicAnimatedArtworkResolver.resolveMotionArtwork(albumTitle, artistName)
+        streamUrl = motion?.animatedTall ?: motion?.animated ?: motion?.animatedRaw
     }
 
-    val url = mp4Url ?: return
+    val url = streamUrl ?: return
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -172,13 +456,32 @@ fun AnimatedAlbumArtwork(
     var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
 
     val exoPlayer = remember(url) {
+        val httpDataSourceFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            )
+            .setAllowCrossProtocolRedirects(true)
+            .setDefaultRequestProperties(
+                mapOf(
+                    "Origin" to "https://music.apple.com",
+                    "Referer" to "https://music.apple.com/",
+                ),
+            )
+
         ExoPlayer.Builder(context)
             .build()
             .apply {
                 volume = 0f
                 repeatMode = Player.REPEAT_MODE_ALL
                 videoScalingMode = C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-                setMediaItem(MediaItem.fromUri(url))
+                if (url.contains(".m3u8", ignoreCase = true)) {
+                    val hlsSource = HlsMediaSource.Factory(httpDataSourceFactory)
+                        .setAllowChunklessPreparation(true)
+                        .createMediaSource(MediaItem.fromUri(url))
+                    setMediaSource(hlsSource)
+                } else {
+                    setMediaItem(MediaItem.fromUri(url))
+                }
                 prepare()
                 playWhenReady = true
             }

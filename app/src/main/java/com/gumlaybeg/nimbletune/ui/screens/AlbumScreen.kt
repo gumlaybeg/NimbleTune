@@ -385,7 +385,7 @@ fun AlbumScreen(
         }
     }
     val topBarBackdropAlpha by animateFloatAsState(
-        targetValue = if (showTopBarTitle) 0.94f else 0f,
+        targetValue = if (showTopBarTitle) 1f else 0f,
         animationSpec = tween(220),
         label = "albumTopBarBackdropAlpha"
     )
@@ -994,7 +994,7 @@ fun AlbumScreen(
                     .size(42.dp)
                     .fresnelInteractiveSurface(
                         shape = CircleShape,
-                        enabled = true,
+                        enabled = false,
                         fallbackColor = topGlassFill,
                     )
                     .border(0.5.dp, topGlassStroke, CircleShape)
