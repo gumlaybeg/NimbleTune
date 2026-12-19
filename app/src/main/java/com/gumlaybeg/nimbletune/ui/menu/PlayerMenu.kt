@@ -491,6 +491,16 @@ fun PlayerMenu(
                     FresnelHairlineDivider(insetStart = 50.dp)
                 }
                 AppleMenuRow(
+                    iconRes = R.drawable.solar_refresh,
+                    title = stringResource(R.string.refetch_audio),
+                    modifier = Modifier.testTag("player_menu_refetch_audio"),
+                    onClick = {
+                        playerConnection.refetchCurrentAudio()
+                        onDismiss()
+                    },
+                )
+                FresnelHairlineDivider(insetStart = 50.dp)
+                AppleMenuRow(
                     iconRes = R.drawable.solar_radio,
                     title = stringResource(R.string.start_radio),
                     onClick = {

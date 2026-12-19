@@ -286,28 +286,28 @@ object YTPlayerUtils {
     fun PlaybackClient.displayName(): String = when (this) {
         PlaybackClient.AUTO -> "Auto (Recommended)"
         PlaybackClient.VISIONOS -> "visionOS (0.1)"
-        PlaybackClient.ANDROID_VR_NO_AUTH -> "Android VR (1.37 · No Auth)"
+        PlaybackClient.ANDROID_VR_NO_AUTH -> "Android VR (1.61 · No Auth)"
         PlaybackClient.ANDROID_VR_1_65_10 -> "Android VR 1.65 (1.65.10)"
         PlaybackClient.ANDROID_VR_1_61_48 -> "Android VR 1.61 (1.61.48)"
         PlaybackClient.ANDROID_VR_1_43_32 -> "Android VR 1.43 (1.43.32)"
         PlaybackClient.ANDROID_MUSIC -> "Android Music (7.27.52)"
         PlaybackClient.IOS_MUSIC -> "iOS Music (7.27.0)"
-        PlaybackClient.IOS -> "iOS (19.29.1)"
-        PlaybackClient.IPADOS -> "iPadOS (19.22.3)"
-        PlaybackClient.MOBILE -> "Android Mobile (21.10.38)"
-        PlaybackClient.ANDROID_NO_SDK -> "Android No SDK (21.10.38)"
-        PlaybackClient.ANDROID_CREATOR -> "Android Studio (23.47.101)"
+        PlaybackClient.IOS -> "iOS (21.03.1)"
+        PlaybackClient.IPADOS -> "iPadOS (21.03.3)"
+        PlaybackClient.MOBILE -> "Android Mobile (21.03.38)"
+        PlaybackClient.ANDROID_NO_SDK -> "Android No SDK (21.03.38)"
+        PlaybackClient.ANDROID_CREATOR -> "Android Studio (25.03.101)"
         PlaybackClient.ANDROID_UNPLUGGED -> "Android TV (8.49.0)"
         PlaybackClient.ANDROID_TESTSUITE -> "Android TestSuite (1.9)"
         PlaybackClient.MWEB -> "Mobile Web (MWEB)"
         PlaybackClient.WEB_MUSIC -> "Web Music (WEB_REMIX)"
-        PlaybackClient.WEB_REMIX -> "YouTube Music Web (1.20260114)"
+        PlaybackClient.WEB_REMIX -> "YouTube Music Web (1.20261115)"
         PlaybackClient.WEB_SAFARI -> "Web Safari (macOS)"
-        PlaybackClient.WEB -> "Web (Desktop Chrome)"
+        PlaybackClient.WEB -> "Web (Desktop Firefox)"
         PlaybackClient.WEB_EMBEDDED -> "Web Embedded Player"
         PlaybackClient.WEB_CREATOR -> "Web Creator (Login)"
-        PlaybackClient.TVHTML5 -> "TV HTML5 (Login)"
-        PlaybackClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER -> "TV HTML5 Embedded (Login)"
+        PlaybackClient.TVHTML5 -> "TV HTML5 (Cobalt)"
+        PlaybackClient.TVHTML5_SIMPLY_EMBEDDED_PLAYER -> "TV HTML5 Embedded"
         PlaybackClient.TVHTML5_SIMPLY -> "TV HTML5 Simply (1.0)"
     }
 
@@ -373,12 +373,14 @@ object YTPlayerUtils {
                     }.getOrNull().orEmpty()
                 } else emptyList()
 
-                val fallbackCandidates = (songHits + videoHits)
-                    .filterIsInstance<SongItem>()
-                    .map { it.id }
-                    .filter { !it.startsWith("ytp_") }
-                    .distinct()
-                    .take(4)
+                val fallbackCandidates = selectFallbackCandidates(
+                    hits = songHits + videoHits,
+                    excludedVideoId = videoId,
+                    targetTitle = queryTitle,
+                    targetAuthor = queryAuthor,
+                    targetDurationSec = null,
+                    excludeSyntheticIds = true,
+                )
 
                 for (fallbackVideoId in fallbackCandidates) {
                     val fallbackData = playerResponseForPlayback(
@@ -601,12 +603,17 @@ object YTPlayerUtils {
                     }.getOrNull().orEmpty()
                 } else emptyList()
 
-                val fallbackCandidates = (songHits + videoHits)
-                    .filterIsInstance<SongItem>()
-                    .map { it.id }
-                    .filter { it != videoId }
-                    .distinct()
-                    .take(4)
+                val targetDurationSec = firstPlayerResponse?.videoDetails?.lengthSeconds?.toIntOrNull()
+                    ?: streamPlayerResponse?.videoDetails?.lengthSeconds?.toIntOrNull()
+                    ?: nextMeta?.duration
+                val fallbackCandidates = selectFallbackCandidates(
+                    hits = songHits + videoHits,
+                    excludedVideoId = videoId,
+                    targetTitle = queryTitle,
+                    targetAuthor = queryAuthor,
+                    targetDurationSec = targetDurationSec,
+                    excludeSyntheticIds = true,
+                )
 
                 for (fallbackVideoId in fallbackCandidates) {
                     val fallbackData = playerResponseForPlayback(
@@ -619,11 +626,11 @@ object YTPlayerUtils {
                         allowFallback = false,
                     ).getOrNull()
                     if (fallbackData != null) {
-                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback: $fallbackVideoId")
+                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved verified playable fallback: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
                             videoDetails = firstPlayerResponse?.videoDetails ?: fallbackData.videoDetails,
                             audioConfig = firstPlayerResponse?.playerConfig?.audioConfig ?: fallbackData.audioConfig,
-                            fallbackReason = "Premium fallback ($videoId -> $fallbackVideoId)"
+                            fallbackReason = "Verified fallback ($videoId -> $fallbackVideoId)"
                         )
                     }
                 }
@@ -1088,12 +1095,16 @@ object YTPlayerUtils {
                         YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items
                     }.getOrNull().orEmpty()
                 } else emptyList()
-                val candidates = (songHits + videoHits)
-                    .filterIsInstance<SongItem>()
-                    .map { it.id }
-                    .filter { it != videoId }
-                    .distinct()
-                    .take(4)
+                val targetDurationSec = firstResponse?.videoDetails?.lengthSeconds?.toIntOrNull()
+                    ?: nextMeta?.duration
+                val candidates = selectFallbackCandidates(
+                    hits = songHits + videoHits,
+                    excludedVideoId = videoId,
+                    targetTitle = queryTitle,
+                    targetAuthor = queryAuthor,
+                    targetDurationSec = targetDurationSec,
+                    excludeSyntheticIds = true,
+                )
                 for (candidateId in candidates) {
                     val resolved = playerResponseForExport(
                         videoId = candidateId,
@@ -1274,6 +1285,105 @@ object YTPlayerUtils {
     ): String? {
         if (!format.url.isNullOrEmpty()) return format.url
         return NewPipeExtractor.getStreamUrl(format, videoId)
+    }
+
+    private val fallbackNoiseRegex = Regex(
+        """\([^)]*(official|audio|video|lyric|visualizer|remaster|remastered|hd|4k|explicit|clean|version)[^)]*\)|\[[^\]]*(official|audio|video|lyric|visualizer|remaster|remastered|hd|4k|explicit|clean|version)[^\]]*]""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val fallbackNonWordRegex = Regex("""[^\p{L}\p{N}]+""")
+    private val fallbackVersionTags = listOf(
+        "live", "remix", "cover", "karaoke", "instrumental", "acoustic",
+        "slowed", "reverb", "sped up", "nightcore", "8d", "parody", "tribute",
+    )
+
+    private fun normalizeTrackText(raw: String): String =
+        raw.lowercase(java.util.Locale.ROOT)
+            .replace(fallbackNoiseRegex, " ")
+            .replace(fallbackNonWordRegex, " ")
+            .trim()
+
+    private fun selectFallbackCandidates(
+        hits: List<com.music.innertube.models.YTItem>,
+        excludedVideoId: String,
+        targetTitle: String,
+        targetAuthor: String?,
+        targetDurationSec: Int?,
+        excludeSyntheticIds: Boolean,
+    ): List<String> {
+        val normTargetTitle = normalizeTrackText(targetTitle)
+        if (normTargetTitle.isBlank()) return emptyList()
+        val targetTitleTokens = normTargetTitle.split(' ').filter { it.length > 1 }.toSet()
+            .ifEmpty { normTargetTitle.split(' ').filter { it.isNotBlank() }.toSet() }
+
+        val targetRawLower = targetTitle.lowercase(java.util.Locale.ROOT)
+        val requiredVersionTags = fallbackVersionTags.filter { targetRawLower.contains(it) }.toSet()
+
+        val normTargetAuthors = targetAuthor.orEmpty()
+            .split(Regex("""\s*(?:,|&|/|;|\bfeat\.?\b|\bft\.?\b|\band\b|\bx\b)\s*""", RegexOption.IGNORE_CASE))
+            .map { normalizeTrackText(it).replace(Regex("""\s*-\s*topic$"""), "").trim() }
+            .filter { it.isNotBlank() }
+
+        return hits
+            .filterIsInstance<SongItem>()
+            .filter { it.id != excludedVideoId && (!excludeSyntheticIds || !it.id.startsWith("ytp_")) }
+            .distinctBy { it.id }
+            .mapNotNull { candidate ->
+                val candRawLower = candidate.title.lowercase(java.util.Locale.ROOT)
+                // Reject covers/remixes/live/slowed versions unless the original track has that tag
+                val unexpectedTag = fallbackVersionTags.any { tag ->
+                    tag !in requiredVersionTags && candRawLower.contains(tag)
+                }
+                if (unexpectedTag) return@mapNotNull null
+
+                val normCandTitle = normalizeTrackText(candidate.title)
+                if (normCandTitle.isBlank()) return@mapNotNull null
+                val candTitleTokens = normCandTitle.split(' ').filter { it.length > 1 }.toSet()
+                    .ifEmpty { normCandTitle.split(' ').filter { it.isNotBlank() }.toSet() }
+
+                val titleOverlap = if (targetTitleTokens.isNotEmpty()) {
+                    targetTitleTokens.intersect(candTitleTokens).size.toDouble() / targetTitleTokens.size.toDouble()
+                } else 0.0
+                val exactTitleMatch = normCandTitle == normTargetTitle
+                val containsTitleMatch = normCandTitle.contains(normTargetTitle) || normTargetTitle.contains(normCandTitle)
+
+                if (!exactTitleMatch && !containsTitleMatch && titleOverlap < 0.65) {
+                    return@mapNotNull null
+                }
+
+                var score = when {
+                    exactTitleMatch -> 100
+                    containsTitleMatch -> 70
+                    else -> (titleOverlap * 65).toInt()
+                }
+
+                if (normTargetAuthors.isNotEmpty()) {
+                    val candAuthorsNorm = candidate.artists.map { normalizeTrackText(it.name) }
+                    val candArtistBlob = candAuthorsNorm.joinToString(" ")
+                    val exactArtist = normTargetAuthors.any { ta -> candAuthorsNorm.any { ca -> ca == ta } }
+                    val partialArtist = normTargetAuthors.any { ta ->
+                        candArtistBlob.contains(ta) || candAuthorsNorm.any { ca -> ca.isNotBlank() && ta.contains(ca) }
+                    }
+                    when {
+                        exactArtist -> score += 60
+                        partialArtist -> score += 35
+                        else -> return@mapNotNull null // Never substitute a different artist
+                    }
+                }
+
+                val candDurationSec = candidate.duration
+                if (targetDurationSec != null && targetDurationSec > 0 && candDurationSec != null && candDurationSec > 0) {
+                    val diff = kotlin.math.abs(candDurationSec - targetDurationSec)
+                    val maxAllowedDiff = maxOf(20, (targetDurationSec * 0.15f).toInt())
+                    if (diff > maxAllowedDiff) return@mapNotNull null
+                    score += (20 - minOf(diff, 20))
+                }
+
+                candidate.id to score
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+            .take(3)
     }
 
     private fun getWebClientPoTokenOrNull(videoId: String, sessionId: String?): PoTokenResult? {

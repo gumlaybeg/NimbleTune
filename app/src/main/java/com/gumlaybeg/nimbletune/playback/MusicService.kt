@@ -1598,6 +1598,59 @@ class MusicService : MediaLibraryService(),
         }
     }
 
+    fun refetchCurrentAudio() {
+        if (player.isReleased) return
+        val index = player.currentMediaItemIndex
+        if (index !in 0 until player.mediaItemCount) return
+        val currentItem = player.getMediaItemAt(index)
+        val currentMeta = currentItem.metadata ?: currentMediaMetadata.value ?: return
+        if (currentMeta.isLocal || currentMeta.id.startsWith("LA")) return
+
+        val mediaId = currentMeta.id
+        if (prefetchedMediaId == mediaId) {
+            prefetchJob?.cancel()
+            prefetchJob = null
+            prefetchedMediaId = null
+        }
+
+        songUrlCache.remove(mediaId)
+        videoUrlCache.remove(mediaId)
+        YTPlayerUtils.clearCachedVideoStream(mediaId)
+        YTPlayerUtils.clearClientFailures(mediaId)
+        playbackClients.update { it - mediaId }
+
+        try {
+            downloadCache.removeResource(mediaId)
+        } catch (e: Exception) {
+            Log.w("MusicService", "[$mediaId] Failed to purge cached resource during refetch", e)
+        }
+
+        val currentPos = player.currentPosition.coerceAtLeast(0L)
+        val wasPlaying = player.playWhenReady || player.isPlaying
+        val refreshedItem = currentMeta.toMediaItem()
+
+        cancelCrossfade()
+        player.replaceMediaItem(index, refreshedItem)
+        player.seekTo(index, currentPos)
+        player.prepare()
+        if (wasPlaying) {
+            player.play()
+        }
+
+        scope.launch(Dispatchers.IO) {
+            runCatching { database.updateDownloadStatus(mediaId, null) }
+            runCatching {
+                DownloadService.sendRemoveDownload(
+                    this@MusicService,
+                    ExoDownloadService::class.java,
+                    mediaId,
+                    false
+                )
+            }
+        }
+        DebugLogManager.logInfo("MusicService", "[$mediaId] Manually refetching fresh audio stream at ${currentPos}ms")
+    }
+
     override fun onEvents(player: Player, events: Player.Events) {
         if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
             val isBufferingOrReady =

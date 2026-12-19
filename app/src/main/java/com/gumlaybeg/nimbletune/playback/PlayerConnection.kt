@@ -173,6 +173,10 @@ class PlayerConnection(
         mediaMetadata.value = player.currentMetadata
     }
 
+    fun refetchCurrentAudio() {
+        service.refetchCurrentAudio()
+    }
+
     fun setEqEnabled(enabled: Boolean) = service.equalizerManager.setEnabled(enabled)
     fun selectEqPreset(presetIndex: Int) = service.equalizerManager.selectPreset(presetIndex)
     fun setEqBandLevel(bandIndex: Int, levelMb: Short) = service.equalizerManager.setBandLevel(bandIndex, levelMb)

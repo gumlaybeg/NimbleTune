@@ -101,6 +101,7 @@ We recycle translations from upstream, they are pulled periodically. -->
     <string name="view_artist">View artist</string>
     <string name="view_album">View album</string>
     <string name="refetch">Refetch</string>
+    <string name="refetch_audio">Refetch audio</string>
     <string name="share">Share</string>
     <string name="delete">Delete</string>
     <string name="remove_from_history">Remove from history</string>

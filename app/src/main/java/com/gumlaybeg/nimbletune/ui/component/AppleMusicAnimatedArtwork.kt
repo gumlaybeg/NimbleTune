@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
@@ -533,6 +534,7 @@ fun AnimatedAlbumArtwork(
         factory = { ctx ->
             TextureView(ctx).apply {
                 isOpaque = false
+                clipToOutline = true
                 textureViewRef = this
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     private var boundSurface: Surface? = null
@@ -570,7 +572,9 @@ fun AnimatedAlbumArtwork(
                 applyCenterCropTransform(tv, videoWidth, videoHeight)
             }
         },
-        modifier = modifier.graphicsLayer { alpha = videoAlpha },
+        modifier = modifier
+            .clipToBounds()
+            .graphicsLayer { alpha = videoAlpha },
     )
 }
 

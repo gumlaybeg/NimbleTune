@@ -76,6 +76,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -408,75 +409,84 @@ fun AlbumScreen(
                 val playableSongs = albumData.songs.filterNot { it.song.id.startsWith("ytp_") }
 
                 item(key = "ios264_album_hero") {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(
-                                Brush.verticalGradient(
-                                    0.0f to backdropMidColor,
-                                    1.0f to backdropColor,
-                                )
-                            )
+                            .background(backdropColor)
                     ) {
-                        // Full-bleed edge-to-edge artwork blending seamlessly into tonal backdrop
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .aspectRatio(0.84f)
+                                .clipToBounds()
+                                .background(
+                                    Brush.verticalGradient(
+                                        0.0f to backdropMidColor,
+                                        1.0f to backdropColor,
+                                    )
+                                )
                         ) {
-                            AsyncImage(
-                                model = albumData.album.thumbnailUrl?.resize(1080, 1080),
-                                contentDescription = albumData.album.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            AnimatedAlbumArtwork(
-                                albumTitle = albumData.album.title,
-                                artistName = albumData.artists.firstOrNull()?.name,
-                                enabled = animatedAlbumArtworkEnabled,
-                                modifier = Modifier.fillMaxSize()
-                            )
-
-                            // Gentle top scrim so glass navigation controls stay legible on any cover
+                            // Full-bleed edge-to-edge artwork strictly clipped inside its bounds
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(statusBarTop + 82.dp)
+                                    .aspectRatio(0.84f)
                                     .align(Alignment.TopCenter)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0.0f to Color.Black.copy(alpha = if (albumPalette.isLight) 0.14f else 0.34f),
-                                            1.0f to Color.Transparent,
-                                        )
-                                    )
-                            )
+                                    .clipToBounds()
+                            ) {
+                                AsyncImage(
+                                    model = albumData.album.thumbnailUrl?.resize(1080, 1080),
+                                    contentDescription = albumData.album.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
 
-                            // Seamless iOS 26.4 gradient melt into extracted album tint
-                            Box(
+                                AnimatedAlbumArtwork(
+                                    albumTitle = albumData.album.title,
+                                    artistName = albumData.artists.firstOrNull()?.name,
+                                    enabled = animatedAlbumArtworkEnabled,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+
+                                // Gentle top scrim so glass navigation controls stay legible on any cover
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(statusBarTop + 82.dp)
+                                        .align(Alignment.TopCenter)
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0.0f to Color.Black.copy(alpha = if (albumPalette.isLight) 0.14f else 0.34f),
+                                                1.0f to Color.Transparent,
+                                            )
+                                        )
+                                )
+
+                                // Seamless iOS 26.4 gradient melt reaching 100% opaque backdropColor before bottom edge
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(
+                                            Brush.verticalGradient(
+                                                0.0f to Color.Transparent,
+                                                0.44f to Color.Transparent,
+                                                0.64f to backdropMidColor.copy(alpha = 0.72f),
+                                                0.78f to backdropMidColor.copy(alpha = 0.94f),
+                                                0.90f to backdropColor,
+                                                1.0f to backdropColor,
+                                            )
+                                        )
+                                )
+                            }
+
+                            // Centered title, artist, metadata, and action row over faded bottom of artwork
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            0.0f to Color.Transparent,
-                                            0.46f to Color.Transparent,
-                                            0.68f to backdropMidColor.copy(alpha = 0.72f),
-                                            0.84f to backdropMidColor.copy(alpha = 0.94f),
-                                            1.0f to backdropColor,
-                                        )
-                                    )
-                            )
-                        }
-
-                        // Centered title, artist, metadata, action row, and editorial preview
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 340.dp)
-                                .padding(horizontal = 20.dp)
-                                .align(Alignment.BottomCenter)
-                        ) {
+                                    .fillMaxWidth()
+                                    .padding(top = 340.dp, bottom = 14.dp)
+                                    .padding(horizontal = 20.dp)
+                                    .align(Alignment.BottomCenter)
+                            ) {
                             Text(
                                 text = albumData.album.title,
                                 style = MaterialTheme.typography.headlineSmall.copy(
@@ -646,8 +656,18 @@ fun AlbumScreen(
                                 )
                             }
 
-                            if (!description.isNullOrBlank()) {
-                                Spacer(Modifier.height(18.dp))
+                            }
+                        }
+
+                        // Editorial preview strictly below the artwork on solid opaque backdropColor
+                        if (!description.isNullOrBlank()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(backdropColor)
+                                    .padding(horizontal = 20.dp)
+                                    .padding(top = 4.dp, bottom = 12.dp)
+                            ) {
                                 AlbumDescriptionPreview(
                                     text = description.orEmpty(),
                                     expanded = descriptionExpanded,
@@ -655,9 +675,6 @@ fun AlbumScreen(
                                     primaryColor = onBackdrop,
                                     secondaryColor = onBackdropSecondary,
                                 )
-                                Spacer(Modifier.height(12.dp))
-                            } else {
-                                Spacer(Modifier.height(16.dp))
                             }
                         }
                     }
@@ -694,11 +711,17 @@ fun AlbumScreen(
                     }
                 } else {
                     item(key = "tracklist_top_divider") {
-                        HorizontalDivider(
-                            thickness = 0.5.dp,
-                            color = dividerColor,
-                            modifier = Modifier.padding(start = 20.dp, end = 20.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(backdropColor)
+                        ) {
+                            HorizontalDivider(
+                                thickness = 0.5.dp,
+                                color = dividerColor,
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp)
+                            )
+                        }
                     }
                 }
 

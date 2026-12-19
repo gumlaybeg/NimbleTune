@@ -831,7 +831,21 @@ fun AppearanceSettings(
             }
         }
 
-        if (!dynamicTheme) {
+        AnimatedVisibility(
+            visible = !dynamicTheme,
+            enter = expandVertically(
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                expandFrom = Alignment.Top,
+            ) + fadeIn(animationSpec = tween(durationMillis = 240)),
+            exit = shrinkVertically(
+                animationSpec = spring(dampingRatio = 0.94f, stiffness = 420f),
+                shrinkTowards = Alignment.Top,
+            ) + fadeOut(animationSpec = tween(durationMillis = 160)),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1053,6 +1067,7 @@ fun AppearanceSettings(
                     )
                 }
             )
+            }
         }
 
         ExpressiveSettingGroup(
