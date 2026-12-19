@@ -2176,7 +2176,7 @@ class MusicService : MediaLibraryService(),
         if (events.containsAny(EVENT_TIMELINE_CHANGED, EVENT_POSITION_DISCONTINUITY)) {
             currentMediaMetadata.value = player.currentMetadata
         }
-        if (events.contains(EVENT_TIMELINE_CHANGED) && !player.isReleased) {
+        if (events.contains(EVENT_TIMELINE_CHANGED) && !this@MusicService.player.isReleased) {
             schedulePrefetchNextTrack()
             if (autoMixEnabled) {
                 val curId = player.currentMediaItem?.mediaId
