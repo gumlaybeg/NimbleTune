@@ -125,6 +125,7 @@ data class AutoMixUiState(
     val lastTransitionSummary: String? = null,
     val lastTransitionTimestampMs: Long = 0L,
     val detailMessage: String? = null,
+    val activity: String = "Idle",
 )
 
 /**
@@ -139,8 +140,8 @@ object AutoMixEngine {
     private const val MAX_PREFETCH_TRACKS = 14
     private const val BATCH_AUDIO_FEATURES_CHUNK = 25
 
-    private const val MAX_DECODE_SECONDS = 22.0
-    private const val MAX_SAMPLES = 48_000 * 22
+    private const val MAX_DECODE_SECONDS = 16.0
+    private const val MAX_SAMPLES = 48_000 * 16
     private const val ENVELOPE_HOP = 1024
     private const val MAX_ATTEMPTS_PER_TRACK = 2
     private const val PARTIAL_DOWNLOAD_MAX_BYTES = 1_572_864L // 1.5 MB slice
@@ -176,6 +177,7 @@ object AutoMixEngine {
     private val reccoMissCache = ConcurrentHashMap<String, Long>()
     private val attemptCounts = ConcurrentHashMap<String, Int>()
     private val lastFailureReason = ConcurrentHashMap<String, String>()
+    private val inFlightMediaIds = ConcurrentHashMap.newKeySet<String>()
     @Volatile
     private var reccoRateLimitedUntilMs = 0L
 
@@ -223,6 +225,7 @@ object AutoMixEngine {
 
         if (pending.isEmpty()) return 0
 
+        updateUiState { it.copy(activity = "Fetching BPM & key from ReccoBeats API…") }
         val semaphore = Semaphore(4)
         val matchedPairs: List<Pair<String, ReccoTrackCandidate>> = coroutineScope {
             pending.map { track ->
@@ -271,6 +274,13 @@ object AutoMixEngine {
                 TAG,
                 "Batch fetched BPM & Key via API for $resolvedCount/${pending.size} queue tracks"
             )
+            updateUiState { it.copy(activity = "Fetched $resolvedCount/${pending.size} tracks from ReccoBeats API") }
+        } else {
+            DebugLogManager.logInfo(
+                TAG,
+                "ReccoBeats API had no matches for ${pending.size} queued track(s); using phone analysis fallback"
+            )
+            updateUiState { it.copy(activity = "No API match — falling back to on-device detection") }
         }
         return resolvedCount
     }
@@ -287,121 +297,146 @@ object AutoMixEngine {
         onStreamUrlRejected: ((String) -> Unit)? = null,
     ): TrackAudioAnalysis? {
         analysisCache[mediaId]?.let { return it }
-
-        val hasLocal = !localPath.isNullOrBlank()
-        val now = System.currentTimeMillis()
-        val canTryRecco = !title.isNullOrBlank() &&
-            now >= reccoRateLimitedUntilMs &&
-            (reccoMissCache[mediaId]?.let { now - it < RECCO_MISS_TTL_MS } != true)
-
-        // For streaming tracks, prefer the zero-download ReccoBeats API first.
-        if (!hasLocal && canTryRecco) {
-            val apiResult = runCatching {
-                fetchSingleViaReccoBeats(QueueTrackMeta(mediaId, title, artist, durationSec))
-            }.getOrNull()
-            if (apiResult != null) {
-                analysisCache[mediaId] = apiResult
-                attemptCounts.remove(mediaId)
-                lastFailureReason.remove(mediaId)
-                reccoMissCache.remove(mediaId)
-                DebugLogManager.logInfo(
-                    TAG,
-                    "[$mediaId] Analyzed (${apiResult.source}): BPM=${apiResult.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${apiResult.keyLabel ?: "?"}"
-                )
-                return apiResult
-            }
-            reccoMissCache[mediaId] = System.currentTimeMillis()
+        if (!inFlightMediaIds.add(mediaId)) {
+            return analysisCache[mediaId]
         }
 
-        val attempts = attemptCounts[mediaId] ?: 0
-        if (attempts >= MAX_ATTEMPTS_PER_TRACK) return null
+        try {
+            val hasLocal = !localPath.isNullOrBlank()
+            val now = System.currentTimeMillis()
+            val canTryRecco = !title.isNullOrBlank() &&
+                now >= reccoRateLimitedUntilMs &&
+                (reccoMissCache[mediaId]?.let { now - it < RECCO_MISS_TTL_MS } != true)
 
-        val cachedBytes = runCatching {
-            downloadCache?.getCachedBytes(mediaId, 0, PARTIAL_DOWNLOAD_MAX_BYTES) ?: 0L
-        }.getOrDefault(0L)
-        val hasHttp = !streamUrl.isNullOrBlank() && streamUrl.startsWith("http")
-        val hasUsableCache = cachedBytes >= 196_608L
-        if (!hasLocal && !hasHttp && !hasUsableCache) {
-            lastFailureReason[mediaId] = "Waiting for stream URL or cached audio"
-            return null
-        }
-
-        attemptCounts[mediaId] = attempts + 1
-        var errorReason: String? = null
-
-        val result: TrackAudioAnalysis? = try {
-            var decoded: TrackAudioAnalysis? = null
-
-            // 1. Direct local file or Content URI
-            if (decoded == null && hasLocal) {
-                decoded = runCatching {
-                    analyzeDataSource(sourceLabel = "local") { extractor ->
-                        if (localPath!!.startsWith("content://") || localPath.startsWith("file://")) {
-                            extractor.setDataSource(context, Uri.parse(localPath), null)
-                        } else {
-                            extractor.setDataSource(localPath)
-                        }
-                    }
-                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
-            }
-
-            // 1b. If local decode failed and metadata is present, try ReccoBeats API as fallback
-            if (decoded == null && hasLocal && canTryRecco) {
-                decoded = runCatching {
+            // For streaming tracks, prefer the zero-download ReccoBeats API first.
+            if (!hasLocal && canTryRecco) {
+                updateUiState { it.copy(activity = "Fetching BPM & key from ReccoBeats API…") }
+                val apiResult = runCatching {
                     fetchSingleViaReccoBeats(QueueTrackMeta(mediaId, title, artist, durationSec))
                 }.getOrNull()
+                if (apiResult != null) {
+                    analysisCache[mediaId] = apiResult
+                    attemptCounts.remove(mediaId)
+                    lastFailureReason.remove(mediaId)
+                    reccoMissCache.remove(mediaId)
+                    updateUiState { it.copy(activity = "Loaded BPM & key from ReccoBeats API") }
+                    DebugLogManager.logInfo(
+                        TAG,
+                        "[$mediaId] Analyzed (${apiResult.source}): BPM=${apiResult.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${apiResult.keyLabel ?: "?"}"
+                    )
+                    return apiResult
+                }
+                reccoMissCache[mediaId] = System.currentTimeMillis()
             }
 
-            // 2. ExoPlayer SimpleCache span reader via MediaDataSource
-            if (decoded == null && downloadCache != null && hasUsableCache) {
-                decoded = runCatching {
-                    analyzeSimpleCache(downloadCache, mediaId, cachedBytes)
-                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+            val attempts = attemptCounts[mediaId] ?: 0
+            if (attempts >= MAX_ATTEMPTS_PER_TRACK) return null
+
+            val cachedBytes = runCatching {
+                downloadCache?.getCachedBytes(mediaId, 0, PARTIAL_DOWNLOAD_MAX_BYTES) ?: 0L
+            }.getOrDefault(0L)
+            val hasHttp = !streamUrl.isNullOrBlank() && streamUrl.startsWith("http")
+            val hasUsableCache = cachedBytes >= 196_608L
+            if (!hasLocal && !hasHttp && !hasUsableCache) {
+                lastFailureReason[mediaId] = "Waiting for stream URL or cached audio"
+                updateUiState { it.copy(activity = "Waiting for audio stream or cache") }
+                return null
             }
 
-            // 3. Stream URL via MediaExtractor with YouTube/GoogleVideo playback headers
-            if (decoded == null && hasHttp) {
-                val headers = YTPlayerUtils.headersForStreamUrl(streamUrl!!)
-                decoded = runCatching {
-                    analyzeDataSource(sourceLabel = "stream") { extractor ->
-                        extractor.setDataSource(streamUrl, headers)
-                    }
-                }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+            attemptCounts[mediaId] = attempts + 1
+            var errorReason: String? = null
+
+            val result: TrackAudioAnalysis? = try {
+                var decoded: TrackAudioAnalysis? = null
+
+                // 1. Direct local file or Content URI
+                if (decoded == null && hasLocal) {
+                    updateUiState { it.copy(activity = "Detecting BPM & key on phone (local file)…") }
+                    decoded = runCatching {
+                        analyzeDataSource(sourceLabel = "local") { extractor ->
+                            if (localPath!!.startsWith("content://") || localPath.startsWith("file://")) {
+                                extractor.setDataSource(context, Uri.parse(localPath), null)
+                            } else {
+                                extractor.setDataSource(localPath)
+                            }
+                        }
+                    }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+                }
+
+                // 1b. If local decode failed and metadata is present, try ReccoBeats API as fallback
+                if (decoded == null && hasLocal && canTryRecco) {
+                    updateUiState { it.copy(activity = "Fetching BPM & key from ReccoBeats API…") }
+                    decoded = runCatching {
+                        fetchSingleViaReccoBeats(QueueTrackMeta(mediaId, title, artist, durationSec))
+                    }.getOrNull()
+                }
+
+                // 2. ExoPlayer SimpleCache span reader via MediaDataSource
+                if (decoded == null && downloadCache != null && hasUsableCache) {
+                    updateUiState { it.copy(activity = "Detecting BPM & key on phone (cached audio)…") }
+                    decoded = runCatching {
+                        analyzeSimpleCache(downloadCache, mediaId, cachedBytes)
+                    }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+                }
+
+                // 3. Stream URL via MediaExtractor with YouTube/GoogleVideo playback headers
+                if (decoded == null && hasHttp) {
+                    updateUiState { it.copy(activity = "Detecting BPM & key on phone (streaming audio)…") }
+                    val headers = YTPlayerUtils.headersForStreamUrl(streamUrl!!)
+                    decoded = runCatching {
+                        analyzeDataSource(sourceLabel = "stream") { extractor ->
+                            extractor.setDataSource(streamUrl, headers)
+                        }
+                    }.onFailure { errorReason = it.message ?: it.javaClass.simpleName }.getOrNull()
+                }
+
+                // 4. Reliable OkHttp ranged download (first ~1.5 MB) to temp file + local MediaExtractor
+                if (decoded == null && hasHttp) {
+                    updateUiState { it.copy(activity = "Downloading 1.5 MB clip to detect on phone…") }
+                    decoded = runCatching {
+                        analyzeViaRangedDownload(context, mediaId, streamUrl!!)
+                    }.onFailure { t ->
+                        errorReason = t.message ?: t.javaClass.simpleName
+                        if (t is HttpStatusException && (t.code == 403 || t.code == 401 || t.code == 410)) {
+                            onStreamUrlRejected?.invoke(mediaId)
+                        }
+                    }.getOrNull()
+                }
+
+                decoded
+            } catch (t: Throwable) {
+                errorReason = t.message ?: t.javaClass.simpleName
+                Log.w(TAG, "[$mediaId] Auto-Mix analysis failed: $errorReason")
+                null
             }
 
-            // 4. Reliable OkHttp ranged download (first ~1.5 MB) to temp file + local MediaExtractor
-            if (decoded == null && hasHttp) {
-                decoded = runCatching {
-                    analyzeViaRangedDownload(context, mediaId, streamUrl!!)
-                }.onFailure { t ->
-                    errorReason = t.message ?: t.javaClass.simpleName
-                    if (t is HttpStatusException && (t.code == 403 || t.code == 401 || t.code == 410)) {
-                        onStreamUrlRejected?.invoke(mediaId)
-                    }
-                }.getOrNull()
+            return if (result != null && (result.bpm != null || result.keyIndex != null)) {
+                analysisCache[mediaId] = result
+                attemptCounts.remove(mediaId)
+                lastFailureReason.remove(mediaId)
+                updateUiState {
+                    it.copy(
+                        activity = if (result.source == "api") {
+                            "Loaded BPM & key from ReccoBeats API"
+                        } else {
+                            "Detected BPM & key on phone (${result.source})"
+                        }
+                    )
+                }
+                DebugLogManager.logInfo(
+                    TAG,
+                    "[$mediaId] Analyzed (${result.source}): BPM=${result.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${result.keyLabel ?: "?"} (${(result.confidence * 100).roundToInt()}%)"
+                )
+                result
+            } else {
+                val reason = errorReason ?: "Audio frames could not be decoded"
+                lastFailureReason[mediaId] = reason
+                updateUiState { it.copy(activity = "Detection failed: $reason") }
+                DebugLogManager.logWarn(TAG, "[$mediaId] Auto-Mix analysis attempt ${attempts + 1} failed: $reason")
+                null
             }
-
-            decoded
-        } catch (t: Throwable) {
-            errorReason = t.message ?: t.javaClass.simpleName
-            Log.w(TAG, "[$mediaId] Auto-Mix analysis failed: $errorReason")
-            null
-        }
-
-        return if (result != null && (result.bpm != null || result.keyIndex != null)) {
-            analysisCache[mediaId] = result
-            attemptCounts.remove(mediaId)
-            lastFailureReason.remove(mediaId)
-            DebugLogManager.logInfo(
-                TAG,
-                "[$mediaId] Analyzed (${result.source}): BPM=${result.bpm?.let { "%.1f".format(Locale.US, it) } ?: "?"}, Key=${result.keyLabel ?: "?"} (${(result.confidence * 100).roundToInt()}%)"
-            )
-            result
-        } else {
-            val reason = errorReason ?: "Audio frames could not be decoded"
-            lastFailureReason[mediaId] = reason
-            DebugLogManager.logWarn(TAG, "[$mediaId] Auto-Mix analysis attempt ${attempts + 1} failed: $reason")
-            null
+        } finally {
+            inFlightMediaIds.remove(mediaId)
         }
     }
 

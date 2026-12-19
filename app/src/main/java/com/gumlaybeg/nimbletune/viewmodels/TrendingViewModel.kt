@@ -9,6 +9,7 @@ import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.ContentCountryKey
 import com.gumlaybeg.nimbletune.constants.SYSTEM_DEFAULT
+import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
@@ -62,6 +63,7 @@ class TrendingViewModel @Inject constructor(
 
     val selectedCountry = MutableStateFlow(resolveInitialCountry())
     val selectedTab = MutableStateFlow(TrendingTab.SONGS)
+    val selectedGenre = MutableStateFlow<String?>(null)
     val trendingData = MutableStateFlow<AppleTrendingData?>(null)
     val isLoading = MutableStateFlow(true)
     val isRefreshing = MutableStateFlow(false)
@@ -79,6 +81,10 @@ class TrendingViewModel @Inject constructor(
 
     fun selectTab(tab: TrendingTab) {
         selectedTab.value = tab
+    }
+
+    fun selectGenre(genre: String?) {
+        selectedGenre.value = genre
     }
 
     fun selectCountry(countryCode: String) {
@@ -106,6 +112,14 @@ class TrendingViewModel @Inject constructor(
                     AppleMusicTrendingService.fetchTrending(selectedCountry.value)
                 }
                 trendingData.value = data
+                val activeGenre = selectedGenre.value
+                if (activeGenre != null) {
+                    val exists = data.songs.any { s -> s.genres.any { it.equals(activeGenre, ignoreCase = true) } } ||
+                        data.artists.any { a -> a.genres.any { it.equals(activeGenre, ignoreCase = true) } }
+                    if (!exists) {
+                        selectedGenre.value = null
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -194,6 +208,63 @@ class TrendingViewModel @Inject constructor(
                 Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
             } finally {
                 isResolvingChartQueue.value = false
+            }
+        }
+    }
+
+    fun enqueueTrendingSong(
+        song: AppleTrendingSong,
+        playerConnection: PlayerConnection,
+        playNext: Boolean,
+    ) {
+        if (resolvingItemId.value != null) return
+        viewModelScope.launch {
+            resolvingItemId.value = song.id
+            try {
+                val matched = resolveSongOnYouTube(song)
+                if (matched != null) {
+                    val mediaItem = matched.toMediaItem()
+                    if (playNext) {
+                        playerConnection.enqueueNext(mediaItem)
+                        Toast.makeText(context, R.string.play_next, Toast.LENGTH_SHORT).show()
+                    } else {
+                        playerConnection.enqueueEnd(mediaItem)
+                        Toast.makeText(context, R.string.add_to_queue, Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
+            } finally {
+                resolvingItemId.value = null
+            }
+        }
+    }
+
+    fun openArtistByName(artistName: String, navController: NavController) {
+        if (artistName.isBlank() || resolvingItemId.value != null) return
+        viewModelScope.launch {
+            resolvingItemId.value = "artist_name_$artistName"
+            try {
+                val cached = _artistMatchCache[artistName.lowercase()]
+                val matched = cached ?: withContext(Dispatchers.IO) {
+                    YouTube.search(artistName, YouTube.SearchFilter.FILTER_ARTIST).getOrNull()?.items
+                        ?.filterIsInstance<ArtistItem>()
+                        ?.firstOrNull()
+                }
+                if (matched != null) {
+                    _artistMatchCache[artistName.lowercase()] = matched
+                    navController.navigate("artist/${matched.id}")
+                } else {
+                    navController.navigate("search/${Uri.encode(artistName)}")
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                navController.navigate("search/${Uri.encode(artistName)}")
+            } finally {
+                resolvingItemId.value = null
             }
         }
     }

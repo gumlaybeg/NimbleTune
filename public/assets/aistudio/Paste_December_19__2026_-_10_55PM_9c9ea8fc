@@ -1,0 +1,472 @@
+=== NimbleTune Debug & Error Logs ===
+Generated: 2026-12-19 22:12:19.678
+App: 0.9.0 (1) | universal | release
+Device: vivo vivo V2440 (V2440)
+Android: 16 (SDK 36)
+
+--- RUNTIME LOGS (169 entries, newest first) ---
+[2026-12-19 22:12:19.313] [INFO] [AutoMixEngine] [J47YIH1XCGE] Analyzed (stream): BPM=108.2, Key=Em (77%)
+
+[2026-12-19 22:12:06.226] [INFO] [YTPlayerUtils] [J47YIH1XCGE] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:12:05.563] [INFO] [Crossfade] Handoff completed to [WqkrwFSFeAE]
+
+[2026-12-19 22:12:05.248] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:12:04.815] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:11:55.083] [INFO] [AutoMix] Blending: 188 → 175 BPM (-6.6%) · Fm / C#
+
+[2026-12-19 22:11:48.523] [INFO] [Crossfade] Pre-buffering [WqkrwFSFeAE] for 10000ms fade (autoMix=true)
+
+[2026-12-19 22:11:28.871] [INFO] [AutoMixEngine] [WqkrwFSFeAE] Analyzed (stream): BPM=187.5, Key=C# (90%)
+
+[2026-12-19 22:11:16.579] [INFO] [YTPlayerUtils] [WqkrwFSFeAE] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:11:15.195] [INFO] [Crossfade] Handoff completed to [GqWYJT-iMTw]
+
+[2026-12-19 22:11:08.740] [INFO] [AutoMix] Blending: 109 ↔ 175 BPM · Harmonic (Fm)
+
+[2026-12-19 22:11:02.778] [INFO] [Crossfade] Pre-buffering [GqWYJT-iMTw] for 6000ms fade (autoMix=false)
+
+[2026-12-19 22:11:02.500] [INFO] [AutoMixEngine] [GqWYJT-iMTw] Analyzed (stream): BPM=175.1, Key=Fm (73%)
+
+[2026-12-19 22:11:00.177] [INFO] [AutoMixEngine] [GqWYJT-iMTw] Analyzed (stream): BPM=175.1, Key=Fm (73%)
+
+[2026-12-19 22:10:46.261] [INFO] [YTPlayerUtils] [GqWYJT-iMTw] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:10:41.060] [INFO] [Crossfade] Handoff completed to [qTUINfx2XbY]
+
+[2026-12-19 22:10:40.963] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:10:40.469] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:10:33.703] [INFO] [AutoMixEngine] [qTUINfx2XbY] Analyzed (stream): BPM=108.8, Key=Fm (94%)
+
+[2026-12-19 22:10:30.230] [INFO] [AutoMixEngine] [qTUINfx2XbY] Analyzed (stream): BPM=108.8, Key=Fm (94%)
+
+[2026-12-19 22:10:28.628] [INFO] [AutoMix] Blending: Next track not analyzed yet
+
+[2026-12-19 22:10:22.705] [INFO] [Crossfade] Pre-buffering [qTUINfx2XbY] for 12000ms fade (autoMix=false)
+
+[2026-12-19 22:10:16.002] [INFO] [YTPlayerUtils] [qTUINfx2XbY] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:10:14.514] [INFO] [Crossfade] Handoff completed to [_Iahdahe79s]
+
+[2026-12-19 22:10:14.302] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:10:13.830] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:10:02.087] [INFO] [AutoMix] Blending: Next track not analyzed yet
+
+[2026-12-19 22:10:02.018] [INFO] [AutoMixEngine] [_Iahdahe79s] Analyzed (stream): BPM=104.4, Key=G (82%)
+
+[2026-12-19 22:09:59.412] [INFO] [AutoMixEngine] [_Iahdahe79s] Analyzed (stream): BPM=104.4, Key=G (82%)
+
+[2026-12-19 22:09:56.150] [INFO] [Crossfade] Pre-buffering [_Iahdahe79s] for 12000ms fade (autoMix=false)
+
+[2026-12-19 22:09:46.726] [INFO] [YTPlayerUtils] [_Iahdahe79s] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:09:44.898] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:09:44.863] [INFO] [Crossfade] Handoff completed to [cDu__D7XtHc]
+
+[2026-12-19 22:09:44.125] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:09:32.429] [INFO] [AutoMix] Blending: 174 ↔ 120 BPM · G# / C#m
+
+[2026-12-19 22:09:31.551] [INFO] [AutoMixEngine] [cDu__D7XtHc] Analyzed (stream): BPM=120.4, Key=C#m (85%)
+
+[2026-12-19 22:09:26.556] [INFO] [Crossfade] Pre-buffering [cDu__D7XtHc] for 12000ms fade (autoMix=false)
+
+[2026-12-19 22:09:25.131] [INFO] [AutoMixEngine] [cDu__D7XtHc] Analyzed (stream): BPM=120.4, Key=C#m (85%)
+
+[2026-12-19 22:09:13.215] [INFO] [YTPlayerUtils] [cDu__D7XtHc] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:09:12.288] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:09:11.791] [INFO] [AutoMixEngine] [mWGNEHGhkn4] Analyzed (stream): BPM=78.6, Key=Dm (90%)
+
+[2026-12-19 22:09:11.670] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:09:10.528] [INFO] [AutoMixEngine] [fxHjlCBHuzA] Analyzed (stream): BPM=173.9, Key=G# (84%)
+
+[2026-12-19 22:09:10.269] [INFO] [AutoMixEngine] [fxHjlCBHuzA] Analyzed (stream): BPM=173.9, Key=G# (84%)
+
+[2026-12-19 22:09:04.647] [WARN] [AutoMixEngine] [mWGNEHGhkn4] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:09:00.676] [WARN] [AutoMixEngine] [8IQS_8y-si0] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:08:57.504] [INFO] [YTPlayerUtils] [fxHjlCBHuzA] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:08:57.487] [INFO] [YTPlayerUtils] [mWGNEHGhkn4] Resolved audio (audio/webm, itag=251) via VISIONOS [skipped: WEB_REMIX: decipher failed; ANDROID_VR: HTTP check failed; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot; ANDROID_VR: LOGIN_REQUIRED: Sign in to confirm you’re not a bot]
+
+[2026-12-19 22:08:57.192] [WARN] [AutoMixEngine] [8IQS_8y-si0] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:08:52.417] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-19 22:08:51.983] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:08:33.427] [INFO] [YTPlayerUtils] [mWGNEHGhkn4] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:08:32.846] [INFO] [YTPlayerUtils] [8IQS_8y-si0] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:08:32.622] [WARN] [MusicService] Recovering playback [8IQS_8y-si0] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:08:29.184] [INFO] [YTPlayerUtils] [8IQS_8y-si0] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:08:28.975] [WARN] [MusicService] Recovering playback [8IQS_8y-si0] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:08:25.669] [INFO] [YTPlayerUtils] [8IQS_8y-si0] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:08:25.395] [ERROR] [CrossfadeAux] Crossfade player error (ERROR_CODE_IO_BAD_HTTP_STATUS): Source error
+androidx.media3.exoplayer.ExoPlaybackException: Source error
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleIoException(SourceFile:16)
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleMessage(SourceFile:340)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException: Response code: 403
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.open(SourceFile:138)
+	at j3.h.c(SourceFile:38)
+	at j3.h.open(SourceFile:91)
+	at androidx.media3.datasource.DefaultDataSource.open(SourceFile:160)
+	at androidx.media3.datasource.cache.CacheDataSource.openNextSource(SourceFile:278)
+	at androidx.media3.datasource.cache.CacheDataSource.open(SourceFile:129)
+	at androidx.media3.datasource.ResolvingDataSource.open(SourceFile:11)
+	at androidx.media3.datasource.StatsDataSource.open(SourceFile:12)
+	at androidx.media3.exoplayer.source.ProgressiveMediaPeriod$ExtractingLoadable.load(SourceFile:25)
+	at androidx.media3.exoplayer.upstream.Loader$LoadTask.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-12-19 22:08:22.103] [INFO] [Crossfade] Pre-buffering [sqfHvDXlx3Q] for 12000ms fade (autoMix=false)
+
+[2026-12-19 22:08:20.838] [ERROR] [CrossfadeAux] Crossfade player error (ERROR_CODE_IO_BAD_HTTP_STATUS): Source error
+androidx.media3.exoplayer.ExoPlaybackException: Source error
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleIoException(SourceFile:16)
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleMessage(SourceFile:340)
+	at android.os.Handler.dispatchMessage(Handler.java:110)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.os.HandlerThread.run(HandlerThread.java:103)
+Caused by: androidx.media3.datasource.HttpDataSource$InvalidResponseCodeException: Response code: 403
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.open(SourceFile:138)
+	at j3.h.c(SourceFile:38)
+	at j3.h.open(SourceFile:91)
+	at androidx.media3.datasource.DefaultDataSource.open(SourceFile:160)
+	at androidx.media3.datasource.cache.CacheDataSource.openNextSource(SourceFile:278)
+	at androidx.media3.datasource.cache.CacheDataSource.open(SourceFile:129)
+	at androidx.media3.datasource.ResolvingDataSource.open(SourceFile:11)
+	at androidx.media3.datasource.StatsDataSource.open(SourceFile:12)
+	at androidx.media3.exoplayer.source.ProgressiveMediaPeriod$ExtractingLoadable.load(SourceFile:25)
+	at androidx.media3.exoplayer.upstream.Loader$LoadTask.run(SourceFile:34)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+	at java.lang.Thread.run(Thread.java:1572)
+
+[2026-12-19 22:08:17.556] [INFO] [Crossfade] Pre-buffering [sqfHvDXlx3Q] for 12000ms fade (autoMix=false)
+
+[2026-12-19 22:07:35.533] [WARN] [AutoMixEngine] [sqfHvDXlx3Q] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:07:31.090] [WARN] [AutoMixEngine] [2w-5kUCDbV8] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:07:27.469] [WARN] [AutoMixEngine] [2w-5kUCDbV8] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:07:27.419] [WARN] [AutoMixEngine] [sqfHvDXlx3Q] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:07:04.099] [INFO] [YTPlayerUtils] [2w-5kUCDbV8] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:07:03.858] [WARN] [MusicService] Recovering playback [2w-5kUCDbV8] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:07:00.027] [INFO] [YTPlayerUtils] [2w-5kUCDbV8] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:06:59.785] [WARN] [MusicService] Recovering playback [2w-5kUCDbV8] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:06:58.449] [WARN] [AutoMixEngine] [lj2VyIiDMF4] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:06:56.344] [INFO] [YTPlayerUtils] [2w-5kUCDbV8] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:06:56.316] [INFO] [YTPlayerUtils] [sqfHvDXlx3Q] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:06:53.039] [WARN] [AutoMixEngine] [2TEAh5SHZGs] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:06:49.129] [WARN] [AutoMixEngine] [2TEAh5SHZGs] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:06:39.173] [WARN] [AutoMixEngine] [j6pWRIp-J9k] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:06:39.165] [WARN] [AutoMixEngine] [j6pWRIp-J9k] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:06:26.988] [INFO] [YTPlayerUtils] [lj2VyIiDMF4] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:06:26.705] [INFO] [YTPlayerUtils] [2TEAh5SHZGs] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:06:25.667] [WARN] [MusicService] Recovering playback [2TEAh5SHZGs] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:06:21.770] [INFO] [YTPlayerUtils] [2TEAh5SHZGs] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:06:21.355] [WARN] [MusicService] Recovering playback [2TEAh5SHZGs] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:06:17.828] [INFO] [YTPlayerUtils] [2TEAh5SHZGs] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:06:08.669] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:06:08.381] [WARN] [AutoMixEngine] [aUD0juRwb3I] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:06:08.074] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:06:07.930] [INFO] [YTPlayerUtils] [j6pWRIp-J9k] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:05:53.451] [WARN] [AutoMixEngine] [aUD0juRwb3I] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:05:47.587] [WARN] [AutoMixEngine] [8k1yj46xH24] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:05:47.512] [WARN] [AutoMixEngine] [8k1yj46xH24] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:05:45.666] [INFO] [YTPlayerUtils] [8k1yj46xH24] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:05:45.383] [WARN] [MusicService] Recovering playback [8k1yj46xH24] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:05:39.826] [WARN] [AutoMixEngine] [kzvQAX8D2Cg] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:05:39.802] [WARN] [AutoMixEngine] [kzvQAX8D2Cg] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:05:37.064] [INFO] [YTPlayerUtils] [8k1yj46xH24] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:05:36.758] [WARN] [MusicService] Recovering playback [8k1yj46xH24] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:05:35.682] [WARN] [AutoMixEngine] [-M0DD_wJc3s] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:05:35.614] [WARN] [AutoMixEngine] [-M0DD_wJc3s] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:05:35.353] [WARN] [AutoMixEngine] [8461XGfbXK4] Auto-Mix analysis attempt 2 failed: HTTP 403
+
+[2026-12-19 22:05:35.331] [WARN] [AutoMixEngine] [8461XGfbXK4] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-19 22:05:22.509] [INFO] [YTPlayerUtils] [aUD0juRwb3I] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:05:16.497] [INFO] [YTPlayerUtils] [8k1yj46xH24] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:05:09.796] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:05:09.593] [INFO] [LyricsHelper] Kugou: No lyrics candidate
+
+[2026-12-19 22:05:08.898] [INFO] [LyricsHelper] YouLyPlus: No lyrics found from any YouLyPlus server
+
+[2026-12-19 22:05:08.767] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:05:08.686] [INFO] [YTPlayerUtils] [kzvQAX8D2Cg] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:05:04.646] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:05:04.576] [INFO] [YTPlayerUtils] [-M0DD_wJc3s] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:05:04.322] [INFO] [AutoMixEngine] [IKlTR6Wlu0o] Analyzed (stream): BPM=86.2, Key=Fm (73%)
+
+[2026-12-19 22:03:17.699] [INFO] [YTPlayerUtils] [IKlTR6Wlu0o] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:03:17.500] [WARN] [MusicService] Recovering playback [IKlTR6Wlu0o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:03:09.162] [INFO] [YTPlayerUtils] [IKlTR6Wlu0o] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:03:08.977] [WARN] [MusicService] Recovering playback [IKlTR6Wlu0o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:03:08.380] [INFO] [YTPlayerUtils] [IKlTR6Wlu0o] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:03:06.995] [INFO] [MusicService] [IKlTR6Wlu0o] Manually refetching fresh audio stream at 102433ms
+
+[2026-12-19 22:03:00.296] [INFO] [YTPlayerUtils] [IKlTR6Wlu0o] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:03:00.052] [WARN] [MusicService] Recovering playback [IKlTR6Wlu0o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:02:52.309] [INFO] [YTPlayerUtils] [IKlTR6Wlu0o] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:02:52.294] [INFO] [YTPlayerUtils] [8461XGfbXK4] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:02:32.775] [ERROR] [Exception] Server error(POST https://music.youtube.com/youtubei/v1/browse?prettyPrint=false: 502 . Text: "<!DOCTYPE html>
+<html lang=en>
+  <meta charset=utf-8>
+  <meta name=viewport content="initial-scale=1, minimum-scale=1, width=device-width">
+  <title>Error 502 (Server Error)!!1</title>
+  <style>
+    *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}* > body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#777;text-decoration:none}a img{border:0}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}#logo{background:url(//www.google.com/images/branding/googlelogo/1x/googlelogo_color_150x54dp.png) no-repeat;margin-left:-5px}@media only screen and (min-resolution:192dpi){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat 0% 0%/100% 100%;-moz-border-image:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) 0}}@media only screen and (-webkit-min-device-pixel-ratio:2){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat;-webkit-background-size:100% 100%}}#logo{display:inline-block;height:54px;width:150px}
+  </style>
+  <a href=//www.google.com/><span id=logo aria-label=Google></span></a>
+  <p><b>502.</b> <ins>That’s an error.</ins>
+  <p>The server encountered a temporary error and could not complete your request.<p>Please try again in 30 seconds.  <ins>That’s all we know.</ins>
+"
+io.ktor.client.plugins.ServerResponseException: Server error(POST https://music.youtube.com/youtubei/v1/browse?prettyPrint=false: 502 . Text: "<!DOCTYPE html>
+<html lang=en>
+  <meta charset=utf-8>
+  <meta name=viewport content="initial-scale=1, minimum-scale=1, width=device-width">
+  <title>Error 502 (Server Error)!!1</title>
+  <style>
+    *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}* > body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#777;text-decoration:none}a img{border:0}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}#logo{background:url(//www.google.com/images/branding/googlelogo/1x/googlelogo_color_150x54dp.png) no-repeat;margin-left:-5px}@media only screen and (min-resolution:192dpi){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat 0% 0%/100% 100%;-moz-border-image:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) 0}}@media only screen and (-webkit-min-device-pixel-ratio:2){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat;-webkit-background-size:100% 100%}}#logo{display:inline-block;height:54px;width:150px}
+  </style>
+  <a href=//www.google.com/><span id=logo aria-label=Google></span></a>
+  <p><b>502.</b> <ins>That’s an error.</ins>
+  <p>The server encountered a temporary error and could not complete your request.<p>Please try again in 30 seconds.  <ins>That’s all we know.</ins>
+"
+	at io.ktor.client.plugins.DefaultResponseValidationKt$addDefaultResponseValidation$1$1.invokeSuspend(SourceFile:239)
+	at io.ktor.client.plugins.DefaultResponseValidationKt$addDefaultResponseValidation$1$1.invoke(SourceFile:1)
+	at io.ktor.client.plugins.DefaultResponseValidationKt$addDefaultResponseValidation$1$1.invoke(SourceFile:2)
+	at io.ktor.client.plugins.HttpCallValidatorKt.HttpCallValidator$lambda$2$validateResponse(SourceFile:111)
+	at io.ktor.client.plugins.HttpCallValidatorKt.access$HttpCallValidator$lambda$2$validateResponse(SourceFile:0)
+	at io.ktor.client.plugins.HttpCallValidatorKt$HttpCallValidator$2$2.invokeSuspend(SourceFile:67)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(SourceFile:8)
+	at t4.U.run(SourceFile:109)
+	at android.os.Handler.handleCallback(Handler.java:1051)
+	at android.os.Handler.dispatchMessage(Handler.java:107)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.app.ActivityThread.main(ActivityThread.java:10381)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:675)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1002)
+
+[2026-12-19 22:02:19.461] [INFO] [YTPlayerUtils] [kpwIUSs1XLk] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:02:19.294] [WARN] [MusicService] Recovering playback [kpwIUSs1XLk] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:02:15.570] [INFO] [YTPlayerUtils] [kpwIUSs1XLk] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:02:15.140] [WARN] [MusicService] Recovering playback [kpwIUSs1XLk] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:02:12.684] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:02:12.565] [INFO] [LyricsHelper] Kugou: No lyrics candidate
+
+[2026-12-19 22:02:11.959] [INFO] [LyricsHelper] YouTube Music: Server error(POST https://music.youtube.com/youtubei/v1/next?prettyPrint=false: 502 . Text: "<!DOCTYPE html>
+<html lang=en>
+  <meta charset=utf-8>
+  <meta name=viewport content="initial-scale=1, minimum-scale=1, width=device-width">
+  <title>Error 502 (Server Error)!!1</title>
+  <style>
+    *{margin:0;padding:0}html,code{font:15px/22px arial,sans-serif}html{background:#fff;color:#222;padding:15px}body{margin:7% auto 0;max-width:390px;min-height:180px;padding:30px 0 15px}* > body{background:url(//www.google.com/images/errors/robot.png) 100% 5px no-repeat;padding-right:205px}p{margin:11px 0 22px;overflow:hidden}ins{color:#777;text-decoration:none}a img{border:0}@media screen and (max-width:772px){body{background:none;margin-top:0;max-width:none;padding-right:0}}#logo{background:url(//www.google.com/images/branding/googlelogo/1x/googlelogo_color_150x54dp.png) no-repeat;margin-left:-5px}@media only screen and (min-resolution:192dpi){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat 0% 0%/100% 100%;-moz-border-image:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) 0}}@media only screen and (-webkit-min-device-pixel-ratio:2){#logo{background:url(//www.google.com/images/branding/googlelogo/2x/googlelogo_color_150x54dp.png) no-repeat;-webkit-background-size:100% 100%}}#logo{display:inline-block;height:54px;width:150px}
+  </style>
+  <a href=//www.google.com/><span id=logo aria-label=Google></span></a>
+  <p><b>502.</b> <ins>That’s an error.</ins>
+  <p>The server encountered a temporary error and could not complete your request.<p>Please try again in 30 seconds.  <ins>That’s all we know.</ins>
+"
+
+[2026-12-19 22:02:11.615] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:02:11.605] [INFO] [YTPlayerUtils] [kpwIUSs1XLk] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:02:11.557] [INFO] [YTPlayerUtils] [Y-2OJ0EHa-c] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:01:18.474] [INFO] [YTPlayerUtils] [olCw64N_16o] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 22:01:18.291] [INFO] [MusicService] [olCw64N_16o] Manually refetching fresh audio stream at 172098ms
+
+[2026-12-19 22:01:18.226] [WARN] [MusicService] Recovering playback [olCw64N_16o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:01:09.382] [INFO] [YTPlayerUtils] [olCw64N_16o] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 22:01:09.150] [WARN] [MusicService] Recovering playback [olCw64N_16o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 22:01:04.486] [INFO] [LyricsHelper] Paxsenix: No lyrics available from Paxsenix
+
+[2026-12-19 22:01:03.510] [INFO] [YTPlayerUtils] [olCw64N_16o] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:01:03.471] [INFO] [YTPlayerUtils] [-v4bhg-g5MI] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:01:03.462] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:01:02.549] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-19 22:01:01.992] [INFO] [YTPlayerUtils] [FnP8leSETgI] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:01:01.920] [INFO] [YTPlayerUtils] [369Pr_EI9XY] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:01:01.912] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:00:59.575] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-19 22:00:57.822] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-19 22:00:57.787] [INFO] [YTPlayerUtils] [xHXPeyQ3ATU] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 22:00:57.776] [INFO] [YTPlayerUtils] [RBrIKRjcxcg] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 21:59:23.075] [INFO] [YTPlayerUtils] [-DlMoJ2V6uk] Resolved audio (audio/webm, itag=251) via VISIONOS
+
+[2026-12-19 21:59:22.857] [WARN] [MusicService] Recovering playback [-DlMoJ2V6uk] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 21:59:19.544] [INFO] [YTPlayerUtils] [-DlMoJ2V6uk] Resolved audio (audio/webm, itag=251) via IOS
+
+[2026-12-19 21:59:19.335] [WARN] [MusicService] Recovering playback [-DlMoJ2V6uk] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 21:59:15.997] [INFO] [YTPlayerUtils] [-DlMoJ2V6uk] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 21:58:28.929] [INFO] [YTPlayerUtils] [VtM-rHPwN7o] Resolved audio (audio/webm, itag=251) via ANDROID_VR
+
+[2026-12-19 21:58:28.236] [WARN] [EqualizerManager] Virtualizer init failed for session 179193
+java.lang.RuntimeException: Cannot initialize effect engine for type: 37cc2c00-dddd-11db-8577-0002a5d5c51b Error: -3
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:555)
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:513)
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:487)
+	at android.media.audiofx.Virtualizer.<init>(Virtualizer.java:125)
+	at j3.D.a(SourceFile:796)
+	at com.gumlaybeg.nimbletune.playback.MusicService.onCreate(SourceFile:291)
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:6054)
+	at android.app.ActivityThread.-$$Nest$mhandleCreateService(ActivityThread.java:0)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:3121)
+	at android.os.Handler.dispatchMessage(Handler.java:114)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.app.ActivityThread.main(ActivityThread.java:10381)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:675)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1002)
+
+
+[2026-12-19 21:58:28.232] [WARN] [EqualizerManager] BassBoost init failed for session 179193
+java.lang.RuntimeException: Cannot initialize effect engine for type: 0634f220-ddd4-11db-a0fc-0002a5d5c51b Error: -3
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:555)
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:513)
+	at android.media.audiofx.AudioEffect.<init>(AudioEffect.java:487)
+	at android.media.audiofx.BassBoost.<init>(BassBoost.java:94)
+	at j3.D.a(SourceFile:720)
+	at com.gumlaybeg.nimbletune.playback.MusicService.onCreate(SourceFile:291)
+	at android.app.ActivityThread.handleCreateService(ActivityThread.java:6054)
+	at android.app.ActivityThread.-$$Nest$mhandleCreateService(ActivityThread.java:0)
+	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:3121)
+	at android.os.Handler.dispatchMessage(Handler.java:114)
+	at android.os.Looper.loopOnce(Looper.java:266)
+	at android.os.Looper.loop(Looper.java:361)
+	at android.app.ActivityThread.main(ActivityThread.java:10381)
+	at java.lang.reflect.Method.invoke(Native Method)
+	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:675)
+	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1002)
+
+
+[2026-12-19 19:11:48.211] [WARN] [MusicService] Recovering playback [MCE5MfEnVXw] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:10:43.598] [WARN] [MusicService] Recovering playback [VtM-rHPwN7o] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:10:06.510] [WARN] [MusicService] Recovering playback [-DlMoJ2V6uk] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:09:46.852] [WARN] [MusicService] Recovering playback [kIft-LUHHVA] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:09:15.898] [WARN] [MusicService] Recovering playback [2A8uK32Bus8] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:09:03.392] [WARN] [MusicService] Recovering playback [KMZYqDKsKIc] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:08:43.329] [WARN] [MusicService] Recovering playback [K1dCGfSDbQY] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:07:35.764] [WARN] [MusicService] Recovering playback [wmt8UxU3Mzw] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:07:09.690] [WARN] [MusicService] Recovering playback [uLnMg0GNzNQ] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:04:10.292] [WARN] [MusicService] Recovering playback [7nVctvQVz0U] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 19:00:40.345] [WARN] [MusicService] Recovering playback [x9O_qZniAJU] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 17:43:13.315] [WARN] [MusicService] Recovering playback [Kr4EQDVETuA] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 17:41:33.554] [WARN] [MusicService] Recovering playback [c8hfqaXUt5M] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-19 17:37:32.422] [WARN] [MusicService] Recovering playback [y32ejtuxSjM] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403

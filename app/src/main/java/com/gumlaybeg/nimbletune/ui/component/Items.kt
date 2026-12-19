@@ -357,6 +357,8 @@ fun GridItem(
 ) {
     val classicDesign = LocalClassicItemsDesign.current
     val useGlass = LocalLiquidGlassEnabled.current
+    val glassPerformance = LocalGlassPerformance.current
+    val reduceAnimation = LocalReduceAnimation.current
     val cardShape = RoundedCornerShape(gridCornerRadius())
     Box(
         contentAlignment = Alignment.TopCenter,
@@ -373,7 +375,7 @@ fun GridItem(
                 .fillMaxWidth()
                 .wrapContentHeight(align = Alignment.Top)
                 .pointerGlassLiftSquash(
-                    enabled = useGlass,
+                    enabled = useGlass && !glassPerformance && !reduceAnimation,
                     liftScale = 1.032f,
                     pressScale = 0.955f,
                     squashStrength = 0.04f,
@@ -1343,6 +1345,8 @@ fun YouTubeGridItem(
     isActive: Boolean = false,
     isPlaying: Boolean = false,
     fillMaxWidth: Boolean = false,
+    titleColor: Color = MaterialTheme.colorScheme.onSurface,
+    subtitleColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     val classicDesign = LocalClassicItemsDesign.current
     GridItem(
@@ -1351,7 +1355,7 @@ fun YouTubeGridItem(
                 text = item.title,
                 style = if (classicDesign) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = titleColor,
                 minLines = 1,
                 maxLines = if (classicDesign) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1375,7 +1379,7 @@ fun YouTubeGridItem(
                 Text(
                     text = subtitle,
                     style = if (classicDesign) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = subtitleColor,
                     minLines = 1,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

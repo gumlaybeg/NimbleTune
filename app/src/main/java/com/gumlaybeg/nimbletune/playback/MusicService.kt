@@ -1301,10 +1301,19 @@ class MusicService : MediaLibraryService(),
                 addListener(object : Player.Listener {
                     override fun onPlayerError(error: PlaybackException) {
                         crossfadeAuxError = error
-                        DebugLogManager.logError(
+                        val failedId = currentMediaItem?.mediaId
+                        if (!failedId.isNullOrBlank()) {
+                            val isHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                                error.message?.contains("403") == true ||
+                                error.cause?.message?.contains("403") == true
+                            if (isHttpStatus) {
+                                songUrlCache.remove(failedId)
+                                YTPlayerUtils.markLastAudioClientFailed(failedId)
+                            }
+                        }
+                        DebugLogManager.logWarn(
                             "CrossfadeAux",
-                            "Crossfade player error (${error.errorCodeName}): ${error.message}",
-                            error
+                            "Crossfade error [${failedId ?: "?"}] (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
                         )
                     }
                 })
@@ -1630,52 +1639,6 @@ class MusicService : MediaLibraryService(),
             val thisJob = coroutineContext[Job]
             var fadeActuallyStarted = false
             try {
-                if (player.isReleased || !player.playWhenReady) return@launch
-                if (autoMixEnabled) {
-                    val outgoingItem = player.currentMediaItem
-                    if (outgoingItem != null) {
-                        if (AutoMixEngine.getCached(outgoingItem.mediaId) == null ||
-                            AutoMixEngine.getCached(nextItem.mediaId) == null
-                        ) {
-                            withContext(Dispatchers.IO) {
-                                val outMeta = outgoingItem.metadata
-                                if (AutoMixEngine.getCached(outgoingItem.mediaId) == null) {
-                                    AutoMixEngine.analyzeIfNeeded(
-                                        context = this@MusicService,
-                                        mediaId = outgoingItem.mediaId,
-                                        title = outMeta?.title ?: outgoingItem.mediaMetadata.title?.toString(),
-                                        artist = outMeta?.artists?.firstOrNull()?.name ?: outgoingItem.mediaMetadata.artist?.toString(),
-                                        durationSec = outMeta?.duration?.takeIf { it > 0 },
-                                        localPath = if (outMeta?.isLocal == true) outMeta.localPath else null,
-                                        streamUrl = songUrlCache[outgoingItem.mediaId]?.first,
-                                        downloadCache = downloadCache,
-                                        onStreamUrlRejected = { id ->
-                                            songUrlCache.remove(id)
-                                            YTPlayerUtils.markLastAudioClientFailed(id)
-                                        },
-                                    )
-                                }
-                                val inMeta = nextItem.metadata
-                                if (AutoMixEngine.getCached(nextItem.mediaId) == null) {
-                                    AutoMixEngine.analyzeIfNeeded(
-                                        context = this@MusicService,
-                                        mediaId = nextItem.mediaId,
-                                        title = inMeta?.title ?: nextItem.mediaMetadata.title?.toString(),
-                                        artist = inMeta?.artists?.firstOrNull()?.name ?: nextItem.mediaMetadata.artist?.toString(),
-                                        durationSec = inMeta?.duration?.takeIf { it > 0 },
-                                        localPath = if (inMeta?.isLocal == true) inMeta.localPath else null,
-                                        streamUrl = songUrlCache[nextItem.mediaId]?.first,
-                                        downloadCache = downloadCache,
-                                        onStreamUrlRejected = { id ->
-                                            songUrlCache.remove(id)
-                                            YTPlayerUtils.markLastAudioClientFailed(id)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
                 if (player.isReleased || !player.playWhenReady) return@launch
 
                 val aux = getOrCreateCrossfadePlayer()

@@ -180,7 +180,7 @@ class EqualizerManager(
             }
             eq.enabled = enabled
         } catch (e: Exception) {
-            Timber.tag("EqualizerManager").w(e, "Equalizer init failed for session $audioSessionId")
+            Timber.tag("EqualizerManager").w("Equalizer unavailable for session $audioSessionId: ${e.message}")
             equalizer = null
         }
 
@@ -196,7 +196,7 @@ class EqualizerManager(
                 bb.enabled = false
             }
         } catch (e: Exception) {
-            Timber.tag("EqualizerManager").w(e, "BassBoost init failed for session $audioSessionId")
+            Timber.tag("EqualizerManager").d("BassBoost unsupported for session $audioSessionId: ${e.message}")
             bassBoost = null
         }
 
@@ -212,7 +212,7 @@ class EqualizerManager(
                 vz.enabled = false
             }
         } catch (e: Exception) {
-            Timber.tag("EqualizerManager").w(e, "Virtualizer init failed for session $audioSessionId")
+            Timber.tag("EqualizerManager").d("Virtualizer unsupported for session $audioSessionId: ${e.message}")
             virtualizer = null
         }
 

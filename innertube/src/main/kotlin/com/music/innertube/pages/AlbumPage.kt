@@ -23,6 +23,7 @@ data class AlbumPage(
     val releasesForYou: List<AlbumItem> = emptyList(),
     val description: String? = null,
     val descriptionRuns: List<com.music.innertube.models.Run>? = null,
+    val type: String? = null,
 ) {
     companion object {
         fun getPlaylistId(response: BrowseResponse): String? {
@@ -62,6 +63,27 @@ data class AlbumPage(
                 ?: header?.secondSubtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
                 ?: response.header?.musicDetailHeaderRenderer?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
                 ?: response.header?.musicHeaderRenderer?.subtitle?.runs?.lastOrNull()?.text?.toIntOrNull()
+        }
+
+        fun getType(response: BrowseResponse): String? {
+            val header = getHeader(response)
+            val candidateRuns = listOfNotNull(
+                header?.subtitle?.runs,
+                response.header?.musicDetailHeaderRenderer?.subtitle?.runs,
+                response.header?.musicHeaderRenderer?.subtitle?.runs,
+            )
+            for (runs in candidateRuns) {
+                for (run in runs) {
+                    val text = run.text.trim()
+                    if (text.equals("Single", ignoreCase = true)) return "Single"
+                    if (text.equals("EP", ignoreCase = true)) return "EP"
+                    if (text.equals("Album", ignoreCase = true)) return "Album"
+                    if (text.equals("Compilation", ignoreCase = true)) return "Compilation"
+                    if (text.equals("Soundtrack", ignoreCase = true)) return "Soundtrack"
+                }
+            }
+            return header?.subtitle?.runs?.firstOrNull()?.text?.trim()
+                ?.takeIf { it.isNotBlank() && it.toIntOrNull() == null && it != "•" && it != "·" }
         }
 
         fun getThumbnail(response: BrowseResponse): String? {

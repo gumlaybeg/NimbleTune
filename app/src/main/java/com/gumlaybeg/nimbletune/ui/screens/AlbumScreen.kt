@@ -58,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -129,6 +130,7 @@ import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.ExoDownloadService
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
+import com.gumlaybeg.nimbletune.ui.component.AmbientGlassBackdrop
 import com.gumlaybeg.nimbletune.ui.component.AnimatedAlbumArtwork
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
@@ -280,6 +282,7 @@ fun AlbumScreen(
     val otherVersions by viewModel.otherVersions.collectAsState()
     val description by viewModel.description.collectAsState()
     val explicitSongIds by viewModel.explicitSongIds.collectAsState()
+    val releaseType by viewModel.releaseType.collectAsState()
     val listState = rememberLazyListState()
 
     var descriptionExpanded by rememberSaveable { mutableStateOf(false) }
@@ -339,6 +342,14 @@ fun AlbumScreen(
         }
         if (extracted != null) {
             albumPalette = extracted
+        }
+    }
+
+    val glassOwnerToken = remember { Any() }
+    DisposableEffect(albumPalette.isLight) {
+        AmbientGlassBackdrop.setDark(glassOwnerToken, !albumPalette.isLight)
+        onDispose {
+            AmbientGlassBackdrop.clear(glassOwnerToken)
         }
     }
 
@@ -444,6 +455,7 @@ fun AlbumScreen(
                                     albumTitle = albumData.album.title,
                                     artistName = albumData.artists.firstOrNull()?.name,
                                     enabled = animatedAlbumArtworkEnabled,
+                                    isVisible = !showTopBarTitle,
                                     modifier = Modifier.fillMaxSize()
                                 )
 
@@ -559,12 +571,30 @@ fun AlbumScreen(
 
                             Spacer(Modifier.height(5.dp))
 
-                            val metadataLine = remember(albumData.album.year, albumData.album.songCount) {
+                            val resolvedReleaseType = remember(releaseType, albumData.album.songCount, albumData.songs.size) {
+                                val apiType = releaseType?.trim()
+                                val count = albumData.album.songCount.takeIf { it > 0 } ?: albumData.songs.size
+                                when {
+                                    apiType.equals("Single", ignoreCase = true) -> "Single"
+                                    apiType.equals("EP", ignoreCase = true) -> "EP"
+                                    apiType.equals("Album", ignoreCase = true) -> when {
+                                        count in 1..2 -> "Single"
+                                        count in 3..6 -> "EP"
+                                        else -> "Album"
+                                    }
+                                    !apiType.isNullOrBlank() -> apiType
+                                    count in 1..2 -> "Single"
+                                    count in 3..6 -> "EP"
+                                    else -> "Album"
+                                }
+                            }
+                            val metadataLine = remember(resolvedReleaseType, albumData.album.year, albumData.album.songCount) {
                                 buildList {
-                                    add("Album")
+                                    add(resolvedReleaseType)
                                     albumData.album.year?.let { add(it.toString()) }
                                     if (albumData.album.songCount > 0) {
-                                        add("${albumData.album.songCount} songs")
+                                        val label = if (albumData.album.songCount == 1) "1 song" else "${albumData.album.songCount} songs"
+                                        add(label)
                                     }
                                 }.joinToString(" \u00B7 ")
                             }
@@ -922,6 +952,8 @@ fun AlbumScreen(
                                     isActive = mediaMetadata?.album?.id == item.id,
                                     isPlaying = isPlaying,
                                     coroutineScope = scope,
+                                    titleColor = onBackdrop,
+                                    subtitleColor = onBackdropSecondary,
                                     modifier = Modifier
                                         .combinedClickable(
                                             enabled = !isPremiumItem,

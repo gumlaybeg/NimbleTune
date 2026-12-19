@@ -38,6 +38,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import android.app.ActivityManager
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -80,19 +83,52 @@ internal val GLASS_EDGE_WIDTH = 0.5.dp
 internal val GLASS_EDGE_COLOR = Color.White.copy(alpha = 0.10f)
 private const val DARK_INDICATOR_OPACITY = 0.14f
 
+/**
+ * Tracks whether the currently visible screen behind the floating Liquid Glass nav bar /
+ * miniplayer uses a dark adaptive backdrop (for example, a dark album page when the user's
+ * app theme is Light), so glass tint and text contrast flip cleanly to light-on-dark.
+ */
+object AmbientGlassBackdrop {
+    private val darkBackdropStack = mutableListOf<Any>()
+    var isDarkOverride by mutableStateOf<Boolean?>(null)
+        private set
+
+    fun setDark(owner: Any, isDark: Boolean) {
+        darkBackdropStack.remove(owner)
+        if (isDark) {
+            darkBackdropStack.add(owner)
+        }
+        isDarkOverride = if (darkBackdropStack.isNotEmpty()) true else null
+    }
+
+    fun clear(owner: Any) {
+        darkBackdropStack.remove(owner)
+        isDarkOverride = if (darkBackdropStack.isNotEmpty()) true else null
+    }
+}
+
+@Composable
+fun isGlassOverDarkBackdrop(): Boolean =
+    AmbientGlassBackdrop.isDarkOverride ?: (MaterialTheme.colorScheme.surface.luminance() <= 0.5f)
+
+fun isLowEndDevice(context: Context): Boolean {
+    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+    return (am?.isLowRamDevice == true) || Runtime.getRuntime().availableProcessors() <= 4
+}
+
 @Composable
 fun glassContentColor(): Color =
-    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color.Black else Color.White
+    if (isGlassOverDarkBackdrop()) Color.White else Color.Black
 
 @Composable
 fun glassIndicatorColor(): Color {
-    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val isDark = isGlassOverDarkBackdrop()
     return if (!LocalLiquidGlassEnabled.current) {
-        if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.14f)
-    } else if (isLight) {
-        Color.White.copy(alpha = 0.5f)
-    } else {
+        if (isDark) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
+    } else if (isDark) {
         Color.White.copy(alpha = DARK_INDICATOR_OPACITY)
+    } else {
+        Color.White.copy(alpha = 0.55f)
     }
 }
 
@@ -476,23 +512,36 @@ fun Modifier.liquidGlass(
     backdropOverride: Backdrop? = null,
 ): Modifier {
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
-        Color(0xFFFAFAFA)
+    val isDarkGlass = isGlassOverDarkBackdrop()
+    val themeTint = if (isDarkGlass) {
+        Color(0xFF121216)
     } else {
-        Color(0xFF121212)
+        Color(0xFFFAFAFA)
     }
     if (!useGlass) {
         return clip(shape)
-            .background(surfaceTint ?: MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-            .border(GLASS_EDGE_WIDTH, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f), shape)
+            .background(
+                surfaceTint ?: if (isDarkGlass) Color(0xFF1C1C22).copy(alpha = 0.94f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape
+            )
+            .border(
+                GLASS_EDGE_WIDTH,
+                if (isDarkGlass) Color.White.copy(alpha = 0.16f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                shape
+            )
     }
     val reduceDynamicBlur = LocalReduceDynamicBlur.current
     if (reduceDynamicBlur) {
         return clip(shape)
-            .background(surfaceTint ?: MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+            .background(
+                surfaceTint ?: if (isDarkGlass) Color(0xFF16161B).copy(alpha = 0.92f) else MaterialTheme.colorScheme.surface,
+                shape
+            )
+            .border(GLASS_EDGE_WIDTH, if (isDarkGlass) Color.White.copy(alpha = 0.14f) else GLASS_EDGE_COLOR, shape)
     }
-    val glassPerformance = LocalGlassPerformance.current
+    val context = LocalContext.current
+    val lowEndDevice = remember(context) { isLowEndDevice(context) }
+    val glassPerformance = LocalGlassPerformance.current || lowEndDevice
     val backdrop = backdropOverride ?: LocalAppBackdrop.current
     val exportedBackdrop = if (backdropOverride == null) LocalGlassExport.current else null
     val density = LocalDensity.current
@@ -500,7 +549,8 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() }
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() }
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val effectiveAlpha = if (isDarkGlass) 0.56f else 0.62f
+    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = effectiveAlpha)
 
     return drawBackdrop(
         backdrop = backdrop,

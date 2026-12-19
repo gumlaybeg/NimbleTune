@@ -502,6 +502,12 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="auto_mix_next_track">Next track</string>
     <string name="auto_mix_match_plan">Match plan</string>
     <string name="auto_mix_last_blend">Last blend</string>
+    <string name="auto_mix_activity">Auto-Mix activity</string>
+
+<!-- Trending Apple Music layout -->
+    <string name="trending_top_songs">Top Songs</string>
+    <string name="trending_top_artists">Top Artists</string>
+    <string name="trending_all_genres">All Genres</string>
 
 <!-- App Language -->
     <string name="app_language">App language</string>

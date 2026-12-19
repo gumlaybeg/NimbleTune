@@ -265,15 +265,15 @@ object YTPlayerUtils {
 
     fun createPlaybackOkHttpClient(): OkHttpClient = sharedPlaybackHttpClient
 
-    val MAIN_CLIENT: YouTubeClient = ANDROID_VR_1_61_48
+    val MAIN_CLIENT: YouTubeClient = VISIONOS
 
     val STREAM_FALLBACK_CLIENTS: Array<YouTubeClient> = arrayOf(
+        ANDROID_VR_1_61_48,
         ANDROID_VR_1_65_10,
         ANDROID_VR_NO_AUTH,
         IOS,
         IPADOS,
         ANDROID_VR_1_43_32,
-        VISIONOS,
         IOS_MUSIC,
         ANDROID_MUSIC,
         ANDROID_NO_SDK,

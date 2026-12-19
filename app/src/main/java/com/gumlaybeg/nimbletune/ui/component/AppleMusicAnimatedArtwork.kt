@@ -31,6 +31,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.okhttp.OkHttp
@@ -56,6 +57,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.net.URI
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -253,6 +255,63 @@ object AppleMusicAnimatedArtworkResolver {
         return motion.animatedTall ?: motion.animated ?: motion.animatedRaw
     }
 
+    /**
+     * Parses an HLS master playlist (.m3u8) and selects the highest-resolution variant,
+     * preferring streams at least 1080p so animated album covers never stay on low-res ABR tiers.
+     */
+    suspend fun selectHighestResHlsVariant(masterUrl: String): String = withContext(Dispatchers.IO) {
+        if (!masterUrl.contains(".m3u8", ignoreCase = true)) return@withContext masterUrl
+        runCatching {
+            val playlistText = httpClient.get(masterUrl) {
+                header("Origin", ORIGIN)
+                header("Referer", REFERER)
+                header("User-Agent", USER_AGENT)
+            }.body<String>()
+
+            if (!playlistText.contains("#EXT-X-STREAM-INF", ignoreCase = true)) {
+                return@runCatching masterUrl
+            }
+
+            data class HlsVariant(val url: String, val width: Int, val height: Int, val bandwidth: Long)
+            val resRegex = Regex("""RESOLUTION=(\d+)x(\d+)""", RegexOption.IGNORE_CASE)
+            val bwRegex = Regex("""AVERAGE-BANDWIDTH=(\d+)|BANDWIDTH=(\d+)""", RegexOption.IGNORE_CASE)
+            val lines = playlistText.lineSequence().map { it.trim() }.toList()
+            val variants = mutableListOf<HlsVariant>()
+            val baseUri = URI(masterUrl)
+
+            var i = 0
+            while (i < lines.size) {
+                val line = lines[i]
+                if (line.startsWith("#EXT-X-STREAM-INF:", ignoreCase = true)) {
+                    val resMatch = resRegex.find(line)
+                    val w = resMatch?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+                    val h = resMatch?.groupValues?.getOrNull(2)?.toIntOrNull() ?: 0
+                    val bwMatch = bwRegex.find(line)
+                    val bw = bwMatch?.groupValues?.getOrNull(1)?.toLongOrNull()
+                        ?: bwMatch?.groupValues?.getOrNull(2)?.toLongOrNull()
+                        ?: 0L
+                    var j = i + 1
+                    while (j < lines.size && (lines[j].isEmpty() || lines[j].startsWith("#"))) {
+                        j++
+                    }
+                    if (j < lines.size) {
+                        val resolvedUrl = runCatching { baseUri.resolve(lines[j]).toString() }.getOrDefault(lines[j])
+                        variants += HlsVariant(resolvedUrl, w, h, bw)
+                    }
+                    i = j
+                }
+                i++
+            }
+
+            if (variants.isEmpty()) return@runCatching masterUrl
+
+            val fullHdOrAbove = variants.filter { maxOf(it.width, it.height) >= 1080 }
+            val chosen = (if (fullHdOrAbove.isNotEmpty()) fullHdOrAbove else variants)
+                .maxWithOrNull(compareBy<HlsVariant> { it.width.toLong() * it.height.toLong() }.thenBy { it.bandwidth })
+            chosen?.url ?: masterUrl
+        }.getOrDefault(masterUrl)
+    }
+
     private suspend fun fetchMotionArtwork(
         albumTitle: String,
         artistName: String,
@@ -437,6 +496,7 @@ fun AnimatedAlbumArtwork(
     albumTitle: String,
     artistName: String?,
     enabled: Boolean,
+    isVisible: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     if (!enabled || albumTitle.isBlank()) return
@@ -444,7 +504,8 @@ fun AnimatedAlbumArtwork(
     var streamUrl by remember(albumTitle, artistName) { mutableStateOf<String?>(null) }
     LaunchedEffect(albumTitle, artistName, enabled) {
         val motion = AppleMusicAnimatedArtworkResolver.resolveMotionArtwork(albumTitle, artistName)
-        streamUrl = motion?.animatedTall ?: motion?.animated ?: motion?.animatedRaw
+        val rawUrl = motion?.animatedTall ?: motion?.animated ?: motion?.animatedRaw
+        streamUrl = rawUrl?.let { AppleMusicAnimatedArtworkResolver.selectHighestResHlsVariant(it) }
     }
 
     val url = streamUrl ?: return
@@ -455,6 +516,9 @@ fun AnimatedAlbumArtwork(
     var videoWidth by remember(url) { mutableIntStateOf(0) }
     var videoHeight by remember(url) { mutableIntStateOf(0) }
     var textureViewRef by remember { mutableStateOf<TextureView?>(null) }
+    var isLifecycleResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
 
     val exoPlayer = remember(url) {
         val httpDataSourceFactory = DefaultHttpDataSource.Factory()
@@ -469,7 +533,17 @@ fun AnimatedAlbumArtwork(
                 ),
             )
 
+        val trackSelector = DefaultTrackSelector(context).apply {
+            parameters = buildUponParameters()
+                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                .setMinVideoSize(1080, 1080)
+                .setForceHighestSupportedBitrate(true)
+                .setExceedVideoConstraintsIfNecessary(true)
+                .build()
+        }
+
         ExoPlayer.Builder(context)
+            .setTrackSelector(trackSelector)
             .build()
             .apply {
                 volume = 0f
@@ -484,8 +558,12 @@ fun AnimatedAlbumArtwork(
                     setMediaItem(MediaItem.fromUri(url))
                 }
                 prepare()
-                playWhenReady = true
+                playWhenReady = isVisible && isLifecycleResumed
             }
+    }
+
+    LaunchedEffect(exoPlayer, isVisible, isLifecycleResumed) {
+        exoPlayer.playWhenReady = isVisible && isLifecycleResumed
     }
 
     val videoAlpha by animateFloatAsState(
@@ -518,11 +596,11 @@ fun AnimatedAlbumArtwork(
         }
     }
 
-    DisposableEffect(lifecycleOwner, exoPlayer) {
+    DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> exoPlayer.playWhenReady = true
-                Lifecycle.Event.ON_PAUSE -> exoPlayer.playWhenReady = false
+                Lifecycle.Event.ON_RESUME -> isLifecycleResumed = true
+                Lifecycle.Event.ON_PAUSE -> isLifecycleResumed = false
                 else -> Unit
             }
         }

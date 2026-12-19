@@ -696,7 +696,8 @@ object YouTube {
                     ?.mapNotNull(NewReleaseAlbumPage::fromMusicTwoRowItemRenderer)
                     .orEmpty(),
                 description = description,
-                descriptionRuns = descriptionRuns
+                descriptionRuns = descriptionRuns,
+                type = AlbumPage.getType(response),
             )
         }
         }

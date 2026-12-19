@@ -262,18 +262,24 @@ fun NerdStatsDialog(
                 else -> autoMixState.detailMessage ?: stringResource(R.string.auto_mix_status_analyzing)
             }
         )
+        if (autoMixState.enabled) {
+            add(stringResource(R.string.auto_mix_activity) to autoMixState.activity)
+        }
+        val formatAnalysisSource: (String) -> String = { source ->
+            if (source == "api") "ReccoBeats API" else "Phone ($source)"
+        }
         if (autoMixState.enabled && autoMixState.currentAnalysis != null) {
             val cur = autoMixState.currentAnalysis!!
             add(
                 stringResource(R.string.auto_mix_current_track) to
-                    "${cur.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${cur.keyLabel ?: "?"} (${(cur.confidence * 100).roundToInt()}%)"
+                    "${cur.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${cur.keyLabel ?: "?"} (${(cur.confidence * 100).roundToInt()}%) · ${formatAnalysisSource(cur.source)}"
             )
         }
         if (autoMixState.enabled && autoMixState.nextAnalysis != null) {
             val nxt = autoMixState.nextAnalysis!!
             add(
                 stringResource(R.string.auto_mix_next_track) to
-                    "${nxt.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${nxt.keyLabel ?: "?"} (${(nxt.confidence * 100).roundToInt()}%)"
+                    "${nxt.bpm?.let { "${it.roundToInt()} BPM" } ?: "?"} · ${nxt.keyLabel ?: "?"} (${(nxt.confidence * 100).roundToInt()}%) · ${formatAnalysisSource(nxt.source)}"
             )
         }
         if (!autoMixState.lastTransitionSummary.isNullOrBlank()) {

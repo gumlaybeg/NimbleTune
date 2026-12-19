@@ -26,6 +26,7 @@ class AlbumViewModel @Inject constructor(
     val otherVersions = MutableStateFlow<List<AlbumItem>>(emptyList())
     val description = MutableStateFlow<String?>(null)
     val explicitSongIds = MutableStateFlow<Set<String>>(emptySet())
+    val releaseType = MutableStateFlow<String?>(null)
 
     init {
         viewModelScope.launch {
@@ -47,6 +48,7 @@ class AlbumViewModel @Inject constructor(
                 otherVersions.value = it.otherVersions
                 description.value = it.description?.takeIf { d -> d.isNotBlank() }
                 explicitSongIds.value = it.songs.filter { s -> s.explicit }.map { s -> s.id }.toSet()
+                releaseType.value = it.type
             }.onFailure {
                 reportException(it)
                 if (it.message?.contains("NOT_FOUND") == true) {
