@@ -1401,7 +1401,7 @@ class MusicService : MediaLibraryService(),
         val validNext = nextItem?.takeIf { !it.isVideoItem }
         val nextId = validNext?.mediaId
         val nextMeta = validNext?.metadata
-        val nextTitle = nextMeta?.title ?: validNext?.mediaMetadata.title?.toString()
+        val nextTitle = nextMeta?.title ?: validNext?.mediaMetadata?.title?.toString()
         val nextLocalPath = if (nextMeta?.isLocal == true) nextMeta.localPath else null
         val nextStreamUrl = nextId?.let { id ->
             songUrlCache[id]?.takeIf { it.second > System.currentTimeMillis() + 30_000L }?.first

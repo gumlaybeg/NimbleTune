@@ -561,6 +561,8 @@ fun PlayerSettings(
                     }
                 }
 
+                val analyzingLabel = stringResource(R.string.auto_mix_status_analyzing)
+                val unknownLabel = stringResource(R.string.unknown)
                 val formatAnalysis: (com.gumlaybeg.nimbletune.playback.TrackAudioAnalysis?, AutoMixAnalysisStage) -> String = { analysis, stage ->
                     when {
                         analysis != null -> buildString {
@@ -569,8 +571,8 @@ fun PlayerSettings(
                             append(analysis.keyLabel ?: "?")
                             append(" (${(analysis.confidence * 100).roundToInt()}%)")
                         }
-                        stage == AutoMixAnalysisStage.ANALYZING -> stringResource(R.string.auto_mix_status_analyzing)
-                        stage == AutoMixAnalysisStage.UNAVAILABLE -> stringResource(R.string.unknown)
+                        stage == AutoMixAnalysisStage.ANALYZING -> analyzingLabel
+                        stage == AutoMixAnalysisStage.UNAVAILABLE -> unknownLabel
                         else -> "—"
                     }
                 }
