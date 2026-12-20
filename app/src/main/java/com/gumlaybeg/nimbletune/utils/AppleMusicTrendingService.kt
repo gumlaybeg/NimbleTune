@@ -50,6 +50,19 @@ data class AppleTrendingArtist(
     val appleUrl: String?,
 )
 
+data class AppleNewReleaseItem(
+    val id: String,
+    val title: String,
+    val artistName: String,
+    val eyebrow: String,
+    val blurb: String,
+    val artworkUrl: String,
+    val releaseDate: String?,
+    val genre: String?,
+    val isExplicit: Boolean,
+    val appleUrl: String?,
+)
+
 enum class TrendingDataSource {
     APPLE_MUSIC,
     ITUNES,
@@ -472,4 +485,109 @@ object AppleMusicTrendingService {
         val effectiveLimit = if (source == TrendingDataSource.APPLE_MUSIC) appleLimit else itunesLimit
         buildTrendingData(normalizedCountry, songsFeed, albumsFeed, source = source, limit = effectiveLimit)
     }
+
+    internal fun buildNewReleases(
+        albumsFeed: AppleRssFeed,
+        limit: Int = 18,
+    ): List<AppleNewReleaseItem> {
+        val seenKeys = mutableSetOf<String>()
+        return albumsFeed.results
+            .sortedByDescending { it.releaseDate.orEmpty() }
+            .mapNotNull { item ->
+                val title = item.name.trim()
+                val artist = item.artistName.trim()
+                if (title.isBlank() || artist.isBlank()) return@mapNotNull null
+                val dedupeKey = "${title.lowercase()}|${artist.lowercase()}"
+                if (!seenKeys.add(dedupeKey)) return@mapNotNull null
+
+                val primaryGenre = item.genres
+                    .map { it.name.trim() }
+                    .firstOrNull { it.isNotBlank() && !it.equals("Music", ignoreCase = true) }
+
+                val isSingle = title.contains(" - Single", ignoreCase = true) ||
+                    title.contains("(Single)", ignoreCase = true)
+                val isEp = title.contains(" - EP", ignoreCase = true) ||
+                    title.contains("(EP)", ignoreCase = true)
+
+                val eyebrow = when {
+                    isSingle -> "NEW SINGLE"
+                    isEp -> "NEW EP"
+                    !primaryGenre.isNullOrBlank() -> "NEW ${primaryGenre.uppercase()}"
+                    else -> "NEW ALBUM"
+                }
+
+                val releaseYear = item.releaseDate?.take(4)?.takeIf { it.length == 4 }
+                val blurb = buildString {
+                    when {
+                        isSingle -> append("New single from $artist")
+                        isEp -> append("New EP from $artist")
+                        !primaryGenre.isNullOrBlank() -> append("$artist brings fresh $primaryGenre sounds")
+                        else -> append("Fresh release from $artist")
+                    }
+                    if (!releaseYear.isNullOrBlank()) {
+                        append(" — released $releaseYear.")
+                    } else {
+                        append(".")
+                    }
+                }
+
+                val art = resizeArtwork(item.artworkUrl100, 1000)
+                if (art.isBlank()) return@mapNotNull null
+
+                AppleNewReleaseItem(
+                    id = item.id.ifBlank { dedupeKey },
+                    title = title
+                        .replace(Regex("""\s*-\s*Single$""", RegexOption.IGNORE_CASE), "")
+                        .replace(Regex("""\s*-\s*EP$""", RegexOption.IGNORE_CASE), "")
+                        .trim()
+                        .ifBlank { title },
+                    artistName = artist,
+                    eyebrow = eyebrow,
+                    blurb = blurb,
+                    artworkUrl = art,
+                    releaseDate = item.releaseDate,
+                    genre = primaryGenre,
+                    isExplicit = item.contentAdvisoryRating.equals("Explicit", ignoreCase = true),
+                    appleUrl = item.url,
+                )
+            }
+            .take(limit)
+    }
+
+    suspend fun fetchNewReleases(countryCode: String, limit: Int = 18): List<AppleNewReleaseItem> =
+        withContext(Dispatchers.IO) {
+            val normalizedCountry = countryCode.lowercase().ifBlank { "us" }
+            val marketingAlbumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/25/albums.json"
+            val itunesNewReleasesUrl = "https://itunes.apple.com/$normalizedCountry/rss/newreleases/limit=25/json"
+            val itunesTopAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=25/json"
+
+            val newReleasesFeed = runCatching {
+                fetchItunesFeed(itunesNewReleasesUrl).also {
+                    if (it.results.isEmpty()) error("Empty iTunes new releases feed")
+                }
+            }.getOrNull()
+
+            if (newReleasesFeed != null) {
+                val built = buildNewReleases(newReleasesFeed, limit = limit)
+                if (built.isNotEmpty()) return@withContext built
+            }
+
+            val marketingFeed = runCatching {
+                fetchMarketingToolsFeed(marketingAlbumsUrl).also {
+                    if (it.results.isEmpty()) error("Empty Apple Music albums feed")
+                }
+            }.getOrNull()
+
+            if (marketingFeed != null) {
+                val built = buildNewReleases(marketingFeed, limit = limit)
+                if (built.isNotEmpty()) return@withContext built
+            }
+
+            val fallbackFeed = runCatching { fetchItunesFeed(itunesTopAlbumsUrl) }.getOrNull()
+            if (fallbackFeed != null) {
+                buildNewReleases(fallbackFeed, limit = limit)
+            } else {
+                emptyList()
+            }
+        }
 }

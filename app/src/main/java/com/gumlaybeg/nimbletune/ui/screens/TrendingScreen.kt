@@ -6,6 +6,7 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,8 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -51,6 +54,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -80,6 +85,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
+import com.gumlaybeg.nimbletune.utils.AppleNewReleaseItem
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
 import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
 import com.gumlaybeg.nimbletune.utils.TrendingDataSource
@@ -104,6 +110,7 @@ fun TrendingScreen(
     val selectedTab by viewModel.selectedTab.collectAsState()
     val selectedGenre by viewModel.selectedGenre.collectAsState()
     val trendingData by viewModel.trendingData.collectAsState()
+    val newReleases by viewModel.newReleases.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val isLoadingMore by viewModel.isLoadingMore.collectAsState()
@@ -205,6 +212,16 @@ fun TrendingScreen(
                 ),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                if (newReleases.isNotEmpty()) {
+                    item(key = "apple_new_releases_section") {
+                        AppleMusicNewSection(
+                            items = newReleases,
+                            resolvingItemId = resolvingItemId,
+                            onItemClick = { item -> viewModel.openNewRelease(item, navController) },
+                        )
+                    }
+                }
+
                 item(key = "apple_top_charts_header") {
                     AppleTopChartsHeaderRow(
                         title = headerTitle,
@@ -981,3 +998,197 @@ private fun ExplicitBadge() {
         )
     }
 }
+
+@Composable
+private fun AppleMusicNewSection(
+    items: List<AppleNewReleaseItem>,
+    resolvingItemId: String?,
+    onItemClick: (AppleNewReleaseItem) -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    val rowState = rememberLazyListState()
+    val snapBehavior = rememberSnapFlingBehavior(lazyListState = rowState)
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 6.dp, bottom = 18.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.trending_new_title),
+            style = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp,
+            ),
+            color = colors.content,
+            modifier = Modifier.padding(horizontal = RowHorizontalPadding, vertical = 6.dp),
+        )
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        LazyRow(
+            state = rowState,
+            flingBehavior = snapBehavior,
+            contentPadding = PaddingValues(horizontal = RowHorizontalPadding),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            items(
+                items = items,
+                key = { item -> "new_release_${item.id}" },
+            ) { item ->
+                AppleNewReleaseCard(
+                    item = item,
+                    isResolving = resolvingItemId == "new_${item.id}",
+                    onClick = { onItemClick(item) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppleNewReleaseCard(
+    item: AppleNewReleaseItem,
+    isResolving: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    val cardShape = RoundedCornerShape(14.dp)
+    val thumbShape = RoundedCornerShape(10.dp)
+
+    Column(
+        modifier = Modifier
+            .width(304.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(enabled = !isResolving, onClick = onClick)
+            .padding(vertical = 2.dp),
+    ) {
+        Text(
+            text = item.eyebrow,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.45.sp,
+            ),
+            color = colors.secondaryContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.titleLarge.copy(
+                fontSize = 20.sp,
+                lineHeight = 24.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.3).sp,
+            ),
+            color = colors.content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = item.artistName,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Normal,
+                letterSpacing = (-0.2).sp,
+            ),
+            color = colors.secondaryContent,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp)
+                .clip(cardShape)
+                .background(colors.elevatedBackground)
+                .border(
+                    width = 0.5.dp,
+                    color = colors.separator.copy(alpha = if (colors.isDark) 0.35f else 0.45f),
+                    shape = cardShape,
+                ),
+        ) {
+            AsyncImage(
+                model = item.artworkUrl,
+                contentDescription = item.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colorStops = arrayOf(
+                                0.0f to Color.Transparent,
+                                0.38f to Color.Black.copy(alpha = 0.12f),
+                                1.0f to Color.Black.copy(alpha = 0.78f),
+                            ),
+                        ),
+                    ),
+            )
+
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 14.dp),
+            ) {
+                Text(
+                    text = item.blurb,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = 13.5.sp,
+                        lineHeight = 17.5.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Color.White.copy(alpha = 0.94f),
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+
+                AsyncImage(
+                    model = item.artworkUrl,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(64.dp)
+                        .clip(thumbShape)
+                        .border(
+                            width = 0.75.dp,
+                            color = Color.White.copy(alpha = 0.28f),
+                            shape = thumbShape,
+                        ),
+                )
+            }
+
+            if (isResolving) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.42f)),
+                ) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.5.dp,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+

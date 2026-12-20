@@ -183,15 +183,31 @@ enum class LyricsProviderId(
 ) {
     PAXSENIX("PAXSENIX", "Paxsenix", "Apple Music word-synced lyrics"),
     YOULYPLUS("YOULYPLUS", "YouLyPlus", "Multi-server syllable-synced lyrics"),
+    BETTERLYRICS("BETTERLYRICS", "BetterLyrics", "Apple Music TTML syllable-synced lyrics"),
+    BETTERLYRICS_PORTATO("BETTERLYRICS_PORTATO", "BetterLyrics Portato", "QQ Music syllable-synced TTML lyrics"),
+    BINILYRICS("BINILYRICS", "Bini Lyrics", "Binimum TTML syllable-synced lyrics"),
+    LRCRED("LRCRED", "LrcRed", "ISRC-matched TTML word-synced lyrics"),
+    LRCCX("LRCCX", "LrcCx", "Multi-source TTML & LRC lyrics"),
+    UNISON("UNISON", "Unison", "Crowdsourced TTML & LRC lyrics"),
+    LYRICSIFY("LYRICSIFY", "Lyricsify", "Enhanced & line-synced LRC (may require Cloudflare)"),
     LRCLIB("LRCLIB", "LrcLib", "Community synced & plain lyrics"),
     KUGOU("KUGOU", "Kugou", "Line-synced lyrics"),
+    GENIUS("GENIUS", "Genius", "Plain-text lyrics fallback"),
 }
 
 val DEFAULT_LYRICS_PROVIDER_PRIORITY: List<LyricsProviderId> = listOf(
     LyricsProviderId.PAXSENIX,
     LyricsProviderId.YOULYPLUS,
+    LyricsProviderId.BETTERLYRICS,
+    LyricsProviderId.BETTERLYRICS_PORTATO,
+    LyricsProviderId.BINILYRICS,
+    LyricsProviderId.LRCRED,
+    LyricsProviderId.LRCCX,
+    LyricsProviderId.UNISON,
     LyricsProviderId.LRCLIB,
     LyricsProviderId.KUGOU,
+    LyricsProviderId.LYRICSIFY,
+    LyricsProviderId.GENIUS,
 )
 
 fun decodeLyricsProviderPriority(raw: String?): List<LyricsProviderId> {
@@ -233,6 +249,15 @@ val EnableKugouKey = booleanPreferencesKey("enableKugou")
 val EnableLrcLibKey = booleanPreferencesKey("enableLrcLib")
 val EnablePaxsenixKey = booleanPreferencesKey("enablePaxsenix")
 val EnableYouLyPlusKey = booleanPreferencesKey("enableYouLyPlus")
+val EnableBetterLyricsKey = booleanPreferencesKey("enableBetterLyrics")
+val EnableBetterLyricsPortatoKey = booleanPreferencesKey("enableBetterLyricsPortato")
+val EnableBiniLyricsKey = booleanPreferencesKey("enableBiniLyrics")
+val EnableLrcRedKey = booleanPreferencesKey("enableLrcRed")
+val EnableLrcCxKey = booleanPreferencesKey("enableLrcCx")
+val EnableUnisonKey = booleanPreferencesKey("enableUnison")
+val EnableLyricsifyKey = booleanPreferencesKey("enableLyricsify")
+val LyricsifySessionKey = stringPreferencesKey("lyricsifySession")
+val EnableGeniusLyricsKey = booleanPreferencesKey("enableGeniusLyrics")
 val UseLoginForBrowse = booleanPreferencesKey("useLoginForBrowse")
 
 

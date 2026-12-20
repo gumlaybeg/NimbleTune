@@ -187,6 +187,10 @@ class PlayerConnection(
     fun resetEqualizer() = service.equalizerManager.reset()
 
     override fun onPlaybackStateChanged(state: Int) {
+        if (service.isCrossfadeHandoffInProgress && state == Player.STATE_BUFFERING) {
+            // Keep UI steady while the aux player seamlessly carries audio through handoff.
+            return
+        }
         playbackState.value = state
         error.value = player.playerError
     }
@@ -213,7 +217,7 @@ class PlayerConnection(
     }
 
     override fun onIsLoadingChanged(isLoading: Boolean) {
-        this.isLoading.value = isLoading
+        this.isLoading.value = if (service.isCrossfadeHandoffInProgress) false else isLoading
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {

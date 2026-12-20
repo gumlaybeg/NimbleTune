@@ -134,6 +134,11 @@ data class AutoMixUiState(
     val lastTransitionSummary: String? = null,
     val lastTransitionTimestampMs: Long = 0L,
     val transitionHistory: List<AutoMixTransitionPoint> = emptyList(),
+    val liveProgress: Float = 0f,
+    val livePhase: String = "Standby",
+    val livePitchSemitones: Float = 0f,
+    val liveSpeedMultiplier: Float = 1f,
+    val liveBpm: Float? = null,
     val detailMessage: String? = null,
     val activity: String = "Idle",
 )

@@ -541,4 +541,58 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="auto_mix_graph_waiting">Waiting for transition</string>
     <string name="auto_mix_graph_empty">Play a song with a queued next track to preview or record Auto-Mix BPM and pitch curves.</string>
 
+<!-- Trending New Releases -->
+    <string name="trending_new_title">New</string>
+
+<!-- Setup Wizard -->
+    <string name="relaunch_setup_wizard">Relaunch setup wizard</string>
+    <string name="relaunch_setup_wizard_desc">Review welcome guide, language, and permissions</string>
+    <string name="setup_welcome_hi_there">Hi there</string>
+    <string name="setup_welcome_title">Welcome to</string>
+    <string name="setup_welcome_app_name">NimbleTune</string>
+    <string name="setup_welcome_tagline">Stream, download, and enjoy your favorite music with zero ads.</string>
+    <string name="setup_btn_get_started">Get started</string>
+    <string name="setup_btn_apply">Apply</string>
+    <string name="setup_btn_scroll_to_bottom">Scroll to bottom</string>
+    <string name="setup_btn_agree_continue">Agree &amp; continue</string>
+    <string name="setup_btn_start_listening">Start listening</string>
+    <string name="setup_choose_language">Choose language</string>
+    <string name="setup_choose_language_desc">You can change this later in settings.</string>
+    <string name="setup_permissions_title">Permissions</string>
+    <string name="setup_permissions_highlight">recommended</string>
+    <string name="setup_permissions_desc">NimbleTune uses these for playback controls and local music. You can change them any time in system settings.</string>
+    <string name="setup_permission_notifications_title">Notifications</string>
+    <string name="setup_permission_notifications_desc">Show now-playing controls, downloads, and playback updates.</string>
+    <string name="setup_permission_local_title">Local audio files</string>
+    <string name="setup_permission_local_desc">Scan and play music files stored on your device.</string>
+    <string name="setup_permission_granted">Enabled</string>
+    <string name="setup_privacy_title">Privacy &amp; Terms</string>
+    <string name="setup_privacy_desc">Please read and scroll to the bottom to continue.</string>
+    <string name="setup_privacy_heading_1">1. Local-First Privacy</string>
+    <string name="setup_privacy_body_1">NimbleTune stores your playlists, listening history, queue, and settings locally on your device. We do not sell, rent, or upload your personal listening data to third-party ad networks.</string>
+    <string name="setup_privacy_heading_2">2. Third-Party Music Services</string>
+    <string name="setup_privacy_body_2">When you stream music, search catalogs, fetch lyrics, or load charts, requests are sent directly from your device to the corresponding services (such as YouTube Music, Apple Music / iTunes RSS feeds, or enabled lyrics providers). Those requests are governed by each provider\'s own privacy policy and terms.</string>
+    <string name="setup_privacy_heading_3">3. Optional Account Sign-In</string>
+    <string name="setup_privacy_body_3">Signing in to your account is completely optional. Session tokens are stored securely on your device and used only to sync your library and recommendations directly with the service.</string>
+    <string name="setup_privacy_heading_4">4. Permissions &amp; Local Audio</string>
+    <string name="setup_privacy_body_4">Notification permission powers lock-screen and shade media controls. Storage / audio permission is used exclusively to discover and play local audio files you choose to include in your library.</string>
+    <string name="setup_privacy_heading_5">5. Open Source License</string>
+    <string name="setup_privacy_body_5">NimbleTune is free, open-source software distributed under the GNU General Public License v3.0 (GPLv3). It is provided \"as is\" without warranty of any kind. By continuing, you agree to use the app in accordance with applicable laws and the terms of the services you access.</string>
+    <string name="setup_community_title">Open Source &amp; Community</string>
+    <string name="setup_community_desc">NimbleTune is built in the open. Explore the code, follow development, or review the license anytime.</string>
+    <string name="setup_community_github_title">GitHub Repository</string>
+    <string name="setup_community_github_desc">gumlaybeg/NimbleTune</string>
+    <string name="setup_community_dev_title">Developer</string>
+    <string name="setup_community_dev_desc">gumlaybeg on GitHub</string>
+    <string name="setup_community_license_title">License</string>
+    <string name="setup_community_license_desc">GNU General Public License v3.0</string>
+    <string name="setup_all_set_title">You\'re all set</string>
+    <string name="setup_all_set_desc">NimbleTune is ready to play. Here\'s what you get right out of the box.</string>
+    <string name="setup_feature_seamless_title">Seamless playback</string>
+    <string name="setup_feature_seamless_desc">Smooth crossfade, tempo &amp; pitch controls, and Auto-Mix transitions.</string>
+    <string name="setup_feature_adfree_title">Ad-free listening</string>
+    <string name="setup_feature_adfree_desc">Focused, uninterrupted listening with synced word-by-word lyrics.</string>
+    <string name="setup_feature_offline_title">Offline downloads</string>
+    <string name="setup_feature_offline_desc">Save tracks and albums locally for fast playback anywhere.</string>
+
 </resources>

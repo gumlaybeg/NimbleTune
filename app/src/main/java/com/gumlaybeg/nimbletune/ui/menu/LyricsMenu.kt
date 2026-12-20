@@ -50,6 +50,7 @@ import com.gumlaybeg.nimbletune.LocalDatabase
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
+import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.ui.component.DefaultDialog
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
@@ -266,7 +267,7 @@ fun LyricsMenu(
                                 color = MaterialTheme.colorScheme.secondary,
                                 maxLines = 1
                             )
-                            if (result.lyrics.startsWith("[")) {
+                            if (LyricsUtils.getSyncType(result.lyrics) != LyricsUtils.SyncType.NONE) {
                                 Icon(
                                     painter = painterResource(R.drawable.solar_refresh),
                                     contentDescription = null,

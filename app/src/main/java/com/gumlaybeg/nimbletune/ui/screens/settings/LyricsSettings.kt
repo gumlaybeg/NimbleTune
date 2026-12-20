@@ -58,9 +58,17 @@ import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.DEFAULT_LYRICS_PROVIDER_PRIORITY
+import com.gumlaybeg.nimbletune.constants.EnableBetterLyricsKey
+import com.gumlaybeg.nimbletune.constants.EnableBetterLyricsPortatoKey
+import com.gumlaybeg.nimbletune.constants.EnableBiniLyricsKey
+import com.gumlaybeg.nimbletune.constants.EnableGeniusLyricsKey
 import com.gumlaybeg.nimbletune.constants.EnableKugouKey
+import com.gumlaybeg.nimbletune.constants.EnableLrcCxKey
 import com.gumlaybeg.nimbletune.constants.EnableLrcLibKey
+import com.gumlaybeg.nimbletune.constants.EnableLrcRedKey
+import com.gumlaybeg.nimbletune.constants.EnableLyricsifyKey
 import com.gumlaybeg.nimbletune.constants.EnablePaxsenixKey
+import com.gumlaybeg.nimbletune.constants.EnableUnisonKey
 import com.gumlaybeg.nimbletune.constants.EnableYouLyPlusKey
 import com.gumlaybeg.nimbletune.constants.ListItemHeight
 import com.gumlaybeg.nimbletune.constants.LyricFontSizeKey
@@ -104,8 +112,16 @@ fun LyricsSettings(
 ) {
     val (enablePaxsenix, onEnablePaxsenixChange) = rememberPreference(key = EnablePaxsenixKey, defaultValue = true)
     val (enableYouLyPlus, onEnableYouLyPlusChange) = rememberPreference(key = EnableYouLyPlusKey, defaultValue = true)
+    val (enableBetterLyrics, onEnableBetterLyricsChange) = rememberPreference(key = EnableBetterLyricsKey, defaultValue = true)
+    val (enableBetterLyricsPortato, onEnableBetterLyricsPortatoChange) = rememberPreference(key = EnableBetterLyricsPortatoKey, defaultValue = true)
+    val (enableBiniLyrics, onEnableBiniLyricsChange) = rememberPreference(key = EnableBiniLyricsKey, defaultValue = true)
+    val (enableLrcRed, onEnableLrcRedChange) = rememberPreference(key = EnableLrcRedKey, defaultValue = true)
+    val (enableLrcCx, onEnableLrcCxChange) = rememberPreference(key = EnableLrcCxKey, defaultValue = true)
+    val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
+    val (enableLyricsify, onEnableLyricsifyChange) = rememberPreference(key = EnableLyricsifyKey, defaultValue = false)
     val (enableKugou, onEnableKugouChange) = rememberPreference(key = EnableKugouKey, defaultValue = true)
     val (enableLrcLib, onEnableLrcLibChange) = rememberPreference(key = EnableLrcLibKey, defaultValue = true)
+    val (enableGenius, onEnableGeniusChange) = rememberPreference(key = EnableGeniusLyricsKey, defaultValue = true)
     val (lyricsPosition, onLyricsPositionChange) = rememberEnumPreference(LyricsTextPositionKey, defaultValue = LyricsPosition.LEFT)
     val (lyricsAnimationStyle, onLyricsAnimationStyleChange) = rememberEnumPreference(
         LyricsAnimationStyleKey,
@@ -307,8 +323,16 @@ fun LyricsSettings(
                         val isEnabled = when (provider) {
                             LyricsProviderId.PAXSENIX -> enablePaxsenix
                             LyricsProviderId.YOULYPLUS -> enableYouLyPlus
+                            LyricsProviderId.BETTERLYRICS -> enableBetterLyrics
+                            LyricsProviderId.BETTERLYRICS_PORTATO -> enableBetterLyricsPortato
+                            LyricsProviderId.BINILYRICS -> enableBiniLyrics
+                            LyricsProviderId.LRCRED -> enableLrcRed
+                            LyricsProviderId.LRCCX -> enableLrcCx
+                            LyricsProviderId.UNISON -> enableUnison
+                            LyricsProviderId.LYRICSIFY -> enableLyricsify
                             LyricsProviderId.LRCLIB -> enableLrcLib
                             LyricsProviderId.KUGOU -> enableKugou
+                            LyricsProviderId.GENIUS -> enableGenius
                         }
                         ReorderableItem(state = priorityReorderState, key = provider.id) { isDragging ->
                             val rowBg = when {
@@ -544,6 +568,90 @@ fun LyricsSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable BetterLyrics") },
+                    description = { Text("Apple Music TTML syllable-synced lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableBetterLyrics,
+                            onCheckedChange = onEnableBetterLyricsChange
+                        )
+                    },
+                    onClick = { onEnableBetterLyricsChange(!enableBetterLyrics) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable BetterLyrics Portato") },
+                    description = { Text("QQ Music syllable-synced TTML lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableBetterLyricsPortato,
+                            onCheckedChange = onEnableBetterLyricsPortatoChange
+                        )
+                    },
+                    onClick = { onEnableBetterLyricsPortatoChange(!enableBetterLyricsPortato) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable Bini Lyrics") },
+                    description = { Text("Binimum TTML syllable-synced lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableBiniLyrics,
+                            onCheckedChange = onEnableBiniLyricsChange
+                        )
+                    },
+                    onClick = { onEnableBiniLyricsChange(!enableBiniLyrics) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable LrcRed") },
+                    description = { Text("ISRC-matched TTML word-synced lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableLrcRed,
+                            onCheckedChange = onEnableLrcRedChange
+                        )
+                    },
+                    onClick = { onEnableLrcRedChange(!enableLrcRed) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable LrcCx") },
+                    description = { Text("Multi-source TTML & LRC lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableLrcCx,
+                            onCheckedChange = onEnableLrcCxChange
+                        )
+                    },
+                    onClick = { onEnableLrcCxChange(!enableLrcCx) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable Unison") },
+                    description = { Text("Crowdsourced TTML & LRC lyrics") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableUnison,
+                            onCheckedChange = onEnableUnisonChange
+                        )
+                    },
+                    onClick = { onEnableUnisonChange(!enableUnison) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable Lyricsify") },
+                    description = { Text("Enhanced & line-synced LRC (may require Cloudflare)") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableLyricsify,
+                            onCheckedChange = onEnableLyricsifyChange
+                        )
+                    },
+                    onClick = { onEnableLyricsifyChange(!enableLyricsify) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
                     title = { Text(stringResource(R.string.enable_lrclib)) },
                     trailingContent = {
                         ModernSwitch(
@@ -563,6 +671,18 @@ fun LyricsSettings(
                         )
                     },
                     onClick = { onEnableKugouChange(!enableKugou) }
+                ),
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_lyrics),
+                    title = { Text("Enable Genius") },
+                    description = { Text("Plain-text lyrics fallback") },
+                    trailingContent = {
+                        ModernSwitch(
+                            checked = enableGenius,
+                            onCheckedChange = onEnableGeniusChange
+                        )
+                    },
+                    onClick = { onEnableGeniusChange(!enableGenius) }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.solar_cut),

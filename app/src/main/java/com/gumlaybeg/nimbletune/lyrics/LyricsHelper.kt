@@ -3,10 +3,23 @@ package com.gumlaybeg.nimbletune.lyrics
 import android.content.Context
 import android.util.LruCache
 import com.gumlaybeg.nimbletune.constants.DEFAULT_LYRICS_PROVIDER_PRIORITY
+import com.gumlaybeg.nimbletune.constants.EnableBetterLyricsKey
+import com.gumlaybeg.nimbletune.constants.EnableBetterLyricsPortatoKey
+import com.gumlaybeg.nimbletune.constants.EnableBiniLyricsKey
+import com.gumlaybeg.nimbletune.constants.EnableGeniusLyricsKey
+import com.gumlaybeg.nimbletune.constants.EnableKugouKey
+import com.gumlaybeg.nimbletune.constants.EnableLrcCxKey
+import com.gumlaybeg.nimbletune.constants.EnableLrcLibKey
+import com.gumlaybeg.nimbletune.constants.EnableLrcRedKey
+import com.gumlaybeg.nimbletune.constants.EnableLyricsifyKey
+import com.gumlaybeg.nimbletune.constants.EnablePaxsenixKey
+import com.gumlaybeg.nimbletune.constants.EnableUnisonKey
+import com.gumlaybeg.nimbletune.constants.EnableYouLyPlusKey
 import com.gumlaybeg.nimbletune.constants.LyricSourcePrefKey
 import com.gumlaybeg.nimbletune.constants.LyricsProviderId
 import com.gumlaybeg.nimbletune.constants.LyricsProviderPriorityKey
 import com.gumlaybeg.nimbletune.constants.decodeLyricsProviderPriority
+import com.gumlaybeg.nimbletune.lyrics.lyricsify.CloudflareVerificationRequiredException
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
@@ -46,8 +59,16 @@ class LyricsHelper @Inject constructor(
     private val prioritizedProviderMap: Map<LyricsProviderId, LyricsProvider> = mapOf(
         LyricsProviderId.PAXSENIX to PaxSenixLyricsProvider,
         LyricsProviderId.YOULYPLUS to YouLyPlusLyricsProvider,
+        LyricsProviderId.BETTERLYRICS to BetterLyricsProvider,
+        LyricsProviderId.BETTERLYRICS_PORTATO to BetterLyricsPortatoLyricsProvider,
+        LyricsProviderId.BINILYRICS to BiniLyricsProvider,
+        LyricsProviderId.LRCRED to LrcRedLyricsProvider,
+        LyricsProviderId.LRCCX to LrcCxLyricsProvider,
+        LyricsProviderId.UNISON to UnisonLyricsProvider,
+        LyricsProviderId.LYRICSIFY to LyricsifyLyricsProvider,
         LyricsProviderId.LRCLIB to LrcLibLyricsProvider,
         LyricsProviderId.KUGOU to KuGouLyricsProvider,
+        LyricsProviderId.GENIUS to GeniusLyricsProvider,
     )
 
     private val fallbackProviders: List<LyricsProvider> = listOf(
@@ -66,7 +87,23 @@ class LyricsHelper @Inject constructor(
     init {
         helperScope.launch {
             context.dataStore.data
-                .map { it[LyricsProviderPriorityKey] }
+                .map { prefs ->
+                    listOf(
+                        prefs[LyricsProviderPriorityKey],
+                        prefs[EnablePaxsenixKey],
+                        prefs[EnableYouLyPlusKey],
+                        prefs[EnableBetterLyricsKey],
+                        prefs[EnableBetterLyricsPortatoKey],
+                        prefs[EnableBiniLyricsKey],
+                        prefs[EnableLrcRedKey],
+                        prefs[EnableLrcCxKey],
+                        prefs[EnableUnisonKey],
+                        prefs[EnableLyricsifyKey],
+                        prefs[EnableLrcLibKey],
+                        prefs[EnableKugouKey],
+                        prefs[EnableGeniusLyricsKey],
+                    )
+                }
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
@@ -324,7 +361,9 @@ class LyricsHelper @Inject constructor(
     }
 
     private fun isRoutineLyricsMiss(error: Throwable): Boolean =
-        error is IllegalStateException || error is NoSuchElementException
+        error is IllegalStateException ||
+            error is NoSuchElementException ||
+            error is CloudflareVerificationRequiredException
 
     private fun recordProvider(mediaId: String, provider: String) {
         _lyricsProvidersMap.update { it + (mediaId to provider) }

@@ -1,125 +1,102 @@
 package com.gumlaybeg.nimbletune.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.calculateEndPadding
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import com.gumlaybeg.nimbletune.ui.component.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import com.gumlaybeg.nimbletune.ui.component.TextButton
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastForEachIndexed
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.BuildConfig
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.constants.AccountChannelHandleKey
-import com.gumlaybeg.nimbletune.constants.AccountEmailKey
-import com.gumlaybeg.nimbletune.constants.AccountNameKey
-import com.gumlaybeg.nimbletune.constants.AutomaticScannerKey
-import com.gumlaybeg.nimbletune.constants.DarkModeKey
-import com.gumlaybeg.nimbletune.constants.DataSyncIdKey
+import com.gumlaybeg.nimbletune.constants.AppLanguageKey
 import com.gumlaybeg.nimbletune.constants.FirstSetupPassed
-import com.gumlaybeg.nimbletune.constants.InnerTubeCookieKey
-import com.gumlaybeg.nimbletune.constants.LibraryFilter
-import com.gumlaybeg.nimbletune.constants.LibraryFilterKey
-import com.gumlaybeg.nimbletune.constants.LocalLibraryEnableKey
-import com.gumlaybeg.nimbletune.constants.LyricTrimKey
-import com.gumlaybeg.nimbletune.constants.NavigationBarHeight
-import com.gumlaybeg.nimbletune.constants.NewInterfaceKey
-import com.gumlaybeg.nimbletune.constants.PureBlackKey
-import com.gumlaybeg.nimbletune.constants.VisitorDataKey
-import com.gumlaybeg.nimbletune.db.entities.ArtistEntity
-import com.gumlaybeg.nimbletune.db.entities.Song
-import com.gumlaybeg.nimbletune.db.entities.SongEntity
-import com.gumlaybeg.nimbletune.extensions.move
-import com.gumlaybeg.nimbletune.ui.component.ChipsLazyRow
-import com.gumlaybeg.nimbletune.ui.component.EnumListPreference
-import com.gumlaybeg.nimbletune.ui.component.InfoLabel
-import com.gumlaybeg.nimbletune.ui.component.PreferenceEntry
-import com.gumlaybeg.nimbletune.ui.component.ResizableIconButton
-import com.gumlaybeg.nimbletune.ui.component.SongListItem
-import com.gumlaybeg.nimbletune.ui.component.SwitchPreference
-import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
-import com.gumlaybeg.nimbletune.ui.component.listItemShape
-import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.constants.SYSTEM_DEFAULT
+import com.gumlaybeg.nimbletune.ui.component.AppLanguageBottomSheet
+import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
-import com.gumlaybeg.nimbletune.ui.fresnel.FresnelFab
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEmphasis
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelGroupedSection
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
-import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
-import com.gumlaybeg.nimbletune.ui.screens.settings.DarkMode
-import com.gumlaybeg.nimbletune.ui.screens.settings.NavigationTab
-import com.gumlaybeg.nimbletune.utils.decodeTabString
-import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
+import com.gumlaybeg.nimbletune.ui.fresnel.IosTypography
+import com.gumlaybeg.nimbletune.utils.LocaleHelper
 import com.gumlaybeg.nimbletune.utils.rememberPreference
-import com.music.innertube.utils.parseCookieString
-import kotlinx.coroutines.delay
-import java.time.LocalDateTime
+import kotlinx.coroutines.launch
+
+private const val SETUP_STEP_COUNT = 5
 
 @Composable
 fun SetupWizard(
@@ -127,835 +104,1033 @@ fun SetupWizard(
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val layoutDirection = LocalLayoutDirection.current
     val uriHandler = LocalUriHandler.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val colors = FresnelTheme.colors
-    val cardBorder = BorderStroke(
-        width = 0.5.dp,
-        color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
-    )
 
-    val (firstSetupPassed, onFirstSetupPassedChange) = rememberPreference(FirstSetupPassed, defaultValue = false)
-
-    // content prefs
-    val (darkMode, onDarkModeChange) = rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
-    val (pureBlack, onPureBlackChange) = rememberPreference(PureBlackKey, defaultValue = false)
-    val (newInterfaceStyle, onNewInterfaceStyleChange) = rememberPreference(key = NewInterfaceKey, defaultValue = true)
-    var filter by rememberEnumPreference(LibraryFilterKey, LibraryFilter.ALL)
-
-
-    val (accountName, onAccountNameChange) = rememberPreference(AccountNameKey, "")
-    val (accountEmail, onAccountEmailChange) = rememberPreference(AccountEmailKey, "")
-    val (accountChannelHandle, onAccountChannelHandleChange) = rememberPreference(AccountChannelHandleKey, "")
-    val (innerTubeCookie, onInnerTubeCookieChange) = rememberPreference(InnerTubeCookieKey, "")
-    val (visitorData, onVisitorDataChange) = rememberPreference(VisitorDataKey, "")
-    val (dataSyncId, onDataSyncIdChange) = rememberPreference(DataSyncIdKey, "")
-    val isLoggedIn = remember(innerTubeCookie) {
-        "SAPISID" in parseCookieString(innerTubeCookie)
-    }
-    val (ytmSync, onYtmSyncChange) = rememberPreference(LyricTrimKey, defaultValue = true)
-
-    // local media prefs
-    val (localLibEnable, onLocalLibEnableChange) = rememberPreference(LocalLibraryEnableKey, defaultValue = true)
-    val (autoScan, onAutoScanChange) = rememberPreference(AutomaticScannerKey, defaultValue = false)
-
-    var position by remember {
-        mutableIntStateOf(0)
+    val (_, onFirstSetupPassedChange) = rememberPreference(FirstSetupPassed, defaultValue = false)
+    val (storedLanguage) = rememberPreference(AppLanguageKey, defaultValue = SYSTEM_DEFAULT)
+    val activeLanguageOption = remember(storedLanguage) {
+        val tag = if (storedLanguage != SYSTEM_DEFAULT) {
+            LocaleHelper.normalizeTag(storedLanguage)
+        } else {
+            LocaleHelper.getSavedLanguageTag(context)
+        }
+        LocaleHelper.findOption(tag)
     }
 
-    val MAX_POS = 4
+    var currentStep by remember { mutableIntStateOf(0) }
+    var showLanguageSheet by remember { mutableStateOf(false) }
 
-    if (position > 0) {
-        BackHandler {
-            position -= 1
+    val audioPermission = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
         }
     }
 
-    if (firstSetupPassed) {
+    fun checkNotificationsGranted(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS,
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+
+    fun checkAudioGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, audioPermission) == PackageManager.PERMISSION_GRANTED
+
+    var notificationsGranted by remember { mutableStateOf(checkNotificationsGranted()) }
+    var audioGranted by remember { mutableStateOf(checkAudioGranted()) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                notificationsGranted = checkNotificationsGranted()
+                audioGranted = checkAudioGranted()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        notificationsGranted = granted || checkNotificationsGranted()
+    }
+
+    val audioLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        audioGranted = granted || checkAudioGranted()
+    }
+
+    fun openAppSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.fromParts("package", context.packageName, null)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }
+    }
+
+    fun openNotificationSettings() {
+        runCatching {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+        }.onFailure { openAppSettings() }
+    }
+
+    fun finishSetup() {
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        onFirstSetupPassedChange(true)
         navController.navigateUp()
     }
 
-    val navBar = @Composable {
-        Box(
+    BackHandler(enabled = currentStep > 0) {
+        currentStep -= 1
+    }
+
+    val progress by animateFloatAsState(
+        targetValue = (currentStep + 1f) / SETUP_STEP_COUNT.toFloat(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "setup_progress",
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.groupedBackground),
+    ) {
+        // Lightweight ambient Apple Music-style accent glow behind the canvas
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val primaryRadius = size.width * 0.78f
+            val secondaryRadius = size.width * 0.64f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.85f, size.height * 0.14f),
+                    radius = primaryRadius,
+                ),
+                radius = primaryRadius,
+                center = Offset(size.width * 0.85f, size.height * 0.14f),
+            )
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color(0xFF5E5CE6).copy(alpha = if (colors.isDark) 0.15f else 0.08f),
+                        Color.Transparent,
+                    ),
+                    center = Offset(size.width * 0.12f, size.height * 0.82f),
+                    radius = secondaryRadius,
+                ),
+                radius = secondaryRadius,
+                center = Offset(size.width * 0.12f, size.height * 0.82f),
+            )
+        }
+
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp)
-                .fresnelInteractiveSurface(
-                    shape = CircleShape,
-                    enabled = false,
-                    fallbackColor = colors.container,
-                )
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
         ) {
+            // Top bar: Back button + thin iOS progress capsule
             Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                FresnelButton(
-                    onClick = {
-                        if (position > 0) {
-                            position -= 1
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    },
-                    emphasis = GlassEmphasis.Regular,
-                    size = FresnelButtonSize.Small,
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (currentStep > 0) colors.elevatedBackground
+                            else Color.Transparent,
+                        )
+                        .then(
+                            if (currentStep > 0) {
+                                Modifier
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = colors.separator.copy(alpha = 0.55f),
+                                        shape = CircleShape,
+                                    )
+                                    .clickable {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        currentStep -= 1
+                                    }
+                            } else {
+                                Modifier
+                            },
+                        ),
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_chevron_left),
-                        contentDescription = stringResource(R.string.action_back),
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                        text = stringResource(R.string.action_back),
-                        fontWeight = FontWeight.SemiBold,
+                    if (currentStep > 0) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_chevron_left),
+                            contentDescription = stringResource(R.string.action_back),
+                            tint = colors.content,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.35f)),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress)
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(colors.accent),
                     )
                 }
 
-                LinearProgressIndicator(
-                    progress = { position.toFloat() / MAX_POS },
-                    color = colors.accent,
-                    trackColor = colors.separator.copy(alpha = 0.4f),
-                    strokeCap = StrokeCap.Round,
-                    drawStopIndicator = {},
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(horizontal = 12.dp)
-                        .height(6.dp),
-                )
-
-                FresnelButton(
-                    onClick = {
-                        if (position == 1) {
-                            filter = LibraryFilter.ALL // hax
-                        }
-                        if (position < MAX_POS) {
-                            position += 1
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    },
-                    emphasis = GlassEmphasis.Prominent,
-                    size = FresnelButtonSize.Small,
-                ) {
-                    Text(
-                        text = stringResource(R.string.action_next),
+                Text(
+                    text = "${currentStep + 1}/$SETUP_STEP_COUNT",
+                    style = IosTypography.caption1.copy(
                         fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = colors.secondaryContent,
+                    modifier = Modifier.width(34.dp),
+                )
+            }
+
+            AnimatedContent(
+                targetState = currentStep,
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (slideInHorizontally(tween(260)) { if (forward) it / 4 else -it / 4 } +
+                        fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(220)) { if (forward) -it / 6 else it / 6 } +
+                            fadeOut(tween(160)))
+                },
+                modifier = Modifier.weight(1f),
+                label = "setup_step",
+            ) { step ->
+                when (step) {
+                    0 -> WelcomeStep(
+                        languageLabel = if (activeLanguageOption.tag == SYSTEM_DEFAULT) {
+                            stringResource(R.string.system_default)
+                        } else {
+                            activeLanguageOption.nativeName
+                        },
+                        onChooseLanguage = { showLanguageSheet = true },
+                        onGetStarted = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentStep = 1
+                        },
                     )
-                    Icon(
-                        painter = painterResource(R.drawable.solar_chevron_right),
-                        contentDescription = stringResource(R.string.action_next),
-                        modifier = Modifier.size(18.dp),
+                    1 -> PermissionsStep(
+                        notificationsGranted = notificationsGranted,
+                        audioGranted = audioGranted,
+                        onToggleNotifications = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !notificationsGranted) {
+                                notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            } else {
+                                openNotificationSettings()
+                            }
+                        },
+                        onToggleAudio = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (!audioGranted) {
+                                audioLauncher.launch(audioPermission)
+                            } else {
+                                openAppSettings()
+                            }
+                        },
+                        onContinue = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentStep = 2
+                        },
+                    )
+                    2 -> PrivacyTermsStep(
+                        onAgreeContinue = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentStep = 3
+                        },
+                    )
+                    3 -> CommunityStep(
+                        onOpenUri = { url -> runCatching { uriHandler.openUri(url) } },
+                        onContinue = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentStep = 4
+                        },
+                    )
+                    else -> AllSetStep(
+                        onFinish = ::finishSetup,
                     )
                 }
             }
         }
     }
 
-    Scaffold(
-        containerColor = colors.groupedBackground,
-        bottomBar = {
-            if (position > 0 && position < MAX_POS) {
-                Box(
-                    Modifier
-                        .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Bottom))
-                        .fillMaxWidth()
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceAround,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        navBar()
-                    }
-                }
-            }
-        },
+    if (showLanguageSheet) {
+        AppLanguageBottomSheet(
+            onDismissRequest = { showLanguageSheet = false },
+        )
+    }
+}
+
+@Composable
+private fun WelcomeStep(
+    languageLabel: String,
+    onChooseLanguage: () -> Unit,
+    onGetStarted: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    val iconShape = ContinuousRoundedRectangle(24.dp)
+
+    Column(
         modifier = Modifier
             .fillMaxSize()
-    ) { paddingValues ->
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+    ) {
+        Spacer(modifier = Modifier.weight(0.55f))
+
         Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .padding(
-                    PaddingValues(
-                        start = paddingValues.calculateStartPadding(layoutDirection),
-                        top = 0.dp,
-                        end = paddingValues.calculateEndPadding(layoutDirection),
-                        bottom = paddingValues.calculateBottomPadding()
-                    )
-                )
-                .fillMaxSize()
+                .size(84.dp)
+                .clip(iconShape)
+                .background(colors.elevatedBackground, iconShape)
+                .border(
+                    width = 0.75.dp,
+                    color = colors.separator.copy(alpha = 0.5f),
+                    shape = iconShape,
+                ),
         ) {
-            Column(
+            Image(
+                painter = painterResource(R.drawable.simple_tube_one),
+                contentDescription = stringResource(R.string.setup_welcome_app_name),
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .size(72.dp)
+                    .clip(ContinuousRoundedRectangle(20.dp)),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(26.dp))
+
+        Text(
+            text = stringResource(R.string.setup_welcome_hi_there),
+            style = IosTypography.title2.copy(
+                fontWeight = FontWeight.Medium,
+                letterSpacing = (-0.3).sp,
+            ),
+            color = colors.secondaryContent,
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.setup_welcome_title),
+            style = IosTypography.largeTitle.copy(
+                fontSize = 36.sp,
+                lineHeight = 40.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.9).sp,
+            ),
+            color = colors.content,
+        )
+
+        Text(
+            text = stringResource(R.string.setup_welcome_app_name),
+            style = IosTypography.largeTitle.copy(
+                fontSize = 40.sp,
+                lineHeight = 44.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-1.1).sp,
+            ),
+            color = colors.accent,
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Text(
+            text = stringResource(R.string.setup_welcome_tagline),
+            style = IosTypography.body.copy(
+                fontSize = 17.sp,
+                lineHeight = 23.sp,
+            ),
+            color = colors.secondaryContent,
+        )
+
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(colors.elevatedBackground)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.5f), CircleShape)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent),
+            )
+            Text(
+                text = "v${BuildConfig.VERSION_NAME}",
+                style = IosTypography.caption1.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.secondaryContent,
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Language picker pill row
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(ContinuousRoundedRectangle(16.dp))
+                .background(colors.elevatedBackground)
+                .border(
+                    width = 0.5.dp,
+                    color = colors.separator.copy(alpha = 0.55f),
+                    shape = ContinuousRoundedRectangle(16.dp),
+                )
+                .clickable(onClick = onChooseLanguage)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(colors.accent.copy(alpha = 0.14f)),
             ) {
-                Spacer(Modifier.height(WindowInsets.systemBars.asPaddingValues().calculateTopPadding() + 16.dp))
-
-                when (position) {
-                    0 -> { // landing page
-                        Surface(
-                            shape = RoundedCornerShape(28.dp),
-                            color = colors.accent.copy(alpha = 0.14f),
-                            border = BorderStroke(0.5.dp, colors.accent.copy(alpha = 0.35f)),
-                            modifier = Modifier.size(104.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Image(
-                                    painter = painterResource(R.drawable.launcher_monochrome),
-                                    contentDescription = null,
-                                    colorFilter = ColorFilter.tint(colors.accent, BlendMode.SrcIn),
-                                    modifier = Modifier.size(66.dp)
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        Text(
-                            text = stringResource(R.string.oobe_welcome_message),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.content,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-
-                        Spacer(Modifier.height(12.dp))
-
-                        val welcomeHighlights = listOf(
-                            Triple(R.drawable.solar_video, MaterialTheme.colorScheme.secondary, stringResource(R.string.oobe_ytm_content_description)),
-                            Triple(R.drawable.solar_block, MaterialTheme.colorScheme.error, stringResource(R.string.oobe_ad_free_description)),
-                            Triple(R.drawable.solar_sync_alt, MaterialTheme.colorScheme.tertiary, stringResource(R.string.oobe_ytm_sync_description)),
-                            Triple(R.drawable.solar_sd_card, MaterialTheme.colorScheme.primary, stringResource(R.string.oobe_local_playback_description)),
-                        )
-
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                        ) {
-                            welcomeHighlights.forEachIndexed { idx, (iconVec, tintCol, labelText) ->
-                                val itemShape = listItemShape(idx, welcomeHighlights.size)
-                                Surface(
-                                    shape = itemShape,
-                                    color = colors.elevatedBackground,
-                                    border = cardBorder,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(14.dp),
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                                    ) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = tintCol.copy(alpha = 0.14f),
-                                            modifier = Modifier.size(38.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    painter = painterResource(iconVec),
-                                                    contentDescription = null,
-                                                    tint = tintCol,
-                                                    modifier = Modifier.size(20.dp)
-                                                )
-                                            }
-                                        }
-                                        Text(
-                                            text = labelText,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = colors.content,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Spacer(Modifier.height(16.dp))
-
-                        Row(
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    navController.navigate("settings/backup_restore")
-                                }
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.oobe_use_backup),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    onFirstSetupPassedChange(true)
-                                    navController.navigateUp()
-                                }
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.action_skip),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                        }
-                    }
-
-                    // appearance
-                    1 -> {
-                        val dummySong = Song(
-                            artists = listOf(
-                                ArtistEntity(
-                                    id = "uwu",
-                                    name = "Artist",
-                                    isLocal = true
-                                )
-                            ),
-                            song = SongEntity(
-                                id = "owo",
-                                title = "Title",
-                                duration = 310,
-                                inLibrary = LocalDateTime.now(),
-                                isLocal = true,
-                                localPath = "/storage"
-                            ),
-                        )
-
-                        val dummySongs = ArrayList<Song>()
-                        for (i in 0..4) {
-                            dummySongs.add(dummySong)
-                        }
-
-                        Text(
-                            text = stringResource(R.string.grp_interface),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-
-                        // interface style
-                        SwitchPreference(
-                            title = { Text(stringResource(R.string.new_interface)) },
-                            icon = { Icon(painter = painterResource(R.drawable.solar_palette), contentDescription = null) },
-                            checked = newInterfaceStyle,
-                            onCheckedChange = onNewInterfaceStyleChange
-                        )
-
-                        // light/dark theme
-                        EnumListPreference(
-                            title = { Text(stringResource(R.string.dark_theme)) },
-                            icon = { Icon(painter = painterResource(R.drawable.solar_moon), contentDescription = null) },
-                            selectedValue = darkMode,
-                            onValueSelected = onDarkModeChange,
-                            valueText = {
-                                when (it) {
-                                    DarkMode.ON -> stringResource(R.string.dark_theme_on)
-                                    DarkMode.OFF -> stringResource(R.string.dark_theme_off)
-                                    DarkMode.AUTO -> stringResource(R.string.dark_theme_follow_system)
-                                }
-                            }
-                        )
-                        SwitchPreference(
-                            title = { Text(stringResource(R.string.pure_black)) },
-                            icon = { Icon(painter = painterResource(R.drawable.solar_contrast), contentDescription = null) },
-                            checked = pureBlack,
-                            onCheckedChange = onPureBlackChange
-                        )
-
-                        Column(
-                            Modifier.background(MaterialTheme.colorScheme.secondary.copy(0.2f))
-                        ) {
-                            Spacer(Modifier.height(16.dp))
-
-                            if (newInterfaceStyle) {
-                                // for new layout
-                                val filterString = when (filter) {
-                                    LibraryFilter.ALBUMS -> stringResource(R.string.albums)
-                                    LibraryFilter.ARTISTS -> stringResource(R.string.artists)
-                                    LibraryFilter.PLAYLISTS -> stringResource(R.string.playlists)
-                                    LibraryFilter.SONGS -> stringResource(R.string.songs)
-                                    LibraryFilter.FOLDERS -> stringResource(R.string.folders)
-                                    LibraryFilter.ALL -> ""
-                                }
-
-                                val defaultFilter: Collection<Pair<LibraryFilter, String>> =
-                                    decodeTabString("HSABL").map {
-                                        when (it) {
-                                            NavigationTab.ALBUM -> LibraryFilter.ALBUMS to stringResource(R.string.albums)
-                                            NavigationTab.ARTIST -> LibraryFilter.ARTISTS to stringResource(R.string.artists)
-                                            NavigationTab.PLAYLIST -> LibraryFilter.PLAYLISTS to stringResource(R.string.playlists)
-                                            NavigationTab.SONG -> LibraryFilter.SONGS to stringResource(R.string.songs)
-                                            NavigationTab.FOLDERS -> LibraryFilter.FOLDERS to stringResource(R.string.folders)
-                                            else -> LibraryFilter.ALL to stringResource(R.string.home) // there is no all filter, use as null value
-                                        }
-                                    }.filterNot { it.first == LibraryFilter.ALL }
-
-                                val chips = remember { SnapshotStateList<Pair<LibraryFilter, String>>() }
-
-                                var filterSelected by remember {
-                                    mutableStateOf(filter)
-                                }
-
-                                LaunchedEffect(Unit) {
-                                    if (filter == LibraryFilter.ALL)
-                                        chips.addAll(defaultFilter)
-                                    else
-                                        chips.add(filter to filterString)
-                                }
-
-                                val animatorDurationScale = Settings.Global.getFloat(
-                                    context.contentResolver,
-                                    Settings.Global.ANIMATOR_DURATION_SCALE, 1.0f
-                                ).toLong()
-
-                                suspend fun animationBasedDelay(value: Long) {
-                                    delay(value * animatorDurationScale)
-                                }
-
-                                // Update the filters list in a proper way so that the animations of the LazyRow can work.
-                                LaunchedEffect(filter) {
-                                    val filterIndex = defaultFilter.indexOf(defaultFilter.find { it.first == filter })
-                                    val currentPairIndex = if (chips.size > 0) defaultFilter.indexOf(chips[0]) else -1
-                                    val currentPair = if (chips.size > 0) chips[0] else null
-
-                                    if (filter == LibraryFilter.ALL) {
-                                        defaultFilter.reversed().fastForEachIndexed { index, it ->
-                                            val curFilterIndex = defaultFilter.indexOf(it)
-                                            if (!chips.contains(it)) {
-                                                chips.add(0, it)
-                                                if (currentPairIndex > curFilterIndex) animationBasedDelay(100)
-                                                else {
-                                                    currentPair?.let {
-                                                        animationBasedDelay(2)
-                                                        chips.move(chips.indexOf(it), 0)
-                                                    }
-                                                    animationBasedDelay(80 + (index * 30).toLong())
-                                                }
-                                            }
-                                        }
-                                        animationBasedDelay(100)
-                                        filterSelected = LibraryFilter.ALL
-                                    } else {
-                                        filterSelected = filter
-                                        chips.filter { it.first != filter }
-                                            .onEachIndexed { index, it ->
-                                                if (chips.contains(it)) {
-                                                    chips.remove(it)
-                                                    if (index > filterIndex) animationBasedDelay(150 + 30 * index.toLong())
-                                                    else animationBasedDelay(80)
-                                                }
-                                            }
-                                    }
-                                }
-
-                                // filter chips
-                                Row {
-                                    ChipsLazyRow(
-                                        chips = chips,
-                                        currentValue = filter,
-                                        onValueUpdate = {
-                                            filter = if (filter == LibraryFilter.ALL)
-                                                it
-                                            else
-                                                LibraryFilter.ALL
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        selected = { it == filterSelected }
-                                    )
-
-                                    if (filter != LibraryFilter.SONGS) {
-                                        IconButton(
-                                            onClick = {},
-                                            modifier = Modifier.padding(end = 6.dp)
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.solar_list),
-                                                contentDescription = null
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            // sort header
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.padding(horizontal = 16.dp)
-                            ) {
-                                SortHeaderDummy()
-
-                                Spacer(Modifier.weight(1f))
-
-                                Text(
-                                    text = pluralStringResource(R.plurals.n_song, dummySongs.size, dummySongs.size),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                            }
-
-
-                            // sample UI
-                            Column {
-                                dummySongs.forEach { song ->
-                                    SongListItem(
-                                        song = song,
-                                        onPlay = {},
-                                        onSelectedChange = {},
-                                        inSelectMode = null,
-                                        isSelected = false,
-                                        navController = navController,
-                                        enableSwipeToQueue = false,
-                                        disableShowMenu = true
-                                    )
-                                }
-                            }
-
-
-                            val navigationItems =
-                                if (!newInterfaceStyle) Screens.getScreens("HSABL") else Screens.MainScreensNew
-                            NavigationBar(
-                                windowInsets = WindowInsets(0, 0, 0, 0),
-                                modifier = Modifier.height(NavigationBarHeight)
-                            ) {
-                                navigationItems.fastForEach { screen ->
-                                    NavigationBarItem(
-                                        selected = false,
-                                        icon = {
-                                            Icon(
-                                                painter = painterResource(screen.iconLinearRes),
-                                                contentDescription = null
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = stringResource(screen.titleId),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-                    }
-
-                    // account
-                    2 -> {
-                        var showToken: Boolean by remember {
-                            mutableStateOf(false)
-                        }
-
-                        var showTokenEditor by remember {
-                            mutableStateOf(false)
-                        }
-
-                        Text(
-                            text = stringResource(R.string.account),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-
-
-                        PreferenceEntry(
-                            title = { Text(if (isLoggedIn) accountName else stringResource(R.string.login)) },
-                            description = if (isLoggedIn) {
-                                accountEmail.takeIf { it.isNotEmpty() }
-                                    ?: accountChannelHandle.takeIf { it.isNotEmpty() }
-                            } else null,
-                            icon = { Icon(painter = painterResource(R.drawable.user_rounded_linear), contentDescription = null) },
-                            onClick = { navController.navigate("login") }
-                        )
-                        if (isLoggedIn) {
-                            PreferenceEntry(
-                                title = { Text(stringResource(R.string.logout)) },
-                                icon = { Icon(painter = painterResource(R.drawable.solar_logout), contentDescription = null) },
-                                onClick = {
-                                    onInnerTubeCookieChange("")
-                                }
-                            )
-                        }
-                        if (showTokenEditor) {
-                            TextFieldDialog(
-                                modifier = Modifier,
-                                initialTextFieldValue = TextFieldValue(innerTubeCookie),
-                                onDone = { data ->
-                                    data.split("\n").forEach {
-                                        if (it.startsWith("***INNERTUBE COOKIE*** =")) {
-                                            onInnerTubeCookieChange(it.substringAfter("***INNERTUBE COOKIE*** ="))
-                                        } else if (it.startsWith("***VISITOR DATA*** =")) {
-                                            onVisitorDataChange(it.substringAfter("***VISITOR DATA*** ="))
-                                        } else if (it.startsWith("***DATASYNC ID*** =")) {
-                                            onDataSyncIdChange(it.substringAfter("***DATASYNC ID*** ="))
-                                        } else if (it.startsWith("***ACCOUNT NAME*** =")) {
-                                            onAccountNameChange(it.substringAfter("***ACCOUNT NAME*** ="))
-                                        } else if (it.startsWith("***ACCOUNT EMAIL*** =")) {
-                                            onAccountEmailChange(it.substringAfter("***ACCOUNT EMAIL*** ="))
-                                        } else if (it.startsWith("***ACCOUNT CHANNEL HANDLE*** =")) {
-                                            onAccountChannelHandleChange(it.substringAfter("***ACCOUNT CHANNEL HANDLE*** ="))
-                                        }
-                                    }
-                                },
-                                onDismiss = { showTokenEditor = false },
-                                singleLine = false,
-                                maxLines = 20,
-                                isInputValid = {
-                                    it.isNotEmpty() &&
-                                            try {
-                                                "SAPISID" in parseCookieString(it)
-                                                true
-                                            } catch (e: Exception) {
-                                                false
-                                            }
-                                },
-                                extraContent = {
-                                    InfoLabel(text = stringResource(R.string.token_adv_login_description))
-                                }
-                            )
-                        }
-                        PreferenceEntry(
-                            title = {
-                                if (showToken) {
-                                    Text(stringResource(R.string.token_shown))
-                                    Text(
-                                        text = if (isLoggedIn) innerTubeCookie else stringResource(R.string.not_logged_in),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Light,
-                                        overflow = TextOverflow.Ellipsis,
-                                        maxLines = 1 // just give a preview so user knows it's at least there
-                                    )
-                                } else {
-                                    Text(stringResource(R.string.token_hidden))
-                                }
-                            },
-                            onClick = {
-                                if (showToken == false) {
-                                    showToken = true
-                                } else {
-                                    showTokenEditor = true
-                                }
-                            },
-                        )
-                        SwitchPreference(
-                            title = { Text(stringResource(R.string.ytm_sync)) },
-                            icon = { Icon(painter = painterResource(R.drawable.solar_lyrics), contentDescription = null) },
-                            checked = ytmSync,
-                            onCheckedChange = onYtmSyncChange,
-                            isEnabled = isLoggedIn
-                        )
-
-                    }
-
-                    // local media
-                    3 -> {
-                        Text(
-                            text = stringResource(R.string.local_player_settings_title),
-                            style = MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 8.dp)
-                        )
-
-
-                        SwitchPreference(
-                            title = { Text(stringResource(R.string.local_library_enable_title)) },
-                            description = stringResource(R.string.local_library_enable_description),
-                            icon = { Icon(painter = painterResource(R.drawable.solar_sd_card), contentDescription = null) },
-                            checked = localLibEnable,
-                            onCheckedChange = onLocalLibEnableChange
-                        )
-
-                        // automatic scanner
-                        SwitchPreference(
-                            title = { Text(stringResource(R.string.auto_scanner_title)) },
-                            description = stringResource(R.string.auto_scanner_description),
-                            icon = { Icon(painter = painterResource(R.drawable.solar_refresh), contentDescription = null) },
-                            checked = autoScan,
-                            onCheckedChange = onAutoScanChange,
-                            isEnabled = localLibEnable
-                        )
-
-
-                        PreferenceEntry(
-                            title = { Text(stringResource(R.string.oobe_local_scan_tooltip)) },
-                            icon = { Icon(painter = painterResource(R.drawable.solar_backup), contentDescription = null) },
-                            onClick = {
-                                navController.navigate("settings/local")
-                            },
-                            isEnabled = localLibEnable
-                        )
-                    }
-
-                    // exiting
-                    4 -> {
-
-                        Column(verticalArrangement = Arrangement.Center) {
-                            Text(
-                                text = stringResource(R.string.oobe_complete),
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 24.dp, vertical = 8.dp)
-                            )
-                        }
-
-
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(vertical = 20.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.info),
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                                )
-                            }
-
-                            Spacer(Modifier.height(4.dp))
-
-
-                            Row {
-                                IconButton(
-                                    onClick = { uriHandler.openUri("https://github.com/samyak2403/Simple-Tube") }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.github),
-                                        contentDescription = null
-                                    )
-                                }
-                            }
-
-                            Spacer(Modifier.height(8.dp))
-                        }
-
-
-                        Row {
-                            Text(
-                                text = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) | ${BuildConfig.FLAVOR}",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                        }
-                    }
-                }
+                Icon(
+                    painter = painterResource(R.drawable.solar_globe),
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp),
+                )
             }
-
-            if (position == 0 || position == MAX_POS) {
-                FresnelFab(
-                    onClick = {
-                        if (position == 0) {
-                            position += 1
-                        } else {
-                            onFirstSetupPassedChange(true)
-                            navController.navigateUp()
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    },
-                    modifier = Modifier
-                        .padding(16.dp)
-                        .align(Alignment.BottomEnd),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_arrow_right),
-                        contentDescription = null
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.setup_choose_language),
+                    style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.content,
+                )
+                Text(
+                    text = stringResource(R.string.setup_choose_language_desc),
+                    style = IosTypography.caption1,
+                    color = colors.secondaryContent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
+            Text(
+                text = languageLabel,
+                style = IosTypography.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.accent,
+            )
+            Icon(
+                painter = painterResource(R.drawable.solar_chevron_right),
+                contentDescription = null,
+                tint = colors.secondaryContent.copy(alpha = 0.7f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        FresnelButton(
+            onClick = onGetStarted,
+            emphasis = FresnelEmphasis.Prominent,
+            size = FresnelButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.setup_btn_get_started),
+                fontWeight = FontWeight.SemiBold,
+            )
         }
     }
 }
 
-
 @Composable
-private fun SortHeaderDummy(
-    modifier: Modifier = Modifier,
+private fun PermissionsStep(
+    notificationsGranted: Boolean,
+    audioGranted: Boolean,
+    onToggleNotifications: () -> Unit,
+    onToggleAudio: () -> Unit,
+    onContinue: () -> Unit,
 ) {
-    var menuExpanded by remember { mutableStateOf(false) }
-    var sortDescending by remember { mutableStateOf(false) }
+    val colors = FresnelTheme.colors
+    val heading = buildAnnotatedString {
+        append(stringResource(R.string.setup_permissions_title))
+        append("\n")
+        withStyle(SpanStyle(color = colors.accent)) {
+            append(stringResource(R.string.setup_permissions_highlight))
+        }
+    }
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = modifier.padding(vertical = 8.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
     ) {
+        Spacer(modifier = Modifier.height(18.dp))
+
         Text(
-            text = stringResource(R.string.sort_by_name),
-            color = MaterialTheme.colorScheme.primary,
-            style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = ripple(bounded = false)
-                ) {
-                    menuExpanded = !menuExpanded
-                }
-                .padding(horizontal = 4.dp, vertical = 8.dp)
+            text = heading,
+            style = IosTypography.largeTitle.copy(
+                fontSize = 34.sp,
+                lineHeight = 38.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+            ),
+            color = colors.content,
         )
 
-        val dummyOptions = listOf("Artist", "Name", "Date added", "Date modified", "Date released")
-        DropdownMenu(
-            expanded = menuExpanded,
-            onDismissRequest = { menuExpanded = false },
-            modifier = Modifier.widthIn(min = 172.dp)
-        ) {
+        Spacer(modifier = Modifier.height(10.dp))
 
-            dummyOptions.forEach { type ->
-                DropdownMenuItem(
-                    text = {
-                        Text(
-                            text = type,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Normal
-                        )
-                    },
-                    trailingIcon = {
-                        Icon(
-                            painter = painterResource(if (type == "Name") R.drawable.solar_radio_checked else R.drawable.solar_radio_unchecked),
-                            contentDescription = null
-                        )
-                    },
-                    onClick = {
-                        menuExpanded = false
-                    }
+        Text(
+            text = stringResource(R.string.setup_permissions_desc),
+            style = IosTypography.body.copy(lineHeight = 22.sp),
+            color = colors.secondaryContent,
+        )
+
+        Spacer(modifier = Modifier.height(26.dp))
+
+        FresnelGroupedSection {
+            SetupPermissionRow(
+                iconRes = R.drawable.solar_bell,
+                iconTint = Color(0xFFFF453A),
+                title = stringResource(R.string.setup_permission_notifications_title),
+                description = if (notificationsGranted) {
+                    stringResource(R.string.setup_permission_granted)
+                } else {
+                    stringResource(R.string.setup_permission_notifications_desc)
+                },
+                checked = notificationsGranted,
+                onClick = onToggleNotifications,
+            )
+            FresnelHairlineDivider(insetStart = 64.dp)
+            SetupPermissionRow(
+                iconRes = R.drawable.solar_folder,
+                iconTint = Color(0xFF0A84FF),
+                title = stringResource(R.string.setup_permission_local_title),
+                description = if (audioGranted) {
+                    stringResource(R.string.setup_permission_granted)
+                } else {
+                    stringResource(R.string.setup_permission_local_desc)
+                },
+                checked = audioGranted,
+                onClick = onToggleAudio,
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        FresnelButton(
+            onClick = onContinue,
+            emphasis = FresnelEmphasis.Prominent,
+            size = FresnelButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.action_next),
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupPermissionRow(
+    iconRes: Int,
+    iconTint: Color,
+    title: String,
+    description: String,
+    checked: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(ContinuousRoundedRectangle(10.dp))
+                .background(iconTint.copy(alpha = 0.16f)),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.content,
+            )
+            Text(
+                text = description,
+                style = IosTypography.caption1.copy(lineHeight = 16.sp),
+                color = if (checked) colors.accent else colors.secondaryContent,
+            )
+        }
+        ModernSwitch(
+            checked = checked,
+            onCheckedChange = { onClick() },
+        )
+    }
+}
+
+@Composable
+private fun PrivacyTermsStep(
+    onAgreeContinue: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    val scrollState = rememberScrollState()
+    val coroutineScope = rememberCoroutineScope()
+    val reachedBottom by remember {
+        derivedStateOf {
+            scrollState.maxValue == 0 || scrollState.value >= (scrollState.maxValue - 24).coerceAtLeast(0)
+        }
+    }
+    var hasScrolledToBottom by remember { mutableStateOf(false) }
+    if (reachedBottom) {
+        hasScrolledToBottom = true
+    }
+
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (hasScrolledToBottom) -90f else 0f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "privacy_chevron",
+    )
+
+    val sections = listOf(
+        R.string.setup_privacy_heading_1 to R.string.setup_privacy_body_1,
+        R.string.setup_privacy_heading_2 to R.string.setup_privacy_body_2,
+        R.string.setup_privacy_heading_3 to R.string.setup_privacy_body_3,
+        R.string.setup_privacy_heading_4 to R.string.setup_privacy_body_4,
+        R.string.setup_privacy_heading_5 to R.string.setup_privacy_body_5,
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+    ) {
+        Spacer(modifier = Modifier.height(14.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(ContinuousRoundedRectangle(12.dp))
+                    .background(colors.accent.copy(alpha = 0.14f)),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_shield),
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
+            Column {
+                Text(
+                    text = stringResource(R.string.setup_privacy_title),
+                    style = IosTypography.title1.copy(
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.6).sp,
+                    ),
+                    color = colors.content,
+                )
+                Text(
+                    text = stringResource(R.string.setup_privacy_desc),
+                    style = IosTypography.caption1,
+                    color = colors.secondaryContent,
                 )
             }
         }
 
+        Spacer(modifier = Modifier.height(16.dp))
 
-        ResizableIconButton(
-            icon = if (sortDescending) R.drawable.solar_arrow_down else R.drawable.solar_arrow_up,
-            color = MaterialTheme.colorScheme.primary,
+        Box(
             modifier = Modifier
-                .size(32.dp)
-                .padding(8.dp),
-            onClick = { sortDescending = !sortDescending }
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(ContinuousRoundedRectangle(20.dp))
+                .background(colors.elevatedBackground)
+                .border(
+                    width = 0.5.dp,
+                    color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
+                    shape = ContinuousRoundedRectangle(20.dp),
+                ),
+        ) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
+            ) {
+                sections.forEach { (headingRes, bodyRes) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            text = stringResource(headingRes),
+                            style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                            color = colors.content,
+                        )
+                        Text(
+                            text = stringResource(bodyRes),
+                            style = IosTypography.subheadline.copy(lineHeight = 20.sp),
+                            color = colors.secondaryContent,
+                        )
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        FresnelButton(
+            onClick = {
+                if (hasScrolledToBottom) {
+                    onAgreeContinue()
+                } else {
+                    coroutineScope.launch {
+                        scrollState.animateScrollTo(scrollState.maxValue, tween(450))
+                    }
+                }
+            },
+            emphasis = if (hasScrolledToBottom) FresnelEmphasis.Prominent else FresnelEmphasis.Regular,
+            size = FresnelButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(
+                    if (hasScrolledToBottom) R.string.setup_btn_agree_continue
+                    else R.string.setup_btn_scroll_to_bottom,
+                ),
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                painter = painterResource(R.drawable.solar_chevron_down),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(16.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
+            )
+        }
+    }
+}
+
+@Composable
+private fun CommunityStep(
+    onOpenUri: (String) -> Unit,
+    onContinue: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+    ) {
+        Spacer(modifier = Modifier.height(18.dp))
+
+        Text(
+            text = stringResource(R.string.setup_community_title),
+            style = IosTypography.largeTitle.copy(
+                fontSize = 32.sp,
+                lineHeight = 36.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.8).sp,
+            ),
+            color = colors.content,
         )
 
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = stringResource(R.string.setup_community_desc),
+            style = IosTypography.body.copy(lineHeight = 22.sp),
+            color = colors.secondaryContent,
+        )
+
+        Spacer(modifier = Modifier.height(26.dp))
+
+        FresnelGroupedSection {
+            SetupLinkRow(
+                iconRes = R.drawable.github,
+                iconTint = colors.content,
+                title = stringResource(R.string.setup_community_github_title),
+                subtitle = stringResource(R.string.setup_community_github_desc),
+                onClick = { onOpenUri("https://github.com/gumlaybeg/NimbleTune") },
+            )
+            FresnelHairlineDivider(insetStart = 64.dp)
+            SetupLinkRow(
+                iconRes = R.drawable.user_rounded_linear,
+                iconTint = Color(0xFF0A84FF),
+                title = stringResource(R.string.setup_community_dev_title),
+                subtitle = stringResource(R.string.setup_community_dev_desc),
+                onClick = { onOpenUri("https://github.com/gumlaybeg") },
+            )
+            FresnelHairlineDivider(insetStart = 64.dp)
+            SetupLinkRow(
+                iconRes = R.drawable.solar_code,
+                iconTint = Color(0xFF30D158),
+                title = stringResource(R.string.setup_community_license_title),
+                subtitle = stringResource(R.string.setup_community_license_desc),
+                onClick = { onOpenUri("https://github.com/gumlaybeg/NimbleTune/blob/main/LICENSE") },
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        FresnelButton(
+            onClick = onContinue,
+            emphasis = FresnelEmphasis.Prominent,
+            size = FresnelButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.action_next),
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupLinkRow(
+    iconRes: Int,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(ContinuousRoundedRectangle(10.dp))
+                .background(iconTint.copy(alpha = 0.14f)),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.content,
+            )
+            Text(
+                text = subtitle,
+                style = IosTypography.caption1,
+                color = colors.secondaryContent,
+            )
+        }
+        Icon(
+            painter = painterResource(R.drawable.solar_chevron_right),
+            contentDescription = null,
+            tint = colors.secondaryContent.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun AllSetStep(
+    onFinish: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp)
+            .padding(bottom = 24.dp),
+    ) {
+        Spacer(modifier = Modifier.height(22.dp))
+
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(64.dp)
+                .clip(CircleShape)
+                .background(colors.accent.copy(alpha = 0.15f)),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.solar_check),
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(32.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        Text(
+            text = stringResource(R.string.setup_all_set_title),
+            style = IosTypography.largeTitle.copy(
+                fontSize = 36.sp,
+                lineHeight = 40.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.9).sp,
+            ),
+            color = colors.content,
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = stringResource(R.string.setup_all_set_desc),
+            style = IosTypography.body.copy(lineHeight = 22.sp),
+            color = colors.secondaryContent,
+        )
+
+        Spacer(modifier = Modifier.height(26.dp))
+
+        FresnelGroupedSection {
+            SetupFeatureRow(
+                iconRes = R.drawable.solar_play,
+                iconTint = colors.accent,
+                title = stringResource(R.string.setup_feature_seamless_title),
+                description = stringResource(R.string.setup_feature_seamless_desc),
+            )
+            FresnelHairlineDivider(insetStart = 64.dp)
+            SetupFeatureRow(
+                iconRes = R.drawable.solar_block,
+                iconTint = Color(0xFFFF9F0A),
+                title = stringResource(R.string.setup_feature_adfree_title),
+                description = stringResource(R.string.setup_feature_adfree_desc),
+            )
+            FresnelHairlineDivider(insetStart = 64.dp)
+            SetupFeatureRow(
+                iconRes = R.drawable.solar_download,
+                iconTint = Color(0xFF30D158),
+                title = stringResource(R.string.setup_feature_offline_title),
+                description = stringResource(R.string.setup_feature_offline_desc),
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        FresnelButton(
+            onClick = onFinish,
+            emphasis = FresnelEmphasis.Prominent,
+            size = FresnelButtonSize.Large,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = stringResource(R.string.setup_btn_start_listening),
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SetupFeatureRow(
+    iconRes: Int,
+    iconTint: Color,
+    title: String,
+    description: String,
+) {
+    val colors = FresnelTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = {},
+            )
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(ContinuousRoundedRectangle(10.dp))
+                .background(iconTint.copy(alpha = 0.14f)),
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                color = colors.content,
+            )
+            Text(
+                text = description,
+                style = IosTypography.caption1.copy(lineHeight = 16.sp),
+                color = colors.secondaryContent,
+            )
+        }
     }
 }

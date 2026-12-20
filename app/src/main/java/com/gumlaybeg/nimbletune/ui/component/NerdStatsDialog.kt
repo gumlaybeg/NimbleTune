@@ -5,6 +5,12 @@ package com.gumlaybeg.nimbletune.ui.component
 import android.content.ClipData
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -116,12 +122,17 @@ fun NerdStatsDialog(
 
     var bufferedPercentage by remember { mutableIntStateOf(playerConnection.player.bufferedPercentage) }
     var volume by remember { mutableFloatStateOf(playerConnection.player.volume) }
+    var liveSpeed by remember { mutableFloatStateOf(playerConnection.player.playbackParameters.speed) }
+    var livePitch by remember { mutableFloatStateOf(playerConnection.player.playbackParameters.pitch) }
 
     LaunchedEffect(playerConnection) {
         while (isActive) {
             bufferedPercentage = playerConnection.player.bufferedPercentage
             volume = playerConnection.player.volume
-            delay(400L)
+            val params = playerConnection.player.playbackParameters
+            liveSpeed = params.speed
+            livePitch = params.pitch
+            delay(140L)
         }
     }
 
@@ -215,11 +226,30 @@ fun NerdStatsDialog(
         }
     } ?: unknownLabel
 
-    val speedText = String.format(Locale.US, "%.2fx", playbackParameters.speed)
-    val semitones = round(12.0 * ln(playbackParameters.pitch.toDouble().coerceAtLeast(0.01)) / ln(2.0)).toInt()
-    val semitoneSign = if (semitones > 0) "+" else ""
-    val pitchText = String.format(Locale.US, "%.2fx (%s%d st)", playbackParameters.pitch, semitoneSign, semitones)
-    val pitchShort = "$semitoneSign$semitones st"
+    val effectiveSpeed = if (autoMixState.isTransitionActive) autoMixState.liveSpeedMultiplier else liveSpeed
+    val effectivePitchRatio = if (autoMixState.isTransitionActive) {
+        playbackParameters.pitch.takeIf { it.isFinite() && it > 0.01f } ?: livePitch
+    } else {
+        livePitch
+    }
+    val exactSemitones = if (autoMixState.isTransitionActive) {
+        autoMixState.livePitchSemitones
+    } else {
+        (12.0 * ln(effectivePitchRatio.toDouble().coerceAtLeast(0.01)) / ln(2.0)).toFloat()
+    }
+    val speedText = String.format(Locale.US, "%.2fx", effectiveSpeed)
+    val semitoneSign = if (exactSemitones > 0.005f) "+" else ""
+    val semitoneStr = if (abs(exactSemitones) < 0.01f) {
+        "0.00 st"
+    } else {
+        String.format(Locale.US, "%s%.2f st", semitoneSign, exactSemitones)
+    }
+    val pitchText = String.format(Locale.US, "%.2fx (%s)", effectivePitchRatio, semitoneStr)
+    val pitchShort = if (abs(exactSemitones) < 0.01f) {
+        "0 st"
+    } else {
+        String.format(Locale.US, "%s%.2f st", semitoneSign, exactSemitones)
+    }
 
     val loudnessText = currentFormat?.loudnessDb?.let {
         String.format(Locale.US, "%.2f dB", it)
@@ -281,6 +311,14 @@ fun NerdStatsDialog(
         )
         if (autoMixState.enabled) {
             add(stringResource(R.string.auto_mix_activity) to autoMixState.activity)
+            val livePitchLabel = String.format(
+                Locale.US,
+                "%s (%.2fx · %s)",
+                semitoneStr,
+                effectiveSpeed,
+                autoMixState.livePhase,
+            )
+            add("Live pitch & tempo" to livePitchLabel)
             autoMixState.currentAnalysis?.let { cur ->
                 add(
                     stringResource(R.string.auto_mix_current_track) to
@@ -554,19 +592,48 @@ private fun AutoMixTransitionGraphCard(
             val startBpm = plan.targetBpm?.let { it * plan.speedMultiplier } ?: plan.sourceBpm
             val endBpm = plan.targetBpm ?: plan.sourceBpm
             val startPitch = plan.pitchSemitones
-            (0..8).map { i ->
-                val f = i / 8f
+            (0..20).map { i ->
+                val f = i / 20f
+                val blendDone = f >= 0.45f
+                val restoreFrac = if (blendDone) ((f - 0.45f) / 0.55f).coerceIn(0f, 1f) else 0f
+                val curSpeed = plan.speedMultiplier + (1f - plan.speedMultiplier) * restoreFrac
                 AutoMixTransitionPoint(
                     progress = f,
-                    bpm = if (startBpm != null && endBpm != null) startBpm + (endBpm - startBpm) * f else startBpm ?: endBpm,
-                    pitchSemitones = startPitch * (1f - f),
-                    speedMultiplier = plan.speedMultiplier + (1f - plan.speedMultiplier) * f,
-                    phase = if (f < 0.35f) "Blend" else "Restore",
+                    bpm = if (startBpm != null && endBpm != null) startBpm + (endBpm - startBpm) * restoreFrac else startBpm ?: endBpm,
+                    pitchSemitones = startPitch * (1f - restoreFrac),
+                    speedMultiplier = curSpeed,
+                    phase = if (!blendDone) "Blend" else "Restore",
                 )
             }
         } else {
             emptyList()
         }
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "autoMixGraphPulse")
+    val previewSweep by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4200, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "autoMixPreviewSweep",
+    )
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.85f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 900, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "autoMixPulse",
+    )
+
+    val activePlayheadProgress = when {
+        autoMixState.isTransitionActive -> autoMixState.liveProgress.coerceIn(0f, 1f)
+        isPreview -> previewSweep
+        else -> (points.lastOrNull()?.progress ?: 1f).coerceIn(0f, 1f)
     }
 
     val bpmValues = points.mapNotNull { it.bpm }
@@ -577,10 +644,33 @@ private fun AutoMixTransitionGraphCard(
     val maxAbsPitch = (points.maxOfOrNull { abs(it.pitchSemitones) } ?: 1f).coerceAtLeast(1f)
     val pitchBound = (maxAbsPitch + 0.5f).coerceAtLeast(1.5f)
 
-    val latestBpm = bpmValues.lastOrNull()
+    val playheadPoint = remember(points, activePlayheadProgress) {
+        if (points.isEmpty()) null
+        else if (points.size == 1) points.first()
+        else {
+            val idx = points.indexOfLast { it.progress <= activePlayheadProgress }.coerceIn(0, points.lastIndex)
+            val nextIdx = (idx + 1).coerceAtMost(points.lastIndex)
+            val a = points[idx]
+            val b = points[nextIdx]
+            val segSpan = (b.progress - a.progress).takeIf { it > 0.0001f } ?: 1f
+            val localT = ((activePlayheadProgress - a.progress) / segSpan).coerceIn(0f, 1f)
+            AutoMixTransitionPoint(
+                progress = activePlayheadProgress,
+                bpm = if (a.bpm != null && b.bpm != null) a.bpm + (b.bpm - a.bpm) * localT else a.bpm ?: b.bpm,
+                pitchSemitones = a.pitchSemitones + (b.pitchSemitones - a.pitchSemitones) * localT,
+                speedMultiplier = a.speedMultiplier + (b.speedMultiplier - a.speedMultiplier) * localT,
+                phase = if (localT < 0.5f) a.phase else b.phase,
+            )
+        }
+    }
+
+    val latestBpm = playheadPoint?.bpm ?: bpmValues.lastOrNull()
     val firstBpm = bpmValues.firstOrNull()
-    val latestPitch = points.lastOrNull()?.pitchSemitones ?: 0f
-    val firstPitch = points.firstOrNull()?.pitchSemitones ?: 0f
+    val livePitchDisplay = if (autoMixState.isTransitionActive) {
+        autoMixState.livePitchSemitones
+    } else {
+        playheadPoint?.pitchSemitones ?: points.lastOrNull()?.pitchSemitones ?: 0f
+    }
 
     Column(
         modifier = Modifier
@@ -603,16 +693,34 @@ private fun AutoMixTransitionGraphCard(
                 ),
                 color = colors.secondaryContent,
             )
-            Text(
-                text = when {
-                    autoMixState.isTransitionActive -> stringResource(R.string.auto_mix_status_blending)
-                    isPreview -> stringResource(R.string.auto_mix_graph_preview)
-                    recorded.size >= 2 -> stringResource(R.string.auto_mix_graph_live)
-                    else -> stringResource(R.string.auto_mix_graph_waiting)
-                },
-                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = if (autoMixState.isTransitionActive) IosGreen else colors.accent,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (autoMixState.isTransitionActive || isPreview) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(
+                                (if (autoMixState.isTransitionActive) IosGreen else colors.accent).copy(alpha = pulseAlpha)
+                            )
+                    )
+                }
+                Text(
+                    text = when {
+                        autoMixState.isTransitionActive -> "${autoMixState.livePhase} · ${(activePlayheadProgress * 100).roundToInt()}%"
+                        isPreview -> "${stringResource(R.string.auto_mix_graph_preview)} · ${(activePlayheadProgress * 100).roundToInt()}%"
+                        recorded.size >= 2 -> stringResource(R.string.auto_mix_graph_live)
+                        else -> stringResource(R.string.auto_mix_graph_waiting)
+                    },
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        fontFeatureSettings = "tnum",
+                    ),
+                    color = if (autoMixState.isTransitionActive) IosGreen else colors.accent,
+                )
+            }
         }
 
         Column(
@@ -624,7 +732,7 @@ private fun AutoMixTransitionGraphCard(
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            // Legend row
+            // Legend row with live interpolated BPM and Pitch values
             Row(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -633,14 +741,14 @@ private fun AutoMixTransitionGraphCard(
                 GraphLegendPill(
                     color = IosBlue,
                     label = if (firstBpm != null && latestBpm != null) {
-                        "BPM ${firstBpm.roundToInt()} → ${latestBpm.roundToInt()}"
+                        String.format(Locale.US, "BPM %.1f", latestBpm)
                     } else {
                         "BPM"
                     },
                 )
                 GraphLegendPill(
                     color = IosOrange,
-                    label = String.format(Locale.US, "Pitch %+.1f → %+.1f st", firstPitch, latestPitch),
+                    label = String.format(Locale.US, "Pitch %+.2f st", livePitchDisplay),
                 )
             }
 
@@ -701,6 +809,7 @@ private fun AutoMixTransitionGraphCard(
 
                     val gridColor = colors.separator.copy(alpha = 0.45f)
                     val zeroPitchColor = IosOrange.copy(alpha = 0.35f)
+                    val playheadLineColor = if (autoMixState.isTransitionActive) IosGreen else colors.content.copy(alpha = 0.45f)
                     Canvas(
                         modifier = Modifier
                             .weight(1f)
@@ -764,7 +873,7 @@ private fun AutoMixTransitionGraphCard(
                             )
                             drawPath(
                                 path = linePath,
-                                color = IosBlue,
+                                color = IosBlue.copy(alpha = if (isPreview) 0.48f else 1f),
                                 style = Stroke(
                                     width = 4f,
                                     cap = StrokeCap.Round,
@@ -772,8 +881,6 @@ private fun AutoMixTransitionGraphCard(
                                     pathEffect = if (isPreview) PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f) else null,
                                 ),
                             )
-                            drawCircle(color = IosBlue, radius = 5.5f, center = bpmPts.first())
-                            drawCircle(color = IosBlue, radius = 5.5f, center = bpmPts.last())
                         }
 
                         // Pitch/Key Curve (semitones)
@@ -794,7 +901,7 @@ private fun AutoMixTransitionGraphCard(
                             }
                             drawPath(
                                 path = pitchPath,
-                                color = IosOrange,
+                                color = IosOrange.copy(alpha = if (isPreview) 0.52f else 1f),
                                 style = Stroke(
                                     width = 3.5f,
                                     cap = StrokeCap.Round,
@@ -802,8 +909,28 @@ private fun AutoMixTransitionGraphCard(
                                     pathEffect = if (isPreview) PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) else null,
                                 ),
                             )
-                            drawCircle(color = IosOrange, radius = 5f, center = pitchPts.first())
-                            drawCircle(color = IosOrange, radius = 5f, center = pitchPts.last())
+                        }
+
+                        // Animated vertical playhead cursor + active BPM/Pitch dots
+                        val playheadX = (w * activePlayheadProgress).coerceIn(0f, w)
+                        drawLine(
+                            color = playheadLineColor,
+                            start = Offset(playheadX, padY),
+                            end = Offset(playheadX, h - padY),
+                            strokeWidth = 2f,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f),
+                        )
+
+                        playheadPoint?.let { hp ->
+                            hp.bpm?.let { bpm ->
+                                val by = padY + usableH * (1f - ((bpm - minBpm) / bpmSpan).coerceIn(0f, 1f))
+                                drawCircle(color = IosBlue.copy(alpha = pulseAlpha * 0.45f), radius = 12f, center = Offset(playheadX, by))
+                                drawCircle(color = IosBlue, radius = 6f, center = Offset(playheadX, by))
+                            }
+                            val pNorm = ((hp.pitchSemitones + pitchBound) / (pitchBound * 2f)).coerceIn(0f, 1f)
+                            val py = padY + usableH * (1f - pNorm)
+                            drawCircle(color = IosOrange.copy(alpha = pulseAlpha * 0.45f), radius = 12f, center = Offset(playheadX, py))
+                            drawCircle(color = IosOrange, radius = 6f, center = Offset(playheadX, py))
                         }
                     }
 

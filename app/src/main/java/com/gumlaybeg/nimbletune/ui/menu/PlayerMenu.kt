@@ -847,27 +847,36 @@ fun PitchTempoDialog(
     }
 
     val applyParams: (Float, Float) -> Unit = { speedVal, semitonesVal ->
-        val safeSpeed = speedVal.coerceIn(0.25f, 2.0f)
-        val safePitch = 2f.pow(semitonesVal.coerceIn(-12f, 12f) / 12f).coerceIn(0.5f, 2.0f)
+        val safeSpeed = if (speedVal.isFinite()) speedVal.coerceIn(0.25f, 2.0f) else 1f
+        val safeSt = if (semitonesVal.isFinite()) semitonesVal.coerceIn(-12f, 12f) else 0f
+        val safePitch = 2f.pow(safeSt / 12f).coerceIn(0.5f, 2.0f)
         val current = playerConnection.player.playbackParameters
         if (abs(current.speed - safeSpeed) > 0.002f || abs(current.pitch - safePitch) > 0.002f) {
             playerConnection.player.playbackParameters = PlaybackParameters(safeSpeed, safePitch)
         }
     }
 
+    var lastAppliedTimeMs by remember { mutableStateOf(0L) }
     var pendingApplyTick by remember { mutableIntStateOf(0) }
     var lastAppliedTick by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(pendingApplyTick) {
-        if (pendingApplyTick != lastAppliedTick) {
-            kotlinx.coroutines.delay(55L)
-            applyParams(tempo, pitchSemitones)
-            lastAppliedTick = pendingApplyTick
+    val latestTempo by androidx.compose.runtime.rememberUpdatedState(tempo)
+    val latestPitchSt by androidx.compose.runtime.rememberUpdatedState(pitchSemitones)
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            if (pendingApplyTick != lastAppliedTick) {
+                val elapsed = android.os.SystemClock.elapsedRealtime() - lastAppliedTimeMs
+                if (elapsed >= 90L) {
+                    applyParams(latestTempo, latestPitchSt)
+                    lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
+                    lastAppliedTick = pendingApplyTick
+                }
+            }
+            kotlinx.coroutines.delay(45L)
         }
     }
 
-    val latestTempo by androidx.compose.runtime.rememberUpdatedState(tempo)
-    val latestPitchSt by androidx.compose.runtime.rememberUpdatedState(pitchSemitones)
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
             if (pendingApplyTick != lastAppliedTick) {
@@ -878,6 +887,12 @@ fun PitchTempoDialog(
 
     val updatePlaybackParameters: () -> Unit = {
         pendingApplyTick += 1
+    }
+
+    val flushPlaybackParameters: () -> Unit = {
+        applyParams(latestTempo, latestPitchSt)
+        lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
+        lastAppliedTick = pendingApplyTick
     }
 
     val formatPitchValue: (Float, PitchDisplayUnit) -> String = { st, unit ->
@@ -997,9 +1012,13 @@ fun PitchTempoDialog(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             linkTempoPitch = nextLinked
                             if (nextLinked) {
-                                // Lock pitch to current tempo (turntable varispeed mode).
-                                pitchSemitones = (12f * log2(tempo.coerceAtLeast(0.5f))).coerceIn(-12f, 12f)
-                                updatePlaybackParameters()
+                                // Normalize tempo into Sonic-safe varispeed range and lock pitch to exact speed ratio.
+                                val linked = tempo.coerceIn(0.5f, 2.0f)
+                                tempo = linked
+                                pitchSemitones = (12f * log2(linked)).coerceIn(-12f, 12f)
+                                applyParams(linked, pitchSemitones)
+                                lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
+                                lastAppliedTick = pendingApplyTick
                             }
                         }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1037,8 +1056,12 @@ fun PitchTempoDialog(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             linkTempoPitch = checked
                             if (checked) {
-                                pitchSemitones = (12f * log2(tempo.coerceAtLeast(0.5f))).coerceIn(-12f, 12f)
-                                updatePlaybackParameters()
+                                val linked = tempo.coerceIn(0.5f, 2.0f)
+                                tempo = linked
+                                pitchSemitones = (12f * log2(linked)).coerceIn(-12f, 12f)
+                                applyParams(linked, pitchSemitones)
+                                lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
+                                lastAppliedTick = pendingApplyTick
                             }
                         },
                     )
@@ -1157,6 +1180,7 @@ fun PitchTempoDialog(
                                             updatePlaybackParameters()
                                         }
                                     },
+                                    onValueChangeFinished = flushPlaybackParameters,
                                     modifier = Modifier.weight(1f),
                                 )
                                 AppleMusicStepperCircle(
@@ -1324,6 +1348,7 @@ fun PitchTempoDialog(
                                                 updatePlaybackParameters()
                                             }
                                         },
+                                        onValueChangeFinished = flushPlaybackParameters,
                                         modifier = Modifier.weight(1f),
                                     )
                                     AppleMusicStepperCircle(
@@ -1559,6 +1584,7 @@ fun PitchTempoDialog(
                                                 updatePlaybackParameters()
                                             }
                                         },
+                                        onValueChangeFinished = flushPlaybackParameters,
                                         modifier = Modifier.weight(1f),
                                     )
                                     AppleMusicStepperCircle(

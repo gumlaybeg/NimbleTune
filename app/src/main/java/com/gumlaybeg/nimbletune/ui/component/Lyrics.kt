@@ -138,6 +138,7 @@ import com.gumlaybeg.nimbletune.constants.PlayerBackgroundStyleKey
 import com.gumlaybeg.nimbletune.constants.ShowLyricsKey
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.gumlaybeg.nimbletune.lyrics.LyricsEntry
+import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.findActiveLineIndices
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.findCurrentLineIndex
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils.parseLyrics
@@ -232,18 +233,18 @@ fun Lyrics(
         defaultValue = PlayerBackgroundStyle.LIVE_MESH
     )
 
-    val lines = remember(lyrics) {
+    val isSynced = remember(lyrics) {
+        !lyrics.isNullOrBlank() && LyricsUtils.getSyncType(lyrics) != LyricsUtils.SyncType.NONE
+    }
+
+    val lines = remember(lyrics, isSynced) {
         if (lyrics.isNullOrBlank() || lyrics == LYRICS_NOT_FOUND) {
             emptyList()
-        } else if (lyrics.startsWith("[")) {
+        } else if (isSynced) {
             listOf(LyricsEntry.HEAD_LYRICS_ENTRY) + parseLyrics(lyrics)
         } else {
             lyrics.lines().mapIndexed { index, line -> LyricsEntry(index * 100L, line) }
         }
-    }
-
-    val isSynced = remember(lyrics) {
-        !lyrics.isNullOrEmpty() && lyrics.startsWith("[")
     }
 
     val isLightBackground = playerBackground == PlayerBackgroundStyle.DEFAULT &&
@@ -390,7 +391,7 @@ fun Lyrics(
             isSeeking = false
             return@LaunchedEffect
         }
-        if (lyrics.isNullOrEmpty() || !lyrics.startsWith("[")) {
+        if (lyrics.isNullOrEmpty() || !isSynced) {
             currentLineIndex = -1
             activeLineIndices = emptySet()
             return@LaunchedEffect

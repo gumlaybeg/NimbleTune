@@ -226,7 +226,7 @@ internal fun StudioNowPlayingScreen(
 
     val parsedSyncedLines = remember(currentLyrics?.lyrics) {
         val raw = currentLyrics?.lyrics?.trim()
-        if (raw.isNullOrBlank() || raw == LYRICS_NOT_FOUND || !raw.startsWith("[")) {
+        if (raw.isNullOrBlank() || raw == LYRICS_NOT_FOUND || LyricsUtils.getSyncType(raw) == LyricsUtils.SyncType.NONE) {
             emptyList()
         } else {
             LyricsUtils.parseLyrics(raw).filter { it.text.isNotBlank() }

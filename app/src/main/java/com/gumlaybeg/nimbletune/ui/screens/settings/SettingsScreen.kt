@@ -167,6 +167,12 @@ fun SettingsScreen(
                         modifier = Modifier.testTag("settings_debug_logs_item")
                     ),
                     Material3SettingsItem(
+                        icon = painterResource(R.drawable.solar_ticket),
+                        title = { Text(stringResource(R.string.relaunch_setup_wizard)) },
+                        description = { Text(stringResource(R.string.relaunch_setup_wizard_desc)) },
+                        onClick = { navController.navigate("setup_wizard") }
+                    ),
+                    Material3SettingsItem(
                         icon = painterResource(R.drawable.solar_info),
                         title = { Text(stringResource(R.string.about)) },
                         description = { Text(stringResource(R.string.info)) },

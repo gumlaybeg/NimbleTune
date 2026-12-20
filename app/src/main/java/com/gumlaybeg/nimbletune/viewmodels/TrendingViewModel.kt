@@ -15,6 +15,7 @@ import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
+import com.gumlaybeg.nimbletune.utils.AppleNewReleaseItem
 import com.gumlaybeg.nimbletune.utils.AppleTrendingArtist
 import com.gumlaybeg.nimbletune.utils.AppleTrendingData
 import com.gumlaybeg.nimbletune.utils.AppleTrendingSong
@@ -23,6 +24,7 @@ import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
 import com.music.innertube.YouTube
+import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
@@ -66,6 +68,7 @@ class TrendingViewModel @Inject constructor(
     val selectedTab = MutableStateFlow(TrendingTab.SONGS)
     val selectedGenre = MutableStateFlow<String?>(null)
     val trendingData = MutableStateFlow<AppleTrendingData?>(null)
+    val newReleases = MutableStateFlow<List<AppleNewReleaseItem>>(emptyList())
     val isLoading = MutableStateFlow(true)
     val isRefreshing = MutableStateFlow(false)
     val isLoadingMore = MutableStateFlow(false)
@@ -137,10 +140,29 @@ class TrendingViewModel @Inject constructor(
                 errorMessage.value = null
             }
             try {
-                val data = withTimeout(20_000L) {
-                    AppleMusicTrendingService.fetchTrending(selectedCountry.value, limit = limit)
+                val (data, releases) = coroutineScope {
+                    val trendingDeferred = async {
+                        withTimeout(20_000L) {
+                            AppleMusicTrendingService.fetchTrending(selectedCountry.value, limit = limit)
+                        }
+                    }
+                    val newReleasesDeferred = if (!loadingMore) {
+                        async {
+                            runCatching {
+                                withTimeout(12_000L) {
+                                    AppleMusicTrendingService.fetchNewReleases(selectedCountry.value, limit = 18)
+                                }
+                            }.getOrNull()
+                        }
+                    } else {
+                        null
+                    }
+                    trendingDeferred.await() to newReleasesDeferred?.await()
                 }
                 trendingData.value = data
+                if (releases != null) {
+                    newReleases.value = releases
+                }
                 currentLimit.value = data.limit
                 canLoadMore.value = data.songs.size >= data.limit && data.limit < maxLimitFor(data.source)
                 val activeGenre = selectedGenre.value
@@ -326,6 +348,31 @@ class TrendingViewModel @Inject constructor(
             } catch (e: Exception) {
                 reportException(e)
                 navController.navigate("search/${Uri.encode(artist.name)}")
+            } finally {
+                resolvingItemId.value = null
+            }
+        }
+    }
+
+    fun openNewRelease(item: AppleNewReleaseItem, navController: NavController) {
+        if (resolvingItemId.value != null) return
+        viewModelScope.launch {
+            resolvingItemId.value = "new_${item.id}"
+            val query = "${item.title} ${item.artistName}"
+            try {
+                val matchedAlbum = withContext(Dispatchers.IO) {
+                    YouTube.search(query, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items
+                        ?.filterIsInstance<AlbumItem>()
+                        ?.firstOrNull()
+                }
+                if (matchedAlbum != null) {
+                    navController.navigate("album/${matchedAlbum.browseId}")
+                } else {
+                    navController.navigate("search/${Uri.encode(query)}")
+                }
+            } catch (e: Exception) {
+                reportException(e)
+                navController.navigate("search/${Uri.encode(query)}")
             } finally {
                 resolvingItemId.value = null
             }
