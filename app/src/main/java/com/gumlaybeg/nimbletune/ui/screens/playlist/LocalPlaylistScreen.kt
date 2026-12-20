@@ -46,6 +46,8 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -53,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -462,61 +465,54 @@ fun LocalPlaylistScreen(
                 key = { _, song -> song.map.id }
             ) { index, song ->
                 val isLast = index == mutableSongs.lastIndex
-                val itemShape = listItemShape(
-                    index = index,
-                    total = mutableSongs.size,
-                    cornerRadius = 18.dp,
-                    innerRadius = 0.dp
-                )
                 ReorderableItem(
                     state = reorderableState,
                     key = song.map.id
                 ) {
-                    Surface(
-                        shape = itemShape,
-                        color = fresnelColors.elevatedBackground,
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp)
+                            .background(fresnelColors.groupedBackground)
                     ) {
-                        Column {
-                            SongListItem(
-                                song = song.song,
-                                onPlay = {
-                                    if (playableSongs.isNotEmpty()) {
-                                        val startIdx = playableSongs
-                                            .indexOfFirst { it.song.id == song.song.id }
-                                            .coerceAtLeast(0)
-                                        playerConnection.playQueue(
-                                            ListQueue(
-                                                title = playlist!!.playlist.name,
-                                                items = playableSongs.map { it.song.toMediaMetadata() },
-                                                startIndex = startIdx,
-                                                playlistId = playlist?.playlist?.browseId
-                                            )
+                        if (index == 0) {
+                            FresnelHairlineDivider(insetStart = 16.dp)
+                        }
+                        SongListItem(
+                            song = song.song,
+                            onPlay = {
+                                if (playableSongs.isNotEmpty()) {
+                                    val startIdx = playableSongs
+                                        .indexOfFirst { it.song.id == song.song.id }
+                                        .coerceAtLeast(0)
+                                    playerConnection.playQueue(
+                                        ListQueue(
+                                            title = playlist!!.playlist.name,
+                                            items = playableSongs.map { it.song.toMediaMetadata() },
+                                            startIndex = startIdx,
+                                            playlistId = playlist?.playlist?.browseId
                                         )
-                                    }
-                                },
-                                showDragHandle = sortType == PlaylistSongSortType.CUSTOM && !locked && editable,
-                                dragHandleModifier = Modifier.draggableHandle(),
-                                onSelectedChange = {
-                                    inSelectMode = true
-                                    if (it) {
-                                        selection.add(song.song.id)
-                                    } else {
-                                        selection.remove(song.song.id)
-                                    }
-                                },
-                                inSelectMode = inSelectMode,
-                                isSelected = selection.contains(song.song.id),
-                                navController = navController,
-                                modifier = Modifier.fillMaxWidth(),
-                                playlistSong = song,
-                                playlistBrowseId = playlist?.id,
-                            )
-                            if (!isLast) {
-                                FresnelHairlineDivider(insetStart = 68.dp)
-                            }
+                                    )
+                                }
+                            },
+                            showDragHandle = sortType == PlaylistSongSortType.CUSTOM && !locked && editable,
+                            dragHandleModifier = Modifier.draggableHandle(),
+                            onSelectedChange = {
+                                inSelectMode = true
+                                if (it) {
+                                    selection.add(song.song.id)
+                                } else {
+                                    selection.remove(song.song.id)
+                                }
+                            },
+                            inSelectMode = inSelectMode,
+                            isSelected = selection.contains(song.song.id),
+                            navController = navController,
+                            modifier = Modifier.fillMaxWidth(),
+                            playlistSong = song,
+                            playlistBrowseId = playlist?.id,
+                        )
+                        if (!isLast) {
+                            FresnelHairlineDivider(insetStart = 68.dp)
                         }
                     }
                 }
@@ -583,121 +579,196 @@ fun LocalPlaylistHeader(
     }
 
     val fresnelColors = FresnelTheme.colors
-    Surface(
-        shape = RoundedCornerShape(24.dp),
-        color = fresnelColors.elevatedBackground,
-        border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        fresnelColors.accent.copy(alpha = 0.18f),
+                        fresnelColors.accent.copy(alpha = 0.05f),
+                        fresnelColors.groupedBackground,
+                    )
+                )
+            )
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            modifier = Modifier.padding(18.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp, bottom = 14.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (playlist.thumbnails.size == 1) {
-                    if (playlist.thumbnails[0].startsWith("/storage")) {
-                        AsyncImageLocal(
-                            image = { imageCache.getLocalThumbnail(playlist.thumbnails[0], true) },
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(116.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                        )
-                    } else {
-                        AsyncImage(
-                            model = playlist.thumbnails[0],
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(116.dp)
-                                .clip(RoundedCornerShape(24.dp))
-                        )
-                    }
-                } else if (playlist.thumbnails.size > 1) {
-                    Box(
-                        modifier = Modifier
-                            .size(116.dp)
-                            .clip(RoundedCornerShape(24.dp))
-                    ) {
-                        listOf(
-                            Alignment.TopStart,
-                            Alignment.TopEnd,
-                            Alignment.BottomStart,
-                            Alignment.BottomEnd
-                        ).fastForEachIndexed { index, alignment ->
-                            if (playlist.thumbnails.getOrNull(index)?.startsWith("/storage") == true) {
-                                AsyncImageLocal(
-                                    image = { imageCache.getLocalThumbnail(playlist.thumbnails[index], true) },
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .align(alignment)
-                                        .size(58.dp)
-                                )
-                            } else {
-                                AsyncImage(
-                                    model = playlist.thumbnails.getOrNull(index),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .align(alignment)
-                                        .size(58.dp)
-                                )
-                            }
+            val heroArtModifier = Modifier
+                .size(232.dp)
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.28f),
+                    spotColor = Color.Black.copy(alpha = 0.28f),
+                )
+                .clip(RoundedCornerShape(16.dp))
+                .background(fresnelColors.systemGray5)
+
+            if (playlist.thumbnails.size == 1) {
+                if (playlist.thumbnails[0].startsWith("/storage")) {
+                    AsyncImageLocal(
+                        image = { imageCache.getLocalThumbnail(playlist.thumbnails[0], true) },
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = heroArtModifier
+                    )
+                } else {
+                    AsyncImage(
+                        model = playlist.thumbnails[0],
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = heroArtModifier
+                    )
+                }
+            } else if (playlist.thumbnails.size > 1) {
+                Box(modifier = heroArtModifier) {
+                    listOf(
+                        Alignment.TopStart,
+                        Alignment.TopEnd,
+                        Alignment.BottomStart,
+                        Alignment.BottomEnd
+                    ).fastForEachIndexed { index, alignment ->
+                        if (playlist.thumbnails.getOrNull(index)?.startsWith("/storage") == true) {
+                            AsyncImageLocal(
+                                image = { imageCache.getLocalThumbnail(playlist.thumbnails[index], true) },
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .align(alignment)
+                                    .size(116.dp)
+                            )
+                        } else {
+                            AsyncImage(
+                                model = playlist.thumbnails.getOrNull(index),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .align(alignment)
+                                    .size(116.dp)
+                            )
                         }
                     }
                 }
-
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                    modifier = Modifier.weight(1f)
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = heroArtModifier
                 ) {
-                    AutoResizeText(
-                        text = playlist.playlist.name,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        fontSizeRange = FontSizeRange(18.sp, 24.sp)
+                    Icon(
+                        painter = painterResource(R.drawable.music_note_2_linear),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(84.dp)
                     )
+                }
+            }
 
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        if (playlist.downloadCount > 0) {
-                            Icon(
-                                painter = painterResource(R.drawable.solar_offline_pin),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                AutoResizeText(
+                    text = playlist.playlist.name,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    fontSizeRange = FontSizeRange(20.sp, 26.sp)
+                )
 
-                        Text(
-                            text = getNSongsString(songs.size, playlist.downloadCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (playlist.downloadCount > 0) {
+                        Icon(
+                            painter = painterResource(R.drawable.solar_offline_pin),
+                            contentDescription = null,
+                            tint = fresnelColors.accent,
+                            modifier = Modifier.size(15.dp)
                         )
                     }
 
                     Text(
-                        text = makeTimeString(playlistLength * 1000L),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
+                        text = "${getNSongsString(songs.size, playlist.downloadCount)} · ${makeTimeString(playlistLength * 1000L)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = fresnelColors.secondaryContent,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
 
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+            ) {
+                FresnelButton(
+                    enabled = playableSongs.isNotEmpty(),
+                    onClick = {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = playlist.playlist.name,
+                                items = playableSongs.map { it.song.toMediaMetadata() }.toList()
+                            )
+                        )
+                    },
+                    emphasis = GlassEmphasis.Prominent,
+                    size = FresnelButtonSize.Large,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_play),
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.play),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                FresnelButton(
+                    enabled = playableSongs.isNotEmpty(),
+                    onClick = {
+                        playerConnection.playQueue(
+                            ListQueue(
+                                title = playlist.playlist.name,
+                                items = playableSongs.map { it.song.toMediaMetadata() },
+                                startShuffled = true,
+                            )
+                        )
+                    },
+                    emphasis = GlassEmphasis.Regular,
+                    size = FresnelButtonSize.Large,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.solar_shuffle),
+                        contentDescription = null,
+                        modifier = Modifier.size(19.dp)
+                    )
+                    Text(
+                        text = stringResource(R.string.shuffle),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 2.dp)
             ) {
                 FresnelIconButton(onClick = onShowEditDialog, size = 40.dp) {
                     Icon(
@@ -817,62 +888,6 @@ fun LocalPlaylistHeader(
                         painter = painterResource(R.drawable.playlist_2_linear),
                         contentDescription = null,
                         modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                FresnelButton(
-                    enabled = playableSongs.isNotEmpty(),
-                    onClick = {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = playableSongs.map { it.song.toMediaMetadata() }.toList()
-                            )
-                        )
-                    },
-                    emphasis = GlassEmphasis.Prominent,
-                    size = FresnelButtonSize.Large,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_play),
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.play),
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-
-                FresnelButton(
-                    enabled = playableSongs.isNotEmpty(),
-                    onClick = {
-                        playerConnection.playQueue(
-                            ListQueue(
-                                title = playlist.playlist.name,
-                                items = playableSongs.map { it.song.toMediaMetadata() },
-                                startShuffled = true,
-                            )
-                        )
-                    },
-                    emphasis = GlassEmphasis.Regular,
-                    size = FresnelButtonSize.Large,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.solar_shuffle),
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.shuffle),
-                        fontWeight = FontWeight.Bold
                     )
                 }
             }

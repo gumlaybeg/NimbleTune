@@ -1751,6 +1751,7 @@ class MusicService : MediaLibraryService(),
                 )
                 if (autoMixEnabled) {
                     val appliedSummary = autoMixPlan.formatCompactSummary()
+                    val entrySt = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
                     AutoMixEngine.updateUiState {
                         it.copy(
                             isTransitionActive = true,
@@ -1761,6 +1762,16 @@ class MusicService : MediaLibraryService(),
                             detailMessage = appliedSummary,
                         )
                     }
+                    AutoMixEngine.recordTransitionPoint(
+                        AutoMixTransitionPoint(
+                            progress = 0f,
+                            bpm = autoMixPlan.targetBpm?.let { it * entryParams.speed } ?: autoMixPlan.sourceBpm,
+                            pitchSemitones = entrySt,
+                            speedMultiplier = entryParams.speed,
+                            phase = "Blend",
+                        ),
+                        reset = true,
+                    )
                     DebugLogManager.logInfo("AutoMix", "Blending: $appliedSummary")
                 }
 
@@ -1920,6 +1931,17 @@ class MusicService : MediaLibraryService(),
                                     isApplyingAutoMixParams = false
                                 }
                             }
+                            val stepPitchSt = (12.0 * kotlin.math.ln(pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+                            AutoMixEngine.recordTransitionPoint(
+                                AutoMixTransitionPoint(
+                                    progress = frac,
+                                    bpm = autoMixPlan.targetBpm?.let { it * speed } ?: autoMixPlan.sourceBpm?.let { it * speed },
+                                    pitchSemitones = stepPitchSt,
+                                    speedMultiplier = speed,
+                                    phase = "Restore",
+                                ),
+                                reset = false,
+                            )
                             delay(250L)
                         }
                     }

@@ -367,13 +367,12 @@ fun ContentSettings(
                     icon = painterResource(R.drawable.solar_globe),
                     title = { Text(stringResource(R.string.app_language)) },
                     description = {
-                        Text(
-                            if (activeAppLanguageTag == SYSTEM_DEFAULT) {
-                                stringResource(R.string.system_default)
-                            } else {
-                                LocaleHelper.findOption(activeAppLanguageTag).nativeName
-                            }
-                        )
+                        val selectedLabel = if (activeAppLanguageTag == SYSTEM_DEFAULT) {
+                            stringResource(R.string.system_default)
+                        } else {
+                            LocaleHelper.findOption(activeAppLanguageTag).nativeName
+                        }
+                        Text("$selectedLabel — ${stringResource(R.string.app_language_clarity_desc)}")
                     },
                     onClick = { showAppLanguageSheet = true }
                 ),
@@ -381,9 +380,10 @@ fun ContentSettings(
                     icon = painterResource(R.drawable.solar_globe),
                     title = { Text(stringResource(R.string.content_language)) },
                     description = {
-                        Text(
-                            LanguageCodeToName.getOrElse(contentLanguage) { stringResource(R.string.system_default) }
-                        )
+                        val selectedLabel = LanguageCodeToName.getOrElse(contentLanguage) {
+                            stringResource(R.string.system_default)
+                        }
+                        Text("$selectedLabel — ${stringResource(R.string.content_language_clarity_desc)}")
                     },
                     onClick = { showContentLanguageDialog = true }
                 ),
@@ -391,9 +391,10 @@ fun ContentSettings(
                     icon = painterResource(R.drawable.solar_location),
                     title = { Text(stringResource(R.string.content_country)) },
                     description = {
-                        Text(
-                            CountryCodeToName.getOrElse(contentCountry) { stringResource(R.string.system_default) }
-                        )
+                        val selectedLabel = CountryCodeToName.getOrElse(contentCountry) {
+                            stringResource(R.string.system_default)
+                        }
+                        Text("$selectedLabel — ${stringResource(R.string.content_country_clarity_desc)}")
                     },
                     onClick = { showContentCountryDialog = true }
                 )

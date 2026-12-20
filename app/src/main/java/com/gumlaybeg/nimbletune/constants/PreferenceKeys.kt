@@ -167,6 +167,10 @@ val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
 val LyricsProviderPriorityKey = stringPreferencesKey("lyricsProviderPriority")
 val LyricsFontKey = stringPreferencesKey("lyricsFont")
 val AnimatedAlbumArtworkKey = booleanPreferencesKey("animatedAlbumArtwork")
+val EnableArtistCanvasKey = booleanPreferencesKey("enableArtistCanvas")
+val EnableAvidCanvasKey = booleanPreferencesKey("enableAvidCanvas")
+val EnableAppleMusicCanvasKey = booleanPreferencesKey("enableAppleMusicCanvas")
+val ArtistCanvasProviderOrderKey = stringPreferencesKey("artistCanvasProviderOrder")
 
 enum class LyricsFont {
     SYSTEM, ROBOTO, INTER

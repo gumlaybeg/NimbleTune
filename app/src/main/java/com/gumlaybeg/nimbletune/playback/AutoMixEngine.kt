@@ -108,6 +108,15 @@ enum class AutoMixAnalysisStage {
     UNAVAILABLE,
 }
 
+data class AutoMixTransitionPoint(
+    val progress: Float,
+    val bpm: Float?,
+    val pitchSemitones: Float,
+    val speedMultiplier: Float,
+    val phase: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+)
+
 data class AutoMixUiState(
     val enabled: Boolean = false,
     val crossfadeMs: Int = 0,
@@ -124,6 +133,7 @@ data class AutoMixUiState(
     val activeAppliedPlan: AutoMixPlan? = null,
     val lastTransitionSummary: String? = null,
     val lastTransitionTimestampMs: Long = 0L,
+    val transitionHistory: List<AutoMixTransitionPoint> = emptyList(),
     val detailMessage: String? = null,
     val activity: String = "Idle",
 )
@@ -190,6 +200,13 @@ object AutoMixEngine {
 
     fun updateUiState(transform: (AutoMixUiState) -> AutoMixUiState) {
         _uiState.value = transform(_uiState.value)
+    }
+
+    fun recordTransitionPoint(point: AutoMixTransitionPoint, reset: Boolean = false) {
+        _uiState.value = _uiState.value.let { state ->
+            val updated = if (reset) listOf(point) else (state.transitionHistory + point).takeLast(60)
+            state.copy(transitionHistory = updated)
+        }
     }
 
     fun clearCache() {

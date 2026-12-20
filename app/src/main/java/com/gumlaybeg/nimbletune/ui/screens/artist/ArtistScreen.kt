@@ -103,7 +103,9 @@ import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
 import com.gumlaybeg.nimbletune.playback.queues.ListQueue
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
+import com.gumlaybeg.nimbletune.constants.EnableArtistCanvasKey
 import com.gumlaybeg.nimbletune.ui.component.AlbumGridItem
+import com.gumlaybeg.nimbletune.ui.component.ArtistCanvasBackdrop
 import com.gumlaybeg.nimbletune.ui.component.FilledTonalButton
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalLiquidGlassEnabled
@@ -129,6 +131,7 @@ import com.gumlaybeg.nimbletune.ui.menu.YouTubePlaylistMenu
 import com.gumlaybeg.nimbletune.ui.menu.YouTubeSongMenu
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.resize
+import com.gumlaybeg.nimbletune.utils.rememberPreference
 import com.gumlaybeg.nimbletune.viewmodels.ArtistViewModel
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -183,6 +186,7 @@ fun ArtistScreen(
     val isLocalArtist = libraryArtist?.artist?.isLocalArtist == true
     val isArtistLoading = viewModel.isLoading && artistPage == null && !isLocalArtist
     val artistError = viewModel.error
+    val enableArtistCanvas by rememberPreference(EnableArtistCanvasKey, defaultValue = true)
 
     LaunchedEffect(thumbnail) {
         if (thumbnail != null && !thumbnail.startsWith("/storage")) {
@@ -490,6 +494,15 @@ fun ArtistScreen(
                                     modifier = Modifier.size(96.dp),
                                 )
                             }
+                        }
+
+                        if (enableArtistCanvas && !isLocalArtist && artistName.isNotBlank()) {
+                            ArtistCanvasBackdrop(
+                                artistName = artistName,
+                                enabled = enableArtistCanvas,
+                                preferSquare = true,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
 
                         // Multi-stop bottom fade blending cleanly into background

@@ -515,7 +515,30 @@ while also allowing users to translate our app as well. New, specific strings to
 <!-- App Language -->
     <string name="app_language">App language</string>
     <string name="app_language_desc">Choose the display language for menus, labels, and settings</string>
+    <string name="app_language_clarity_desc">Changes menus, buttons, and settings inside NimbleTune only</string>
+    <string name="content_language_clarity_desc">Preferred language for YouTube Music results, recommendations, and titles</string>
+    <string name="content_country_clarity_desc">Storefront region used for YouTube Music charts, releases, and catalog availability</string>
     <string name="app_language_done">Done</string>
     <string name="app_language_system_subtitle">Follow device language</string>
+
+<!-- Artist Canvas -->
+    <string name="artist_canvas_title">Artist canvas</string>
+    <string name="artist_canvas_desc">Play looping artist videos in the background of artist pages</string>
+    <string name="artist_canvas_apple_title">Apple Music canvas</string>
+    <string name="artist_canvas_apple_desc">Use Apple Music editorial artist videos when available</string>
+    <string name="artist_canvas_avid_title">AvidCanvas</string>
+    <string name="artist_canvas_avid_desc">Fallback community-hosted canvas videos for matching artists</string>
+
+<!-- Nerd Stats iOS Redesign & Auto-Mix Graph -->
+    <string name="copy">Copy</string>
+    <string name="nerd_stats_section_playback">PLAYBACK</string>
+    <string name="nerd_stats_section_stream">AUDIO STREAM</string>
+    <string name="nerd_stats_section_processing">PROCESSING</string>
+    <string name="nerd_stats_section_track">TRACK</string>
+    <string name="auto_mix_graph_title">Transition Curve</string>
+    <string name="auto_mix_graph_preview">Planned Preview</string>
+    <string name="auto_mix_graph_live">Recorded Blend</string>
+    <string name="auto_mix_graph_waiting">Waiting for transition</string>
+    <string name="auto_mix_graph_empty">Play a song with a queued next track to preview or record Auto-Mix BPM and pitch curves.</string>
 
 </resources>

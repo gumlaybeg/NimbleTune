@@ -1,6 +1,7 @@
 package com.gumlaybeg.nimbletune.ui.component
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -27,8 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -175,6 +178,41 @@ fun MetroLyricsLine(
     val targetAlpha = when {
         !isSynced || (isSelectionModeActive && isSelected) -> 1f
         entry.isBackground || isActive -> activeAlpha
+        animationStyle == LyricsAnimationStyle.NONE -> {
+            if (isLightBackground) 0.48f else 0.36f
+        }
+        animationStyle == LyricsAnimationStyle.FADE -> {
+            if (isLightBackground) {
+                when (distanceFromCurrent) {
+                    0 -> 0.56f
+                    1 -> 0.36f
+                    2 -> 0.22f
+                    else -> 0.14f
+                }
+            } else {
+                when (distanceFromCurrent) {
+                    0 -> 0.48f
+                    1 -> 0.26f
+                    2 -> 0.16f
+                    else -> 0.10f
+                }
+            }
+        }
+        animationStyle == LyricsAnimationStyle.GLOW -> {
+            if (isLightBackground) {
+                when (distanceFromCurrent) {
+                    0 -> 0.42f
+                    1 -> 0.26f
+                    else -> 0.18f
+                }
+            } else {
+                when (distanceFromCurrent) {
+                    0 -> 0.34f
+                    1 -> 0.18f
+                    else -> 0.11f
+                }
+            }
+        }
         isAutoScrollActive && distanceFromCurrent >= 0 -> {
             if (isLightBackground) {
                 when (distanceFromCurrent) {
@@ -199,30 +237,60 @@ fun MetroLyricsLine(
 
     val animatedAlpha by animateFloatAsState(
         targetValue = targetAlpha,
-        animationSpec = if (animationStyle == LyricsAnimationStyle.NONE) snap() else tween(durationMillis = 300),
+        animationSpec = when (animationStyle) {
+            LyricsAnimationStyle.NONE -> snap()
+            LyricsAnimationStyle.FADE -> tween(durationMillis = 680, easing = FastOutSlowInEasing)
+            LyricsAnimationStyle.GLOW -> tween(durationMillis = 480, easing = FastOutSlowInEasing)
+            LyricsAnimationStyle.SLIDE -> tween(durationMillis = 360, easing = FastOutSlowInEasing)
+            else -> tween(durationMillis = 300)
+        },
         label = "lineAlpha"
     )
 
     val lineScale by animateFloatAsState(
         targetValue = when {
-            compactMode -> 1f
+            compactMode || animationStyle == LyricsAnimationStyle.NONE -> 1f
             animationStyle == LyricsAnimationStyle.APPLE && isActive && !entry.isBackground -> 1.035f
-            animationStyle == LyricsAnimationStyle.GLOW && isActive && !entry.isBackground -> 1.02f
+            animationStyle == LyricsAnimationStyle.GLOW && isActive && !entry.isBackground -> 1.045f
+            animationStyle == LyricsAnimationStyle.SLIDE && isActive && !entry.isBackground -> 1.03f
+            animationStyle == LyricsAnimationStyle.FADE && !isActive && !entry.isBackground -> 0.96f
+            animationStyle == LyricsAnimationStyle.KARAOKE && isActive && !entry.isBackground -> 1.02f
             else -> 1f
         },
-        animationSpec = if (animationStyle == LyricsAnimationStyle.NONE) snap()
-        else spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = when (animationStyle) {
+            LyricsAnimationStyle.NONE -> snap()
+            LyricsAnimationStyle.FADE -> tween(durationMillis = 680, easing = FastOutSlowInEasing)
+            LyricsAnimationStyle.SLIDE -> spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+            LyricsAnimationStyle.KARAOKE -> spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMedium)
+            else -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+        },
         label = "lineScale"
     )
 
-    val slideOffsetPx by animateFloatAsState(
+    val slideOffsetX by animateFloatAsState(
         targetValue = when {
-            compactMode || animationStyle != LyricsAnimationStyle.SLIDE -> 0f
-            isActive -> 0f
-            else -> -22f
+            compactMode || animationStyle != LyricsAnimationStyle.SLIDE || isActive -> 0f
+            entry.agent == "v2" || lyricsTextPosition == LyricsPosition.RIGHT -> 38f
+            lyricsTextPosition == LyricsPosition.CENTER -> 0f
+            else -> -38f
         },
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-        label = "lineSlideOffset"
+        animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
+        label = "lineSlideOffsetX"
+    )
+
+    val slideOffsetY by animateFloatAsState(
+        targetValue = when {
+            compactMode || isActive || entry.isBackground -> 0f
+            animationStyle == LyricsAnimationStyle.SLIDE -> (10f + (distanceFromCurrent.coerceIn(0, 4) * 3.5f))
+            animationStyle == LyricsAnimationStyle.FADE -> 12f
+            else -> 0f
+        },
+        animationSpec = when (animationStyle) {
+            LyricsAnimationStyle.FADE -> tween(durationMillis = 680, easing = FastOutSlowInEasing)
+            LyricsAnimationStyle.SLIDE -> spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+            else -> snap()
+        },
+        label = "lineSlideOffsetY"
     )
 
     val metroTextSize = if (compactMode) lyricsTextSize.coerceIn(12f, 22f) else (lyricsTextSize * 1.45f).coerceIn(16f, 56f)
@@ -343,7 +411,8 @@ fun MetroLyricsLine(
             modifier = itemModifier.graphicsLayer {
                 scaleX = lineScale
                 scaleY = lineScale
-                translationX = slideOffsetPx
+                translationX = slideOffsetX
+                translationY = slideOffsetY
             },
             horizontalAlignment = agentAlignment
         ) {
@@ -370,16 +439,26 @@ fun MetroLyricsLine(
                     animationStyle = animationStyle,
                 )
             } else {
-                val styledText = if (animationStyle == LyricsAnimationStyle.GLOW && isActive && !entry.isBackground) {
-                    lyricStyle.copy(
-                        shadow = Shadow(
-                            color = expressiveAccent.copy(alpha = 0.65f),
-                            offset = Offset.Zero,
-                            blurRadius = 22f,
+                val styledText = when {
+                    animationStyle == LyricsAnimationStyle.GLOW && isActive && !entry.isBackground -> {
+                        lyricStyle.copy(
+                            shadow = Shadow(
+                                color = expressiveAccent.copy(alpha = 0.82f),
+                                offset = Offset.Zero,
+                                blurRadius = 34f,
+                            )
                         )
-                    )
-                } else {
-                    lyricStyle
+                    }
+                    animationStyle == LyricsAnimationStyle.SLIDE && isActive && !entry.isBackground -> {
+                        lyricStyle.copy(
+                            shadow = Shadow(
+                                color = expressiveAccent.copy(alpha = 0.25f),
+                                offset = Offset(0f, 3f),
+                                blurRadius = 10f,
+                            )
+                        )
+                    }
+                    else -> lyricStyle
                 }
                 Text(
                     text = mainText,
@@ -712,9 +791,18 @@ private fun WordLevelCanvasLyrics(
         val glowStyle = remember(lyricStyle, expressiveAccent) {
             lyricStyle.copy(
                 shadow = Shadow(
-                    color = expressiveAccent.copy(alpha = 0.72f),
+                    color = expressiveAccent.copy(alpha = 0.85f),
                     offset = Offset.Zero,
-                    blurRadius = 24f,
+                    blurRadius = 18f,
+                )
+            )
+        }
+        val glowOuterStyle = remember(lyricStyle, expressiveAccent) {
+            lyricStyle.copy(
+                shadow = Shadow(
+                    color = expressiveAccent.copy(alpha = 0.55f),
+                    offset = Offset.Zero,
+                    blurRadius = 42f,
                 )
             )
         }
@@ -723,6 +811,18 @@ private fun WordLevelCanvasLyrics(
                 textMeasurer.measure(
                     text = mainText,
                     style = glowStyle,
+                    constraints = Constraints(minWidth = maxWidthPx, maxWidth = maxWidthPx),
+                    softWrap = true
+                )
+            } else {
+                null
+            }
+        }
+        val glowOuterLayoutResult = remember(mainText, maxWidthPx, glowOuterStyle, animationStyle) {
+            if (animationStyle == LyricsAnimationStyle.GLOW) {
+                textMeasurer.measure(
+                    text = mainText,
+                    style = glowOuterStyle,
                     constraints = Constraints(minWidth = maxWidthPx, maxWidth = maxWidthPx),
                     softWrap = true
                 )
@@ -938,8 +1038,15 @@ private fun WordLevelCanvasLyrics(
             val baseColor = expressiveAccent.copy(alpha = focusedAlpha)
             drawText(layoutResult, color = baseColor)
 
+            val glowPulse = if (animationStyle == LyricsAnimationStyle.GLOW) {
+                0.76f + 0.24f * sin(wallTime * 0.0042).toFloat()
+            } else 1f
+
             if (!anyUnsung && wordCount > 0) {
                 if (animationStyle == LyricsAnimationStyle.GLOW && glowLayoutResult != null) {
+                    glowOuterLayoutResult?.let {
+                        drawText(it, color = expressiveAccent.copy(alpha = 0.58f * glowPulse))
+                    }
                     drawText(glowLayoutResult, color = expressiveAccent)
                 } else {
                     drawText(layoutResult, color = expressiveAccent)
@@ -955,13 +1062,14 @@ private fun WordLevelCanvasLyrics(
 
                 val isCurrentWord = wIdx == activeWordIdx
                 val liftY = when (animationStyle) {
-                    LyricsAnimationStyle.KARAOKE -> if (isCurrentWord) -3.4f * sin(progress * PI.toFloat()) else 0f
+                    LyricsAnimationStyle.KARAOKE -> if (isCurrentWord) -5.4f * sin(progress * PI.toFloat()) else 0f
+                    LyricsAnimationStyle.GLOW -> if (isCurrentWord) -1.8f * sin(progress * PI.toFloat()) else 0f
                     LyricsAnimationStyle.METRO_LYRICS -> if (isCurrentWord) -2.2f * sin(progress * PI.toFloat()) else 0f
                     else -> 0f
                 }
                 val scaleAmt = when (animationStyle) {
-                    LyricsAnimationStyle.KARAOKE -> if (isCurrentWord && !wordIsHyphen[wIdx]) 1f + 0.045f * sin(progress * PI.toFloat()) else 1f
-                    LyricsAnimationStyle.GLOW -> if (isCurrentWord) 1f + 0.025f * sin(progress * PI.toFloat()) else 1f
+                    LyricsAnimationStyle.KARAOKE -> if (isCurrentWord && !wordIsHyphen[wIdx]) 1f + 0.06f * sin(progress * PI.toFloat()) else 1f
+                    LyricsAnimationStyle.GLOW -> if (isCurrentWord) 1f + 0.04f * sin(progress * PI.toFloat()) else 1f
                     else -> 1f
                 }
 
@@ -973,46 +1081,97 @@ private fun WordLevelCanvasLyrics(
                         layoutResult
                     }
 
+                    // Karaoke stage highlight pill + underline sweep + bouncing indicator ball
+                    if (animationStyle == LyricsAnimationStyle.KARAOKE && isCurrentWord) {
+                        val pillAlpha = (0.20f * sin(progress * PI.toFloat())).coerceIn(0f, 0.22f)
+                        drawRoundRect(
+                            color = expressiveAccent.copy(alpha = pillAlpha),
+                            topLeft = Offset(rect.left - 5f, rect.top + 1f + liftY),
+                            size = Size(width + 10f, (rect.bottom - rect.top).coerceAtLeast(4f) - 2f),
+                            cornerRadius = CornerRadius(10f, 10f),
+                        )
+                    }
+
                     if (isRtlText) {
                         val sweepLeft = if (progress >= 1f) rect.left - 2f else rect.right - width * progress
-                        val feather = if (progress >= 1f) 0f else (width * 0.22f).coerceAtLeast(4f)
+                        val feather = if (progress >= 1f || animationStyle == LyricsAnimationStyle.KARAOKE) 0f else (width * 0.24f).coerceAtLeast(5f)
                         withTransform({
                             if (liftY != 0f || scaleAmt != 1f) {
                                 translate(left = 0f, top = liftY)
                                 scale(scaleX = scaleAmt, scaleY = scaleAmt, pivot = Offset((rect.left + rect.right) / 2f, rect.bottom))
                             }
                         }) {
-                            clipRect(left = sweepLeft, top = rect.top - 6f, right = rect.right + 2f, bottom = rect.bottom + 6f) {
+                            clipRect(left = sweepLeft, top = rect.top - 8f, right = rect.right + 4f, bottom = rect.bottom + 8f) {
+                                if (animationStyle == LyricsAnimationStyle.GLOW && glowOuterLayoutResult != null) {
+                                    drawText(glowOuterLayoutResult, color = expressiveAccent.copy(alpha = 0.62f * glowPulse))
+                                }
                                 drawText(activeDrawLayout, color = expressiveAccent)
                             }
                             if (feather > 0f && progress < 1f) {
                                 val softLeft = (sweepLeft - feather).coerceAtLeast(rect.left)
                                 if (softLeft < sweepLeft) {
-                                    clipRect(left = softLeft, top = rect.top - 6f, right = sweepLeft, bottom = rect.bottom + 6f) {
-                                        drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.55f))
+                                    clipRect(left = softLeft, top = rect.top - 8f, right = sweepLeft, bottom = rect.bottom + 8f) {
+                                        drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.58f))
                                     }
                                 }
                             }
                         }
+                        if (animationStyle == LyricsAnimationStyle.KARAOKE) {
+                            val barLeft = if (progress >= 1f) rect.left else rect.right - width * progress
+                            drawRoundRect(
+                                color = expressiveAccent.copy(alpha = if (isCurrentWord) 0.95f else 0.55f),
+                                topLeft = Offset(barLeft, rect.bottom - 3f + liftY * 0.35f),
+                                size = Size((rect.right - barLeft).coerceAtLeast(1f), 4f),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            if (isCurrentWord && progress < 1f) {
+                                val bounceArc = sin(progress * PI.toFloat())
+                                drawCircle(
+                                    color = expressiveAccent,
+                                    radius = 5.5f,
+                                    center = Offset(barLeft, rect.top - 6f - bounceArc * 9f),
+                                )
+                            }
+                        }
                     } else {
                         val sweepRight = if (progress >= 1f) rect.right + 2f else rect.left + width * progress
-                        val feather = if (progress < 1f && animationStyle != LyricsAnimationStyle.KARAOKE) (width * 0.20f).coerceAtLeast(4f) else 0f
+                        val feather = if (progress < 1f && animationStyle != LyricsAnimationStyle.KARAOKE) (width * 0.24f).coerceAtLeast(5f) else 0f
                         withTransform({
                             if (liftY != 0f || scaleAmt != 1f) {
                                 translate(left = 0f, top = liftY)
                                 scale(scaleX = scaleAmt, scaleY = scaleAmt, pivot = Offset((rect.left + rect.right) / 2f, rect.bottom))
                             }
                         }) {
-                            clipRect(left = rect.left - 2f, top = rect.top - 6f, right = sweepRight, bottom = rect.bottom + 6f) {
+                            clipRect(left = rect.left - 4f, top = rect.top - 8f, right = sweepRight, bottom = rect.bottom + 8f) {
+                                if (animationStyle == LyricsAnimationStyle.GLOW && glowOuterLayoutResult != null) {
+                                    drawText(glowOuterLayoutResult, color = expressiveAccent.copy(alpha = 0.62f * glowPulse))
+                                }
                                 drawText(activeDrawLayout, color = expressiveAccent)
                             }
                             if (feather > 0f) {
                                 val featherRight = (sweepRight + feather).coerceAtMost(rect.right + 2f)
                                 if (featherRight > sweepRight) {
-                                    clipRect(left = sweepRight, top = rect.top - 6f, right = featherRight, bottom = rect.bottom + 6f) {
-                                        drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.52f))
+                                    clipRect(left = sweepRight, top = rect.top - 8f, right = featherRight, bottom = rect.bottom + 8f) {
+                                        drawText(layoutResult, color = expressiveAccent.copy(alpha = focusedAlpha + (1f - focusedAlpha) * 0.56f))
                                     }
                                 }
+                            }
+                        }
+                        if (animationStyle == LyricsAnimationStyle.KARAOKE) {
+                            val barWidth = (sweepRight - rect.left).coerceIn(1f, width)
+                            drawRoundRect(
+                                color = expressiveAccent.copy(alpha = if (isCurrentWord) 0.95f else 0.55f),
+                                topLeft = Offset(rect.left, rect.bottom - 3f + liftY * 0.35f),
+                                size = Size(barWidth, 4f),
+                                cornerRadius = CornerRadius(2f, 2f),
+                            )
+                            if (isCurrentWord && progress < 1f) {
+                                val bounceArc = sin(progress * PI.toFloat())
+                                drawCircle(
+                                    color = expressiveAccent,
+                                    radius = 5.5f,
+                                    center = Offset((rect.left + width * progress).coerceIn(rect.left, rect.right), rect.top - 6f - bounceArc * 9f),
+                                )
                             }
                         }
                     }

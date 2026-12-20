@@ -71,6 +71,9 @@ import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AnimatedAlbumArtworkKey
 import com.gumlaybeg.nimbletune.constants.ClassicItemsDesignKey
+import com.gumlaybeg.nimbletune.constants.EnableAppleMusicCanvasKey
+import com.gumlaybeg.nimbletune.constants.EnableArtistCanvasKey
+import com.gumlaybeg.nimbletune.constants.EnableAvidCanvasKey
 import com.gumlaybeg.nimbletune.constants.CustomBackgroundColorKey
 import com.gumlaybeg.nimbletune.constants.CustomPrimaryColorKey
 import com.gumlaybeg.nimbletune.constants.CustomSecondaryColorKey
@@ -771,6 +774,136 @@ fun AppearanceSettings(
                     checked = animatedAlbumArtwork,
                     onCheckedChange = onAnimatedAlbumArtworkChange,
                 )
+            }
+
+            FresnelHairlineDivider(insetStart = 54.dp)
+
+            // Artist canvas
+            val (enableArtistCanvas, onEnableArtistCanvasChange) = rememberPreference(
+                key = EnableArtistCanvasKey,
+                defaultValue = true
+            )
+            val (enableAppleMusicCanvas, onEnableAppleMusicCanvasChange) = rememberPreference(
+                key = EnableAppleMusicCanvasKey,
+                defaultValue = true
+            )
+            val (enableAvidCanvas, onEnableAvidCanvasChange) = rememberPreference(
+                key = EnableAvidCanvasKey,
+                defaultValue = true
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                        onClick = { onEnableArtistCanvasChange(!enableArtistCanvas) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 13.dp)
+                    .testTag("artist_canvas_setting_row"),
+            ) {
+                Box(modifier = Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.user_rounded_linear),
+                        contentDescription = null,
+                        tint = fresnelColors.accent,
+                        modifier = Modifier.size(21.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(
+                        text = stringResource(R.string.artist_canvas_title),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            color = fresnelColors.content,
+                            fontWeight = FontWeight.Normal,
+                        ),
+                    )
+                    Text(
+                        text = stringResource(R.string.artist_canvas_desc),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = fresnelColors.secondaryContent,
+                        ),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
+                ModernSwitch(
+                    checked = enableArtistCanvas,
+                    onCheckedChange = onEnableArtistCanvasChange,
+                )
+            }
+
+            AnimatedVisibility(visible = enableArtistCanvas) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    FresnelHairlineDivider(insetStart = 54.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                                onClick = { onEnableAppleMusicCanvasChange(!enableAppleMusicCanvas) },
+                            )
+                            .padding(start = 54.dp, end = 16.dp, top = 11.dp, bottom = 11.dp)
+                            .testTag("artist_canvas_apple_row"),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.artist_canvas_apple_title),
+                                style = MaterialTheme.typography.bodyMedium.copy(color = fresnelColors.content),
+                            )
+                            Text(
+                                text = stringResource(R.string.artist_canvas_apple_desc),
+                                style = MaterialTheme.typography.bodySmall.copy(color = fresnelColors.secondaryContent),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        ModernSwitch(
+                            checked = enableAppleMusicCanvas,
+                            onCheckedChange = onEnableAppleMusicCanvasChange,
+                        )
+                    }
+                    FresnelHairlineDivider(insetStart = 54.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = ripple(color = fresnelColors.content.copy(alpha = 0.08f)),
+                                onClick = { onEnableAvidCanvasChange(!enableAvidCanvas) },
+                            )
+                            .padding(start = 54.dp, end = 16.dp, top = 11.dp, bottom = 11.dp)
+                            .testTag("artist_canvas_avid_row"),
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.artist_canvas_avid_title),
+                                style = MaterialTheme.typography.bodyMedium.copy(color = fresnelColors.content),
+                            )
+                            Text(
+                                text = stringResource(R.string.artist_canvas_avid_desc),
+                                style = MaterialTheme.typography.bodySmall.copy(color = fresnelColors.secondaryContent),
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        ModernSwitch(
+                            checked = enableAvidCanvas,
+                            onCheckedChange = onEnableAvidCanvasChange,
+                        )
+                    }
+                }
             }
 
             FresnelHairlineDivider(insetStart = 54.dp)
