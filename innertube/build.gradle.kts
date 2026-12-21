@@ -23,11 +23,6 @@ kotlin {
     jvmToolchain(21)
 }
 
-// Disable AAR metadata compileSdk checks forced by upstream libraries
-tasks.matching { it.name.contains("AarMetadata") }.configureEach {
-    enabled = false
-}
-
 val kotlinVersion = libs.versions.kotlin.get()
 configurations.configureEach {
     resolutionStrategy.eachDependency {
