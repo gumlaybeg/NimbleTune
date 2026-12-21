@@ -23,8 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
-import okhttp3.internal.toImmutableList
 import timber.log.Timber
+import java.util.Collections
 import java.util.PriorityQueue
 import kotlin.math.max
 import kotlin.math.min
@@ -691,7 +691,7 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
     /**
      * Get all copy of all queues
      */
-    fun getAllQueues() = masterQueues.toImmutableList()
+    fun getAllQueues(): List<MultiQueueObject> = Collections.unmodifiableList(masterQueues.toList())
 
 
     /**
