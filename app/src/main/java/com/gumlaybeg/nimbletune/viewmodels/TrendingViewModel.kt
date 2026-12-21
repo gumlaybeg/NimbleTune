@@ -29,6 +29,7 @@ import com.music.innertube.models.ArtistItem
 import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
+import com.music.innertube.models.WatchEndpoint.WatchEndpointMusicSupportedConfigs.WatchEndpointMusicConfig.Companion.MUSIC_VIDEO_TYPE_ATV
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -38,11 +39,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import java.text.Normalizer
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 enum class TrendingTab {
@@ -79,8 +81,8 @@ class TrendingViewModel @Inject constructor(
     val resolvingItemId = MutableStateFlow<String?>(null)
     val isResolvingChartQueue = MutableStateFlow(false)
 
-    private val _songMatchCache = mutableMapOf<String, SongItem>()
-    private val _artistMatchCache = mutableMapOf<String, ArtistItem>()
+    private val _songMatchCache = ConcurrentHashMap<String, SongItem>()
+    private val _artistMatchCache = ConcurrentHashMap<String, ArtistItem>()
     private var loadJob: Job? = null
 
     init {
@@ -195,22 +197,268 @@ class TrendingViewModel @Inject constructor(
         loadJob = currentJob
     }
 
+    private fun songCacheKey(song: AppleTrendingSong): String =
+        "${selectedCountry.value}:${song.id}:${song.title}:${song.artistName}"
+
+    private fun normalizeMatchText(raw: String): String {
+        if (raw.isBlank()) return ""
+        val decomposed = Normalizer.normalize(raw, Normalizer.Form.NFD)
+            .replace(DIACRITICS_REGEX, "")
+        return decomposed
+            .lowercase(Locale.ROOT)
+            .replace("&", " and ")
+            .replace("'", "")
+            .replace("\u2019", "")
+            .replace(NON_ALNUM_REGEX, " ")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+    }
+
+    private fun stripAppleTitleDecorations(title: String): String {
+        return title
+            .replace(FEAT_BRACKET_REGEX, " ")
+            .replace(FROM_BRACKET_REGEX, " ")
+            .replace(SINGLE_EP_SUFFIX_REGEX, "")
+            .replace(FEAT_TRAILING_REGEX, "")
+            .replace(MULTI_SPACE_REGEX, " ")
+            .trim()
+            .ifBlank { title.trim() }
+    }
+
+    private fun splitArtistNames(rawArtist: String): List<String> {
+        val trimmed = rawArtist.trim()
+        if (trimmed.isBlank()) return emptyList()
+        val split = trimmed
+            .replace(TOPIC_SUFFIX_REGEX, "")
+            .split(ARTIST_SPLIT_REGEX)
+            .map { normalizeMatchText(it) }
+            .filter { it.isNotBlank() }
+        val full = normalizeMatchText(trimmed.replace(TOPIC_SUFFIX_REGEX, ""))
+        return buildList {
+            addAll(split)
+            if (full.isNotBlank() && full !in this) add(full)
+        }.distinct()
+    }
+
+    private fun extractVersionTags(title: String): Set<String> {
+        val norm = normalizeMatchText(title)
+        if (norm.isBlank()) return emptySet()
+        val tags = HashSet<String>()
+        VERSION_TAG_KEYWORDS.forEach { tag ->
+            if (norm.contains(tag)) tags.add(tag)
+        }
+        return tags
+    }
+
+    private fun scoreSongCandidate(
+        song: AppleTrendingSong,
+        candidate: SongItem,
+    ): Int {
+        if (candidate.id.startsWith("ytp_")) return -50_000
+
+        var score = 0
+        if (candidate.isPremiumOnly) score -= 1_800
+
+        val targetFull = normalizeMatchText(song.title)
+        val targetCore = normalizeMatchText(stripAppleTitleDecorations(song.title))
+        val candFull = normalizeMatchText(candidate.title)
+        val candCore = normalizeMatchText(stripAppleTitleDecorations(candidate.title))
+
+        if (candCore.isBlank() && candFull.isBlank()) return -50_000
+
+        // Penalize karaoke / soundalike / unwanted remixes & covers unless requested in source title.
+        val candNormForSpam = " $candFull "
+        if (SPAM_PHRASES.any { candNormForSpam.contains(it) }) {
+            score -= 6_000
+        }
+        val targetTags = extractVersionTags(song.title)
+        val candTags = extractVersionTags(candidate.title)
+        val unwantedTags = candTags - targetTags
+        if (unwantedTags.isNotEmpty()) {
+            score -= 2_600 * unwantedTags.size
+        }
+        val missingRequestedTags = targetTags - candTags
+        if (missingRequestedTags.isNotEmpty()) {
+            score -= 600 * missingRequestedTags.size
+        }
+
+        // Title similarity.
+        val targetTokens = targetCore.split(' ').filter { it.length >= 2 || targetCore.length <= 4 }.toSet()
+        val candTokens = candCore.split(' ').filter { it.length >= 2 || candCore.length <= 4 }.toSet()
+        val commonTokens = targetTokens.intersect(candTokens)
+
+        when {
+            candFull == targetFull || candCore == targetCore -> score += 1_400
+            targetCore.isNotBlank() && candCore.startsWith("$targetCore ") -> score += 850
+            candCore.isNotBlank() && targetCore.startsWith("$candCore ") -> score += 700
+            targetCore.length >= 4 && candCore.contains(targetCore) -> score += 550
+            candCore.length >= 4 && targetCore.contains(candCore) -> score += 450
+        }
+
+        if (targetTokens.isNotEmpty()) {
+            val recall = commonTokens.size.toFloat() / targetTokens.size.toFloat()
+            val precision = if (candTokens.isNotEmpty()) {
+                commonTokens.size.toFloat() / candTokens.size.toFloat()
+            } else {
+                0f
+            }
+            score += (recall * 500f).toInt()
+            score += (precision * 250f).toInt()
+            val missingTokens = targetTokens.size - commonTokens.size
+            score -= missingTokens * 420
+            if (commonTokens.isEmpty()) {
+                score -= 5_000
+            }
+        }
+
+        // Artist verification.
+        val targetArtists = splitArtistNames(song.artistName)
+        val primaryTargetArtist = targetArtists.firstOrNull().orEmpty()
+        val candArtists = candidate.artists
+            .flatMap { splitArtistNames(it.name) }
+            .distinct()
+        val candArtistTokens = candArtists.flatMap { it.split(' ') }.filter { it.length >= 2 }.toSet()
+        val candTitleAndArtists = "$candFull ${candArtists.joinToString(" ")}"
+
+        var artistMatchScore = 0
+        if (primaryTargetArtist.isNotBlank()) {
+            artistMatchScore = when {
+                candArtists.any { it == primaryTargetArtist } -> 1_100
+                candArtists.any {
+                    it.contains(primaryTargetArtist) ||
+                        (it.length >= 3 && primaryTargetArtist.contains(it))
+                } -> 820
+                else -> {
+                    val primaryTokens = primaryTargetArtist.split(' ').filter { it.length >= 2 }.toSet()
+                    val matchedPrimaryTokens = primaryTokens.intersect(candArtistTokens)
+                    when {
+                        primaryTokens.isNotEmpty() && matchedPrimaryTokens.size == primaryTokens.size -> 750
+                        matchedPrimaryTokens.isNotEmpty() -> 420
+                        candTitleAndArtists.contains(primaryTargetArtist) -> 320
+                        else -> 0
+                    }
+                }
+            }
+        }
+
+        val secondaryMatched = targetArtists.drop(1).any { sec ->
+            candArtists.any { it == sec || it.contains(sec) } || candTitleAndArtists.contains(sec)
+        }
+        if (artistMatchScore == 0 && secondaryMatched) {
+            artistMatchScore = 450
+        } else if (secondaryMatched) {
+            artistMatchScore += 180
+        }
+
+        if (targetArtists.isNotEmpty() && artistMatchScore == 0) {
+            // Candidate has zero artist match with the chart entry.
+            score -= 2_800
+        } else {
+            score += artistMatchScore
+        }
+
+        // Prefer official ATV audio tracks and plausible track lengths.
+        if (candidate.musicVideoType == MUSIC_VIDEO_TYPE_ATV) {
+            score += 140
+        } else if (!candidate.isVideoSong) {
+            score += 80
+        }
+        candidate.duration?.let { sec ->
+            if (sec in 45..900) score += 40
+            else if (sec < 30) score -= 400
+        }
+
+        return score
+    }
+
     private suspend fun resolveSongOnYouTube(song: AppleTrendingSong): SongItem? {
-        _songMatchCache[song.id]?.let { return it }
-        val query = "${song.title} ${song.artistName}"
-        val songFiltered = withContext(Dispatchers.IO) {
-            YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
-                ?.filterIsInstance<SongItem>()
-                ?.firstOrNull()
+        val cacheKey = songCacheKey(song)
+        _songMatchCache[cacheKey]?.takeUnless { it.id.startsWith("ytp_") }?.let { return it }
+
+        val cleanTitle = stripAppleTitleDecorations(song.title)
+        val primaryArtistRaw = song.artistName
+            .replace(TOPIC_SUFFIX_REGEX, "")
+            .split(ARTIST_SPLIT_REGEX)
+            .firstOrNull()
+            ?.trim()
+            ?.ifBlank { song.artistName.trim() }
+            ?: song.artistName.trim()
+
+        val primaryQuery = listOf(song.title.trim(), song.artistName.trim())
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+        val cleanQuery = listOf(cleanTitle, primaryArtistRaw)
+            .filter { it.isNotBlank() }
+            .joinToString(" ")
+
+        val collected = LinkedHashMap<String, SongItem>()
+        fun collectAll(items: List<SongItem>?) {
+            items?.forEach { item ->
+                if (!item.id.startsWith("ytp_") && !collected.containsKey(item.id)) {
+                    collected[item.id] = item
+                }
+            }
         }
-        val match = songFiltered ?: withContext(Dispatchers.IO) {
-            YouTube.searchSummary(query).getOrNull()?.summaries
-                ?.flatMap { it.items }
-                ?.filterIsInstance<SongItem>()
-                ?.firstOrNull()
+
+        fun bestScored(): Pair<SongItem, Int>? =
+            collected.values
+                .map { it to scoreSongCandidate(song, it) }
+                .maxByOrNull { it.second }
+
+        // Pass 1: clean query on FILTER_SONG (avoids "(feat. ...)" hurting YTM ranking).
+        val firstPass = withContext(Dispatchers.IO) {
+            YouTube.search(cleanQuery, YouTube.SearchFilter.FILTER_SONG)
+                .getOrNull()?.items?.filterIsInstance<SongItem>()
         }
+        collectAll(firstPass)
+
+        val currentBest = bestScored()
+        if (currentBest != null && currentBest.second >= 2_200 && !currentBest.first.isPremiumOnly) {
+            _songMatchCache[cacheKey] = currentBest.first
+            return currentBest.first
+        }
+
+        // Pass 2: run unfiltered searchSummary + full query FILTER_SONG if confidence is low.
+        val (summaryItems, fullQuerySongs) = withContext(Dispatchers.IO) {
+            coroutineScope {
+                val summaryDeferred = async {
+                    YouTube.searchSummary(cleanQuery).getOrNull()?.summaries
+                        ?.flatMap { it.items }
+                        ?.filterIsInstance<SongItem>()
+                }
+                val fullDeferred = if (primaryQuery != cleanQuery) {
+                    async {
+                        YouTube.search(primaryQuery, YouTube.SearchFilter.FILTER_SONG)
+                            .getOrNull()?.items?.filterIsInstance<SongItem>()
+                    }
+                } else {
+                    null
+                }
+                summaryDeferred.await() to fullDeferred?.await()
+            }
+        }
+        collectAll(summaryItems)
+        collectAll(fullQuerySongs)
+
+        val afterPass2 = bestScored()
+        if (afterPass2 != null && afterPass2.second >= 1_200 && !afterPass2.first.isPremiumOnly) {
+            _songMatchCache[cacheKey] = afterPass2.first
+            return afterPass2.first
+        }
+
+        // Pass 3: FILTER_VIDEO fallback for releases only uploaded as official videos/audios.
+        val videoSongs = withContext(Dispatchers.IO) {
+            YouTube.search(cleanQuery, YouTube.SearchFilter.FILTER_VIDEO)
+                .getOrNull()?.items?.filterIsInstance<SongItem>()
+        }
+        collectAll(videoSongs)
+
+        val finalBest = bestScored()
+        val match = finalBest
+            ?.takeIf { it.second > -1_000 }
+            ?.first
         if (match != null) {
-            _songMatchCache[song.id] = match
+            _songMatchCache[cacheKey] = match
         }
         return match
     }
@@ -224,10 +472,10 @@ class TrendingViewModel @Inject constructor(
                 if (matched != null) {
                     playerConnection.playQueue(
                         YouTubeQueue(
-                            endpoint = matched.endpoint ?: WatchEndpoint(videoId = matched.id),
-                            preloadItem = matched.toMediaMetadata()
+                            endpoint = WatchEndpoint(videoId = matched.id),
+                            preloadItem = matched.toMediaMetadata(),
                         ),
-                        title = "${context.getString(R.string.trending)} • Apple Music"
+                        title = "${context.getString(R.string.trending)} • Apple Music",
                     )
                 } else {
                     Toast.makeText(context, R.string.trending_not_found, Toast.LENGTH_SHORT).show()
@@ -396,5 +644,50 @@ class TrendingViewModel @Inject constructor(
                 resolvingItemId.value = null
             }
         }
+    }
+
+    private companion object {
+        val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+        val NON_ALNUM_REGEX = Regex("[^\\p{L}\\p{N}]+")
+        val MULTI_SPACE_REGEX = Regex("\\s+")
+        val TOPIC_SUFFIX_REGEX = Regex("\\s*-\\s*Topic$", RegexOption.IGNORE_CASE)
+        val FEAT_BRACKET_REGEX = Regex("""\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring|with)\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE)
+        val FROM_BRACKET_REGEX = Regex("""\s*[\(\[]\s*from\b[^\)\]]*[\)\]]""", RegexOption.IGNORE_CASE)
+        val SINGLE_EP_SUFFIX_REGEX = Regex("""\s*-\s*(?:Single|EP)\s*$""", RegexOption.IGNORE_CASE)
+        val FEAT_TRAILING_REGEX = Regex("""\s+(?:feat\.?|ft\.?|featuring)\s+.*$""", RegexOption.IGNORE_CASE)
+        val ARTIST_SPLIT_REGEX = Regex("""\s*(?:,|&|×|\bfeat\.?|\bft\.?|\bfeaturing|\bwith)\s*|\s+x\s+""", RegexOption.IGNORE_CASE)
+
+        val VERSION_TAG_KEYWORDS = listOf(
+            "remix",
+            "cover",
+            "karaoke",
+            "instrumental",
+            "tribute",
+            "parody",
+            "slowed",
+            "sped up",
+            "speed up",
+            "reverb",
+            "nightcore",
+            "8d",
+            "acapella",
+            "a cappella",
+            "live",
+            "acoustic",
+            "mashup",
+            "lofi",
+            "lo fi",
+            "piano version",
+            "guitar cover",
+            "ringtone",
+        )
+
+        val SPAM_PHRASES = listOf(
+            " tribute to ",
+            " originally performed by ",
+            " in the style of ",
+            " made famous by ",
+            " karaoke version ",
+        )
     }
 }

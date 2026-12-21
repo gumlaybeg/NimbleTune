@@ -2,6 +2,11 @@ package com.gumlaybeg.nimbletune.ui.screens.settings
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,28 +45,39 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.navigation.NavController
 import com.gumlaybeg.nimbletune.LocalPlayerAwareWindowInsets
 import com.gumlaybeg.nimbletune.R
@@ -617,7 +633,6 @@ fun LyricsSettings(
                     ) {
                         SettingsBadgeIcon(
                             iconRes = R.drawable.solar_sort,
-                            tint = Color(0xFFFA2D48),
                         )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -648,66 +663,19 @@ fun LyricsSettings(
                     }
 
                     if (enabledProvidersInOrder.isNotEmpty()) {
-                        Spacer(Modifier.height(12.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            enabledProvidersInOrder.take(3).forEachIndexed { idx, provider ->
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = if (idx == 0) {
-                                        fresnelColors.accent.copy(alpha = if (fresnelColors.isDark) 0.18f else 0.11f)
-                                    } else {
-                                        fresnelColors.systemGray5
-                                    },
-                                    modifier = Modifier.weight(1f, fill = false),
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                    ) {
-                                        Text(
-                                            text = "${idx + 1}",
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                            ),
-                                            color = if (idx == 0) fresnelColors.accent else fresnelColors.secondaryContent,
-                                        )
-                                        Text(
-                                            text = provider.displayName,
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Medium,
-                                            ),
-                                            color = fresnelColors.content,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
-                                    }
-                                }
-                            }
+                        Spacer(Modifier.height(10.dp))
+                        val orderSummary = buildString {
+                            append(enabledProvidersInOrder.take(3).joinToString(" · ") { it.displayName })
                             val remaining = enabledProvidersInOrder.size - 3
-                            if (remaining > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(999.dp),
-                                    color = fresnelColors.systemGray5,
-                                ) {
-                                    Text(
-                                        text = "+$remaining",
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = fresnelColors.secondaryContent,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    )
-                                }
-                            }
+                            if (remaining > 0) append(" +$remaining")
                         }
+                        Text(
+                            text = orderSummary,
+                            style = IosTypography.caption1,
+                            color = fresnelColors.tertiaryContent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 
@@ -715,7 +683,6 @@ fun LyricsSettings(
 
                 SettingsToggleRow(
                     iconRes = R.drawable.solar_folder,
-                    iconTint = Color(0xFF0A84FF),
                     title = stringResource(R.string.lyrics_prefer_local),
                     subtitle = stringResource(R.string.lyrics_prefer_local_description),
                     checked = preferLocalLyric,
@@ -723,7 +690,7 @@ fun LyricsSettings(
                 )
             }
 
-            // Section 2: Appearance with live preview card + inline alignment control.
+            // Section 2: Appearance with live animated preview card + inline alignment control.
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Appearance",
@@ -740,12 +707,13 @@ fun LyricsSettings(
                     fontSizeSp = lyricFontSize,
                     position = lyricsPosition,
                     animationStyle = lyricsAnimationStyle,
+                    multiline = multilineLrc,
+                    trimWhitespace = lyricTrim,
                 )
 
                 FresnelGroupedSection {
                     SettingsValueRow(
                         iconRes = R.drawable.solar_magic_wand,
-                        iconTint = Color(0xFFAF52DE),
                         title = "Animation style",
                         value = lyricsAnimationStyle.displayLabel(),
                         onClick = { showAnimationStyleDialog = true },
@@ -755,7 +723,6 @@ fun LyricsSettings(
 
                     SettingsValueRow(
                         iconRes = R.drawable.solar_font,
-                        iconTint = Color(0xFFFF9500),
                         title = stringResource(R.string.lyrics_font),
                         value = when (lyricsFont) {
                             LyricsFont.SYSTEM -> stringResource(R.string.lyrics_font_system)
@@ -770,7 +737,6 @@ fun LyricsSettings(
 
                     SettingsValueRow(
                         iconRes = R.drawable.solar_text,
-                        iconTint = Color(0xFF30B0C7),
                         title = stringResource(R.string.lyrics_font_Size),
                         value = "$lyricFontSize sp",
                         onClick = { showFontSizeDialog = true },
@@ -787,7 +753,6 @@ fun LyricsSettings(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SettingsBadgeIcon(
                                 iconRes = R.drawable.solar_align_left,
-                                tint = Color(0xFF34C759),
                             )
                             Spacer(Modifier.width(12.dp))
                             Text(
@@ -811,7 +776,6 @@ fun LyricsSettings(
             ) {
                 SettingsToggleRow(
                     iconRes = R.drawable.solar_list,
-                    iconTint = Color(0xFF5856D6),
                     title = stringResource(R.string.lyrics_multiline_title),
                     subtitle = stringResource(R.string.lyrics_multiline_description),
                     checked = multilineLrc,
@@ -822,7 +786,6 @@ fun LyricsSettings(
 
                 SettingsToggleRow(
                     iconRes = R.drawable.solar_cut,
-                    iconTint = Color(0xFF64D2FF),
                     title = stringResource(R.string.lyrics_trim_title),
                     subtitle = null,
                     checked = lyricTrim,
@@ -842,15 +805,31 @@ fun LyricsSettings(
     }
 }
 
+private data class PreviewLyricLine(
+    val text: String,
+    val startMs: Long,
+    val endMs: Long,
+)
+
+private val PREVIEW_LYRIC_LINES = listOf(
+    PreviewLyricLine("Never gonna give you up", 0L, 2100L),
+    PreviewLyricLine("Never gonna let you down", 2100L, 4200L),
+    PreviewLyricLine("Never gonna run around and desert you", 4200L, 6700L),
+    PreviewLyricLine("Never gonna make you cry", 6700L, 8800L),
+)
+private const val PREVIEW_LOOP_DURATION_MS = 8800L
+
 @Composable
 private fun LyricsLivePreviewCard(
     lyricsFont: LyricsFont,
     fontSizeSp: Int,
     position: LyricsPosition,
     animationStyle: LyricsAnimationStyle,
+    multiline: Boolean,
+    trimWhitespace: Boolean,
 ) {
     val fontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) }
-    val previewSize = fontSizeSp.coerceIn(15, 25).toFloat()
+    val previewSize = fontSizeSp.coerceIn(14, 22).toFloat()
     val letterSpacing = remember(lyricsFont, previewSize) {
         if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(previewSize) else TextUnit.Unspecified
     }
@@ -859,27 +838,39 @@ private fun LyricsLivePreviewCard(
         LyricsPosition.CENTER -> TextAlign.Center
         LyricsPosition.RIGHT -> TextAlign.End
     }
-    val shape = RoundedCornerShape(18.dp)
+    val transformOrigin = when (position) {
+        LyricsPosition.LEFT -> TransformOrigin(0f, 0.5f)
+        LyricsPosition.CENTER -> TransformOrigin(0.5f, 0.5f)
+        LyricsPosition.RIGHT -> TransformOrigin(1f, 0.5f)
+    }
 
+    var playbackPosMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(animationStyle) {
+        val startNs = System.nanoTime()
+        while (true) {
+            withFrameNanos { frameNs ->
+                playbackPosMs = ((frameNs - startNs) / 1_000_000L) % PREVIEW_LOOP_DURATION_MS
+            }
+        }
+    }
+
+    val activeIndex = remember(playbackPosMs) {
+        PREVIEW_LYRIC_LINES.indexOfFirst { playbackPosMs in it.startMs until it.endMs }
+            .takeIf { it >= 0 } ?: 0
+    }
+
+    val shape = RoundedCornerShape(18.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        Color(0xFF1D1E2C),
-                        Color(0xFF2B1C34),
-                        Color(0xFF1B2430),
-                    ),
-                ),
-            )
-            .border(0.5.dp, Color.White.copy(alpha = 0.12f), shape)
+            .background(Color(0xFF161618))
+            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
             .padding(horizontal = 18.dp, vertical = 16.dp),
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(if (trimWhitespace) 4.dp else 7.dp),
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -893,52 +884,203 @@ private fun LyricsLivePreviewCard(
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.8.sp,
                     ),
-                    color = Color.White.copy(alpha = 0.56f),
+                    color = Color.White.copy(alpha = 0.50f),
                 )
-                Surface(
-                    shape = RoundedCornerShape(999.dp),
-                    color = Color.White.copy(alpha = 0.14f),
-                ) {
-                    Text(
-                        text = "${animationStyle.displayLabel()} · $fontSizeSp sp",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = Color.White.copy(alpha = 0.90f),
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                    )
-                }
+                Text(
+                    text = "${animationStyle.displayLabel()} · $fontSizeSp sp",
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    color = Color.White.copy(alpha = 0.58f),
+                )
             }
 
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(2.dp))
 
-            Text(
-                text = "Turn up the night",
-                fontFamily = fontFamily,
-                fontSize = previewSize.sp,
-                lineHeight = (previewSize * 1.24f).sp,
-                letterSpacing = letterSpacing,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                textAlign = textAlign,
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = "Feel every word in sync",
-                fontFamily = fontFamily,
-                fontSize = (previewSize * 0.88f).sp,
-                lineHeight = (previewSize * 1.15f).sp,
-                letterSpacing = letterSpacing,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White.copy(alpha = 0.42f),
-                textAlign = textAlign,
-                modifier = Modifier.fillMaxWidth(),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            PREVIEW_LYRIC_LINES.forEachIndexed { index, line ->
+                val isActive = index == activeIndex
+                val distance = kotlin.math.abs(index - activeIndex)
+                val targetAlpha = when {
+                    isActive -> 1f
+                    animationStyle == LyricsAnimationStyle.NONE -> 0.36f
+                    animationStyle == LyricsAnimationStyle.FADE -> when (distance) {
+                        1 -> 0.32f
+                        else -> 0.15f
+                    }
+                    animationStyle == LyricsAnimationStyle.GLOW -> when (distance) {
+                        1 -> 0.24f
+                        else -> 0.13f
+                    }
+                    else -> when (distance) {
+                        1 -> 0.34f
+                        else -> 0.18f
+                    }
+                }
+                val lineAlpha by animateFloatAsState(
+                    targetValue = targetAlpha,
+                    animationSpec = when (animationStyle) {
+                        LyricsAnimationStyle.NONE -> snap()
+                        LyricsAnimationStyle.FADE -> tween(durationMillis = 620, easing = FastOutSlowInEasing)
+                        LyricsAnimationStyle.GLOW -> tween(durationMillis = 460, easing = FastOutSlowInEasing)
+                        LyricsAnimationStyle.SLIDE -> tween(durationMillis = 340, easing = FastOutSlowInEasing)
+                        else -> tween(durationMillis = 280)
+                    },
+                    label = "previewLineAlpha_$index",
+                )
+                val lineScale by animateFloatAsState(
+                    targetValue = when {
+                        animationStyle == LyricsAnimationStyle.NONE -> 1f
+                        animationStyle == LyricsAnimationStyle.APPLE && isActive -> 1.045f
+                        animationStyle == LyricsAnimationStyle.GLOW && isActive -> 1.04f
+                        animationStyle == LyricsAnimationStyle.SLIDE && isActive -> 1.03f
+                        animationStyle == LyricsAnimationStyle.KARAOKE && isActive -> 1.02f
+                        animationStyle == LyricsAnimationStyle.FADE && !isActive -> 0.96f
+                        else -> 1f
+                    },
+                    animationSpec = when (animationStyle) {
+                        LyricsAnimationStyle.NONE -> snap()
+                        LyricsAnimationStyle.FADE -> tween(durationMillis = 620, easing = FastOutSlowInEasing)
+                        LyricsAnimationStyle.SLIDE -> spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+                        else -> spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow)
+                    },
+                    label = "previewLineScale_$index",
+                )
+                val slideX by animateFloatAsState(
+                    targetValue = when {
+                        animationStyle != LyricsAnimationStyle.SLIDE || isActive -> 0f
+                        position == LyricsPosition.RIGHT -> 26f
+                        position == LyricsPosition.CENTER -> 0f
+                        else -> -26f
+                    },
+                    animationSpec = spring(dampingRatio = 0.76f, stiffness = Spring.StiffnessMediumLow),
+                    label = "previewSlideX_$index",
+                )
+                val slideY by animateFloatAsState(
+                    targetValue = when {
+                        isActive -> 0f
+                        animationStyle == LyricsAnimationStyle.SLIDE -> 8f
+                        animationStyle == LyricsAnimationStyle.FADE -> 6f
+                        else -> 0f
+                    },
+                    animationSpec = when (animationStyle) {
+                        LyricsAnimationStyle.FADE -> tween(durationMillis = 620, easing = FastOutSlowInEasing)
+                        LyricsAnimationStyle.SLIDE -> spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+                        else -> snap()
+                    },
+                    label = "previewSlideY_$index",
+                )
+
+                val lineProgress = if (isActive) {
+                    ((playbackPosMs - line.startMs).toFloat() / (line.endMs - line.startMs).coerceAtLeast(1L)).coerceIn(0f, 1f)
+                } else 0f
+
+                val glowAlpha = if (animationStyle == LyricsAnimationStyle.GLOW && isActive) {
+                    0.55f + 0.35f * sin(lineProgress * PI.toFloat() * 2f)
+                } else 0f
+
+                val baseStyle = TextStyle(
+                    fontFamily = fontFamily,
+                    fontSize = previewSize.sp,
+                    lineHeight = (previewSize * (if (trimWhitespace) 1.15f else 1.24f)).sp,
+                    letterSpacing = letterSpacing,
+                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                    textAlign = textAlign,
+                    shadow = when {
+                        animationStyle == LyricsAnimationStyle.GLOW && isActive -> Shadow(
+                            color = Color.White.copy(alpha = glowAlpha),
+                            offset = Offset.Zero,
+                            blurRadius = 24f,
+                        )
+                        animationStyle == LyricsAnimationStyle.SLIDE && isActive -> Shadow(
+                            color = Color.White.copy(alpha = 0.22f),
+                            offset = Offset(0f, 2f),
+                            blurRadius = 8f,
+                        )
+                        else -> null
+                    },
+                )
+
+                val usesWordSweep = isActive && (
+                    animationStyle == LyricsAnimationStyle.METRO_LYRICS ||
+                        animationStyle == LyricsAnimationStyle.APPLE ||
+                        animationStyle == LyricsAnimationStyle.KARAOKE ||
+                        animationStyle == LyricsAnimationStyle.GLOW
+                    )
+
+                val renderedText = remember(line.text, lineProgress, animationStyle, isActive, lineAlpha, previewSize) {
+                    if (!usesWordSweep) {
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(color = Color.White.copy(alpha = lineAlpha))) {
+                                append(line.text)
+                            }
+                        }
+                    } else {
+                        val words = line.text.split(' ')
+                        val wordCount = words.size.coerceAtLeast(1)
+                        buildAnnotatedString {
+                            words.forEachIndexed { wIdx, word ->
+                                if (wIdx > 0) append(" ")
+                                val wStart = wIdx.toFloat() / wordCount
+                                val wEnd = (wIdx + 1).toFloat() / wordCount
+                                val wProg = ((lineProgress - wStart) / (wEnd - wStart).coerceAtLeast(0.01f)).coerceIn(0f, 1f)
+                                val isCurrentWord = wProg > 0f && wProg < 1f
+
+                                if (animationStyle == LyricsAnimationStyle.METRO_LYRICS && isCurrentWord) {
+                                    // Per-character sweep within the active word for crisp MetroLyrics feedback
+                                    val chars = word.length.coerceAtLeast(1)
+                                    word.forEachIndexed { cIdx, ch ->
+                                        val cProg = ((wProg * chars) - cIdx).coerceIn(0f, 1f)
+                                        val chAlpha = 0.42f + 0.58f * cProg
+                                        val popScale = (1f + 0.06f * sin(cProg * PI.toFloat()))
+                                        withStyle(
+                                            SpanStyle(
+                                                color = Color.White.copy(alpha = chAlpha),
+                                                fontSize = (previewSize * popScale).sp,
+                                            )
+                                        ) {
+                                            append(ch)
+                                        }
+                                    }
+                                } else if (animationStyle == LyricsAnimationStyle.KARAOKE) {
+                                    val wordAlpha = if (wProg >= 1f) 1f else if (wProg > 0f) 0.55f + 0.45f * wProg else 0.40f
+                                    withStyle(
+                                        SpanStyle(
+                                            color = Color.White.copy(alpha = wordAlpha),
+                                            background = if (isCurrentWord) Color.White.copy(alpha = 0.16f) else Color.Transparent,
+                                        )
+                                    ) {
+                                        append(word)
+                                    }
+                                } else {
+                                    val wordAlpha = 0.40f + 0.60f * wProg
+                                    withStyle(
+                                        SpanStyle(color = Color.White.copy(alpha = wordAlpha))
+                                    ) {
+                                        append(word)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    text = renderedText,
+                    style = baseStyle,
+                    maxLines = if (multiline) 2 else 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            this.transformOrigin = transformOrigin
+                            scaleX = lineScale
+                            scaleY = lineScale
+                            translationX = slideX
+                            translationY = slideY
+                        },
+                )
+            }
         }
     }
 }
@@ -1011,19 +1153,19 @@ private fun LyricsAlignmentSegmentedControl(
 @Composable
 private fun SettingsBadgeIcon(
     @DrawableRes iconRes: Int,
-    tint: Color,
 ) {
+    val colors = FresnelTheme.colors
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .size(30.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(tint.copy(alpha = 0.14f)),
+            .background(colors.systemGray5),
     ) {
         Icon(
             painter = painterResource(iconRes),
             contentDescription = null,
-            tint = tint,
+            tint = colors.content.copy(alpha = 0.84f),
             modifier = Modifier.size(18.dp),
         )
     }
@@ -1032,7 +1174,6 @@ private fun SettingsBadgeIcon(
 @Composable
 private fun SettingsValueRow(
     @DrawableRes iconRes: Int,
-    iconTint: Color,
     title: String,
     value: String,
     onClick: () -> Unit,
@@ -1046,7 +1187,7 @@ private fun SettingsValueRow(
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp),
     ) {
-        SettingsBadgeIcon(iconRes = iconRes, tint = iconTint)
+        SettingsBadgeIcon(iconRes = iconRes)
         Spacer(Modifier.width(12.dp))
         Text(
             text = title,
@@ -1075,7 +1216,6 @@ private fun SettingsValueRow(
 @Composable
 private fun SettingsToggleRow(
     @DrawableRes iconRes: Int,
-    iconTint: Color,
     title: String,
     subtitle: String?,
     checked: Boolean,
@@ -1089,7 +1229,7 @@ private fun SettingsToggleRow(
             .clickable { onCheckedChange(!checked) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        SettingsBadgeIcon(iconRes = iconRes, tint = iconTint)
+        SettingsBadgeIcon(iconRes = iconRes)
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(

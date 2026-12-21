@@ -27,6 +27,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -159,7 +160,25 @@ class App : Application(), ImageLoaderFactory {
 
         TubeXPlayer.initialize(this)
         GlobalScope.launch(Dispatchers.IO) {
-            runCatching { TubeXPlayer.prewarm() }
+            runCatching {
+                val prefs = dataStore.data.first()
+                prefs[InnerTubeCookieKey]?.let { cookie ->
+                    runCatching { YouTube.cookie = cookie }
+                }
+                prefs[DataSyncIdKey]?.let { dataSyncId ->
+                    YouTube.dataSyncId = dataSyncId.takeIf { !it.contains("||") }
+                        ?: dataSyncId.takeIf { it.endsWith("||") }?.substringBefore("||")
+                        ?: dataSyncId.substringAfter("||")
+                }
+                val initialVisitor = prefs[VisitorDataKey]?.takeIf { it != "null" }
+                    ?: YouTube.visitorData().getOrNull()?.also { newVisitorData ->
+                        dataStore.edit { settings -> settings[VisitorDataKey] = newVisitorData }
+                    }
+                if (initialVisitor != null) {
+                    YouTube.visitorData = initialVisitor
+                }
+                TubeXPlayer.prewarm()
+            }
         }
     }
 

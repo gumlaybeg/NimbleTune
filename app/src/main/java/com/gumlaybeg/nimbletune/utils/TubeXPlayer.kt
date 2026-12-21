@@ -43,6 +43,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import okhttp3.Dns
 import timber.log.Timber
@@ -59,9 +60,13 @@ import java.util.concurrent.ConcurrentHashMap
 /** Stream extraction entry point backed by the tubex library. */
 object TubeXPlayer {
     private const val TAG = "TubeXPlayer"
+    private const val PREFS_NAME = "tubex_player_prefs"
+    private const val PREF_PREMIUM_STATUS = "premium_status"
+    private const val PREF_PREMIUM_COOKIE_HASH = "premium_cookie_hash"
     private const val STREAM_CLIENT_FAILURE_TTL_MS = 5 * 60 * 1000L
     private const val DEFAULT_STREAM_TTL_SECONDS = 5 * 60
     private const val POTOKEN_WARMUP_VIDEO_ID = "jNQXAC9IVRw"
+    private const val PREMIUM_PROBE_TIMEOUT_MS = 4_000L
 
     @Volatile
     private var applicationContext: Context? = null
@@ -91,6 +96,25 @@ object TubeXPlayer {
 
     @Volatile
     private var isAccountPremiumConfirmed: Boolean? = null
+
+    private fun loadCachedPremiumStatus(cookie: String?): Boolean? {
+        val ctx = applicationContext ?: return null
+        if (cookie.isNullOrBlank()) return null
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (!prefs.contains(PREF_PREMIUM_STATUS)) return null
+        val storedHash = prefs.getInt(PREF_PREMIUM_COOKIE_HASH, 0)
+        return if (storedHash == cookie.hashCode()) prefs.getBoolean(PREF_PREMIUM_STATUS, false) else null
+    }
+
+    private fun saveCachedPremiumStatus(cookie: String?, isPremium: Boolean) {
+        val ctx = applicationContext ?: return
+        if (cookie.isNullOrBlank()) return
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putInt(PREF_PREMIUM_COOKIE_HASH, cookie.hashCode())
+            .putBoolean(PREF_PREMIUM_STATUS, isPremium)
+            .apply()
+    }
 
     private val httpClient = HttpClient(OkHttp) {
         engine {
@@ -205,15 +229,26 @@ object TubeXPlayer {
         runCatching { tokenProvider.prewarm(YouTube.cookie) }
 
         try {
-            val isLoggedIn = !YouTube.cookie.isNullOrBlank()
+            val cookie = YouTube.cookie
+            val isLoggedIn = !cookie.isNullOrBlank()
+            if (isLoggedIn) {
+                lastKnownCookie = cookie
+                if (isAccountPremiumConfirmed == null) {
+                    isAccountPremiumConfirmed = loadCachedPremiumStatus(cookie)
+                }
+            }
             if (isLoggedIn && isAccountPremiumConfirmed == null) {
-                val candidate = bundle().extractor.extract(
-                    videoId = POTOKEN_WARMUP_VIDEO_ID,
-                    hints = ContentHints(playbackClientOverrideId = "WEB_REMIX").withPremium(true),
-                    excludedClients = disabledStreamClients,
-                    audioQuality = TubeXAudioQuality.HIGH,
-                )
-                isAccountPremiumConfirmed = candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)
+                val candidate = withTimeoutOrNull(PREMIUM_PROBE_TIMEOUT_MS) {
+                    bundle().extractor.extract(
+                        videoId = POTOKEN_WARMUP_VIDEO_ID,
+                        hints = ContentHints(playbackClientOverrideId = "WEB_REMIX").withPremium(true),
+                        excludedClients = disabledStreamClients,
+                        audioQuality = TubeXAudioQuality.HIGH,
+                    )
+                }
+                val detected = candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)
+                isAccountPremiumConfirmed = detected
+                saveCachedPremiumStatus(cookie, detected)
             }
             if (isAccountPremiumConfirmed != true) {
                 bundle().extractor.extract(
@@ -240,10 +275,13 @@ object TubeXPlayer {
             syncYouTubeContext()
 
             val isHighQualityWanted = audioQuality != AudioQuality.LOW
-            val isUserLoggedIn = !YouTube.cookie.isNullOrBlank()
-            if (YouTube.cookie != lastKnownCookie) {
-                lastKnownCookie = YouTube.cookie
-                isAccountPremiumConfirmed = null
+            val cookie = YouTube.cookie
+            val isUserLoggedIn = !cookie.isNullOrBlank()
+            if (cookie != lastKnownCookie) {
+                lastKnownCookie = cookie
+                isAccountPremiumConfirmed = loadCachedPremiumStatus(cookie)
+            } else if (isUserLoggedIn && isAccountPremiumConfirmed == null) {
+                isAccountPremiumConfirmed = loadCachedPremiumStatus(cookie)
             }
 
             val failedClients = failedStreamClients(videoId)
@@ -270,15 +308,29 @@ object TubeXPlayer {
                 ).withPremium(true)
 
                 try {
-                    val candidate = bundle().extractor.extract(
-                        videoId = videoId,
-                        hints = premiumHints,
-                        excludedClients = failedClients + disabledStreamClients,
-                        audioQuality = TubeXAudioQuality.HIGH,
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
-                    )
+                    val extractor = bundle().extractor
+                    val candidate = if (isAccountPremiumConfirmed == true) {
+                        extractor.extract(
+                            videoId = videoId,
+                            hints = premiumHints,
+                            excludedClients = failedClients + disabledStreamClients,
+                            audioQuality = TubeXAudioQuality.HIGH,
+                            clientPlaybackNonce = generateClientPlaybackNonce(),
+                        )
+                    } else {
+                        withTimeoutOrNull(PREMIUM_PROBE_TIMEOUT_MS) {
+                            extractor.extract(
+                                videoId = videoId,
+                                hints = premiumHints,
+                                excludedClients = failedClients + disabledStreamClients,
+                                audioQuality = TubeXAudioQuality.HIGH,
+                                clientPlaybackNonce = generateClientPlaybackNonce(),
+                            )
+                        }
+                    }
                     if (candidate != null && (candidate.itag == 141 || (candidate.bitrate ?: 0) >= 250_000)) {
                         isAccountPremiumConfirmed = true
+                        saveCachedPremiumStatus(cookie, true)
                         stream = candidate
                         Timber.tag(TAG).i(
                             "Extracted Premium 256+ kbps stream for $videoId (client=${candidate.clientName}, itag=${candidate.itag}, bitrate=${candidate.bitrate})"
@@ -286,6 +338,7 @@ object TubeXPlayer {
                     } else {
                         if (candidate != null) {
                             isAccountPremiumConfirmed = false
+                            saveCachedPremiumStatus(cookie, false)
                             Timber.tag(TAG).d(
                                 "WEB_REMIX returned non-premium stream (itag=${candidate.itag}, bitrate=${candidate.bitrate}); falling back"
                             )

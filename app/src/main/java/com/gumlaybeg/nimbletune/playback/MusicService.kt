@@ -390,7 +390,8 @@ class MusicService : MediaLibraryService(),
             .setRenderersFactory(createRenderersFactory())
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(30_000, 60_000, 1_500, 2_500)
+                    .setBufferDurationsMs(25_000, 50_000, 350, 1_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )
             .setHandleAudioBecomingNoisy(true)
@@ -1040,19 +1041,36 @@ class MusicService : MediaLibraryService(),
         val mediaMetadata = withContext(Dispatchers.Main) {
             player.findNextMediaItemById(mediaId)?.metadata
         } ?: return
+        val fallbackArtists = mediaMetadata.artists.ifEmpty {
+            val details = playbackData?.videoDetails
+            val author = details?.author?.trim()?.takeIf { it.isNotBlank() }
+            if (details != null && author != null) {
+                listOf(MediaMetadata.Artist(id = details.channelId.takeIf { it.isNotBlank() }, name = author))
+            } else {
+                emptyList()
+            }
+        }
+        val effectiveMetadata = if (fallbackArtists.isNotEmpty() && mediaMetadata.artists.isEmpty()) {
+            mediaMetadata.copy(artists = fallbackArtists)
+        } else {
+            mediaMetadata
+        }
         val duration = song?.song?.duration?.takeIf { it != -1 }
-            ?: mediaMetadata.duration.takeIf { it != -1 }
+            ?: effectiveMetadata.duration.takeIf { it != -1 }
             ?: (playbackData?.videoDetails ?: YTPlayerUtils.playerResponseForMetadata(mediaId)
                 .getOrNull()?.videoDetails)?.lengthSeconds?.toInt()
             ?: -1
         database.query {
             if (song == null) {
-                insert(mediaMetadata.copy(duration = duration))
+                insert(effectiveMetadata.copy(duration = duration))
             } else {
                 val updatedDuration = if (song.song.duration == -1 && duration != -1) duration else song.song.duration
-                val updatedIsVideo = song.song.isVideo || mediaMetadata.isVideo
+                val updatedIsVideo = song.song.isVideo || effectiveMetadata.isVideo
                 if (updatedDuration != song.song.duration || updatedIsVideo != song.song.isVideo) {
                     update(song.song.copy(duration = updatedDuration, isVideo = updatedIsVideo))
+                }
+                if (song.artists.isEmpty() && effectiveMetadata.artists.isNotEmpty()) {
+                    insert(effectiveMetadata.copy(duration = updatedDuration))
                 }
             }
         }

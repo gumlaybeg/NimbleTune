@@ -127,9 +127,9 @@ object YTPlayerUtils {
         )
 
     private val REFUSAL_CODES = setOf(403, 404, 410)
-    private const val PROBE_TIMEOUT_SECONDS = 6L
+    private const val PROBE_TIMEOUT_SECONDS = 3L
     private const val AUTH_BOUNDARY_BYTES = 1024L * 1024L
-    private const val PROBE_READ_BYTES = 16L * 1024L
+    private const val PROBE_READ_BYTES = 2048L
     private const val MAX_AUDIO_PROBE_ATTEMPTS = 3
 
     private enum class AudioProbeVerdict {
@@ -140,6 +140,8 @@ object YTPlayerUtils {
 
     private val audioProberClient: OkHttpClient by lazy {
         sharedPlaybackHttpClient.newBuilder()
+            .connectTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .readTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .callTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .build()
     }
@@ -1018,12 +1020,12 @@ object YTPlayerUtils {
         } else {
             0L
         }
-        val window = TubeXPlayer.rangeBytesFor(url)
-        val range = when {
-            window != Long.MAX_VALUE -> "bytes=$start-${minOf(start + window, length ?: Long.MAX_VALUE) - 1}"
-            length != null -> "bytes=$start-${length - 1}"
-            else -> "bytes=$start-"
+        val probeEnd = if (length != null) {
+            minOf(start + PROBE_READ_BYTES - 1L, length - 1L)
+        } else {
+            start + PROBE_READ_BYTES - 1L
         }
+        val range = "bytes=$start-$probeEnd"
         val headers = explicitHeaders.ifEmpty { headersForStreamUrl(url) }
         val builder = okhttp3.Request.Builder()
             .url(url)
@@ -1036,11 +1038,6 @@ object YTPlayerUtils {
         if (headers.keys.none { it.equals("Accept-Encoding", ignoreCase = true) }) {
             builder.header("Accept-Encoding", "identity")
         }
-        val expectedMin = if (length != null && start < length) {
-            minOf(PROBE_READ_BYTES, length - start)
-        } else {
-            PROBE_READ_BYTES
-        }
         return try {
             audioProberClient.newCall(builder.build()).execute().use { response ->
                 val contentType = response.header("Content-Type")?.lowercase(java.util.Locale.ROOT)
@@ -1048,8 +1045,11 @@ object YTPlayerUtils {
                     response.code in REFUSAL_CODES -> AudioProbeVerdict.REFUSED
                     response.code !in 200..299 && response.code != 416 -> AudioProbeVerdict.UNREACHABLE
                     contentType?.startsWith("audio/") != true -> AudioProbeVerdict.REFUSED
-                    response.body?.source()?.request(expectedMin) != true -> AudioProbeVerdict.UNREACHABLE
-                    else -> AudioProbeVerdict.OK
+                    else -> {
+                        val bytes = response.body?.bytes()
+                        if (bytes == null || bytes.isEmpty()) AudioProbeVerdict.UNREACHABLE
+                        else AudioProbeVerdict.OK
+                    }
                 }
             }
         } catch (e: Exception) {

@@ -137,42 +137,52 @@ interface DatabaseDao : SongsDao, AlbumsDao, ArtistsDao, PlaylistsDao, QueueDao 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     fun insert(map: RelatedSongMap)
 
+    @Query("SELECT COUNT(1) FROM song_artist_map WHERE songId = :songId")
+    fun songArtistCount(songId: String): Int
+
+    @Query("SELECT COUNT(1) FROM song_genre_map WHERE songId = :songId")
+    fun songGenreCount(songId: String): Int
+
     @Transaction
     fun insert(mediaMetadata: MediaMetadata, block: (SongEntity) -> SongEntity = { it }) {
-        if (insert(mediaMetadata.toSongEntity().let(block)) == -1L) return
-        mediaMetadata.artists.forEachIndexed { index, artist ->
-            val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
-            insert(
-                ArtistEntity(
-                    id = artistId,
-                    name = artist.name,
-                    isLocal = artist.isLocal
+        val inserted = insert(mediaMetadata.toSongEntity().let(block)) != -1L
+        if ((inserted || songArtistCount(mediaMetadata.id) == 0) && mediaMetadata.artists.isNotEmpty()) {
+            mediaMetadata.artists.forEachIndexed { index, artist ->
+                val artistId = artist.id ?: artistByName(artist.name)?.id ?: ArtistEntity.generateArtistId()
+                insert(
+                    ArtistEntity(
+                        id = artistId,
+                        name = artist.name,
+                        isLocal = artist.isLocal
+                    )
                 )
-            )
-            insert(
-                SongArtistMap(
-                    songId = mediaMetadata.id,
-                    artistId = artistId,
-                    position = index
+                insert(
+                    SongArtistMap(
+                        songId = mediaMetadata.id,
+                        artistId = artistId,
+                        position = index
+                    )
                 )
-            )
+            }
         }
-        mediaMetadata.genre?.forEachIndexed { index, genre ->
-            val genreId = genreByName(genre.title)?.id ?: GenreEntity.generateGenreId()
-            insert(
-                GenreEntity(
-                    id = genreId,
-                    title = genre.title,
-                    isLocal = genre.isLocal
+        if (inserted || songGenreCount(mediaMetadata.id) == 0) {
+            mediaMetadata.genre?.forEachIndexed { index, genre ->
+                val genreId = genreByName(genre.title)?.id ?: GenreEntity.generateGenreId()
+                insert(
+                    GenreEntity(
+                        id = genreId,
+                        title = genre.title,
+                        isLocal = genre.isLocal
+                    )
                 )
-            )
-            insert(
-                SongGenreMap(
-                    songId = mediaMetadata.id,
-                    genreId = genreId,
-                    index = index
+                insert(
+                    SongGenreMap(
+                        songId = mediaMetadata.id,
+                        genreId = genreId,
+                        index = index
+                    )
                 )
-            )
+            }
         }
     }
 

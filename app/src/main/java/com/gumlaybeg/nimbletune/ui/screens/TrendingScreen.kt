@@ -332,7 +332,7 @@ fun TrendingScreen(
                 } else if (selectedTab == TrendingTab.SONGS) {
                     itemsIndexed(
                         items = filteredSongs,
-                        key = { _, song -> "song_${song.id}" },
+                        key = { index, song -> "song_${index}_${song.id}" },
                     ) { index, song ->
                         val displayRank = if (selectedGenre == null) song.rank else index + 1
                         AppleMusicSongChartRow(
@@ -377,7 +377,7 @@ fun TrendingScreen(
                 } else {
                     itemsIndexed(
                         items = filteredArtists,
-                        key = { _, artist -> "artist_${artist.id}" },
+                        key = { index, artist -> "artist_${index}_${artist.id}" },
                     ) { index, artist ->
                         val displayRank = if (selectedGenre == null) artist.rank else index + 1
                         AppleMusicArtistChartRow(
