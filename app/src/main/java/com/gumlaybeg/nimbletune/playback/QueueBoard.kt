@@ -15,17 +15,16 @@ import com.gumlaybeg.nimbletune.models.MultiQueueObject
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import java.util.Collections
-import java.util.PriorityQueue
 import kotlin.math.max
 import kotlin.math.min
 
@@ -77,12 +76,11 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      * @param index
      */
     private fun bubbleUp(index: Int, player: MusicService) {
-        if (index == masterQueues.size - 1) {
+        if (index !in masterQueues.indices || index == masterQueues.size - 1) {
             return
         }
 
-        val item = masterQueues[index]
-        masterQueues.remove(item)
+        val item = masterQueues.removeAt(index)
         masterQueues.add(item)
         masterIndex = masterQueues.size - 1
 
@@ -140,9 +138,11 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                         "forceInsert/replace/delta/startIndex = $forceInsert/$replace/$delta/$startIndex"
             )
 
-        if (mediaList.isEmpty()) {
+        val filteredMedia = mediaList.filterNotNull()
+        if (filteredMedia.isEmpty()) {
             return false
         }
+        val safeStartIndex = startIndex.coerceIn(0, filteredMedia.lastIndex)
 
         val match = masterQueues.firstOrNull { it.title == title } // look for matching queue. Title is uid
         if (match != null) { // found an existing queue
@@ -152,37 +152,41 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                 if (QUEUE_DEBUG)
                     Timber.tag(TAG).d("Adding to queue: Replacing all queue items")
 
-                mediaList.fastForEachIndexed { index, s ->
-                    s?.shuffleIndex = index
+                filteredMedia.fastForEachIndexed { index, s ->
+                    s.shuffleIndex = index
                 }
 
-                match.replaceAll(mediaList.filterNotNull())
-                match.queuePos = startIndex
+                match.replaceAll(filteredMedia)
+                match.queuePos = safeStartIndex
 
                 if (shuffled) {
                     shuffle(match, player, false, true)
-                    match.queuePos = match.queue.indexOf(match.queue.find { it.shuffleIndex == 0 })
+                    val zeroPos = match.queue.indexOfFirst { it.shuffleIndex == 0 }
+                    match.queuePos = if (zeroPos >= 0) zeroPos else 0
                 }
 
                 bubbleUp(match, player)  // move queue to end of list so it shows as most recent
+                saveQueueSongs(match, player)
                 return true
             }
 
             // don't add songs to the queue if it's just one EXISTING song AND the new medialist is a subset of what we have
             // UNLESS forced to
-            val containsAll = mediaList.all { s -> match.queue.any { s?.id == it.id } } // if is subset
-            if (containsAll && match.getSize() == mediaList.size && !forceInsert) { // jump to song, don't add
+            val containsAll = filteredMedia.all { s -> match.queue.any { s.id == it.id } } // if is subset
+            if (containsAll && match.getSize() == filteredMedia.size && !forceInsert) { // jump to song, don't add
                 if (QUEUE_DEBUG)
                     Timber.tag(TAG).d("Adding to queue: jump only")
                 // find the song in existing queue song, track the index to jump to
-                val findSong = match.queue.firstOrNull { it.id == mediaList[startIndex]?.id }
+                val targetId = filteredMedia[safeStartIndex].id
+                val findSong = match.queue.firstOrNull { it.id == targetId }
                 if (findSong != null) {
-                    match.queuePos = match.queue.indexOf(findSong)
+                    match.queuePos = match.queue.indexOf(findSong).coerceAtLeast(0)
                     // no need update index in db, onMediaItemTransition() has alread done it
                 }
                 if (shuffled) {
                     shuffle(match, player, false, true)
-                    match.queuePos = match.queue.indexOf(match.queue.find { it.shuffleIndex == 0 })
+                    val zeroPos = match.queue.indexOfFirst { it.shuffleIndex == 0 }
+                    match.queuePos = if (zeroPos >= 0) zeroPos else 0
                 }
 
                 bubbleUp(match, player)  // move queue to end of list so it shows as most recent
@@ -191,21 +195,23 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                 if (QUEUE_DEBUG)
                     Timber.tag(TAG).d("Adding to queue: delta additive")
 
-                mediaList.fastForEachIndexed { index, s ->
-                    s?.shuffleIndex = index
+                filteredMedia.fastForEachIndexed { index, s ->
+                    s.shuffleIndex = index
                 }
 
                 // add only the songs that are not already in the queue
-                match.queue.addAll(mediaList.filter { s -> match.queue.none { s?.id == it.id } }.filterNotNull())
+                match.queue.addAll(filteredMedia.filter { s -> match.queue.none { s.id == it.id } })
 
                 // find the song in existing queue song, track the index to jump to
-                val findSong = match.queue.firstOrNull { it.id == mediaList[startIndex]?.id }
+                val targetId = filteredMedia[safeStartIndex].id
+                val findSong = match.queue.firstOrNull { it.id == targetId }
                 if (findSong != null) {
-                    match.queuePos = match.queue.indexOf(findSong) // track the index we jumped to
+                    match.queuePos = match.queue.indexOf(findSong).coerceAtLeast(0) // track the index we jumped to
                 }
                 if (shuffled) {
                     shuffle(match, player, false, true)
-                    match.queuePos = match.queue.indexOf(match.queue.find { it.shuffleIndex == 0 })
+                    val zeroPos = match.queue.indexOfFirst { it.shuffleIndex == 0 }
+                    match.queuePos = if (zeroPos >= 0) zeroPos else 0
                 }
 
                 saveQueueSongs(match, player)
@@ -216,16 +222,18 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                     Timber.tag(TAG).d("Adding to queue: extension queue additive")
                 // add items to existing queue unconditionally
                 if (anyExts != null) {
-                    addSongsToQueue(anyExts, Int.MAX_VALUE, mediaList.filterNotNull(), player, saveToDb = false)
+                    addSongsToQueue(anyExts, Int.MAX_VALUE, filteredMedia, player, saveToDb = false)
                     if (shuffled) {
                         shuffle(anyExts, player, false, true)
-                        match.queuePos = match.queue.indexOf(match.queue.find { it.shuffleIndex == 0 })
+                        val zeroPos = anyExts.queue.indexOfFirst { it.shuffleIndex == 0 }
+                        if (zeroPos >= 0) anyExts.queuePos = zeroPos
                     }
                 } else {
-                    addSongsToQueue(match, Int.MAX_VALUE, mediaList.filterNotNull(), player, saveToDb = false)
+                    addSongsToQueue(match, Int.MAX_VALUE, filteredMedia, player, saveToDb = false)
                     if (shuffled) {
                         shuffle(match, player, false, true)
-                        match.queuePos = match.queue.indexOf(match.queue.find { it.shuffleIndex == 0 })
+                        val zeroPos = match.queue.indexOfFirst { it.shuffleIndex == 0 }
+                        if (zeroPos >= 0) match.queuePos = zeroPos
                     }
                 }
 
@@ -239,13 +247,13 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                 if (QUEUE_DEBUG)
                     Timber.tag(TAG).d("Adding to queue: extension queue creation (and additive)")
                 // add items to NEW queue unconditionally (add entirely new queue)
-                if (masterQueues.size > MAX_QUEUES) {
+                if (masterQueues.size > MAX_QUEUES && masterQueues.isNotEmpty()) {
                     deleteQueue(masterQueues.first(), player)
                 }
 
                 // create new queues
-                val shufQueue = match.getCurrentQueueShuffled()
-                shufQueue.addAll((mediaList.filterNotNull()))
+                val shufQueue = ArrayList(match.getCurrentQueueShuffled())
+                shufQueue.addAll(filteredMedia)
 
                 // queue is always created as un-shuffled
                 shufQueue.fastForEachIndexed { index, s ->
@@ -274,12 +282,12 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         } else {
             // add entirely new queue
             // Precondition(s): radio queues never include local songs
-            if (masterQueues.size > MAX_QUEUES) {
+            if (masterQueues.size > MAX_QUEUES && masterQueues.isNotEmpty()) {
                 deleteQueue(masterQueues.first(), player)
             }
-            val q = ArrayList(mediaList.filterNotNull())
+            val q = ArrayList(filteredMedia)
             q.fastForEachIndexed { index, s ->
-                s?.shuffleIndex = index
+                s.shuffleIndex = index
             }
 
             val newQueue = MultiQueueObject(
@@ -287,14 +295,15 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
                 title,
                 q,
                 false,
-                startIndex,
+                safeStartIndex,
                 masterQueues.size,
                 if (isRadio) q.lastOrNull()?.id else null
             )
             masterQueues.add(newQueue)
             if (shuffled) {
                 shuffle(masterQueues.size - 1, player, false, true)
-                newQueue.queuePos = newQueue.queue.indexOf(newQueue.queue.find { it.shuffleIndex == 0 })
+                val zeroPos = newQueue.queue.indexOfFirst { it.shuffleIndex == 0 }
+                newQueue.queuePos = if (zeroPos >= 0) zeroPos else 0
             }
 
             saveQueue(newQueue, player)
@@ -336,21 +345,18 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         saveToDb: Boolean = true,
         isRadio: Boolean = false
     ) {
-        val listPos = if (pos < 0) {
-            0
-        } else if (pos > q.getSize()) {
-            q.getSize()
-        } else {
-            pos
-        }
+        if (mediaList.isEmpty()) return
+        val listPos = pos.coerceIn(0, q.getSize())
 
         Log.d(TAG, "Inserting at position: $listPos")
 
         // assign new indexes to items affected by inserted items
         if (q.shuffled) {
             val songsAfter = q.getCurrentQueueShuffled()
-            songsAfter.subList(listPos, songsAfter.size).forEach {
-                it.shuffleIndex += mediaList.size
+            if (listPos < songsAfter.size) {
+                songsAfter.subList(listPos, songsAfter.size).forEach {
+                    it.shuffleIndex += mediaList.size
+                }
             }
         }
 
@@ -366,13 +372,17 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         }
 
         // adding before current playing song requires tracking new index
-        if (q.getQueuePosShuffled() >= listPos) {
+        if (q.getQueuePosShuffled() >= listPos && q.queue.isNotEmpty()) {
             if (q.shuffled) {
                 // shuffle index current song + add size
-                val newIndex = q.queue[q.queuePos].shuffleIndex + mediaList.size
-                q.queuePos = q.queue.indexOf(q.queue.fastFirst { it.shuffleIndex == newIndex })
+                val curShuffleIdx = q.queue.getOrNull(q.queuePos)?.shuffleIndex ?: 0
+                val newIndex = curShuffleIdx + mediaList.size
+                val foundIdx = q.queue.indexOfFirst { it.shuffleIndex == newIndex }
+                if (foundIdx >= 0) {
+                    q.queuePos = foundIdx
+                }
             } else {
-                q.queuePos += mediaList.size
+                q.queuePos = (q.queuePos + mediaList.size).coerceIn(0, q.queue.lastIndex)
             }
         }
 
@@ -458,14 +468,16 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         val match = masterQueues.firstOrNull { it.title == item.title }
         if (match != null) {
             masterQueues.remove(match)
-            if (masterQueues.isNotEmpty()) {
-                masterIndex -= 1
+            masterIndex = if (masterQueues.isNotEmpty()) {
+                (masterIndex - 1).coerceIn(0, masterQueues.lastIndex)
             } else {
-                masterIndex = -1
+                -1
             }
 
             CoroutineScope(Dispatchers.IO).launch {
-                player.database.deleteQueue(match.id)
+                mutex.withLock {
+                    player.database.deleteQueue(match.id)
+                }
             }
         } else if (QUEUE_DEBUG) {
             Timber.tag(TAG).w("Cannot find queue ${item.title}")
@@ -488,6 +500,7 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      * @return New current position tracker
      */
     fun unShuffle(index: Int, player: MusicService): Int {
+        if (index !in masterQueues.indices) return 0
         val item = masterQueues[index]
         if (item.shuffled) {
             if (QUEUE_DEBUG)
@@ -549,15 +562,19 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         preserveCurrent: Boolean = true,
         bypassSaveToDb: Boolean = false
     ): Int {
-        if (index <= -1) {
+        if (index !in masterQueues.indices) {
             return 0
         }
 
         val item = masterQueues[index]
+        if (item.queue.isEmpty()) {
+            return 0
+        }
         if (QUEUE_DEBUG)
             Timber.tag(TAG).d("Shuffling queue ${item.title}")
 
-        val currentSong = item.queue[item.queuePos]
+        val safePos = item.queuePos.coerceIn(0, item.queue.lastIndex)
+        val currentSong = item.queue[safePos]
 
         // shuffle & push the current song to top if requested to
         shuffleInPlace(item.queue)
@@ -566,9 +583,10 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
             if (s2 != null && currentSong != s2) {
                 currentSong.shuffleIndex = s2.shuffleIndex.also { s2.shuffleIndex = currentSong.shuffleIndex }
             }
-            item.queuePos = item.queue.indexOf(currentSong)
+            item.queuePos = item.queue.indexOf(currentSong).coerceAtLeast(0)
         } else {
-            item.queuePos = item.queue.indexOf(item.queue.fastFirstOrNull { it.shuffleIndex == 0 })
+            val firstIdx = item.queue.indexOfFirst { it.shuffleIndex == 0 }
+            item.queuePos = if (firstIdx >= 0) firstIdx else 0
         }
 
         item.shuffled = true
@@ -590,6 +608,7 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      * @return New current position tracker
      */
     fun move(fromIndex: Int, toIndex: Int, player: MusicService) {
+        if (fromIndex !in masterQueues.indices || toIndex !in masterQueues.indices) return
         // update current position only if the move will affect it
         if (masterIndex >= min(fromIndex, toIndex) && masterIndex <= max(fromIndex, toIndex)) {
             if (fromIndex == masterIndex) {
@@ -641,6 +660,7 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         player: MusicService
     ): Int {
         val items = queue.getCurrentQueueShuffled()
+        if (fromIndex !in items.indices || toIndex !in items.indices) return queue.queuePos
         var newQueuePos = queue.getQueuePosShuffled()
         val currentMediaItemIndex = player.player.currentMediaItemIndex
 
@@ -693,6 +713,11 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      */
     fun getAllQueues(): List<MultiQueueObject> = Collections.unmodifiableList(masterQueues.toList())
 
+    /**
+     * Returns an isolated deep-copied snapshot of all queues safe for background Room persistence.
+     */
+    fun getAllQueuesSnapshot(): List<MultiQueueObject> = masterQueues.map { it.deepCopy() }
+
 
     /**
      * Get the index of the current queue
@@ -705,12 +730,14 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      * @return Queue object (entire object)
      */
     fun getCurrentQueue(): MultiQueueObject? {
-        try {
-            return masterQueues[masterIndex]
-        } catch (e: IndexOutOfBoundsException) {
-            masterIndex = masterQueues.size - 1 // reset var if invalid
+        if (masterQueues.isEmpty()) {
+            masterIndex = -1
             return null
         }
+        if (masterIndex !in masterQueues.indices) {
+            masterIndex = masterQueues.lastIndex
+        }
+        return masterQueues[masterIndex]
     }
 
     /**
@@ -878,97 +905,85 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
      * ========================
      */
 
-    class PriorityJob(val priority: Int, val job: Job) : Comparable<PriorityJob> {
-        override fun compareTo(other: PriorityJob): Int = other.priority - priority
-    }
+    private val dbScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val dbStateLock = Any()
+    private var pendingSongSave: Pair<MusicService, MultiQueueObject>? = null
+    private var pendingEntitySave: Pair<MusicService, MultiQueueObject>? = null
+    private var pendingAllQueuesSave: Pair<MusicService, List<MultiQueueObject>>? = null
+    private var dbSaveJob: Job? = null
 
-    var queueEntity = PriorityQueue<PriorityJob>()
-    var queueSongMap = PriorityQueue<PriorityJob>()
-    var jobActive = Mutex()
-    val coroutineScope = CoroutineScope(Dispatchers.IO)
-
-    /**
-     * Execute the most recent save request, with a 5 second delay from function call
-     */
-    private fun databaseDispatcher() {
-        Log.d(TAG, "Starting database save task")
-        if (jobActive.isLocked) {
-            Log.d(TAG, "Database save task is already acive, aborting")
-            return
-        }
-
-        jobActive.tryLock()
-        while (queueEntity.isNotEmpty() || queueSongMap.isNotEmpty()) {
-            runBlocking {
-                delay(5000L)
-            }
-            Log.d(TAG, "Running database save task")
-
-            // saving songs nukes the queue entity in the process, abut it shouldn't matter since are same queue object
-            if (!queueSongMap.isEmpty()) {
-                queueSongMap.last().job.start()
-                queueSongMap.clear()
-                continue
-            }
-
-            if (!queueEntity.isEmpty()) {
-                queueEntity.last().job.start()
-                queueEntity.clear()
-                continue
+    private fun scheduleDatabaseSave() {
+        val job = dbScope.launch {
+            delay(5000L)
+            while (true) {
+                val (songTask, allQueuesTask, entityTask) = synchronized(dbStateLock) {
+                    val s = pendingSongSave
+                    val a = pendingAllQueuesSave
+                    val e = pendingEntitySave
+                    pendingSongSave = null
+                    pendingAllQueuesSave = null
+                    pendingEntitySave = null
+                    Triple(s, a, e)
+                }
+                if (songTask == null && allQueuesTask == null && entityTask == null) {
+                    break
+                }
+                mutex.withLock {
+                    songTask?.let { (service, snapshot) ->
+                        service.database.rewriteQueue(snapshot)
+                    }
+                    allQueuesTask?.let { (service, snapshots) ->
+                        service.database.updateAllQueues(snapshots)
+                    }
+                    entityTask?.let { (service, snapshot) ->
+                        service.database.updateQueue(snapshot)
+                    }
+                }
             }
         }
-        jobActive.unlock()
-        Log.d(TAG, "Exiting database save task")
+        synchronized(dbStateLock) {
+            dbSaveJob?.cancel()
+            dbSaveJob = job
+        }
     }
 
     fun shutdown() {
-        queueSongMap.clear()
-        queueEntity.clear()
+        synchronized(dbStateLock) {
+            pendingSongSave = null
+            pendingEntitySave = null
+            pendingAllQueuesSave = null
+            dbSaveJob?.cancel()
+            dbSaveJob = null
+        }
     }
 
     private fun saveQueueSongs(mq: MultiQueueObject, player: MusicService) {
         if (player.dataStore.get(PersistentQueueKey, true)) {
-            queueSongMap.add(
-                PriorityJob(0,
-                    coroutineScope.launch(start = CoroutineStart.LAZY) {
-                        player.database.rewriteQueue(mq)
-                    }
-                )
-            )
-            CoroutineScope(Dispatchers.IO).launch {
-                databaseDispatcher()
+            val snapshot = mq.deepCopy()
+            synchronized(dbStateLock) {
+                pendingSongSave = player to snapshot
             }
+            scheduleDatabaseSave()
         }
     }
 
     private fun saveQueue(mq: MultiQueueObject, player: MusicService) {
         if (player.dataStore.get(PersistentQueueKey, true)) {
-            queueEntity.add(
-                PriorityJob(0,
-                    coroutineScope.launch(start = CoroutineStart.LAZY) {
-                        player.database.updateQueue(mq)
-                    }
-                )
-            )
-            CoroutineScope(Dispatchers.IO).launch {
-                databaseDispatcher()
+            val snapshot = mq.deepCopy()
+            synchronized(dbStateLock) {
+                pendingEntitySave = player to snapshot
             }
+            scheduleDatabaseSave()
         }
     }
 
     private fun saveAllQueues(mq: MutableList<MultiQueueObject>, player: MusicService) {
         if (player.dataStore.get(PersistentQueueKey, true)) {
-            queueEntity.add(
-                // we select most recent task, therefore "lower" priority works out to be "higher" priority
-                PriorityJob(1,
-                    coroutineScope.launch(start = CoroutineStart.LAZY) {
-                        player.database.updateAllQueues(mq)
-                    }
-                )
-            )
-            CoroutineScope(Dispatchers.IO).launch {
-                databaseDispatcher()
+            val snapshots = mq.map { it.deepCopy() }
+            synchronized(dbStateLock) {
+                pendingAllQueuesSave = player to snapshots
             }
+            scheduleDatabaseSave()
         }
     }
 
@@ -976,7 +991,8 @@ class QueueBoard(queues: MutableList<MultiQueueObject> = ArrayList()) {
         val mutex = Mutex()
 
         fun shuffleInPlace(list: List<MediaMetadata>) {
-            val rng = (0..(list.size - 1)).shuffled()
+            if (list.isEmpty()) return
+            val rng = (0 until list.size).shuffled()
 
             list.forEachIndexed { index, s ->
                 s.shuffleIndex = rng[index]

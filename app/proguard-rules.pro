@@ -43,8 +43,9 @@
 # @Serializable and @Polymorphic are used at runtime for polymorphic serialization.
 -keepattributes RuntimeVisibleAnnotations,AnnotationDefault
 
-## Innertube / Ktor / Coroutines / Media3 / Backdrop
+## Innertube / TubeX / Ktor / Coroutines / Media3 / Backdrop
 -keep class com.music.innertube.** { *; }
+-keep class com.vivimusic.tubex.** { *; }
 -keep class com.zionhuang.kugou.** { *; }
 -keep class com.zionhuang.lrclib.** { *; }
 -keep class io.ktor.** { *; }

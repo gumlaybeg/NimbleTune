@@ -327,7 +327,8 @@ AND NOT EXISTS (
 
     @Transaction
     fun saveQueue(mq: MultiQueueObject) {
-        if (mq.queue.isEmpty()) {
+        val songsSnapshot = mq.queue.toList()
+        if (songsSnapshot.isEmpty()) {
             return
         }
 
@@ -344,42 +345,42 @@ AND NOT EXISTS (
 
         deleteAllQueueSongs(mq.id)
 
-        var i = 0
-        while (i < mq.getSize()) {
-            insert(mq.queue[i])
+        songsSnapshot.forEachIndexed { i, song ->
+            insert(song)
             insert(
                 QueueSongMap(
                     queueId = mq.id,
-                    songId = mq.queue[i].id,
+                    songId = song.id,
                     index = i.toLong(),
-                    shuffledIndex = mq.queue[i].shuffleIndex.toLong()
+                    shuffledIndex = song.shuffleIndex.toLong()
                 )
             )
-            i++
         }
     }
 
     @Transaction
     fun rewriteQueue(mq: MultiQueueObject) {
+        val snapshot = mq.deepCopy()
         delete(
             QueueEntity(
-                id = mq.id,
-                title = mq.title,
-                shuffled = mq.shuffled,
-                queuePos = mq.queuePos,
-                index = mq.index,
-                playlistId = mq.playlistId
+                id = snapshot.id,
+                title = snapshot.title,
+                shuffled = snapshot.shuffled,
+                queuePos = snapshot.queuePos,
+                index = snapshot.index,
+                playlistId = snapshot.playlistId
             )
         )
 
-        saveQueue(mq)
+        saveQueue(snapshot)
     }
 
     @Transaction
     fun rewriteAllQueues(queues: List<MultiQueueObject>) {
+        val snapshots = queues.map { it.deepCopy() }
         deleteAllQueues()
 
-        queues.forEach { mq ->
+        snapshots.forEach { mq ->
             saveQueue(mq)
         }
     }

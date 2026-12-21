@@ -62,7 +62,9 @@ class App : Application(), ImageLoaderFactory {
         instance = this
         CrashRecorder.install(this)
         DebugLogManager.init(this)
-        Timber.plant(Timber.DebugTree())
+        if (BuildConfig.DEBUG) {
+            Timber.plant(Timber.DebugTree())
+        }
         Timber.plant(object : Timber.Tree() {
             override fun log(priority: Int, tag: String?, message: String, t: Throwable?) {
                 when (priority) {

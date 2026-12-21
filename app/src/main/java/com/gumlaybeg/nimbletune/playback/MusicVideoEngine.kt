@@ -212,7 +212,8 @@ object MusicVideoEngine {
      */
     fun prewarm(videoId: String) {
         val ctx = appContext ?: return
-        if (videoId.isBlank() || videoId.startsWith("LA") || isTrackDisabled(videoId) || videoId in noPicture) return
+        val resolvedTargetId = YTPlayerUtils.resolveTargetVideoId(videoId)
+        if (videoId.isBlank() || videoId.startsWith("LA") || !YTPlayerUtils.isLikelyYouTubeVideoId(resolvedTargetId) || isTrackDisabled(videoId) || videoId in noPicture) return
         val cap = capFor(videoId)
         if (cachedStream(videoId, cap) != null) return
         if (loadedId == videoId && loadJob?.isActive == true) return
@@ -327,7 +328,8 @@ object MusicVideoEngine {
 
             val wasRefused = isRefusal(error) || failedClient != null || isContainerOrParserError
             if (wasRefused) {
-                failedClient?.let { TubeXPlayer.markStreamClientFailed(id, it) }
+                val targetVideoId = YTPlayerUtils.resolveTargetVideoId(id)
+                failedClient?.let { TubeXPlayer.markStreamClientFailed(targetVideoId, it) }
                 val attempts = (refusedAttempts[id] ?: 0) + 1
                 if (attempts <= MAX_REFUSED_ATTEMPTS) {
                     refusedAttempts[id] = attempts
@@ -475,7 +477,8 @@ object MusicVideoEngine {
     private fun wantedVideoId(): String? {
         val item = controller?.currentMediaItem ?: return null
         val id = item.mediaId
-        if (!item.isVideoItem || id.startsWith("LA")) return null
+        val targetId = YTPlayerUtils.resolveTargetVideoId(id)
+        if (!item.isVideoItem || id.startsWith("LA") || !YTPlayerUtils.isLikelyYouTubeVideoId(targetId)) return null
         if (isTrackDisabled(id) || id in noPicture) return null
         return id
     }
@@ -551,8 +554,9 @@ object MusicVideoEngine {
     }
 
     private suspend fun resolveCachedVideo(videoId: String, cap: Int): CachedVideo {
+        val targetVideoId = YTPlayerUtils.resolveTargetVideoId(videoId)
         val data = TubeXPlayer.resolveVideoStream(
-            videoId = videoId,
+            videoId = targetVideoId,
             maxHeight = cap,
         ).getOrThrow()
 
@@ -632,7 +636,7 @@ object MusicVideoEngine {
                 chunkSize = CHUNK_BYTES,
                 onRefused = { _, _ ->
                     chunkRefusedClients[videoId] = stream.clientName
-                    TubeXPlayer.markStreamClientFailed(videoId, stream.clientName)
+                    TubeXPlayer.markStreamClientFailed(YTPlayerUtils.resolveTargetVideoId(videoId), stream.clientName)
                 },
             )
             val mediaItem = MediaItem.Builder()

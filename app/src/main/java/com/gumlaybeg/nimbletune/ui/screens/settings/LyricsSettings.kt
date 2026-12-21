@@ -829,7 +829,9 @@ private fun LyricsLivePreviewCard(
     trimWhitespace: Boolean,
 ) {
     val fontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) }
-    val previewSize = fontSizeSp.coerceIn(14, 22).toFloat()
+    val previewSize = remember(fontSizeSp) {
+        13f + ((fontSizeSp.coerceIn(14, 34) - 14) / 20f) * 4f
+    }
     val letterSpacing = remember(lyricsFont, previewSize) {
         if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(previewSize) else TextUnit.Unspecified
     }
@@ -984,7 +986,7 @@ private fun LyricsLivePreviewCard(
                     fontSize = previewSize.sp,
                     lineHeight = (previewSize * (if (trimWhitespace) 1.15f else 1.24f)).sp,
                     letterSpacing = letterSpacing,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     textAlign = textAlign,
                     shadow = when {
                         animationStyle == LyricsAnimationStyle.GLOW && isActive -> Shadow(
@@ -1027,16 +1029,14 @@ private fun LyricsLivePreviewCard(
                                 val isCurrentWord = wProg > 0f && wProg < 1f
 
                                 if (animationStyle == LyricsAnimationStyle.METRO_LYRICS && isCurrentWord) {
-                                    // Per-character sweep within the active word for crisp MetroLyrics feedback
+                                    // Per-character sweep within the active word without mutating font metrics so lines never wrap or jitter
                                     val chars = word.length.coerceAtLeast(1)
                                     word.forEachIndexed { cIdx, ch ->
                                         val cProg = ((wProg * chars) - cIdx).coerceIn(0f, 1f)
-                                        val chAlpha = 0.42f + 0.58f * cProg
-                                        val popScale = (1f + 0.06f * sin(cProg * PI.toFloat()))
+                                        val chAlpha = 0.38f + 0.62f * cProg
                                         withStyle(
                                             SpanStyle(
                                                 color = Color.White.copy(alpha = chAlpha),
-                                                fontSize = (previewSize * popScale).sp,
                                             )
                                         ) {
                                             append(ch)

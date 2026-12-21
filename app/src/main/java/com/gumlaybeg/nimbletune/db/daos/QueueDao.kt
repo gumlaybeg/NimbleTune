@@ -12,15 +12,10 @@ import com.gumlaybeg.nimbletune.db.entities.QueueEntity
 import com.gumlaybeg.nimbletune.db.entities.QueueSong
 import com.gumlaybeg.nimbletune.db.entities.QueueSongMap
 import com.gumlaybeg.nimbletune.models.MultiQueueObject
-import com.gumlaybeg.nimbletune.playback.QueueBoard
 import com.gumlaybeg.nimbletune.models.toMediaMetadata
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.withLock
 
 @Dao
 interface QueueDao {
@@ -90,11 +85,7 @@ interface QueueDao {
 
     @Transaction
     fun updateAllQueues(mqs: List<MultiQueueObject>) {
-        CoroutineScope(Dispatchers.IO).launch {
-            QueueBoard.mutex.withLock { // possible ConcurrentModificationException
-                mqs.forEach { updateQueue(it) }
-            }
-        }
+        mqs.toList().forEach { updateQueue(it) }
     }
 
     // endregion

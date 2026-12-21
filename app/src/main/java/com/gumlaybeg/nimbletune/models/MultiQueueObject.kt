@@ -43,18 +43,25 @@ data class MultiQueueObject(
      * Returns the index of current queue position considering shuffle state
      */
     fun getQueuePosShuffled(): Int {
-        if (queuePos < 0) { // I don't even...
+        if (queue.isEmpty()) {
             queuePos = 0
             return 0
         }
+        if (queuePos !in queue.indices) {
+            queuePos = queuePos.coerceIn(0, queue.lastIndex)
+        }
         return if (shuffled) {
-            queue[queuePos].shuffleIndex
+            queue[queuePos].shuffleIndex.coerceIn(0, queue.lastIndex)
         } else {
             queuePos
         }
     }
 
     fun setCurrentQueuePos(index: Int) {
+        if (queue.isEmpty()) {
+            queuePos = 0
+            return
+        }
         if (getQueuePosShuffled() != index) {
 
             /**
@@ -62,9 +69,10 @@ data class MultiQueueObject(
              * To get the real queuePos of the song, look at the shuffleIndex value that equals the index provided
              */
             val newQueuePos = if (shuffled) {
-                queue.indexOf(queue.find { it.shuffleIndex == index })
+                val found = queue.indexOfFirst { it.shuffleIndex == index }
+                if (found >= 0) found else index.coerceIn(0, queue.lastIndex)
             } else {
-                index
+                index.coerceIn(0, queue.lastIndex)
             }
 
             queuePos = newQueuePos
@@ -91,4 +99,12 @@ data class MultiQueueObject(
         queue.clear()
         queue.addAll(mediaList)
     }
+
+    /**
+     * Creates an isolated point-in-time snapshot of this queue and all song metadata entries
+     * so background Room persistence never races against main-thread queue mutations.
+     */
+    fun deepCopy(): MultiQueueObject = copy(
+        queue = ArrayList(queue.map { it.copy() })
+    )
 }

@@ -202,10 +202,12 @@ class LyricsHelper @Inject constructor(
                                         }.onFailure { err ->
                                             if (err is CancellationException) throw err
                                             if (isRoutineLyricsMiss(err)) {
-                                                DebugLogManager.logInfo(
-                                                    "LyricsHelper",
-                                                    "${provider.name}: ${err.message ?: "No lyrics found"}",
-                                                )
+                                                if (provider !== YouTubeSubtitleLyricsProvider) {
+                                                    DebugLogManager.logInfo(
+                                                        "LyricsHelper",
+                                                        "${provider.name}: ${err.message ?: "No lyrics found"}",
+                                                    )
+                                                }
                                             } else {
                                                 reportException(err)
                                             }
@@ -347,10 +349,12 @@ class LyricsHelper @Inject constructor(
                     throw e
                 } catch (e: Exception) {
                     if (isRoutineLyricsMiss(e)) {
-                        DebugLogManager.logInfo(
-                            "LyricsHelper",
-                            "${provider.name}: ${e.message ?: "No lyrics found"}",
-                        )
+                        if (provider !== YouTubeSubtitleLyricsProvider) {
+                            DebugLogManager.logInfo(
+                                "LyricsHelper",
+                                "${provider.name}: ${e.message ?: "No lyrics found"}",
+                            )
+                        }
                     } else {
                         reportException(e)
                     }

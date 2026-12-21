@@ -1156,7 +1156,7 @@ class MusicService : MediaLibraryService(),
             if (initialStatus.items.isEmpty()) return@launch
             if (queuePreload != null) {
                 items.add(queuePreload)
-                items.addAll(initialStatus.items.subList(1, initialStatus.items.size))
+                items.addAll(initialStatus.items.drop(1))
             } else {
                 items.addAll(initialStatus.items)
             }
@@ -2304,11 +2304,17 @@ class MusicService : MediaLibraryService(),
         return ResolvingDataSource.Factory(createCacheDataSource()) { dataSpec ->
             val mediaId = dataSpec.key ?: error("No media id")
 
-            // Local files
-            if (mediaId.startsWith("LA")) {
-                val songPath = runBlocking(Dispatchers.IO) {
-                    database.song(mediaId).firstOrNull()?.song?.localPath
+            // Local files (both standard "LA..." IDs and any DB entry marked isLocal with a localPath)
+            val isNonYtId = !YTPlayerUtils.isLikelyYouTubeVideoId(mediaId)
+            val localSongEntity = if (mediaId.startsWith("LA") || isNonYtId) {
+                runBlocking(Dispatchers.IO) {
+                    database.song(mediaId).firstOrNull()?.song
                 }
+            } else {
+                null
+            }
+            if (mediaId.startsWith("LA") || (localSongEntity?.isLocal == true && !localSongEntity.localPath.isNullOrBlank())) {
+                val songPath = localSongEntity?.localPath
                 if (songPath == null) {
                     throw PlaybackException(
                         getString(R.string.file_size),
@@ -2575,9 +2581,11 @@ class MusicService : MediaLibraryService(),
     }
 
     fun saveQueueToDisk() {
-        val data = queueBoard.getAllQueues()
+        val data = queueBoard.getAllQueuesSnapshot()
         CoroutineScope(Dispatchers.IO).launch {
-            database.rewriteAllQueues(data)
+            QueueBoard.mutex.withLock {
+                database.rewriteAllQueues(data)
+            }
         }
 
         val pos = player.currentPosition

@@ -29,8 +29,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -94,13 +97,27 @@ fun AboutScreen(
                     )
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.simple_tube_one),
-                    contentDescription = null,
+                Box(
+                    contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                )
+                        .background(colorResource(R.color.ic_launcher_background), CircleShape)
+                        .border(
+                            width = 0.5.dp,
+                            color = fresnelColors.separator.copy(alpha = 0.45f),
+                            shape = CircleShape,
+                        ),
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_launcher_foreground),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scale(1.35f),
+                    )
+                }
                 Spacer(Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(

@@ -1,9 +1,13 @@
 package com.gumlaybeg.nimbletune
 
+import com.gumlaybeg.nimbletune.models.MediaMetadata
+import com.gumlaybeg.nimbletune.models.MultiQueueObject
 import com.gumlaybeg.nimbletune.recognition.ShazamSignatureGenerator
 import com.gumlaybeg.nimbletune.ui.utils.resize
 import com.gumlaybeg.nimbletune.utils.AppleMusicTrendingService
+import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -151,5 +155,49 @@ class BugFixesUnitTest {
         assertEquals(1, data.artists.size)
         assertEquals("Don McLean", data.artists[0].name)
         assertEquals(2, data.artists[0].chartCount)
+    }
+
+    @Test
+    fun queueSnapshotAndBounds_preventOutOfBoundsMutations() {
+        val songs = (0 until 20).map { idx ->
+            MediaMetadata(
+                id = "dQw4w9WgX%02d".format(idx).take(11),
+                title = "Track $idx",
+                artists = listOf(MediaMetadata.Artist(id = null, name = "Artist")),
+                duration = 180,
+                genre = null,
+                shuffleIndex = idx,
+            )
+        }
+        val mq = MultiQueueObject(
+            id = 1L,
+            title = "Test Queue",
+            queue = ArrayList(songs),
+            shuffled = true,
+            queuePos = 17,
+            index = 0,
+        )
+
+        val snapshot = mq.deepCopy()
+        // Mutating the live queue down to 1 element must not affect the captured snapshot.
+        mq.replaceAll(listOf(songs.first()))
+
+        assertEquals(20, snapshot.queue.size)
+        assertEquals(1, mq.queue.size)
+        assertEquals(0, mq.getQueuePosShuffled())
+        mq.setCurrentQueuePos(17)
+        assertEquals(0, mq.queuePos)
+    }
+
+    @Test
+    fun ytPlayerUtils_validatesYouTubeVideoIds() {
+        assertTrue(YTPlayerUtils.isLikelyYouTubeVideoId("dQw4w9WgXcQ"))
+        assertTrue(YTPlayerUtils.isLikelyYouTubeVideoId("aSebQtGamrg"))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId("103783"))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId("120760"))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId("ytp_abc12345"))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId("LA123456"))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId(""))
+        assertFalse(YTPlayerUtils.isLikelyYouTubeVideoId(null))
     }
 }

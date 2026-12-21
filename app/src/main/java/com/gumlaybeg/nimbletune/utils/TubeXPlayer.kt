@@ -191,7 +191,7 @@ object TubeXPlayer {
 
     /**
      * Largest single byte-range googlevideo reliably serves for the client baked into [url].
-     * ANDROID_VR and TVHTML5_SIMPLY* cap out at 512 KiB; other googlevideo URLs use 1 MiB.
+     * ANDROID_VR, IOS, IOS_MUSIC, VISIONOS, and TVHTML5_SIMPLY* cap out at 512 KiB; other googlevideo URLs use 1 MiB.
      */
     fun rangeBytesFor(url: String): Long {
         val parsed = try {
@@ -206,7 +206,13 @@ object TubeXPlayer {
             ?.firstOrNull { it.startsWith("c=") }
             ?.substringAfter('=')
             ?.uppercase(java.util.Locale.ROOT)
-        return if (clientParam == "ANDROID_VR" || clientParam?.startsWith("TVHTML5_SIMPLY") == true) {
+        return if (
+            clientParam == "ANDROID_VR" ||
+            clientParam == "IOS" ||
+            clientParam == "IOS_MUSIC" ||
+            clientParam == "VISIONOS" ||
+            clientParam?.startsWith("TVHTML5_SIMPLY") == true
+        ) {
             NARROW_RANGE_BYTES
         } else {
             STANDARD_RANGE_BYTES

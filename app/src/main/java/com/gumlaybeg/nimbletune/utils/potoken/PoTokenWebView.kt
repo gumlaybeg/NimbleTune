@@ -83,9 +83,12 @@ class PoTokenWebView private constructor(
         webView.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(m: ConsoleMessage): Boolean {
                 val msg = m.message()
-                when (m.messageLevel()) {
-                    ConsoleMessage.MessageLevel.ERROR -> Timber.tag(TAG).e("JS: $msg")
-                    ConsoleMessage.MessageLevel.WARNING -> Timber.tag(TAG).w("JS: $msg")
+                val isBenignTokenSizeWarning = msg.contains("Token size", ignoreCase = true) &&
+                    msg.contains("expected range", ignoreCase = true)
+                when {
+                    isBenignTokenSizeWarning -> Timber.tag(TAG).d("JS: $msg")
+                    m.messageLevel() == ConsoleMessage.MessageLevel.ERROR -> Timber.tag(TAG).e("JS: $msg")
+                    m.messageLevel() == ConsoleMessage.MessageLevel.WARNING -> Timber.tag(TAG).w("JS: $msg")
                     else -> Timber.tag(TAG).d("JS: $msg")
                 }
 
@@ -230,7 +233,7 @@ class PoTokenWebView private constructor(
         } catch (e: TimeoutCancellationException) {
             isDead = true
             popPoTokenContinuation(requestKey)
-            Timber.tag(TAG).e("PO-token generation timed out after ${GENERATE_TIMEOUT_MS}ms")
+            Timber.tag(TAG).w("PO-token generation timed out after ${GENERATE_TIMEOUT_MS}ms")
             throw PoTokenException("poToken generation timed out after ${GENERATE_TIMEOUT_MS}ms")
         }
     }
@@ -317,10 +320,17 @@ class PoTokenWebView private constructor(
                     ).toHeaders()
                 )
                 .url(url)
-            val (httpCode, body) = withContext(Dispatchers.IO) {
-                httpClient.newCall(requestBuilder.build()).execute().use { response ->
-                    response.code to if (response.code == 200) response.body?.string() else null
+            val (httpCode, body) = try {
+                withContext(Dispatchers.IO) {
+                    httpClient.newCall(requestBuilder.build()).execute().use { response ->
+                        response.code to if (response.code == 200) response.body?.string() else null
+                    }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                onInitializationErrorCloseAndCancel(PoTokenException("BotGuard request failed: ${e.message}"))
+                return@launch
             }
             if (body.isNullOrEmpty()) {
                 onInitializationErrorCloseAndCancel(PoTokenException("Invalid botguard response (code=$httpCode, empty body)"))
@@ -372,10 +382,13 @@ class PoTokenWebView private constructor(
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
-        private const val INIT_TIMEOUT_MS = 45_000L
-        private const val GENERATE_TIMEOUT_MS = 15_000L
+        private const val INIT_TIMEOUT_MS = 10_000L
+        private const val GENERATE_TIMEOUT_MS = 8_000L
 
         private val httpClient = OkHttpClient.Builder()
+            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
             .proxySelector(object : ProxySelector() {
                 override fun select(uri: URI?): List<Proxy> = listOf(YouTube.proxy ?: Proxy.NO_PROXY)
                 override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}
@@ -402,7 +415,7 @@ class PoTokenWebView private constructor(
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                Timber.tag(TAG).e("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
+                Timber.tag(TAG).w("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
                 closeQuietly(created)
                 throw PoTokenException("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
             } catch (e: CancellationException) {

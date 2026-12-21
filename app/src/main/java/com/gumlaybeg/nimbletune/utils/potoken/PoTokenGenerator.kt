@@ -6,6 +6,9 @@
 package com.gumlaybeg.nimbletune.utils.potoken
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.SystemClock
 import android.webkit.CookieManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -23,10 +26,21 @@ class PoTokenGenerator(context: Context) {
     private val webViewSupported by lazy { runCatching { CookieManager.getInstance() }.isSuccess }
     private var webViewBadImpl = false
 
+    @Volatile
+    private var lastFailureElapsedMs = 0L
+
     private val webPoTokenGenLock = Mutex()
     private var webPoTokenSessionId: String? = null
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenWebView? = null
+
+    private fun isNetworkConnected(): Boolean {
+        val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            ?: return true
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
 
     suspend fun getWebClientPoToken(videoId: String, sessionId: String): PoTokenResult? {
         Timber.tag(TAG).d("WebView state: supported=$webViewSupported, badImpl=$webViewBadImpl")
@@ -35,23 +49,39 @@ class PoTokenGenerator(context: Context) {
             return null
         }
 
+        if (!isNetworkConnected()) {
+            Timber.tag(TAG).d("Skipping PoToken generation while offline")
+            return null
+        }
+
+        val failedAt = lastFailureElapsedMs
+        if (failedAt > 0L && (SystemClock.elapsedRealtime() - failedAt) < FAILURE_COOLDOWN_MS) {
+            Timber.tag(TAG).d("Skipping PoToken generation during cooldown backoff")
+            return null
+        }
+
         return try {
             withTimeout(POTOKEN_TIMEOUT_MS) {
                 getWebClientPoToken(videoId, sessionId, forceRecreate = false)
+            }.also {
+                lastFailureElapsedMs = 0L
             }
         } catch (e: TimeoutCancellationException) {
             Timber.tag(TAG).w("poToken generation timed out after ${POTOKEN_TIMEOUT_MS}ms; proceeding without PoToken")
+            lastFailureElapsedMs = SystemClock.elapsedRealtime()
             clearGenerator()
             null
         } catch (e: CancellationException) {
             throw e
         } catch (e: BadWebViewException) {
-            Timber.tag(TAG).e("Could not obtain PO token because WebView is unavailable")
+            Timber.tag(TAG).w("Could not obtain PO token because WebView is unavailable")
             webViewBadImpl = true
             null
         } catch (e: Exception) {
-            Timber.tag(TAG).e("PO token generation failed type=${e::class.simpleName ?: "unknown"}")
-            throw e
+            Timber.tag(TAG).w("PO token generation unavailable (${e::class.simpleName ?: "unknown"}: ${e.message}); proceeding without PoToken")
+            lastFailureElapsedMs = SystemClock.elapsedRealtime()
+            clearGenerator()
+            null
         }
     }
 
@@ -66,7 +96,7 @@ class PoTokenGenerator(context: Context) {
                     webPoTokenGenerator?.close()
                 }
             } catch (error: Exception) {
-                Timber.tag(TAG).e("PO token WebView cleanup failed type=${error::class.simpleName ?: "unknown"}")
+                Timber.tag(TAG).w("PO token WebView cleanup failed type=${error::class.simpleName ?: "unknown"}")
             }
             webPoTokenGenerator = null
             webPoTokenStreamingPot = null
@@ -75,7 +105,8 @@ class PoTokenGenerator(context: Context) {
     }
 
     private companion object {
-        const val POTOKEN_TIMEOUT_MS = 15_000L
+        const val POTOKEN_TIMEOUT_MS = 12_000L
+        const val FAILURE_COOLDOWN_MS = 45_000L
     }
 
     /**
@@ -126,7 +157,7 @@ class PoTokenGenerator(context: Context) {
             if (hasBeenRecreated) {
                 throw throwable
             } else {
-                Timber.tag(TAG).e("PO-token generation failed; recreating WebView")
+                Timber.tag(TAG).w("PO-token generation failed; recreating WebView")
                 return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
             }
         }

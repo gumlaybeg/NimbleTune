@@ -126,8 +126,24 @@ object YTPlayerUtils {
             }
         )
 
+    private val resolvedFallbackIds: MutableMap<String, String> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, String>(128, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+                    size > 120
+            }
+        )
+
+    private val YT_VIDEO_ID_REGEX = Regex("^[A-Za-z0-9_-]{11}$")
+
+    fun isLikelyYouTubeVideoId(id: String?): Boolean =
+        !id.isNullOrBlank() && YT_VIDEO_ID_REGEX.matches(id)
+
+    fun resolveTargetVideoId(rawId: String): String =
+        resolvedFallbackIds[rawId] ?: rawId
+
     private val REFUSAL_CODES = setOf(403, 404, 410)
-    private const val PROBE_TIMEOUT_SECONDS = 3L
+    private const val PROBE_TIMEOUT_SECONDS = 4L
     private const val AUTH_BOUNDARY_BYTES = 1024L * 1024L
     private const val PROBE_READ_BYTES = 2048L
     private const val MAX_AUDIO_PROBE_ATTEMPTS = 3
@@ -588,16 +604,19 @@ object YTPlayerUtils {
     ): Result<PlaybackData> = runCatching {
         Log.d(TAG, "Playback info requested: $videoId (tubex)")
 
-        if (videoId.startsWith("ytp_") && allowFallback) {
+        val cachedFallbackId = resolvedFallbackIds[videoId]?.takeIf { isLikelyYouTubeVideoId(it) }
+        val effectiveVideoId = cachedFallbackId ?: videoId
+
+        if ((videoId.startsWith("ytp_") || !isLikelyYouTubeVideoId(effectiveVideoId)) && allowFallback) {
             val queryTitle = fallbackTitle?.takeIf { it.isNotBlank() }
             val queryAuthor = fallbackAuthor?.takeIf { it.isNotBlank() }
             if (!queryTitle.isNullOrBlank()) {
                 val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
-                DebugLogManager.logInfo(TAG, "[$videoId] Synthetic Premium track, executing direct fallback search: $searchQuery")
+                DebugLogManager.logInfo(TAG, "[$videoId] Synthetic/non-YouTube track, executing direct fallback search: $searchQuery")
                 val songHits = runCatching {
                     YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
                 }.getOrNull().orEmpty()
-                val videoHits = if (songHits.none { it is SongItem && !it.id.startsWith("ytp_") }) {
+                val videoHits = if (songHits.none { it is SongItem && isLikelyYouTubeVideoId(it.id) }) {
                     runCatching {
                         YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_VIDEO).getOrNull()?.items
                     }.getOrNull().orEmpty()
@@ -613,6 +632,7 @@ object YTPlayerUtils {
                 )
 
                 for (fallbackVideoId in fallbackCandidates) {
+                    if (!isLikelyYouTubeVideoId(fallbackVideoId)) continue
                     val fallbackData = playerResponseForPlayback(
                         videoId = fallbackVideoId,
                         playlistId = null,
@@ -622,13 +642,18 @@ object YTPlayerUtils {
                         allowFallback = false,
                     ).getOrNull()
                     if (fallbackData != null) {
-                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback for synthetic track: $fallbackVideoId")
+                        resolvedFallbackIds[videoId] = fallbackVideoId
+                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved playable fallback: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
-                            fallbackReason = "Premium playback fallback ($videoId -> $fallbackVideoId)"
+                            fallbackReason = "Direct fallback ($videoId -> $fallbackVideoId)"
                         )
                     }
                 }
             }
+        }
+
+        if (!isLikelyYouTubeVideoId(effectiveVideoId)) {
+            throw IllegalArgumentException("Track ID is not a playable YouTube video ID: $videoId")
         }
 
         var tubexError: Throwable? = null
@@ -637,7 +662,7 @@ object YTPlayerUtils {
 
         for (attempt in 0 until MAX_AUDIO_PROBE_ATTEMPTS) {
             val tubexResult = TubeXPlayer.playerResponseForPlayback(
-                videoId = videoId,
+                videoId = effectiveVideoId,
                 playlistId = playlistId,
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
@@ -749,6 +774,7 @@ object YTPlayerUtils {
                 )
 
                 for (fallbackVideoId in fallbackCandidates) {
+                    if (!isLikelyYouTubeVideoId(fallbackVideoId)) continue
                     val fallbackData = playerResponseForPlayback(
                         videoId = fallbackVideoId,
                         playlistId = null,
@@ -758,6 +784,7 @@ object YTPlayerUtils {
                         allowFallback = false,
                     ).getOrNull()
                     if (fallbackData != null) {
+                        resolvedFallbackIds[videoId] = fallbackVideoId
                         DebugLogManager.logInfo(TAG, "[$videoId] Resolved verified playable fallback via tubex: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
                             fallbackReason = "Verified fallback ($videoId -> $fallbackVideoId)"
@@ -773,9 +800,13 @@ object YTPlayerUtils {
     suspend fun videoStreamForPlayback(
         videoId: String,
     ): Result<VideoStreamData> = runCatching {
+        val effectiveVideoId = resolveTargetVideoId(videoId)
+        if (!isLikelyYouTubeVideoId(effectiveVideoId)) {
+            throw IllegalArgumentException("Video playback requires a valid YouTube ID: $videoId")
+        }
         val maxHeight = TubeXPlayer.resolveAdaptiveVideoMaxHeight(App.instance)
         val data = TubeXPlayer.resolveVideoStream(
-            videoId = videoId,
+            videoId = effectiveVideoId,
             maxHeight = maxHeight,
         ).getOrElse { err ->
             DebugLogManager.logWarn(
@@ -903,10 +934,14 @@ object YTPlayerUtils {
         exportQuality: ExportQuality,
         allowFallback: Boolean = true,
     ): Result<ExportStreamData> = runCatching {
+        val effectiveVideoId = resolveTargetVideoId(videoId)
+        if (!isLikelyYouTubeVideoId(effectiveVideoId)) {
+            throw IllegalArgumentException("Export requires a valid YouTube video ID ($videoId)")
+        }
         val mappedAudioQuality = if (exportQuality == ExportQuality.LOW) AudioQuality.LOW else AudioQuality.HIGH
         val cm = App.instance.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val tubexResult = TubeXPlayer.playerResponseForPlayback(
-            videoId = videoId,
+            videoId = effectiveVideoId,
             audioQuality = mappedAudioQuality,
             connectivityManager = cm,
             allowBoundedRange = false,
@@ -927,7 +962,7 @@ object YTPlayerUtils {
 
         if (allowFallback) {
             val nextMeta = runCatching {
-                YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()
+                YouTube.next(WatchEndpoint(videoId = effectiveVideoId)).getOrNull()?.items?.firstOrNull()
             }.getOrNull()
             val queryTitle = nextMeta?.title
             val queryAuthor = nextMeta?.artists?.firstOrNull()?.name
