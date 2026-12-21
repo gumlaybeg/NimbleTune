@@ -497,7 +497,7 @@ object YTPlayerUtils {
             }
             return VideoProbeResult.Ok
         } catch (e: Exception) {
-            Timber.tag(TAG).d(e, "Video stream probe skipped due to transient I/O")
+            Log.d(TAG, "Video stream probe skipped due to transient I/O", e)
             return VideoProbeResult.Inconclusive
         }
     }

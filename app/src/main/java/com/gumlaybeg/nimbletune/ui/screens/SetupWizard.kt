@@ -195,7 +195,7 @@ fun SetupWizard(
     }
 
     val screenBackground = if (currentStep == 0 || currentStep == 2 || currentStep == 4) {
-        colors.background
+        if (colors.isDark) Color.Black else Color.White
     } else {
         colors.groupedBackground
     }
