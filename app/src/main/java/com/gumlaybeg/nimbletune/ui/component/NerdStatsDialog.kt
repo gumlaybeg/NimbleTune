@@ -61,8 +61,6 @@ import androidx.media3.common.Player
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AudioNormalizationKey
 import com.gumlaybeg.nimbletune.constants.AudioOffload
-import com.gumlaybeg.nimbletune.constants.PlaybackClient
-import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.playback.AutoMixTransitionPoint
@@ -71,8 +69,6 @@ import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
-import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
-import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -109,7 +105,6 @@ fun NerdStatsDialog(
     val playerError by playerConnection.error.collectAsState()
     val autoMixState by playerConnection.autoMixState.collectAsState()
 
-    val preferredClient by rememberEnumPreference(PlaybackClientKey, PlaybackClient.AUTO)
     val audioOffload by rememberPreference(AudioOffload, false)
     val audioNormalization by rememberPreference(AudioNormalizationKey, true)
 
@@ -173,7 +168,7 @@ fun NerdStatsDialog(
             }
         }
         playbackClientInfo?.isCached == true -> cachedLabel
-        else -> "${preferredClient.displayName()} (Pending)"
+        else -> "Auto (tubex)"
     }
 
     val mime = currentFormat?.mimeType

@@ -18,8 +18,6 @@ import androidx.media3.exoplayer.offline.DownloadService
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.LikedAutodownloadMode
-import com.gumlaybeg.nimbletune.constants.PlaybackClient
-import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.db.entities.SongEntity
@@ -55,8 +53,13 @@ class DownloadUtil @Inject constructor(
 ) {
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, AudioQuality.AUTO)
-    private val playbackClient by enumPreference(context, PlaybackClientKey, PlaybackClient.AUTO)
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private data class CachedDownloadStream(
+        val url: String,
+        val expiresAtMs: Long,
+        val headers: Map<String, String>,
+    )
+
+    private val songUrlCache = HashMap<String, CachedDownloadStream>()
     private val dataSourceFactory = ResolvingDataSource.Factory(
         OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient())
     ) { dataSpec ->
@@ -65,8 +68,11 @@ class DownloadUtil @Inject constructor(
             throw PlaybackException("Local song are non-downloadable", null, PlaybackException.ERROR_CODE_UNSPECIFIED)
         }
 
-        songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
-            return@Factory dataSpec.withUri(it.first.toUri())
+        songUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let { cached ->
+            return@Factory dataSpec.buildUpon()
+                .setUri(cached.url.toUri())
+                .setHttpRequestHeaders(dataSpec.httpRequestHeaders + cached.headers)
+                .build()
         }
 
         val playedFormat = runBlocking(Dispatchers.IO) { database.format(mediaId).first() }
@@ -76,7 +82,6 @@ class DownloadUtil @Inject constructor(
                 playedFormat = playedFormat,
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
-                preferredClient = playbackClient,
             )
         }.getOrThrow()
         val format = playbackData.format
@@ -102,8 +107,15 @@ class DownloadUtil @Inject constructor(
             "${it}&range=0-${format.contentLength ?: 10000000}"
         }
 
-        songUrlCache[mediaId] = streamUrl to System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
-        dataSpec.withUri(streamUrl.toUri())
+        songUrlCache[mediaId] = CachedDownloadStream(
+            url = streamUrl,
+            expiresAtMs = System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L),
+            headers = playbackData.streamHeaders,
+        )
+        dataSpec.buildUpon()
+            .setUri(streamUrl.toUri())
+            .setHttpRequestHeaders(dataSpec.httpRequestHeaders + playbackData.streamHeaders)
+            .build()
     }
     val downloadNotificationHelper = DownloadNotificationHelper(context, ExoDownloadService.CHANNEL_ID)
     val downloadManager: DownloadManager = DownloadManager(context, databaseProvider, downloadCache, dataSourceFactory, Executor(Runnable::run)).apply {

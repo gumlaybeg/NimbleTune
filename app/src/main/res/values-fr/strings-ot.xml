@@ -214,8 +214,6 @@
     <string name="album_remove_download">Supprimer les téléchargements</string>
     <string name="album_more_options">Options de l\'album</string>
     <string name="track_more_options">Options du titre</string>
-    <string name="playback_client">Client de lecture</string>
-    <string name="playback_client_description">Choisissez quel client YouTube récupère les flux audio (basculement automatique en cas d\'erreur)</string>
     <string name="lyrics_settings_desc">Sources, style d\'animation, format</string>
     <string name="nerd_stats">Statistiques détaillées</string>
     <string name="nerd_stats_subtitle">Flux en direct et télémétrie de lecture</string>

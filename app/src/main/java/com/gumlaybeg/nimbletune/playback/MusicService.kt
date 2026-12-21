@@ -94,8 +94,6 @@ import com.gumlaybeg.nimbletune.constants.MediaSessionConstants.CommandToggleSta
 import com.gumlaybeg.nimbletune.constants.PauseListenHistoryKey
 import com.gumlaybeg.nimbletune.constants.PauseRemoteListenHistoryKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
-import com.gumlaybeg.nimbletune.constants.PlaybackClient
-import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.constants.PlayerVolumeKey
 import com.gumlaybeg.nimbletune.constants.RepeatModeKey
 import com.gumlaybeg.nimbletune.constants.ShowLyricsKey
@@ -227,7 +225,6 @@ class MusicService : MediaLibraryService(),
     private val isNetworkConnected = MutableStateFlow(true)
 
     private val audioQuality by enumPreference(this, AudioQualityKey, AudioQuality.AUTO)
-    private val playbackClient by enumPreference(this, PlaybackClientKey, PlaybackClient.AUTO)
 
     var queueTitle: String? = null
     var queuePlaylistId: String? = null
@@ -267,8 +264,33 @@ class MusicService : MediaLibraryService(),
     var consecutivePlaybackErr = 0
     private var lastTransitionMediaId: String? = null
     private var renderedVideoMediaId: String? = null
-    private val songUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
-    private val videoUrlCache = ConcurrentHashMap<String, Pair<String, Long>>()
+    private data class CachedStream(
+        val url: String,
+        val expiresAtMs: Long,
+        val headers: Map<String, String> = emptyMap(),
+    )
+
+    private data class CachedVideoStream(
+        val url: String,
+        val expiresAtMs: Long,
+        val headers: Map<String, String> = emptyMap(),
+        val mimeType: String = "video/mp4",
+        val itag: Int = 0,
+    )
+
+    private fun androidx.media3.datasource.DataSpec.withHeaders(
+        url: String,
+        headers: Map<String, String>,
+    ): androidx.media3.datasource.DataSpec {
+        val combined = if (headers.isNotEmpty()) httpRequestHeaders + headers else httpRequestHeaders
+        return buildUpon()
+            .setUri(url.toUri())
+            .setHttpRequestHeaders(combined)
+            .build()
+    }
+
+    private val songUrlCache = ConcurrentHashMap<String, CachedStream>()
+    private val videoUrlCache = ConcurrentHashMap<String, CachedVideoStream>()
     private val failedVideoTrackIds = ConcurrentHashMap.newKeySet<String>()
     private val audioFirstVideoReadyIds = ConcurrentHashMap.newKeySet<String>()
     private val audioFirstAttachedVideoIds = ConcurrentHashMap.newKeySet<String>()
@@ -385,7 +407,7 @@ class MusicService : MediaLibraryService(),
             .setRenderersFactory(createRenderersFactory())
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(15_000, 45_000, 500, 1_000)
+                    .setBufferDurationsMs(30_000, 60_000, 1_500, 2_500)
                     .build()
             )
             .setHandleAudioBecomingNoisy(true)
@@ -726,6 +748,7 @@ class MusicService : MediaLibraryService(),
                             hasRenderedFirstVideoFrame.value = false
                             this@MusicService.videoSize.value = VideoSize.UNKNOWN
                         }
+                        player.setSeekParameters(if (isVideoItem) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
                         player.skipSilenceEnabled = !isVideoItem && dataStore.get(SkipSilenceKey, false)
                         updateAudioOffload()
                         if (isVideoItem && player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_VIDEO)) {
@@ -919,25 +942,6 @@ class MusicService : MediaLibraryService(),
                 autoMixRestoreJob = null
             }
         }
-
-        dataStore.data
-            .map { it[PlaybackClientKey] }
-            .distinctUntilChanged()
-            .drop(1)
-            .collectLatest(scope) {
-                songUrlCache.clear()
-                videoUrlCache.clear()
-                failedVideoTrackIds.clear()
-                audioFirstVideoReadyIds.clear()
-                audioFirstAttachedVideoIds.clear()
-                videoUpgradeJob?.cancel()
-                videoUpgradeJob = null
-                videoUpgradeMediaId = null
-                YTPlayerUtils.clearClientFailures()
-                playbackClients.update { current ->
-                    current.filterValues { info -> info.isLocal || info.isCached }
-                }
-            }
 
         combine(
             currentFormat,
@@ -1500,7 +1504,7 @@ class MusicService : MediaLibraryService(),
             ?: trackTitleArtistCache[curId]?.second
         val curDurationSec = curMeta?.duration?.takeIf { it > 0 }
         val curLocalPath = if (curMeta?.isLocal == true) curMeta.localPath else null
-        val curStreamUrl = songUrlCache[curId]?.takeIf { it.second > System.currentTimeMillis() + 30_000L }?.first
+        val curStreamUrl = songUrlCache[curId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() + 30_000L }?.url
 
         val validNext = nextItem?.takeIf { !it.isVideoItem }
         val nextId = validNext?.mediaId
@@ -1514,7 +1518,7 @@ class MusicService : MediaLibraryService(),
         val nextDurationSec = nextMeta?.duration?.takeIf { it > 0 }
         val nextLocalPath = if (nextMeta?.isLocal == true) nextMeta.localPath else null
         val nextStreamUrl = nextId?.let { id ->
-            songUrlCache[id]?.takeIf { it.second > System.currentTimeMillis() + 30_000L }?.first
+            songUrlCache[id]?.takeIf { it.expiresAtMs > System.currentTimeMillis() + 30_000L }?.url
         }
 
         val upcomingQueueMeta = buildList {
@@ -2151,7 +2155,7 @@ class MusicService : MediaLibraryService(),
 
         val now = System.currentTimeMillis()
         val cachedUrl = songUrlCache[nextId]
-        if (cachedUrl != null && cachedUrl.second > now + 60_000L) return
+        if (cachedUrl != null && cachedUrl.expiresAtMs > now + 60_000L) return
         if (prefetchedMediaId == nextId && prefetchJob?.isActive == true) return
 
         val fallbackTitle = nextItem.mediaMetadata.title?.toString() ?: trackTitleArtistCache[nextId]?.first
@@ -2185,7 +2189,6 @@ class MusicService : MediaLibraryService(),
                 playedFormat = playedFormat,
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
-                preferredClient = playbackClient,
                 fallbackTitle = fallbackTitle,
                 fallbackAuthor = fallbackAuthor,
             ).onSuccess { playbackData ->
@@ -2218,7 +2221,11 @@ class MusicService : MediaLibraryService(),
                     )
                 }
                 val expiryTime = System.currentTimeMillis() + (playbackData.streamExpiresInSeconds * 1000L)
-                songUrlCache[nextId] = playbackData.streamUrl to expiryTime
+                songUrlCache[nextId] = CachedStream(
+                    url = playbackData.streamUrl,
+                    expiresAtMs = expiryTime,
+                    headers = playbackData.streamHeaders,
+                )
                 Timber.tag("MusicService").d("[$nextId] Prefetched next track stream URL")
                 if (autoMixEnabled) {
                     withContext(Dispatchers.Main) { scheduleAutoMixAnalysis() }
@@ -2248,11 +2255,10 @@ class MusicService : MediaLibraryService(),
         videoUpgradeMediaId = mediaId
         videoUpgradeJob = scope.launch(Dispatchers.IO) {
             val currentTime = System.currentTimeMillis()
-            val cachedValid = (videoUrlCache[mediaId]?.second ?: 0L) > currentTime + 30_000L
+            val cachedValid = (videoUrlCache[mediaId]?.expiresAtMs ?: 0L) > currentTime + 30_000L
             if (!cachedValid) {
                 val videoResult = YTPlayerUtils.videoStreamForPlayback(
                     videoId = mediaId,
-                    preferredClient = playbackClient,
                 )
                 val videoData = videoResult.getOrElse { throwable ->
                     if (throwable is kotlinx.coroutines.CancellationException) throw throwable
@@ -2287,7 +2293,14 @@ class MusicService : MediaLibraryService(),
                     map + (mediaId to prev.copy(videoQualityLabel = qualityLabel))
                 }
                 val expiryTime = System.currentTimeMillis() + (videoData.streamExpiresInSeconds * 1000L)
-                videoUrlCache[mediaId] = videoData.streamUrl to expiryTime
+                val cleanMime = videoData.format.mimeType.substringBefore(';').trim().ifBlank { "video/mp4" }
+                videoUrlCache[mediaId] = CachedVideoStream(
+                    url = videoData.streamUrl,
+                    expiresAtMs = expiryTime,
+                    headers = videoData.streamHeaders,
+                    mimeType = cleanMime,
+                    itag = videoData.format.itag,
+                )
             }
 
             audioFirstVideoReadyIds.add(mediaId)
@@ -2372,6 +2385,7 @@ class MusicService : MediaLibraryService(),
         val wasPlaying = player.playWhenReady || player.isPlaying
 
         cancelCrossfade()
+        player.setSeekParameters(if (enabled) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         player.skipSilenceEnabled = !enabled && dataStore.get(SkipSilenceKey, false)
         updateAudioOffload()
         currentMediaMetadata.value = updatedMeta
@@ -2583,9 +2597,9 @@ class MusicService : MediaLibraryService(),
             // Check URL cache with buffer time (refresh 30 seconds before expiry to prevent 2004 errors)
             val currentTime = System.currentTimeMillis()
             val bufferTime = 30000L // 30 seconds buffer
-            songUrlCache[mediaId]?.takeIf { it.second > currentTime + bufferTime }?.let {
+            songUrlCache[mediaId]?.takeIf { it.expiresAtMs > currentTime + bufferTime }?.let { cached ->
                 scope.launch(Dispatchers.IO) { recoverSong(mediaId) }
-                return@Factory dataSpec.withUri(it.first.toUri())
+                return@Factory dataSpec.withHeaders(cached.url, cached.headers)
             }
 
             // Clear expired or soon-to-expire cache entry to force fresh fetch
@@ -2602,7 +2616,6 @@ class MusicService : MediaLibraryService(),
                     playedFormat = playedFormat,
                     audioQuality = audioQuality,
                     connectivityManager = connectivityManager,
-                    preferredClient = playbackClient,
                     fallbackTitle = fallbackTitle,
                     fallbackAuthor = fallbackAuthor,
                 )
@@ -2671,24 +2684,27 @@ class MusicService : MediaLibraryService(),
                 Log.w("MusicService", "[$mediaId] Stream expires very soon: ${playbackData.streamExpiresInSeconds}s")
             }
 
-            songUrlCache[mediaId] = streamUrl to expiryTime
+            songUrlCache[mediaId] = CachedStream(
+                url = streamUrl,
+                expiresAtMs = expiryTime,
+                headers = playbackData.streamHeaders,
+            )
             Log.d("MusicService", "[$mediaId] Cached stream URL, expires in ${playbackData.streamExpiresInSeconds}s")
             if (autoMixEnabled) {
                 mainHandler.post { scheduleAutoMixAnalysis() }
             }
 
-            dataSpec.withUri(streamUrl.toUri())
+            dataSpec.withHeaders(streamUrl, playbackData.streamHeaders)
         }
     }
 
     private fun createVideoDataSourceFactory(): DataSource.Factory {
-        // Video streams intentionally bypass downloadCache to save device storage; only audio is cached.
-        // ChunkedHttpDataSource splits reads into 2 MB HTTP Range requests while preserving true Content-Range size.
-        val chunkedHttpFactory = ChunkedHttpDataSource.Factory(
-            upstreamFactory = OkHttpDataSource.Factory(YTPlayerUtils.createPlaybackOkHttpClient()),
-            chunkSize = VIDEO_CHUNK_LENGTH,
+        // Video streams bypass downloadCache and ChunkedHttpDataSource so ExoPlayer streams
+        // directly over OkHttp with TubeX's exact request headers without chunk-boundary stalls.
+        val upstream = DefaultDataSource.Factory(
+            this,
+            OkHttpDataSource.Factory(YTPlayerUtils.createVideoOkHttpClient()),
         )
-        val upstream = DefaultDataSource.Factory(this, chunkedHttpFactory)
         return ResolvingDataSource.Factory(upstream) { dataSpec ->
             val rawId = dataSpec.uri.toString().removePrefix("video://").ifEmpty {
                 dataSpec.key?.removePrefix("video_") ?: error("No video id")
@@ -2696,15 +2712,14 @@ class MusicService : MediaLibraryService(),
 
             val currentTime = System.currentTimeMillis()
             val bufferTime = 30000L
-            videoUrlCache[rawId]?.takeIf { it.second > currentTime + bufferTime }?.let { cached ->
-                return@Factory dataSpec.withUri(cached.first.toUri())
+            videoUrlCache[rawId]?.takeIf { it.expiresAtMs > currentTime + bufferTime }?.let { cached ->
+                return@Factory dataSpec.withHeaders(cached.url, cached.headers)
             }
             videoUrlCache.remove(rawId)
 
             val videoData = runBlocking(Dispatchers.IO) {
                 YTPlayerUtils.videoStreamForPlayback(
                     videoId = rawId,
-                    preferredClient = playbackClient,
                 )
             }.getOrElse { throwable ->
                 DebugLogManager.logError("MusicService", "[$rawId] Video stream resolution failed: ${throwable.message}", throwable)
@@ -2750,9 +2765,16 @@ class MusicService : MediaLibraryService(),
             }
 
             val expiryTime = System.currentTimeMillis() + (videoData.streamExpiresInSeconds * 1000L)
-            videoUrlCache[rawId] = videoData.streamUrl to expiryTime
+            val cleanMime = videoData.format.mimeType.substringBefore(';').trim().ifBlank { "video/mp4" }
+            videoUrlCache[rawId] = CachedVideoStream(
+                url = videoData.streamUrl,
+                expiresAtMs = expiryTime,
+                headers = videoData.streamHeaders,
+                mimeType = cleanMime,
+                itag = videoData.format.itag,
+            )
 
-            dataSpec.withUri(videoData.streamUrl.toUri())
+            dataSpec.withHeaders(videoData.streamUrl, videoData.streamHeaders)
         }
     }
 
@@ -2780,12 +2802,13 @@ class MusicService : MediaLibraryService(),
             override fun createMediaSource(mediaItem: MediaItem): MediaSource {
                 val audioSource = audioFactory.createMediaSource(mediaItem)
                 val mediaId = mediaItem.mediaId
-                val hasWarmVideo = audioFirstVideoReadyIds.contains(mediaId) ||
-                    ((videoUrlCache[mediaId]?.second ?: 0L) > System.currentTimeMillis() + 30_000L)
+                val cachedVideo = videoUrlCache[mediaId]?.takeIf { it.expiresAtMs > System.currentTimeMillis() + 30_000L }
+                val hasWarmVideo = audioFirstVideoReadyIds.contains(mediaId) || cachedVideo != null
                 if (mediaItem.isVideoItem && !mediaId.startsWith("LA") && !failedVideoTrackIds.contains(mediaId) && hasWarmVideo) {
                     audioFirstAttachedVideoIds.add(mediaId)
                     val videoMediaItem = mediaItem.buildUpon()
                         .setUri("video://$mediaId")
+                        .setMimeType(cachedVideo?.mimeType ?: "video/mp4")
                         .setCustomCacheKey(null)
                         .build()
                     val videoSource = videoFactory.createMediaSource(videoMediaItem)

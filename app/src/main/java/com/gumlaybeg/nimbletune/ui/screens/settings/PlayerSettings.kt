@@ -64,8 +64,6 @@ import com.gumlaybeg.nimbletune.constants.CrossfadeDurationMsKey
 import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
-import com.gumlaybeg.nimbletune.constants.PlaybackClient
-import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
@@ -87,7 +85,6 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
-import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.displayName
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -100,7 +97,6 @@ fun PlayerSettings(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(key = AudioQualityKey, defaultValue = AudioQuality.AUTO)
-    val (playbackClient, onPlaybackClientChange) = rememberEnumPreference(key = PlaybackClientKey, defaultValue = PlaybackClient.AUTO)
     val (persistentQueue, onPersistentQueueChange) = rememberPreference(key = PersistentQueueKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(key = SkipSilenceKey, defaultValue = false)
     val (skipOnErrorKey, onSkipOnErrorChange) = rememberPreference(key = SkipOnErrorKey, defaultValue = true)
@@ -121,7 +117,6 @@ fun PlayerSettings(
     val (keepAlive, onKeepAliveChange) = rememberPreference(key = KeepAliveKey, defaultValue = false)
 
     var showAudioQualityDialog by rememberSaveable { mutableStateOf(false) }
-    var showPlaybackClientDialog by rememberSaveable { mutableStateOf(false) }
     var showMinPlaybackDur by rememberSaveable { mutableStateOf(false) }
     var showCrossfadeSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -142,20 +137,6 @@ fun PlayerSettings(
                     AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                 }
             }
-        )
-    }
-
-    if (showPlaybackClientDialog) {
-        EnumDialog(
-            onDismiss = { showPlaybackClientDialog = false },
-            onSelect = {
-                onPlaybackClientChange(it)
-                showPlaybackClientDialog = false
-            },
-            title = stringResource(R.string.playback_client),
-            current = playbackClient,
-            values = PlaybackClient.entries.toList(),
-            valueText = { it.displayName() }
         )
     }
 
@@ -379,13 +360,6 @@ fun PlayerSettings(
                         )
                     },
                     onClick = { showAudioQualityDialog = true }
-                ),
-                Material3SettingsItem(
-                    icon = painterResource(R.drawable.solar_server),
-                    title = { Text(stringResource(R.string.playback_client)) },
-                    description = { Text(playbackClient.displayName()) },
-                    onClick = { showPlaybackClientDialog = true },
-                    modifier = Modifier.testTag("playback_client_setting")
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.solar_volume_up),

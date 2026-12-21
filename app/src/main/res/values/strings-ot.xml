@@ -280,9 +280,7 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="album_more_options">Album options</string>
     <string name="track_more_options">Track options</string>
 
-<!-- Playback Client & Lyrics Settings -->
-    <string name="playback_client">Playback client</string>
-    <string name="playback_client_description">Choose which YouTube client fetches audio streams (auto-falls back on error)</string>
+<!-- Lyrics Settings -->
     <string name="lyrics_settings_desc">Sources, animation style, formatting</string>
 
 <!-- Nerd Stats -->

@@ -7,6 +7,7 @@ package com.gumlaybeg.nimbletune.utils
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.utils.potoken.PoTokenGenerator
 import com.music.innertube.YouTube
@@ -155,9 +156,11 @@ object TubeXPlayer {
 
         TubeX.cookie = YouTube.cookie
         TubeX.visitorData = YouTube.visitorData
+        TubeX.dataSyncId = YouTube.dataSyncId
         TubeX.gl = YouTube.locale.gl
         TubeX.hl = YouTube.locale.hl
         TubeX.proxy = YouTube.proxy
+        TubeX.proxyAuth = YouTube.proxyAuth
     }
 
     fun getHeadersForUrl(url: String): Map<String, String>? = urlHeadersCache[url]
@@ -203,9 +206,8 @@ object TubeXPlayer {
         playlistId: String? = null,
         audioQuality: AudioQuality,
         connectivityManager: ConnectivityManager,
-        preferredClientOverrideId: String? = null,
         contentHints: ContentHints = ContentHints(),
-        allowBoundedRange: Boolean = true,
+        allowBoundedRange: Boolean = false,
     ): Result<PlaybackData> =
         try {
             syncYouTubeContext()
@@ -224,34 +226,8 @@ object TubeXPlayer {
 
             var stream: ExtractedStream? = null
 
-            // When the user explicitly chose a playback client override, try it first
-            if (!preferredClientOverrideId.isNullOrBlank() && preferredClientOverrideId !in failedClients) {
-                val overrideHints = contentHints.copy(
-                    isUploaded = isUploaded,
-                    playbackClientOverrideId = preferredClientOverrideId,
-                ).withStreamCapabilities(
-                    allowHls = false,
-                    allowSabr = false,
-                    allowBoundedRange = allowBoundedRange,
-                )
-                try {
-                    stream = bundle().extractor.extract(
-                        videoId = videoId,
-                        hints = overrideHints,
-                        excludedClients = failedClients + disabledStreamClients,
-                        audioQuality = audioQuality.toTubeX(connectivityManager),
-                        clientPlaybackNonce = generateClientPlaybackNonce(),
-                    )
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Timber.tag(TAG).w(e, "Preferred client $preferredClientOverrideId failed for $videoId")
-                }
-            }
-
             val shouldTryPremium =
-                stream == null &&
-                    isHighQualityWanted &&
+                isHighQualityWanted &&
                     isUserLoggedIn &&
                     isAccountPremiumConfirmed != false &&
                     "WEB_REMIX" !in failedClients
@@ -336,9 +312,23 @@ object TubeXPlayer {
             Result.failure(error)
         }
 
+    fun resolveAdaptiveVideoMaxHeight(context: Context): Int {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return 720
+        val network = cm.activeNetwork ?: return 360
+        val caps = cm.getNetworkCapabilities(network) ?: return 360
+        val isMetered = cm.isActiveNetworkMetered
+        val downKbps = caps.linkDownstreamBandwidthKbps
+        return when {
+            downKbps >= 5_000 -> 720
+            !isMetered -> 720
+            downKbps >= 2_000 -> 480
+            else -> 360
+        }
+    }
+
     suspend fun resolveVideoStream(
         videoId: String,
-        maxHeight: Int = 1080,
+        maxHeight: Int = 720,
     ): Result<TubeX.PlaybackData> {
         syncYouTubeContext()
         return TubeX.resolveVideoStream(
@@ -354,12 +344,14 @@ object TubeXPlayer {
         clientName: String,
         nowMs: Long = System.currentTimeMillis(),
     ) {
+        TubeX.markStreamClientFailed(videoId, clientName, nowMs)
         streamClientFailures.compute(videoId) { _, failures ->
             FailedStreamClients(failures?.clientNames.orEmpty() + clientName, nowMs)
         }
     }
 
     fun clearStreamClientFailures(videoId: String? = null) {
+        TubeX.clearStreamClientFailures()
         if (videoId == null) {
             streamClientFailures.clear()
         } else {

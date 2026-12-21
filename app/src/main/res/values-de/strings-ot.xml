@@ -211,8 +211,6 @@
     <string name="album_remove_download">Downloads entfernen</string>
     <string name="album_more_options">Album-Optionen</string>
     <string name="track_more_options">Titel-Optionen</string>
-    <string name="playback_client">Wiedergabe-Client</string>
-    <string name="playback_client_description">Wählen Sie den YouTube-Client zum Abrufen von Audiostreams (automatischer Fallback bei Fehlern)</string>
     <string name="lyrics_settings_desc">Quellen, Animationsstil, Formatierung</string>
     <string name="nerd_stats">Nerd-Statistiken</string>
     <string name="nerd_stats_subtitle">Livestream- &amp; Wiedergabe-Telemetrie</string>

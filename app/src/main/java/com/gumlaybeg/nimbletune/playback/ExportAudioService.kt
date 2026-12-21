@@ -33,16 +33,12 @@ import androidx.media3.datasource.cache.ContentMetadata
 import androidx.media3.datasource.cache.SimpleCache
 import com.gumlaybeg.nimbletune.MainActivity
 import com.gumlaybeg.nimbletune.R
-import com.gumlaybeg.nimbletune.constants.PlaybackClient
-import com.gumlaybeg.nimbletune.constants.PlaybackClientKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.di.DownloadCache
-import com.gumlaybeg.nimbletune.extensions.toEnum
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.ExportQuality
-import com.gumlaybeg.nimbletune.utils.dataStore
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -224,12 +220,9 @@ class ExportAudioService : Service() {
             } else false
 
             if (!cachedExportOk) {
-                val preferredClient = applicationContext.dataStore.data.first()[PlaybackClientKey]
-                    .toEnum(PlaybackClient.AUTO)
                 val streamData = YTPlayerUtils.playerResponseForExport(
                     videoId = songId,
                     exportQuality = quality,
-                    preferredClient = preferredClient,
                 ).getOrThrow()
 
                 extension = streamData.extension
@@ -238,6 +231,7 @@ class ExportAudioService : Service() {
                     songId = songId,
                     title = title,
                     url = streamData.streamUrl,
+                    headers = streamData.streamHeaders,
                     expectedLength = streamData.format.contentLength,
                     destFile = tempFile,
                 )
@@ -324,16 +318,18 @@ class ExportAudioService : Service() {
         songId: String,
         title: String,
         url: String,
+        headers: Map<String, String>,
         expectedLength: Long?,
         destFile: File,
     ) {
-        val probe = probeRemoteStream(url, expectedLength)
+        val probe = probeRemoteStream(url, headers, expectedLength)
         val totalBytes = probe.totalBytes
         if (probe.supportsRanges && totalBytes > PARALLEL_MIN_SIZE_BYTES) {
             parallelRangeDownload(
                 songId = songId,
                 title = title,
                 url = url,
+                headers = headers,
                 totalBytes = totalBytes,
                 destFile = destFile,
             )
@@ -342,6 +338,7 @@ class ExportAudioService : Service() {
                 songId = songId,
                 title = title,
                 url = url,
+                headers = headers,
                 expectedTotal = if (totalBytes > 0L) totalBytes else -1L,
                 destFile = destFile,
             )
@@ -353,12 +350,17 @@ class ExportAudioService : Service() {
         val supportsRanges: Boolean,
     )
 
-    private fun probeRemoteStream(url: String, fallbackLength: Long?): StreamProbe {
-        val req = Request.Builder()
+    private fun probeRemoteStream(
+        url: String,
+        headers: Map<String, String>,
+        fallbackLength: Long?,
+    ): StreamProbe {
+        val reqBuilder = Request.Builder()
             .url(url)
             .get()
             .header("Range", "bytes=0-0")
-            .build()
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        val req = reqBuilder.build()
         return runCatching {
             exportHttpClient.newCall(req).execute().use { resp ->
                 if (resp.code == 206) {
@@ -383,6 +385,7 @@ class ExportAudioService : Service() {
         songId: String,
         title: String,
         url: String,
+        headers: Map<String, String>,
         totalBytes: Long,
         destFile: File,
     ) = coroutineScope {
@@ -398,11 +401,12 @@ class ExportAudioService : Service() {
                 if (start >= totalBytes) return@mapNotNull null
                 val end = minOf(totalBytes - 1L, start + chunkSize - 1L)
                 async(Dispatchers.IO) {
-                    val rangeReq = Request.Builder()
+                    val reqBuilder = Request.Builder()
                         .url(url)
                         .get()
                         .header("Range", "bytes=$start-$end")
-                        .build()
+                    headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+                    val rangeReq = reqBuilder.build()
                     exportHttpClient.newCall(rangeReq).execute().use { resp ->
                         if (!resp.isSuccessful && resp.code != 206) {
                             throw IOException("Range chunk failed HTTP ${resp.code}")
@@ -433,10 +437,13 @@ class ExportAudioService : Service() {
         songId: String,
         title: String,
         url: String,
+        headers: Map<String, String>,
         expectedTotal: Long,
         destFile: File,
     ) = coroutineScope {
-        val request = Request.Builder().url(url).get().build()
+        val reqBuilder = Request.Builder().url(url).get()
+        headers.forEach { (k, v) -> reqBuilder.header(k, v) }
+        val request = reqBuilder.build()
         exportHttpClient.newCall(request).execute().use { resp ->
             if (!resp.isSuccessful) {
                 throw IOException("Download failed HTTP ${resp.code}")

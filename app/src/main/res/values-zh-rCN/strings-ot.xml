@@ -210,8 +210,6 @@
     <string name="album_remove_download">移除下载</string>
     <string name="album_more_options">专辑选项</string>
     <string name="track_more_options">曲目选项</string>
-    <string name="playback_client">播放客户端</string>
-    <string name="playback_client_description">选择用于获取音频流的 YouTube 客户端（出错时自动回退）</string>
     <string name="lyrics_settings_desc">来源、动画样式、格式</string>
     <string name="nerd_stats">极客统计</string>
     <string name="nerd_stats_subtitle">实时流与播放遥测</string>

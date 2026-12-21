@@ -213,8 +213,6 @@
     <string name="album_remove_download">Eliminar descargas</string>
     <string name="album_more_options">Opciones del álbum</string>
     <string name="track_more_options">Opciones de la pista</string>
-    <string name="playback_client">Cliente de reproducción</string>
-    <string name="playback_client_description">Elige qué cliente de YouTube obtiene los flujos de audio (respaldo automático si hay error)</string>
     <string name="lyrics_settings_desc">Fuentes, estilo de animación, formato</string>
     <string name="nerd_stats">Estadísticas técnicas</string>
     <string name="nerd_stats_subtitle">Flujo en vivo y telemetría de reproducción</string>
