@@ -61,6 +61,9 @@ data class AppleNewReleaseItem(
     val genre: String?,
     val isExplicit: Boolean,
     val appleUrl: String?,
+    val coverArtworkUrl: String? = artworkUrl,
+    val kind: String = "album",
+    val isEditorial: Boolean = false,
 )
 
 enum class TrendingDataSource {
@@ -591,14 +594,160 @@ object AppleMusicTrendingService {
         return candidates.map { it.second }.take(limit)
     }
 
+    private val editorialNewCache =
+        java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<AppleNewReleaseItem>>>()
+    private val editorialNewCacheTtlMs = 15L * 60L * 1000L
+
+    private fun resolveEditorialArtworkUrl(
+        templateUrl: String?,
+        width: Int,
+        height: Int,
+        crop: String,
+    ): String {
+        if (templateUrl.isNullOrBlank()) return ""
+        return templateUrl
+            .replace("{w}", width.toString())
+            .replace("{h}", height.toString())
+            .replace("{c}", crop)
+            .replace("{f}", "jpg")
+    }
+
+    private fun extractSerializedServerData(html: String): String? {
+        val marker = "id=\"serialized-server-data\""
+        val markerIdx = html.indexOf(marker, ignoreCase = true)
+        if (markerIdx == -1) return null
+        val openEnd = html.indexOf('>', startIndex = markerIdx)
+        if (openEnd == -1) return null
+        val closeStart = html.indexOf("</script>", startIndex = openEnd + 1, ignoreCase = true)
+        if (closeStart == -1) return null
+        return html.substring(openEnd + 1, closeStart).trim().takeIf { it.isNotEmpty() }
+    }
+
+    internal fun parseEditorialNewReleases(html: String, limit: Int = 18): List<AppleNewReleaseItem> {
+        val rawJson = extractSerializedServerData(html) ?: return emptyList()
+        val root = runCatching { json.parseToJsonElement(rawJson).jsonObject }.getOrNull() ?: return emptyList()
+        val pageData = root["data"]
+            ?.jsonArray
+            ?.firstOrNull()
+            ?.jsonObject
+            ?.get("data")
+            ?.jsonObject
+            ?: return emptyList()
+        val sections = pageData["sections"]?.jsonArray ?: return emptyList()
+        val heroSection = sections.firstOrNull { elem ->
+            val obj = elem as? JsonObject ?: return@firstOrNull false
+            obj["itemKind"]?.jsonPrimitive?.contentOrNull == "flowcaseLockup"
+        }?.jsonObject ?: return emptyList()
+        val items = heroSection["items"]?.jsonArray ?: return emptyList()
+
+        val seenKeys = mutableSetOf<String>()
+        return items.mapNotNull { elem ->
+            val obj = elem as? JsonObject ?: return@mapNotNull null
+            val title = obj["title"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            if (title.isBlank()) return@mapNotNull null
+            val subtitle = obj["subtitle"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val heading = obj["heading"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty().ifBlank { "FEATURED" }
+            val description = obj["description"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+
+            val descriptor = obj["contentDescriptor"] as? JsonObject
+            val kind = descriptor?.get("kind")?.jsonPrimitive?.contentOrNull?.lowercase()?.ifBlank { "album" } ?: "album"
+            val identifiers = descriptor?.get("identifiers") as? JsonObject
+            val adamId = identifiers?.get("storeAdamID")?.jsonPrimitive?.contentOrNull?.trim()
+            val appleUrl = descriptor?.get("url")?.jsonPrimitive?.contentOrNull
+
+            val artworkObj = obj["artwork"] as? JsonObject
+            val artworkDict = artworkObj?.get("dictionary") as? JsonObject
+            val rawHeroUrl = artworkDict?.get("url")?.jsonPrimitive?.contentOrNull
+            val cropStyle = artworkObj?.get("cropStyle")?.jsonPrimitive?.contentOrNull?.ifBlank { "sr" } ?: "sr"
+            val heroUrl = resolveEditorialArtworkUrl(rawHeroUrl, width = 1280, height = 720, crop = cropStyle)
+            if (heroUrl.isBlank()) return@mapNotNull null
+
+            val coverDict = (obj["coverArtwork"] as? JsonObject)?.get("dictionary") as? JsonObject
+            val rawCoverUrl = coverDict?.get("url")?.jsonPrimitive?.contentOrNull
+            val coverUrl = resolveEditorialArtworkUrl(rawCoverUrl, width = 320, height = 320, crop = "bb")
+                .takeIf { it.isNotBlank() }
+
+            val dedupeKey = adamId?.ifBlank { null } ?: "${title.lowercase()}|${subtitle.lowercase()}"
+            if (!seenKeys.add(dedupeKey)) return@mapNotNull null
+
+            AppleNewReleaseItem(
+                id = dedupeKey,
+                title = title,
+                artistName = subtitle,
+                eyebrow = heading.uppercase(),
+                blurb = description,
+                artworkUrl = heroUrl,
+                releaseDate = null,
+                genre = null,
+                isExplicit = false,
+                appleUrl = appleUrl,
+                coverArtworkUrl = coverUrl,
+                kind = kind,
+                isEditorial = true,
+            )
+        }.take(limit)
+    }
+
+    private suspend fun fetchEditorialNewReleases(normalizedCountry: String, limit: Int): List<AppleNewReleaseItem> {
+        val now = System.currentTimeMillis()
+        editorialNewCache[normalizedCountry]?.let { (cachedAt, cachedItems) ->
+            if (now - cachedAt < editorialNewCacheTtlMs && cachedItems.isNotEmpty()) {
+                return cachedItems.take(limit)
+            }
+        }
+
+        val url = "https://music.apple.com/$normalizedCountry/new"
+        val request = Request.Builder()
+            .url(url)
+            .header(
+                "User-Agent",
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+            )
+            .header("Accept", "text/html,application/xhtml+xml")
+            .header("Accept-Language", "en-US,en;q=0.9")
+            .build()
+
+        val client = currentClient().newBuilder()
+            .readTimeout(12, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build()
+
+        val html = client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                error("Apple Music New page HTTP ${response.code}")
+            }
+            response.body?.string().orEmpty()
+        }
+        val parsed = parseEditorialNewReleases(html, limit = limit)
+        if (parsed.isNotEmpty()) {
+            editorialNewCache[normalizedCountry] = now to parsed
+        }
+        return parsed
+    }
+
     suspend fun fetchNewReleases(countryCode: String, limit: Int = 18): List<AppleNewReleaseItem> =
         withContext(Dispatchers.IO) {
             val normalizedCountry = countryCode.lowercase().ifBlank { "us" }
+
+            // Primary: real Apple Music editorial "New" tab hero feed (same data as music.apple.com/{country}/new).
+            val editorial = runCatching {
+                fetchEditorialNewReleases(normalizedCountry, limit = limit)
+            }.onFailure { err ->
+                if (err is CancellationException) throw err
+                DebugLogManager.logWarn(
+                    "AppleTrending",
+                    "Editorial New feed failed for $normalizedCountry (${err.message}); falling back to RSS",
+                )
+            }.getOrNull()
+            if (!editorial.isNullOrEmpty()) {
+                return@withContext editorial
+            }
+
+            // Fallback: merge Apple's public newreleases and most-played album RSS feeds.
             val marketingAlbumsUrl = "https://rss.marketingtools.apple.com/api/v2/$normalizedCountry/music/most-played/25/albums.json"
             val itunesNewReleasesUrl = "https://itunes.apple.com/$normalizedCountry/rss/newreleases/limit=25/json"
             val itunesTopAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=25/json"
 
-            // Merge Apple's public newreleases and most-played album RSS feeds to surface fresh releases.
             val (newReleasesFeed, marketingFeed) = coroutineScope {
                 val nr = async {
                     withTimeoutOrNull(7_000L) {

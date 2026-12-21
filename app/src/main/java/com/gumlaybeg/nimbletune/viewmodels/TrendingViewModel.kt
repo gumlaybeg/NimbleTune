@@ -26,6 +26,7 @@ import com.gumlaybeg.nimbletune.utils.reportException
 import com.music.innertube.YouTube
 import com.music.innertube.models.AlbumItem
 import com.music.innertube.models.ArtistItem
+import com.music.innertube.models.PlaylistItem
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -358,17 +359,35 @@ class TrendingViewModel @Inject constructor(
         if (resolvingItemId.value != null) return
         viewModelScope.launch {
             resolvingItemId.value = "new_${item.id}"
-            val query = "${item.title} ${item.artistName}"
+            val query = "${item.title} ${item.artistName}".trim()
             try {
-                val matchedAlbum = withContext(Dispatchers.IO) {
-                    YouTube.search(query, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items
-                        ?.filterIsInstance<AlbumItem>()
-                        ?.firstOrNull()
-                }
-                if (matchedAlbum != null) {
-                    navController.navigate("album/${matchedAlbum.browseId}")
+                if (item.kind == "playlist") {
+                    val matchedPlaylist = withContext(Dispatchers.IO) {
+                        YouTube.search(item.title, YouTube.SearchFilter.FILTER_COMMUNITY_PLAYLIST)
+                            .getOrNull()?.items
+                            ?.filterIsInstance<PlaylistItem>()
+                            ?.firstOrNull()
+                            ?: YouTube.search(item.title, YouTube.SearchFilter.FILTER_FEATURED_PLAYLIST)
+                                .getOrNull()?.items
+                                ?.filterIsInstance<PlaylistItem>()
+                                ?.firstOrNull()
+                    }
+                    if (matchedPlaylist != null) {
+                        navController.navigate("online_playlist/${matchedPlaylist.id}")
+                    } else {
+                        navController.navigate("search/${Uri.encode(query)}")
+                    }
                 } else {
-                    navController.navigate("search/${Uri.encode(query)}")
+                    val matchedAlbum = withContext(Dispatchers.IO) {
+                        YouTube.search(query, YouTube.SearchFilter.FILTER_ALBUM).getOrNull()?.items
+                            ?.filterIsInstance<AlbumItem>()
+                            ?.firstOrNull()
+                    }
+                    if (matchedAlbum != null) {
+                        navController.navigate("album/${matchedAlbum.browseId}")
+                    } else {
+                        navController.navigate("search/${Uri.encode(query)}")
+                    }
                 }
             } catch (e: Exception) {
                 reportException(e)

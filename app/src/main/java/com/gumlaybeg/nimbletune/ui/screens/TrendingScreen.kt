@@ -1182,19 +1182,22 @@ private fun AppleNewReleaseCard(
                     modifier = Modifier.weight(1f),
                 )
 
-                AsyncImage(
-                    model = item.artworkUrl,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(thumbShape)
-                        .border(
-                            width = 0.75.dp,
-                            color = Color.White.copy(alpha = 0.28f),
-                            shape = thumbShape,
-                        ),
-                )
+                val coverUrl = item.coverArtworkUrl
+                if (!coverUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = coverUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(thumbShape)
+                            .border(
+                                width = 0.75.dp,
+                                color = Color.White.copy(alpha = 0.28f),
+                                shape = thumbShape,
+                            ),
+                    )
+                }
             }
 
             if (isResolving) {
