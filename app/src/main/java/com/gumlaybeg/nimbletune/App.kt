@@ -15,6 +15,7 @@ import com.gumlaybeg.nimbletune.extensions.*
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.LocaleHelper
+import com.gumlaybeg.nimbletune.utils.TubeXPlayer
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
@@ -151,6 +152,11 @@ class App : Application(), ImageLoaderFactory {
                         forgetAccount(this@App)
                     }
                 }
+        }
+
+        TubeXPlayer.initialize(this)
+        GlobalScope.launch(Dispatchers.IO) {
+            runCatching { TubeXPlayer.prewarm() }
         }
     }
 

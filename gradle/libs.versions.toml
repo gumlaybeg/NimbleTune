@@ -1,21 +1,24 @@
 [versions]
-androidGradlePlugin = "8.8.2"
+androidGradlePlugin = "8.13.2"
 annotation = "1.9.1"
-kotlin = "2.1.0"
+collection = "1.4.5"
+kotlin = "2.3.21"
 compose = "1.7.8"
 lifecycle = "2.8.7"
 material3 = "1.5.0-rc01"
 media3 = "1.5.1"
-room = "2.6.1"
-hilt = "2.55"
-ktor = "3.1.1"
-ksp = "2.1.0-1.0.29"
+room = "2.8.4"
+hilt = "2.60.1"
+ktor = "3.4.0"
+ksp = "2.3.14"
 taglib = "1.0.6"
 newpipeExtractor = "v0.26.5"
 backdrop = "1.0.2"
+tubex = "v1.0.1-beta.1"
 
 [libraries]
 annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
+collection = { module = "androidx.collection:collection", version.ref = "collection" }
 error-prone-core = { module = "com.google.errorprone:error_prone_core", version = "2.36.0" }
 guava = { group = "com.google.guava", name = "guava", version = "33.4.0-android" }
 coroutines-guava = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-guava", version = "1.10.1" }
@@ -81,6 +84,7 @@ taglib = { module = "io.github.kyant0:taglib", version.ref = "taglib" }
 
 newpipeextractor = { group = "com.github.TeamNewPipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }
 newpipe-extractor = { group = "com.github.TeamNewPipe", name = "NewPipeExtractor", version.ref = "newpipeExtractor" }
+tubex = { module = "com.github.ViviMusicGroup:tubex", version.ref = "tubex" }
 
 [plugins]
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

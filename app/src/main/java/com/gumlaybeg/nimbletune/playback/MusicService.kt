@@ -128,6 +128,7 @@ import com.gumlaybeg.nimbletune.utils.CoilBitmapLoader
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.NetworkConnectivityObserver
+import com.gumlaybeg.nimbletune.utils.TubeXPlayer
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.enumPreference
@@ -546,6 +547,9 @@ class MusicService : MediaLibraryService(),
                                 }
                             } else if (mediaId != null && !currentMediaItem.isVideoItem) {
                                 YTPlayerUtils.markLastAudioClientFailed(mediaId)
+                                scope.launch(Dispatchers.IO) {
+                                    TubeXPlayer.refreshAfterStreamRejection()
+                                }
                             }
 
                             if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {

@@ -63,11 +63,9 @@ android {
 
     kotlin {
         jvmToolchain(21)
-    }
-
-    kotlinOptions {
-        freeCompilerArgs = freeCompilerArgs + "-Xcontext-receivers"
-        jvmTarget = "21"
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+        }
     }
 
     dependenciesInfo {
@@ -119,6 +117,7 @@ configurations.configureEach {
 
 dependencies {
     implementation(libs.guava)
+    implementation(libs.collection)
     implementation(libs.coroutines.guava)
     implementation(libs.concurrent.futures)
 
@@ -165,6 +164,7 @@ dependencies {
     implementation(projects.innertube)
     implementation(projects.kugou)
     implementation(projects.lrclib)
+    implementation(libs.tubex)
 
     coreLibraryDesugaring(libs.desugaring)
 

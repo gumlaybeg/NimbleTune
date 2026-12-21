@@ -10,6 +10,7 @@ package com.gumlaybeg.nimbletune.utils
 
 import android.net.ConnectivityManager
 import android.util.Log
+import com.gumlaybeg.nimbletune.App
 import androidx.media3.common.PlaybackException
 import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.PlaybackClient
@@ -106,7 +107,7 @@ object YTPlayerUtils {
         val cachedAtMs: Long,
     )
 
-    private val poTokenGenerator = PoTokenGenerator()
+    private val poTokenGenerator by lazy { PoTokenGenerator(App.instance) }
     private val urlClientHints: MutableMap<String, YouTubeClient> =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, YouTubeClient>(256, 0.75f, true) {
@@ -125,6 +126,7 @@ object YTPlayerUtils {
 
     fun markLastAudioClientFailed(videoId: String) {
         val clientName = lastResolvedAudioClient.remove(videoId) ?: return
+        TubeXPlayer.markStreamClientFailed(videoId, clientName)
         failedAudioClients
             .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
             .add(clientName)
@@ -132,12 +134,14 @@ object YTPlayerUtils {
 
     fun markLastVideoClientFailed(videoId: String) {
         val clientName = lastResolvedVideoClient.remove(videoId) ?: return
+        TubeXPlayer.markStreamClientFailed(videoId, clientName)
         failedVideoClients
             .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
             .add(clientName)
     }
 
     fun clearClientFailures(videoId: String? = null) {
+        TubeXPlayer.clearStreamClientFailures(videoId)
         if (videoId == null) {
             failedAudioClients.clear()
             lastResolvedAudioClient.clear()
@@ -188,7 +192,41 @@ object YTPlayerUtils {
     private fun isNativeAppClientParam(clientParam: String?): Boolean =
         clientParam?.uppercase() in YouTubeClient.NATIVE_CLIENT_NAMES
 
+    private fun clientForStreamName(name: String): YouTubeClient = when (name.uppercase()) {
+        "VISIONOS" -> VISIONOS
+        "ANDROID_VR" -> ANDROID_VR_1_61_48
+        "ANDROID_VR_NO_AUTH" -> ANDROID_VR_NO_AUTH
+        "ANDROID_VR_1_65_10" -> ANDROID_VR_1_65_10
+        "ANDROID_VR_1_61_48" -> ANDROID_VR_1_61_48
+        "ANDROID_VR_1_43_32" -> ANDROID_VR_1_43_32
+        "IOS" -> IOS
+        "IOS_MUSIC" -> IOS_MUSIC
+        "IPADOS" -> IPADOS
+        "ANDROID_MUSIC" -> ANDROID_MUSIC
+        "ANDROID_NO_SDK" -> ANDROID_NO_SDK
+        "ANDROID", "MOBILE" -> MOBILE
+        "ANDROID_CREATOR" -> ANDROID_CREATOR
+        "ANDROID_UNPLUGGED" -> ANDROID_UNPLUGGED
+        "ANDROID_TESTSUITE" -> ANDROID_TESTSUITE
+        "MWEB" -> MWEB
+        "WEB_REMIX" -> WEB_REMIX
+        "WEB_MUSIC" -> WEB_MUSIC
+        "WEB_SAFARI" -> WEB_SAFARI
+        "WEB" -> WEB
+        "WEB_EMBEDDED_PLAYER", "WEB_EMBEDDED" -> WEB_EMBEDDED
+        "WEB_CREATOR" -> WEB_CREATOR
+        "TVHTML5" -> TVHTML5
+        "TVHTML5_SIMPLY" -> TVHTML5_SIMPLY
+        "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> TVHTML5_SIMPLY_EMBEDDED_PLAYER
+        else -> MAIN_CLIENT.copy(clientName = name, friendlyName = "$name (tubex)")
+    }
+
     fun headersForStreamUrl(streamUrl: String): Map<String, String> {
+        TubeXPlayer.getHeadersForUrl(streamUrl)?.takeIf { it.isNotEmpty() }?.let { cached ->
+            return LinkedHashMap(cached).apply {
+                putIfAbsent("Accept-Encoding", "identity")
+            }
+        }
         val httpUrl = streamUrl.toHttpUrlOrNull() ?: return emptyMap()
         val host = httpUrl.host
         if (!host.contains("googlevideo.com") && !host.contains("youtube.com")) {
@@ -231,9 +269,18 @@ object YTPlayerUtils {
             .addInterceptor { chain ->
                 val request = chain.request()
                 val url = request.url
+                val urlString = url.toString()
                 val host = url.host
-                if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
-                    val hintedClient = urlClientHints[url.toString()]
+                val tubexHeaders = TubeXPlayer.getHeadersForUrl(urlString)
+                if (!tubexHeaders.isNullOrEmpty()) {
+                    val builder = request.newBuilder()
+                    tubexHeaders.forEach { (k, v) -> builder.header(k, v) }
+                    if (!tubexHeaders.containsKey("Accept-Encoding")) {
+                        builder.header("Accept-Encoding", "identity")
+                    }
+                    chain.proceed(builder.build())
+                } else if (host.contains("googlevideo.com") || host.contains("youtube.com")) {
+                    val hintedClient = urlClientHints[urlString]
                     val clientParam = url.queryParameter("c")?.uppercase()
                     val clientVersion = url.queryParameter("cver")
                     val userAgent = hintedClient?.userAgent ?: userAgentForClientParam(clientParam, clientVersion)
@@ -440,6 +487,49 @@ object YTPlayerUtils {
             }
         }
 
+        val preferredYtClientForTubex = preferredClient.toYouTubeClient()
+        if (!videoId.startsWith("ytp_")) {
+            val tubexResult = TubeXPlayer.playerResponseForPlayback(
+                videoId = videoId,
+                playlistId = playlistId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+                preferredClientOverrideId = preferredYtClientForTubex?.clientName,
+            )
+            tubexResult.getOrNull()?.let { tubexData ->
+                val resolvedYtClient = clientForStreamName(tubexData.streamClient)
+                trackUrlClientHint(tubexData.streamUrl, resolvedYtClient)
+                lastResolvedAudioClient[videoId] = tubexData.streamClient
+                val fallbackNote = if (
+                    preferredYtClientForTubex != null &&
+                    !resolvedYtClient.clientName.equals(preferredYtClientForTubex.clientName, ignoreCase = true)
+                ) {
+                    "Preferred client unavailable; resolved via tubex/${tubexData.streamClient}"
+                } else null
+                DebugLogManager.logInfo(
+                    TAG,
+                    "[$videoId] Resolved audio (${tubexData.format.mimeType.substringBefore(';')}, itag=${tubexData.format.itag}) via tubex/${tubexData.streamClient}"
+                )
+                return@runCatching PlaybackData(
+                    audioConfig = tubexData.audioConfig,
+                    videoDetails = tubexData.videoDetails,
+                    playbackTracking = tubexData.playbackTracking,
+                    format = tubexData.format,
+                    streamUrl = tubexData.streamUrl,
+                    streamExpiresInSeconds = tubexData.streamExpiresInSeconds,
+                    client = resolvedYtClient,
+                    requestedClient = preferredYtClientForTubex,
+                    fallbackReason = fallbackNote,
+                )
+            }
+            tubexResult.exceptionOrNull()?.let { error ->
+                DebugLogManager.logWarn(
+                    TAG,
+                    "[$videoId] tubex audio extraction failed (${error.message}); falling back to legacy clients"
+                )
+            }
+        }
+
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) {
             YouTube.dataSyncId
@@ -462,7 +552,7 @@ object YTPlayerUtils {
         var poTokensLoaded = false
         var cachedWebPlayerPot: String? = null
         var cachedWebStreamingPot: String? = null
-        fun ensureWebPoTokens(): Pair<String?, String?> {
+        suspend fun ensureWebPoTokens(): Pair<String?, String?> {
             if (!poTokensLoaded) {
                 poTokensLoaded = true
                 val pair = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
@@ -778,6 +868,69 @@ object YTPlayerUtils {
             }
         }
 
+        // Try tubex video stream resolution first when no specific legacy client is forced
+        if (preferredYtClient == null) {
+            val tubexVideo = TubeXPlayer.resolveVideoStream(videoId = videoId, maxHeight = 1080)
+            tubexVideo.getOrNull()?.let { data ->
+                if (data.streamClient !in excludedClientNames &&
+                    validateStatus(
+                        url = data.streamUrl,
+                        client = clientForStreamName(data.streamClient),
+                        expectedMimeType = data.format.mimeType,
+                        expectedContentLength = data.format.contentLength,
+                    )
+                ) {
+                    val mappedClient = clientForStreamName(data.streamClient)
+                    val mappedFormat = PlayerResponse.StreamingData.Format(
+                        itag = data.format.itag,
+                        url = data.streamUrl,
+                        mimeType = data.format.mimeType,
+                        bitrate = data.format.bitrate,
+                        width = data.format.width,
+                        height = data.format.height,
+                        contentLength = data.format.contentLength,
+                        quality = data.format.quality,
+                        fps = data.format.fps,
+                        qualityLabel = data.format.qualityLabel,
+                        averageBitrate = data.format.averageBitrate,
+                        audioQuality = data.format.audioQuality,
+                        approxDurationMs = data.format.approxDurationMs,
+                        audioSampleRate = data.format.audioSampleRate,
+                        audioChannels = data.format.audioChannels,
+                        loudnessDb = data.format.loudnessDb,
+                        lastModified = data.format.lastModified,
+                        signatureCipher = data.format.signatureCipher,
+                        cipher = data.format.cipher,
+                        audioTrack = data.format.audioTrack?.let {
+                            PlayerResponse.StreamingData.Format.AudioTrack(
+                                displayName = it.displayName,
+                                id = it.id,
+                                isAutoDubbed = it.isAutoDubbed,
+                            )
+                        },
+                    )
+                    trackUrlClientHint(data.streamUrl, mappedClient)
+                    lastResolvedVideoClient[videoId] = data.streamClient
+                    DebugLogManager.logInfo(
+                        TAG,
+                        "[$videoId] Resolved ${mappedFormat.height}p video (${mappedFormat.mimeType.substringBefore(';')}, itag=${mappedFormat.itag}) via tubex/${data.streamClient}",
+                    )
+                    return@runCatching VideoStreamData(
+                        format = mappedFormat,
+                        streamUrl = data.streamUrl,
+                        streamExpiresInSeconds = data.streamExpiresInSeconds,
+                        client = mappedClient,
+                    )
+                }
+            }
+            tubexVideo.exceptionOrNull()?.let { err ->
+                DebugLogManager.logWarn(
+                    TAG,
+                    "[$videoId] tubex video resolution failed (${err.message}); falling back to legacy clients",
+                )
+            }
+        }
+
         val isLoggedIn = YouTube.cookie != null
         val sessionId = if (isLoggedIn) {
             YouTube.dataSyncId
@@ -799,7 +952,7 @@ object YTPlayerUtils {
         var poTokensLoaded = false
         var cachedWebPlayerPot: String? = null
         var cachedWebStreamingPot: String? = null
-        fun ensureWebPoTokens(): Pair<String?, String?> {
+        suspend fun ensureWebPoTokens(): Pair<String?, String?> {
             if (!poTokensLoaded) {
                 poTokensLoaded = true
                 val pair = getWebClientPoTokenOrNull(videoId, sessionId)?.let {
@@ -1442,13 +1595,15 @@ object YTPlayerUtils {
             .take(3)
     }
 
-    private fun getWebClientPoTokenOrNull(videoId: String, sessionId: String?): PoTokenResult? {
+    private suspend fun getWebClientPoTokenOrNull(videoId: String, sessionId: String?): PoTokenResult? {
         if (sessionId == null) {
             Log.d(TAG, "[$videoId] Session identifier is null")
             return null
         }
         try {
             return poTokenGenerator.getWebClientPoToken(videoId, sessionId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "[$videoId] PO token generation failed: ${e.message}")
         }
