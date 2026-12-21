@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -201,22 +202,25 @@ fun rememberAdaptiveMiniPlayerGlassStyle(
             return@LaunchedEffect
         }
         val window = findHostActivity(context)?.window ?: return@LaunchedEffect
-        val sampleWidth = 16
-        val sampleHeight = 3
+        val sampleWidth = 24
+        val sampleHeight = 4
         val bitmap = Bitmap.createBitmap(sampleWidth, sampleHeight, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(sampleWidth * sampleHeight)
+        val lumaSamples = DoubleArray(sampleWidth * sampleHeight)
         val thread = HandlerThread("GlassLumaSampler").apply { start() }
         val handler = Handler(thread.looper)
+        var alive = true
 
         try {
-            while (true) {
+            while (alive) {
                 val bounds = pillBoundsInWindow
                 if (bounds != null && !bounds.isEmpty && view.isAttachedToWindow && view.width > 0 && view.height > 0) {
                     val left = bounds.left.toInt().coerceIn(0, (view.width - 2).coerceAtLeast(0))
                     val right = bounds.right.toInt().coerceIn(left + 1, view.width)
-                    // Sample a thin strip just above the floating pill to avoid sampling the pill's own glass tint.
-                    val stripBottom = (bounds.top.toInt() - 3).coerceIn(2, view.height)
-                    val stripTop = (stripBottom - 12).coerceIn(0, stripBottom - 1)
+                    // Sample a strip just above the pill (and fallback slightly lower near bottom edges)
+                    // and use median luminance so dark text glyphs on a light page never flip the pill dark.
+                    val stripBottom = (bounds.top.toInt() - 4).coerceIn(4, view.height)
+                    val stripTop = (stripBottom - 20).coerceIn(0, stripBottom - 1)
                     val sampleRect = AndroidRect(left, stripTop, right, stripBottom)
 
                     runCatching {
@@ -225,9 +229,8 @@ fun rememberAdaptiveMiniPlayerGlassStyle(
                             sampleRect,
                             bitmap,
                             { result ->
-                                if (result == PixelCopy.SUCCESS) {
+                                if (alive && result == PixelCopy.SUCCESS && !bitmap.isRecycled) {
                                     bitmap.getPixels(pixels, 0, sampleWidth, 0, 0, sampleWidth, sampleHeight)
-                                    var lumSum = 0.0
                                     var count = 0
                                     for (px in pixels) {
                                         val a = (px ushr 24) and 0xFF
@@ -235,17 +238,24 @@ fun rememberAdaptiveMiniPlayerGlassStyle(
                                         val r = ((px ushr 16) and 0xFF) / 255.0
                                         val g = ((px ushr 8) and 0xFF) / 255.0
                                         val b = (px and 0xFF) / 255.0
-                                        lumSum += 0.2126 * r + 0.7152 * g + 0.0722 * b
-                                        count++
+                                        lumaSamples[count++] = 0.2126 * r + 0.7152 * g + 0.0722 * b
                                     }
                                     if (count > 0) {
-                                        val avgLum = lumSum / count
-                                        val currentDark = sampledIsDark ?: fallbackIsDark
-                                        // Hysteresis prevents rapid flipping on mid-gray content.
-                                        sampledIsDark = when {
-                                            currentDark && avgLum > 0.56 -> false
-                                            !currentDark && avgLum < 0.44 -> true
-                                            else -> currentDark
+                                        java.util.Arrays.sort(lumaSamples, 0, count)
+                                        // 70th-percentile luminance reflects the true page background instead of dark glyphs.
+                                        val bgLum = lumaSamples[((count - 1) * 0.70).toInt().coerceIn(0, count - 1)]
+                                        view.post {
+                                            if (!alive) return@post
+                                            val currentDark = sampledIsDark ?: fallbackIsDark
+                                            // Hysteresis prevents rapid flipping near mid-gray surfaces.
+                                            val nextDark = when {
+                                                currentDark && bgLum > 0.52 -> false
+                                                !currentDark && bgLum < 0.36 -> true
+                                                else -> currentDark
+                                            }
+                                            if (sampledIsDark != nextDark) {
+                                                sampledIsDark = nextDark
+                                            }
                                         }
                                     }
                                 }
@@ -254,31 +264,35 @@ fun rememberAdaptiveMiniPlayerGlassStyle(
                         )
                     }
                 }
-                delay(280L)
+                delay(320L)
             }
         } finally {
+            alive = false
             thread.quitSafely()
             if (!bitmap.isRecycled) bitmap.recycle()
         }
     }
 
-    val targetIsDark = if (AmbientGlassBackdrop.isDarkOverride == true) {
-        true
-    } else {
-        sampledIsDark ?: fallbackIsDark
+    val targetIsDark = when {
+        AmbientGlassBackdrop.isDarkOverride == true -> true
+        sampledIsDark != null -> sampledIsDark == true
+        else -> fallbackIsDark
     }
 
     val darkFraction by animateFloatAsState(
         targetValue = if (targetIsDark) 1f else 0f,
-        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
         label = "adaptiveMiniPlayerGlassFade",
     )
 
-    val lightTint = Color(0xFFFAFAFA).copy(alpha = 0.62f)
-    val darkTint = Color(0xFF121216).copy(alpha = 0.58f)
+    // Higher opacity ensures the frosted pill never collapses into unreadable mid-gray.
+    val lightTint = Color(0xFFFAFAFC).copy(alpha = 0.78f)
+    val darkTint = Color(0xFF141418).copy(alpha = 0.74f)
+    val resolvedTint = lerp(lightTint, darkTint, darkFraction)
+    val resolvedContent = lerp(Color.Black, Color.White, darkFraction)
     return AdaptiveMiniPlayerGlassStyle(
-        contentColor = lerp(Color.Black, Color.White, darkFraction),
-        surfaceTint = lerp(lightTint, darkTint, darkFraction),
+        contentColor = resolvedContent,
+        surfaceTint = resolvedTint,
         isDarkGlass = targetIsDark,
     )
 }
@@ -714,6 +728,7 @@ fun Modifier.liquidGlass(
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() }
     val effectiveAlpha = if (isDarkGlass) 0.56f else 0.62f
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = effectiveAlpha)
+    val currentSurfaceTint by rememberUpdatedState(surfaceTintColor)
 
     return drawBackdrop(
         backdrop = backdrop,
@@ -733,7 +748,7 @@ fun Modifier.liquidGlass(
         highlight = { Highlight.Default },
         shadow = { Shadow.Default },
         onDrawSurface = {
-            drawRect(color = surfaceTintColor, size = size)
+            drawRect(color = currentSurfaceTint, size = size)
         },
         exportedBackdrop = exportedBackdrop,
     )

@@ -5,12 +5,6 @@ package com.gumlaybeg.nimbletune.ui.component
 import android.content.ClipData
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,7 +42,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -584,7 +577,9 @@ private fun AutoMixTransitionGraphCard(
     val recorded = autoMixState.transitionHistory
     val plan = autoMixState.activeAppliedPlan ?: autoMixState.plannedTransition
 
-    val isPreview = recorded.size < 2 && plan != null
+    var showPitchMetric by remember { mutableIntStateOf(0) } // 0 = Tempo (BPM), 1 = Pitch (st)
+
+    val hasLiveOrRecorded = recorded.size >= 2
     val points: List<AutoMixTransitionPoint> = remember(recorded, plan) {
         if (recorded.size >= 2) {
             recorded
@@ -592,10 +587,12 @@ private fun AutoMixTransitionGraphCard(
             val startBpm = plan.targetBpm?.let { it * plan.speedMultiplier } ?: plan.sourceBpm
             val endBpm = plan.targetBpm ?: plan.sourceBpm
             val startPitch = plan.pitchSemitones
-            (0..20).map { i ->
-                val f = i / 20f
+            (0..24).map { i ->
+                val f = i / 24f
                 val blendDone = f >= 0.45f
-                val restoreFrac = if (blendDone) ((f - 0.45f) / 0.55f).coerceIn(0f, 1f) else 0f
+                val rawRestore = if (blendDone) ((f - 0.45f) / 0.55f).coerceIn(0f, 1f) else 0f
+                // Smoothstep ease so planned curve matches perceptual crossfade ramp
+                val restoreFrac = rawRestore * rawRestore * (3f - 2f * rawRestore)
                 val curSpeed = plan.speedMultiplier + (1f - plan.speedMultiplier) * restoreFrac
                 AutoMixTransitionPoint(
                     progress = f,
@@ -610,66 +607,26 @@ private fun AutoMixTransitionGraphCard(
         }
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "autoMixGraphPulse")
-    val previewSweep by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "autoMixPreviewSweep",
-    )
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.25f,
-        targetValue = 0.85f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "autoMixPulse",
-    )
+    val isBlending = autoMixState.isTransitionActive
+    val activeProgress = autoMixState.liveProgress.coerceIn(0f, 1f)
 
-    val activePlayheadProgress = when {
-        autoMixState.isTransitionActive -> autoMixState.liveProgress.coerceIn(0f, 1f)
-        isPreview -> previewSweep
-        else -> (points.lastOrNull()?.progress ?: 1f).coerceIn(0f, 1f)
+    val currentBpm = autoMixState.currentAnalysis?.bpm ?: plan?.sourceBpm
+    val currentKey = autoMixState.currentAnalysis?.keyLabel ?: plan?.sourceKey
+    val nextBpm = autoMixState.nextAnalysis?.bpm ?: plan?.targetBpm
+    val nextKey = autoMixState.nextAnalysis?.keyLabel ?: plan?.targetKey
+
+    val statusText = when {
+        isBlending -> "${autoMixState.livePhase} · ${(activeProgress * 100).roundToInt()}%"
+        hasLiveOrRecorded -> "Last Blend"
+        plan != null -> "Planned"
+        autoMixState.nextAnalysis != null -> "Ready"
+        else -> autoMixState.activity.ifBlank { stringResource(R.string.auto_mix_status_standby) }
     }
-
-    val bpmValues = points.mapNotNull { it.bpm }
-    val minBpm = bpmValues.minOrNull()?.let { it - 4f } ?: 80f
-    val maxBpm = bpmValues.maxOrNull()?.let { it + 4f } ?: 140f
-    val bpmSpan = (maxBpm - minBpm).coerceAtLeast(6f)
-
-    val maxAbsPitch = (points.maxOfOrNull { abs(it.pitchSemitones) } ?: 1f).coerceAtLeast(1f)
-    val pitchBound = (maxAbsPitch + 0.5f).coerceAtLeast(1.5f)
-
-    val playheadPoint = remember(points, activePlayheadProgress) {
-        if (points.isEmpty()) null
-        else if (points.size == 1) points.first()
-        else {
-            val idx = points.indexOfLast { it.progress <= activePlayheadProgress }.coerceIn(0, points.lastIndex)
-            val nextIdx = (idx + 1).coerceAtMost(points.lastIndex)
-            val a = points[idx]
-            val b = points[nextIdx]
-            val segSpan = (b.progress - a.progress).takeIf { it > 0.0001f } ?: 1f
-            val localT = ((activePlayheadProgress - a.progress) / segSpan).coerceIn(0f, 1f)
-            AutoMixTransitionPoint(
-                progress = activePlayheadProgress,
-                bpm = if (a.bpm != null && b.bpm != null) a.bpm + (b.bpm - a.bpm) * localT else a.bpm ?: b.bpm,
-                pitchSemitones = a.pitchSemitones + (b.pitchSemitones - a.pitchSemitones) * localT,
-                speedMultiplier = a.speedMultiplier + (b.speedMultiplier - a.speedMultiplier) * localT,
-                phase = if (localT < 0.5f) a.phase else b.phase,
-            )
-        }
-    }
-
-    val latestBpm = playheadPoint?.bpm ?: bpmValues.lastOrNull()
-    val firstBpm = bpmValues.firstOrNull()
-    val livePitchDisplay = if (autoMixState.isTransitionActive) {
-        autoMixState.livePitchSemitones
-    } else {
-        playheadPoint?.pitchSemitones ?: points.lastOrNull()?.pitchSemitones ?: 0f
+    val statusColor = when {
+        isBlending -> IosGreen
+        hasLiveOrRecorded -> IosBlue
+        plan != null -> colors.accent
+        else -> colors.secondaryContent
     }
 
     Column(
@@ -686,7 +643,7 @@ private fun AutoMixTransitionGraphCard(
                 .padding(horizontal = 12.dp),
         ) {
             Text(
-                text = stringResource(R.string.auto_mix_graph_title).uppercase(Locale.getDefault()),
+                text = "AUTO-MIX",
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.5.sp,
@@ -695,30 +652,21 @@ private fun AutoMixTransitionGraphCard(
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                if (autoMixState.isTransitionActive || isPreview) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(
-                                (if (autoMixState.isTransitionActive) IosGreen else colors.accent).copy(alpha = pulseAlpha)
-                            )
-                    )
-                }
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(statusColor),
+                )
                 Text(
-                    text = when {
-                        autoMixState.isTransitionActive -> "${autoMixState.livePhase} · ${(activePlayheadProgress * 100).roundToInt()}%"
-                        isPreview -> "${stringResource(R.string.auto_mix_graph_preview)} · ${(activePlayheadProgress * 100).roundToInt()}%"
-                        recorded.size >= 2 -> stringResource(R.string.auto_mix_graph_live)
-                        else -> stringResource(R.string.auto_mix_graph_waiting)
-                    },
+                    text = statusText,
                     style = MaterialTheme.typography.labelSmall.copy(
                         fontWeight = FontWeight.SemiBold,
                         fontFeatureSettings = "tnum",
                     ),
-                    color = if (autoMixState.isTransitionActive) IosGreen else colors.accent,
+                    color = statusColor,
                 )
             }
         }
@@ -730,299 +678,374 @@ private fun AutoMixTransitionGraphCard(
                 .background(colors.elevatedBackground)
                 .border(0.5.dp, colors.separator.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
                 .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // Legend row with live interpolated BPM and Pitch values
+            // Track-to-track transition summary (Current -> Shift -> Next)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                GraphLegendPill(
-                    color = IosBlue,
-                    label = if (firstBpm != null && latestBpm != null) {
-                        String.format(Locale.US, "BPM %.1f", latestBpm)
-                    } else {
-                        "BPM"
-                    },
+                AutoMixTrackNode(
+                    label = "Current",
+                    primary = currentBpm?.let { "${it.roundToInt()} BPM" } ?: "—",
+                    secondary = currentKey ?: "Detecting",
+                    modifier = Modifier.weight(1f),
                 )
-                GraphLegendPill(
-                    color = IosOrange,
-                    label = String.format(Locale.US, "Pitch %+.2f st", livePitchDisplay),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.padding(horizontal = 2.dp),
+                ) {
+                    val shiftLabel = if (plan != null) {
+                        String.format(Locale.US, "%+.1f st", plan.pitchSemitones)
+                    } else {
+                        "→"
+                    }
+                    val speedLabel = if (plan != null) {
+                        String.format(Locale.US, "%.2f×", plan.speedMultiplier)
+                    } else {
+                        ""
+                    }
+                    Text(
+                        text = shiftLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = if (plan != null) colors.accent else colors.secondaryContent,
+                    )
+                    if (speedLabel.isNotEmpty()) {
+                        Text(
+                            text = speedLabel,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 10.sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            color = colors.secondaryContent,
+                        )
+                    }
+                }
+                AutoMixTrackNode(
+                    label = "Up Next",
+                    primary = nextBpm?.let { "${it.roundToInt()} BPM" } ?: "—",
+                    secondary = nextKey ?: "Waiting",
+                    alignEnd = true,
+                    modifier = Modifier.weight(1f),
                 )
             }
 
-            if (points.size < 2) {
-                Box(
-                    contentAlignment = Alignment.Center,
+            if (points.size >= 2) {
+                // iOS segmented toggle: Tempo | Pitch (one crisp series at a time)
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(colors.groupedBackground),
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(colors.groupedBackground)
+                        .padding(2.dp),
+                ) {
+                    listOf("Tempo (BPM)", "Pitch (st)").forEachIndexed { idx, label ->
+                        val selected = showPitchMetric == idx
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(if (selected) colors.elevatedBackground else Color.Transparent)
+                                .clickable { showPitchMetric = idx }
+                                .padding(vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = 12.sp,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = if (selected) colors.content else colors.secondaryContent,
+                            )
+                        }
+                    }
+                }
+
+                val isPitch = showPitchMetric == 1
+                val seriesColor = if (isPitch) IosOrange else IosBlue
+                val rawValues = points.mapNotNull { pt ->
+                    if (isPitch) pt.pitchSemitones else pt.bpm
+                }
+                val minVal = if (isPitch) {
+                    val m = (rawValues.maxOfOrNull { abs(it) } ?: 1f).coerceAtLeast(1f)
+                    -(m + 0.5f)
+                } else {
+                    (rawValues.minOrNull() ?: 100f) - 3f
+                }
+                val maxVal = if (isPitch) {
+                    val m = (rawValues.maxOfOrNull { abs(it) } ?: 1f).coerceAtLeast(1f)
+                    (m + 0.5f)
+                } else {
+                    (rawValues.maxOrNull() ?: 130f) + 3f
+                }
+                val span = (maxVal - minVal).coerceAtLeast(1f)
+                val formatAxis: (Float) -> String = { v ->
+                    if (isPitch) {
+                        if (abs(v) < 0.05f) "0" else String.format(Locale.US, "%+.1f", v)
+                    } else {
+                        "${v.roundToInt()}"
+                    }
+                }
+
+                // Current headline readout for active metric
+                val activeVal = when {
+                    isBlending && isPitch -> autoMixState.livePitchSemitones
+                    isBlending && !isPitch -> autoMixState.liveBpm ?: rawValues.firstOrNull()
+                    isPitch -> plan?.pitchSemitones ?: rawValues.firstOrNull() ?: 0f
+                    else -> rawValues.firstOrNull()
+                }
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.auto_mix_graph_empty),
-                        style = MaterialTheme.typography.bodySmall,
+                        text = if (isPitch) {
+                            String.format(Locale.US, "%+.2f st", activeVal ?: 0f)
+                        } else {
+                            activeVal?.let { String.format(Locale.US, "%.1f BPM", it) } ?: "—"
+                        },
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = colors.content,
+                    )
+                    Text(
+                        text = when {
+                            isBlending -> "live"
+                            hasLiveOrRecorded -> "recorded"
+                            else -> "target curve"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
                         color = colors.secondaryContent,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 18.dp),
+                        modifier = Modifier.padding(bottom = 2.dp),
                     )
                 }
-            } else {
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    // Left Y-axis labels (BPM)
-                    Column(
-                        verticalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier
-                            .height(118.dp)
-                            .width(34.dp),
-                    ) {
-                        Text(
-                            text = "${maxBpm.roundToInt()}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = IosBlue,
-                        )
-                        Text(
-                            text = "${((maxBpm + minBpm) / 2f).roundToInt()}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = IosBlue.copy(alpha = 0.72f),
-                        )
-                        Text(
-                            text = "${minBpm.roundToInt()}",
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = IosBlue,
-                        )
-                    }
-
-                    val gridColor = colors.separator.copy(alpha = 0.45f)
-                    val zeroPitchColor = IosOrange.copy(alpha = 0.35f)
-                    val playheadLineColor = if (autoMixState.isTransitionActive) IosGreen else colors.content.copy(alpha = 0.45f)
+                    val gridColor = colors.separator.copy(alpha = 0.35f)
+                    val zeroColor = seriesColor.copy(alpha = 0.30f)
                     Canvas(
                         modifier = Modifier
                             .weight(1f)
-                            .height(118.dp)
-                            .padding(horizontal = 4.dp),
+                            .height(104.dp),
                     ) {
                         val w = size.width
                         val h = size.height
                         val padY = 8f
                         val usableH = (h - padY * 2f).coerceAtLeast(1f)
 
-                        // Horizontal subtle grid lines
-                        val gridStroke = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
                         for (g in 0..2) {
                             val gy = padY + usableH * (g / 2f)
                             drawLine(
-                                color = gridColor,
+                                color = if (isPitch && g == 1) zeroColor else gridColor,
                                 start = Offset(0f, gy),
                                 end = Offset(w, gy),
-                                strokeWidth = 1f,
-                                pathEffect = gridStroke,
+                                strokeWidth = if (isPitch && g == 1) 1.5f else 1f,
                             )
                         }
 
-                        // Baseline for 0 semitones
-                        val zeroY = padY + usableH * 0.5f
-                        drawLine(
-                            color = zeroPitchColor,
-                            start = Offset(0f, zeroY),
-                            end = Offset(w, zeroY),
-                            strokeWidth = 1.2f,
-                        )
-
-                        // BPM Curve + Area Fill
-                        val bpmPts = points.mapIndexedNotNull { idx, pt ->
-                            val bpm = pt.bpm ?: return@mapIndexedNotNull null
-                            val x = w * pt.progress.coerceIn(0f, 1f).let {
-                                if (points.size > 1 && points.first().progress == points.last().progress) idx.toFloat() / (points.size - 1) else it
+                        val chartPts = points.mapIndexedNotNull { idx, pt ->
+                            val v = (if (isPitch) pt.pitchSemitones else pt.bpm) ?: return@mapIndexedNotNull null
+                            val frac = if (points.size > 1 && points.first().progress == points.last().progress) {
+                                idx.toFloat() / (points.size - 1)
+                            } else {
+                                pt.progress.coerceIn(0f, 1f)
                             }
-                            val y = padY + usableH * (1f - ((bpm - minBpm) / bpmSpan).coerceIn(0f, 1f))
-                            Offset(x, y)
+                            val y = padY + usableH * (1f - ((v - minVal) / span).coerceIn(0f, 1f))
+                            Offset(w * frac, y)
                         }
-                        if (bpmPts.size >= 2) {
+
+                        if (chartPts.size >= 2) {
                             val linePath = Path().apply {
-                                moveTo(bpmPts.first().x, bpmPts.first().y)
-                                for (i in 1 until bpmPts.size) {
-                                    lineTo(bpmPts[i].x, bpmPts[i].y)
+                                moveTo(chartPts.first().x, chartPts.first().y)
+                                for (i in 1 until chartPts.size) {
+                                    val prev = chartPts[i - 1]
+                                    val cur = chartPts[i]
+                                    val midX = (prev.x + cur.x) * 0.5f
+                                    cubicTo(midX, prev.y, midX, cur.y, cur.x, cur.y)
                                 }
                             }
+                            val baselineY = if (isPitch) padY + usableH * 0.5f else h - padY
                             val fillPath = Path().apply {
                                 addPath(linePath)
-                                lineTo(bpmPts.last().x, h - padY)
-                                lineTo(bpmPts.first().x, h - padY)
+                                lineTo(chartPts.last().x, baselineY)
+                                lineTo(chartPts.first().x, baselineY)
                                 close()
                             }
                             drawPath(
                                 path = fillPath,
                                 brush = Brush.verticalGradient(
-                                    colors = listOf(IosBlue.copy(alpha = 0.24f), Color.Transparent),
+                                    colors = listOf(
+                                        seriesColor.copy(alpha = 0.22f),
+                                        seriesColor.copy(alpha = 0.02f),
+                                    ),
                                 ),
                             )
                             drawPath(
                                 path = linePath,
-                                color = IosBlue.copy(alpha = if (isPreview) 0.48f else 1f),
-                                style = Stroke(
-                                    width = 4f,
-                                    cap = StrokeCap.Round,
-                                    join = StrokeJoin.Round,
-                                    pathEffect = if (isPreview) PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f) else null,
-                                ),
-                            )
-                        }
-
-                        // Pitch/Key Curve (semitones)
-                        val pitchPts = points.mapIndexed { idx, pt ->
-                            val x = w * pt.progress.coerceIn(0f, 1f).let {
-                                if (points.size > 1 && points.first().progress == points.last().progress) idx.toFloat() / (points.size - 1) else it
-                            }
-                            val norm = ((pt.pitchSemitones + pitchBound) / (pitchBound * 2f)).coerceIn(0f, 1f)
-                            val y = padY + usableH * (1f - norm)
-                            Offset(x, y)
-                        }
-                        if (pitchPts.size >= 2) {
-                            val pitchPath = Path().apply {
-                                moveTo(pitchPts.first().x, pitchPts.first().y)
-                                for (i in 1 until pitchPts.size) {
-                                    lineTo(pitchPts[i].x, pitchPts[i].y)
-                                }
-                            }
-                            drawPath(
-                                path = pitchPath,
-                                color = IosOrange.copy(alpha = if (isPreview) 0.52f else 1f),
+                                color = seriesColor,
                                 style = Stroke(
                                     width = 3.5f,
                                     cap = StrokeCap.Round,
                                     join = StrokeJoin.Round,
-                                    pathEffect = if (isPreview) PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f) else null,
                                 ),
                             )
-                        }
 
-                        // Animated vertical playhead cursor + active BPM/Pitch dots
-                        val playheadX = (w * activePlayheadProgress).coerceIn(0f, w)
-                        drawLine(
-                            color = playheadLineColor,
-                            start = Offset(playheadX, padY),
-                            end = Offset(playheadX, h - padY),
-                            strokeWidth = 2f,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f, 4f), 0f),
-                        )
-
-                        playheadPoint?.let { hp ->
-                            hp.bpm?.let { bpm ->
-                                val by = padY + usableH * (1f - ((bpm - minBpm) / bpmSpan).coerceIn(0f, 1f))
-                                drawCircle(color = IosBlue.copy(alpha = pulseAlpha * 0.45f), radius = 12f, center = Offset(playheadX, by))
-                                drawCircle(color = IosBlue, radius = 6f, center = Offset(playheadX, by))
+                            // Crisp live dot only while actively blending (no fake looping cursor)
+                            if (isBlending) {
+                                val px = (w * activeProgress).coerceIn(0f, w)
+                                val idx = points.indexOfLast { it.progress <= activeProgress }.coerceIn(0, chartPts.lastIndex)
+                                val py = chartPts[idx].y
+                                drawLine(
+                                    color = seriesColor.copy(alpha = 0.45f),
+                                    start = Offset(px, padY),
+                                    end = Offset(px, h - padY),
+                                    strokeWidth = 2f,
+                                )
+                                drawCircle(color = Color.White, radius = 7.5f, center = Offset(px, py))
+                                drawCircle(color = seriesColor, radius = 5f, center = Offset(px, py))
                             }
-                            val pNorm = ((hp.pitchSemitones + pitchBound) / (pitchBound * 2f)).coerceIn(0f, 1f)
-                            val py = padY + usableH * (1f - pNorm)
-                            drawCircle(color = IosOrange.copy(alpha = pulseAlpha * 0.45f), radius = 12f, center = Offset(playheadX, py))
-                            drawCircle(color = IosOrange, radius = 6f, center = Offset(playheadX, py))
                         }
                     }
 
-                    // Right Y-axis labels (Pitch semitones)
+                    Spacer(Modifier.width(8.dp))
+
                     Column(
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.SpaceBetween,
                         modifier = Modifier
-                            .height(118.dp)
-                            .width(36.dp),
+                            .height(104.dp)
+                            .width(34.dp),
                     ) {
                         Text(
-                            text = String.format(Locale.US, "+%.1f", pitchBound),
+                            text = formatAxis(maxVal),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 fontFeatureSettings = "tnum",
                             ),
-                            color = IosOrange,
+                            color = colors.secondaryContent,
                         )
                         Text(
-                            text = "0 st",
+                            text = formatAxis((maxVal + minVal) / 2f),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 fontFeatureSettings = "tnum",
                             ),
-                            color = IosOrange.copy(alpha = 0.72f),
+                            color = colors.secondaryContent.copy(alpha = 0.7f),
                         )
                         Text(
-                            text = String.format(Locale.US, "-%.1f", pitchBound),
+                            text = formatAxis(minVal),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 fontSize = 10.sp,
                                 fontFeatureSettings = "tnum",
                             ),
-                            color = IosOrange,
+                            color = colors.secondaryContent,
                         )
                     }
                 }
 
-                // X-axis key & timeline labels
+                // Minimal X-axis labels
                 Row(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 36.dp),
+                        .padding(end = 42.dp),
                 ) {
                     Text(
-                        text = plan?.sourceKey?.let { "Blend · $it" } ?: "Blend (0%)",
+                        text = "Entry",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = colors.secondaryContent,
                     )
                     Text(
-                        text = plan?.keyShiftLabel ?: "Restore",
-                        style = MaterialTheme.typography.labelSmall.copy(
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Medium,
-                        ),
-                        color = colors.content.copy(alpha = 0.72f),
+                        text = "Crossfade",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                        color = colors.secondaryContent,
                     )
                     Text(
-                        text = plan?.targetKey?.let { "$it · 100%" } ?: "Target (100%)",
+                        text = "Native",
                         style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                         color = colors.secondaryContent,
                     )
                 }
+
+                if (isBlending) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(CircleShape)
+                            .background(colors.groupedBackground),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(activeProgress.coerceIn(0.02f, 1f))
+                                .height(4.dp)
+                                .clip(CircleShape)
+                                .background(IosGreen),
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.auto_mix_graph_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.secondaryContent,
+                )
             }
         }
     }
 }
 
 @Composable
-private fun GraphLegendPill(
-    color: Color,
+private fun AutoMixTrackNode(
     label: String,
+    primary: String,
+    secondary: String,
+    modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
 ) {
     val colors = FresnelTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    Column(
+        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(colors.groupedBackground)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(color)
+        Text(
+            text = label.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 9.5.sp,
+                fontWeight = FontWeight.Medium,
+                letterSpacing = 0.4.sp,
+            ),
+            color = colors.secondaryContent,
+            maxLines = 1,
         )
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Medium,
+            text = primary,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = FontWeight.Bold,
                 fontFeatureSettings = "tnum",
             ),
             color = colors.content,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = secondary,
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.secondaryContent,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

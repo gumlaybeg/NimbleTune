@@ -1,11 +1,9 @@
 package com.gumlaybeg.nimbletune.ui.menu
 
 import android.content.Intent
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -856,31 +854,46 @@ fun PitchTempoDialog(
         }
     }
 
-    var lastAppliedTimeMs by remember { mutableStateOf(0L) }
+    var lastAppliedTimeMs by remember { mutableLongStateOf(0L) }
+    var lastAppliedSpeed by remember { mutableFloatStateOf(initialParams.speed) }
+    var lastAppliedPitchSt by remember { mutableFloatStateOf(12f * log2(initialParams.pitch.coerceAtLeast(0.5f))) }
     var pendingApplyTick by remember { mutableIntStateOf(0) }
     var lastAppliedTick by remember { mutableIntStateOf(0) }
 
     val latestTempo by androidx.compose.runtime.rememberUpdatedState(tempo)
     val latestPitchSt by androidx.compose.runtime.rememberUpdatedState(pitchSemitones)
+    val coroutineScope = rememberCoroutineScope()
+    var flushJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
+    val commitNow: (Float, Float) -> Unit = { speedVal, stVal ->
+        applyParams(speedVal, stVal)
+        lastAppliedSpeed = speedVal
+        lastAppliedPitchSt = stVal
+        lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
+        lastAppliedTick = pendingApplyTick
+    }
+
+    // Throttle live slider writes to >= 260ms so Media3's SonicAudioProcessor isn't flushed
+    // repeatedly mid-window (which causes audio stalls and dropouts on rapid pitch drags).
     LaunchedEffect(Unit) {
         while (true) {
             if (pendingApplyTick != lastAppliedTick) {
                 val elapsed = android.os.SystemClock.elapsedRealtime() - lastAppliedTimeMs
-                if (elapsed >= 90L) {
-                    applyParams(latestTempo, latestPitchSt)
-                    lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
-                    lastAppliedTick = pendingApplyTick
+                val bigEnoughDelta = abs(latestTempo - lastAppliedSpeed) >= 0.04f ||
+                    abs(latestPitchSt - lastAppliedPitchSt) >= 0.20f
+                if (elapsed >= 260L && bigEnoughDelta) {
+                    commitNow(latestTempo, latestPitchSt)
                 }
             }
-            kotlinx.coroutines.delay(45L)
+            kotlinx.coroutines.delay(80L)
         }
     }
 
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose {
+            flushJob?.cancel()
             if (pendingApplyTick != lastAppliedTick) {
-                applyParams(latestTempo, latestPitchSt)
+                commitNow(latestTempo, latestPitchSt)
             }
         }
     }
@@ -890,9 +903,30 @@ fun PitchTempoDialog(
     }
 
     val flushPlaybackParameters: () -> Unit = {
-        applyParams(latestTempo, latestPitchSt)
-        lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
-        lastAppliedTick = pendingApplyTick
+        flushJob?.cancel()
+        val elapsed = android.os.SystemClock.elapsedRealtime() - lastAppliedTimeMs
+        val waitMs = (140L - elapsed).coerceAtLeast(0L)
+        if (waitMs == 0L) {
+            commitNow(latestTempo, latestPitchSt)
+        } else {
+            flushJob = coroutineScope.launch {
+                kotlinx.coroutines.delay(waitMs)
+                commitNow(latestTempo, latestPitchSt)
+            }
+        }
+    }
+
+    val setLinkTempoPitch: (Boolean) -> Unit = { checked ->
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        linkTempoPitch = checked
+        if (checked) {
+            val linked = tempo.coerceIn(0.5f, 2.0f)
+            val linkedSt = (12f * log2(linked)).coerceIn(-12f, 12f)
+            tempo = linked
+            pitchSemitones = linkedSt
+            pendingApplyTick += 1
+            flushPlaybackParameters()
+        }
     }
 
     val formatPitchValue: (Float, PitchDisplayUnit) -> String = { st, unit ->
@@ -1007,20 +1041,7 @@ fun PitchTempoDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            val nextLinked = !linkTempoPitch
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            linkTempoPitch = nextLinked
-                            if (nextLinked) {
-                                // Normalize tempo into Sonic-safe varispeed range and lock pitch to exact speed ratio.
-                                val linked = tempo.coerceIn(0.5f, 2.0f)
-                                tempo = linked
-                                pitchSemitones = (12f * log2(linked)).coerceIn(-12f, 12f)
-                                applyParams(linked, pitchSemitones)
-                                lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
-                                lastAppliedTick = pendingApplyTick
-                            }
-                        }
+                        .clickable { setLinkTempoPitch(!linkTempoPitch) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                 ) {
                     Box(
@@ -1052,31 +1073,22 @@ fun PitchTempoDialog(
                     }
                     ModernSwitch(
                         checked = linkTempoPitch,
-                        onCheckedChange = { checked ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            linkTempoPitch = checked
-                            if (checked) {
-                                val linked = tempo.coerceIn(0.5f, 2.0f)
-                                tempo = linked
-                                pitchSemitones = (12f * log2(linked)).coerceIn(-12f, 12f)
-                                applyParams(linked, pitchSemitones)
-                                lastAppliedTimeMs = android.os.SystemClock.elapsedRealtime()
-                                lastAppliedTick = pendingApplyTick
-                            }
-                        },
+                        onCheckedChange = setLinkTempoPitch,
                     )
                 }
             }
 
             Spacer(Modifier.height(12.dp))
 
-            // Unified Apple Music grouped card for either merged slider or separate Tempo & Pitch sliders
-            AnimatedContent(
-                targetState = linkTempoPitch,
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                label = "pitchTempoMode",
-            ) { isLinked ->
-                FresnelGroupedSection(cornerRadius = 20.dp) {
+            // Unified Apple Music grouped card; direct branch avoids switch/card visual desync.
+            FresnelGroupedSection(
+                cornerRadius = 20.dp,
+                modifier = Modifier.animateContentSize(
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                ),
+            ) {
+                val isLinked = linkTempoPitch
+                run {
                     if (isLinked) {
                         val linkedSpeed = tempo.coerceIn(0.5f, 2.0f)
                         Column(

@@ -330,14 +330,20 @@ class MusicService : MediaLibraryService(),
             autoMixUserBaseParams = null
         }
         val paramsModified = isPlaybackParamsModified(playbackParameters)
-        // Avoid toggling SkipSilence/AudioOffload mid-ramp or on every fine pitch/speed step,
-        // because reconfiguring the sink pipeline causes audible stalls and dropouts.
+        // Avoid toggling SkipSilence/AudioOffload mid-ramp or while dragging pitch/tempo sliders,
+        // because reconfiguring the AudioSink pipeline causes audible stalls and dropouts.
         if (lastParamsModifiedStateChanged(paramsModified) && !isCrossfadeHandoffInProgress && !isApplyingAutoMixParams) {
             val isVideo = currentMediaMetadata.value?.isVideo == true || player.currentMediaItem?.isVideoItem == true
-            if (!player.isReleased) {
-                player.skipSilenceEnabled = !isVideo && !paramsModified && dataStore.get(SkipSilenceKey, false)
+            mainHandler.post {
+                if (!player.isReleased && !isCrossfadeHandoffInProgress && !isApplyingAutoMixParams) {
+                    val stillModified = isPlaybackParamsModified(player.playbackParameters)
+                    val wantSkip = !isVideo && !stillModified && dataStore.get(SkipSilenceKey, false)
+                    if (player.skipSilenceEnabled != wantSkip) {
+                        player.skipSilenceEnabled = wantSkip
+                    }
+                    updateAudioOffload()
+                }
             }
-            updateAudioOffload()
         }
     }
 
@@ -2800,10 +2806,10 @@ class MusicService : MediaLibraryService(),
         override fun buildAudioSink(
             context: Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean
         ): AudioSink {
-            // Force software SonicAudioProcessor instead of vendor AudioTrack.setPlaybackParams,
-            // which stalls or glitches playback on extreme tempo/pitch values and rapid slider drags.
+            // Force 16-bit PCM + software SonicAudioProcessor instead of PCM float / AudioTrack.setPlaybackParams,
+            // avoiding Media3 1.5.1 Sonic stalls and dropouts during rapid pitch/tempo slider changes.
             return DefaultAudioSink.Builder(this@MusicService)
-                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableFloatOutput(false)
                 .setEnableAudioTrackPlaybackParams(false)
                 .setAudioProcessorChain(
                     DefaultAudioSink.DefaultAudioProcessorChain(

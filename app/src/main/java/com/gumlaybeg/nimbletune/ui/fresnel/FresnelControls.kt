@@ -564,10 +564,12 @@ fun FresnelVolumeSlider(
             }
             .clip(Capsule())
             .drawBehind {
-                drawRect(track)
+                val unfilledColor = if (colors.isDark) track else Color.Black.copy(alpha = 0.08f)
+                val filledColor = if (colors.isDark) Color.White else colors.accent
+                drawRect(unfilledColor)
                 val fillWidth = size.width * displayedValue
                 drawRect(
-                    color = Color.White,
+                    color = filledColor,
                     topLeft = Offset(if (ltr) 0f else size.width - fillWidth, 0f),
                     size = Size(fillWidth, size.height),
                 )
@@ -578,10 +580,10 @@ fun FresnelVolumeSlider(
             symbol,
             contentDescription = null,
             modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
-            tint = colors.content,
+            tint = if (colors.isDark) colors.content else colors.secondaryContent,
             size = 24.dp,
         )
-        // Keep the speaker legible on both the white fill and the dark unfilled track
+        // Keep the speaker legible over the filled portion in both light and dark modes
         Box(
             Modifier.matchParentSize().drawWithContent {
                 val fillWidth = size.width * displayedValue
@@ -595,7 +597,7 @@ fun FresnelVolumeSlider(
                 symbol,
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
-                tint = Color.Black,
+                tint = if (colors.isDark) Color.Black else Color.White,
                 size = 24.dp,
             )
         }

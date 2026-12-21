@@ -41,7 +41,7 @@ fun sfSymbolToDrawableRes(systemName: String): Int {
         "ellipsis.vertical" -> R.drawable.solar_more_vert
         "slider.horizontal.3", "tune" -> R.drawable.solar_tuning
         "speaker.wave.3.fill", "speaker.wave.3" -> R.drawable.solar_volume_up
-        "speaker.wave.2.fill", "speaker.wave.2" -> R.drawable.solar_volume_down
+        "speaker.wave.2.fill", "speaker.wave.2", "speaker.wave.1.fill", "speaker.wave.1" -> R.drawable.solar_volume_down
         "speaker.slash.fill", "speaker.slash" -> R.drawable.solar_volume_off
         "speaker.fill" -> R.drawable.solar_volume_mute
         "square.and.arrow.up", "share" -> R.drawable.solar_share

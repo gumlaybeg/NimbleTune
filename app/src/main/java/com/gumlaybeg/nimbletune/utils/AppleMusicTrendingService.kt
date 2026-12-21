@@ -491,8 +491,10 @@ object AppleMusicTrendingService {
         limit: Int = 18,
     ): List<AppleNewReleaseItem> {
         val seenKeys = mutableSetOf<String>()
-        return albumsFeed.results
-            .sortedByDescending { it.releaseDate.orEmpty() }
+        val today = runCatching { java.time.LocalDate.now() }.getOrNull()
+        val displayFormatter = java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US)
+
+        val candidates = albumsFeed.results
             .mapNotNull { item ->
                 val title = item.name.trim()
                 val artist = item.artistName.trim()
@@ -500,6 +502,9 @@ object AppleMusicTrendingService {
                 val dedupeKey = "${title.lowercase()}|${artist.lowercase()}"
                 if (!seenKeys.add(dedupeKey)) return@mapNotNull null
 
+                val parsedDate = item.releaseDate?.take(10)?.let { raw ->
+                    runCatching { java.time.LocalDate.parse(raw) }.getOrNull()
+                }
                 val primaryGenre = item.genres
                     .map { it.name.trim() }
                     .firstOrNull { it.isNotBlank() && !it.equals("Music", ignoreCase = true) }
@@ -509,6 +514,12 @@ object AppleMusicTrendingService {
                 val isEp = title.contains(" - EP", ignoreCase = true) ||
                     title.contains("(EP)", ignoreCase = true)
 
+                val releaseType = when {
+                    isSingle -> "Single"
+                    isEp -> "EP"
+                    else -> "Album"
+                }
+
                 val eyebrow = when {
                     isSingle -> "NEW SINGLE"
                     isEp -> "NEW EP"
@@ -516,42 +527,68 @@ object AppleMusicTrendingService {
                     else -> "NEW ALBUM"
                 }
 
-                val releaseYear = item.releaseDate?.take(4)?.takeIf { it.length == 4 }
+                val formattedDate = parsedDate?.format(displayFormatter)
+                    ?: item.releaseDate?.take(4)?.takeIf { it.length == 4 }
+
                 val blurb = buildString {
-                    when {
-                        isSingle -> append("New single from $artist")
-                        isEp -> append("New EP from $artist")
-                        !primaryGenre.isNullOrBlank() -> append("$artist brings fresh $primaryGenre sounds")
-                        else -> append("Fresh release from $artist")
-                    }
-                    if (!releaseYear.isNullOrBlank()) {
-                        append(" — released $releaseYear.")
+                    if (!formattedDate.isNullOrBlank()) {
+                        append(formattedDate)
                     } else {
-                        append(".")
+                        append("Out now")
+                    }
+                    append(" \u00B7 ")
+                    append(releaseType)
+                    if (!primaryGenre.isNullOrBlank()) {
+                        append(" \u00B7 ")
+                        append(primaryGenre)
                     }
                 }
 
                 val art = resizeArtwork(item.artworkUrl100, 1000)
                 if (art.isBlank()) return@mapNotNull null
 
-                AppleNewReleaseItem(
-                    id = item.id.ifBlank { dedupeKey },
-                    title = title
-                        .replace(Regex("""\s*-\s*Single$""", RegexOption.IGNORE_CASE), "")
-                        .replace(Regex("""\s*-\s*EP$""", RegexOption.IGNORE_CASE), "")
-                        .trim()
-                        .ifBlank { title },
-                    artistName = artist,
-                    eyebrow = eyebrow,
-                    blurb = blurb,
-                    artworkUrl = art,
-                    releaseDate = item.releaseDate,
-                    genre = primaryGenre,
-                    isExplicit = item.contentAdvisoryRating.equals("Explicit", ignoreCase = true),
-                    appleUrl = item.url,
+                val ageDays = if (today != null && parsedDate != null) {
+                    java.time.temporal.ChronoUnit.DAYS.between(parsedDate, today)
+                } else {
+                    null
+                }
+
+                Pair(
+                    ageDays,
+                    AppleNewReleaseItem(
+                        id = item.id.ifBlank { dedupeKey },
+                        title = title
+                            .replace(Regex("""\s*-\s*Single$""", RegexOption.IGNORE_CASE), "")
+                            .replace(Regex("""\s*-\s*EP$""", RegexOption.IGNORE_CASE), "")
+                            .trim()
+                            .ifBlank { title },
+                        artistName = artist,
+                        eyebrow = eyebrow,
+                        blurb = blurb,
+                        artworkUrl = art,
+                        releaseDate = item.releaseDate,
+                        genre = primaryGenre,
+                        isExplicit = item.contentAdvisoryRating.equals("Explicit", ignoreCase = true),
+                        appleUrl = item.url,
+                    ),
                 )
             }
-            .take(limit)
+            .sortedByDescending { it.second.releaseDate.orEmpty() }
+
+        // Keep strictly recent releases first (last 120 days), widening only if a storefront is sparse.
+        val recent120 = candidates.filter { (age, _) -> age != null && age in -30..120 }
+        if (recent120.size >= 4) {
+            return recent120.map { it.second }.take(limit)
+        }
+        val recent180 = candidates.filter { (age, _) -> age != null && age in -30..180 }
+        if (recent180.size >= 4) {
+            return recent180.map { it.second }.take(limit)
+        }
+        val recent365 = candidates.filter { (age, _) -> age != null && age in -30..365 }
+        if (recent365.isNotEmpty()) {
+            return recent365.map { it.second }.take(limit)
+        }
+        return candidates.map { it.second }.take(limit)
     }
 
     suspend fun fetchNewReleases(countryCode: String, limit: Int = 18): List<AppleNewReleaseItem> =
@@ -561,25 +598,27 @@ object AppleMusicTrendingService {
             val itunesNewReleasesUrl = "https://itunes.apple.com/$normalizedCountry/rss/newreleases/limit=25/json"
             val itunesTopAlbumsUrl = "https://itunes.apple.com/$normalizedCountry/rss/topalbums/limit=25/json"
 
-            val newReleasesFeed = runCatching {
-                fetchItunesFeed(itunesNewReleasesUrl).also {
-                    if (it.results.isEmpty()) error("Empty iTunes new releases feed")
+            // Merge Apple's public newreleases and most-played album RSS feeds to surface fresh releases.
+            val (newReleasesFeed, marketingFeed) = coroutineScope {
+                val nr = async {
+                    withTimeoutOrNull(7_000L) {
+                        runCatching { fetchItunesFeed(itunesNewReleasesUrl) }.getOrNull()
+                    }
                 }
-            }.getOrNull()
-
-            if (newReleasesFeed != null) {
-                val built = buildNewReleases(newReleasesFeed, limit = limit)
-                if (built.isNotEmpty()) return@withContext built
+                val mp = async {
+                    withTimeoutOrNull(7_000L) {
+                        runCatching { fetchMarketingToolsFeed(marketingAlbumsUrl) }.getOrNull()
+                    }
+                }
+                nr.await() to mp.await()
             }
 
-            val marketingFeed = runCatching {
-                fetchMarketingToolsFeed(marketingAlbumsUrl).also {
-                    if (it.results.isEmpty()) error("Empty Apple Music albums feed")
-                }
-            }.getOrNull()
-
-            if (marketingFeed != null) {
-                val built = buildNewReleases(marketingFeed, limit = limit)
+            val combinedResults = buildList {
+                newReleasesFeed?.results?.let(::addAll)
+                marketingFeed?.results?.let(::addAll)
+            }
+            if (combinedResults.isNotEmpty()) {
+                val built = buildNewReleases(AppleRssFeed(results = combinedResults), limit = limit)
                 if (built.isNotEmpty()) return@withContext built
             }
 

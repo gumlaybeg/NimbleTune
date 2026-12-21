@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -158,6 +160,23 @@ fun TrendingScreen(
 
     val fresnelColors = FresnelTheme.colors
     val lazyListState = rememberLazyListState()
+    var hasScrolledPastTop by remember { mutableStateOf(false) }
+    LaunchedEffect(
+        lazyListState.isScrollInProgress,
+        lazyListState.firstVisibleItemIndex,
+        lazyListState.firstVisibleItemScrollOffset,
+    ) {
+        if (lazyListState.isScrollInProgress &&
+            (lazyListState.firstVisibleItemIndex > 0 || lazyListState.firstVisibleItemScrollOffset > 48)
+        ) {
+            hasScrolledPastTop = true
+        }
+    }
+    LaunchedEffect(newReleases.size) {
+        if (newReleases.isNotEmpty() && !hasScrolledPastTop) {
+            lazyListState.scrollToItem(0)
+        }
+    }
     val headerTitle = if (selectedTab == TrendingTab.SONGS) {
         stringResource(R.string.trending_top_songs)
     } else {
@@ -1062,8 +1081,12 @@ private fun AppleNewReleaseCard(
     Column(
         modifier = Modifier
             .width(304.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = !isResolving, onClick = onClick)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                enabled = !isResolving,
+                onClick = onClick,
+            )
             .padding(vertical = 2.dp),
     ) {
         Text(
