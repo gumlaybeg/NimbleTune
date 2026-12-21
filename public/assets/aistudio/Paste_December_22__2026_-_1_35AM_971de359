@@ -1,0 +1,468 @@
+=== NimbleTune Debug & Error Logs ===
+Generated: 2026-12-22 01:34:58.284
+App: 0.9.0 (1) | universal | release
+Device: vivo vivo V2061 (2061)
+Android: 12 (SDK 31)
+
+--- RUNTIME LOGS (204 entries, newest first) ---
+[2026-12-22 01:33:30.823] [INFO] [MusicVideoEngine] [yUi_S6YWjZw] First video frame rendered (640x480)
+
+[2026-12-22 01:33:30.756] [INFO] [YTPlayerUtils] [yUi_S6YWjZw] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:33:29.575] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:33:29.460] [INFO] [LyricsHelper] LrcLib: Lyrics unavailable
+
+[2026-12-22 01:33:29.231] [INFO] [MusicVideoEngine] [yUi_S6YWjZw] Starting dual-player video (480p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:33:28.608] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:33:28.582] [INFO] [LyricsHelper] Unison: Lyrics unavailable
+
+[2026-12-22 01:33:28.461] [INFO] [LyricsHelper] BetterLyricsPortato: Portato lyrics unavailable
+
+[2026-12-22 01:33:28.344] [INFO] [LyricsHelper] BetterLyrics: Lyrics unavailable
+
+[2026-12-22 01:33:28.343] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:33:28.163] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:33:15.232] [INFO] [MusicVideoEngine] [vZkSBt3ykDo] First video frame rendered (1280x534)
+
+[2026-12-22 01:33:13.404] [INFO] [YTPlayerUtils] [vZkSBt3ykDo] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:33:13.168] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:33:12.894] [INFO] [LyricsHelper] Bini Lyrics: Failed to parse TTML or empty lyrics
+
+[2026-12-22 01:33:12.181] [INFO] [MusicVideoEngine] [vZkSBt3ykDo] Starting dual-player video (534p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:33:12.117] [INFO] [LyricsHelper] LrcLib: Lyrics unavailable
+
+[2026-12-22 01:33:12.115] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:33:12.065] [INFO] [LyricsHelper] BetterLyrics: Lyrics unavailable
+
+[2026-12-22 01:33:11.869] [INFO] [LyricsHelper] BetterLyricsPortato: Portato lyrics unavailable
+
+[2026-12-22 01:33:11.608] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:33:11.607] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:32:59.240] [INFO] [MusicVideoEngine] [LeiFF0gvqcc] First video frame rendered (1280x720)
+
+[2026-12-22 01:32:58.334] [INFO] [YTPlayerUtils] [LeiFF0gvqcc] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:32:58.244] [INFO] [MusicVideoEngine] [LeiFF0gvqcc] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:32:57.896] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:32:57.721] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:32:50.612] [WARN] [ChunkedHttpDataSource] range 1025-525312 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:32:49.283] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:46.532] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:39.059] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:38.829] [WARN] [ChunkedHttpDataSource] range 2789013-3313300 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:32:37.318] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:35.928] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:35.705] [WARN] [ChunkedHttpDataSource] range 1740437-2264724 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:32:34.334] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:32.806] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:32.573] [WARN] [ChunkedHttpDataSource] range 2098177-2622464 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:32:31.056] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:29.498] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:29.233] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] First video frame rendered (826x720)
+
+[2026-12-22 01:32:26.412] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:32:26.318] [INFO] [LyricsHelper] BetterLyrics: Lyrics unavailable
+
+[2026-12-22 01:32:26.318] [INFO] [LyricsHelper] BetterLyricsPortato: Portato lyrics unavailable
+
+[2026-12-22 01:32:25.315] [INFO] [LyricsHelper] Bini Lyrics: Bini Lyrics: no results found
+
+[2026-12-22 01:32:25.221] [INFO] [LyricsHelper] Unison: Lyrics unavailable
+
+[2026-12-22 01:32:25.157] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:32:24.825] [INFO] [LyricsHelper] LrcRed: No matching track found
+
+[2026-12-22 01:32:24.339] [INFO] [MusicVideoEngine] [ihTgqXG9FS8] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:32:24.035] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:53.365] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (640x360)
+
+[2026-12-22 01:31:53.071] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (640x360)
+
+[2026-12-22 01:31:51.018] [INFO] [YTPlayerUtils] [ihTgqXG9FS8] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:31:51.009] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] Starting dual-player video (360p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:31:50.088] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:50.058] [WARN] [MusicVideoEngine] [YNzuiRuQNYY] Stepping video quality down from 480p to 360p
+
+[2026-12-22 01:31:50.057] [WARN] [MusicVideoEngine] [YNzuiRuQNYY] Video playback failed at 480p (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED): Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+
+[2026-12-22 01:31:49.494] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:48.562] [WARN] [ChunkedHttpDataSource] range 5999407-6523694 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:31:46.337] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] Starting dual-player video (480p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:31:44.113] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:44.071] [WARN] [MusicVideoEngine] [YNzuiRuQNYY] Stepping video quality down from 720p to 480p
+
+[2026-12-22 01:31:44.071] [WARN] [MusicVideoEngine] [YNzuiRuQNYY] Video playback failed at 720p (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED): Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+
+[2026-12-22 01:31:42.398] [WARN] [ChunkedHttpDataSource] range 10528582-11052869 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:31:38.522] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (1280x720)
+
+[2026-12-22 01:31:35.965] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (1280x720)
+
+[2026-12-22 01:31:32.843] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (1280x720)
+
+[2026-12-22 01:31:20.467] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] First video frame rendered (1280x720)
+
+[2026-12-22 01:31:19.428] [INFO] [MusicVideoEngine] [YNzuiRuQNYY] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:31:19.029] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:16.010] [INFO] [YTPlayerUtils] [YNzuiRuQNYY] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:31:15.226] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:15.124] [WARN] [ChunkedHttpDataSource] range 3670016-4194303 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:31:08.954] [INFO] [MusicVideoEngine] [btPJPFnesV4] First video frame rendered (952x720)
+
+[2026-12-22 01:31:05.428] [INFO] [YTPlayerUtils] [btPJPFnesV4] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:31:05.168] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:31:05.066] [INFO] [MusicVideoEngine] [btPJPFnesV4] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:31:04.777] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:31:02.933] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:02.932] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:31:02.864] [WARN] [ChunkedHttpDataSource] range 1263-525550 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:31:02.820] [WARN] [ChunkedHttpDataSource] range 258920-783207 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:31:01.182] [INFO] [MusicVideoEngine] [WBuszEbobq0] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:49.300] [INFO] [YTPlayerUtils] [WBuszEbobq0] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:30:49.221] [INFO] [MusicVideoEngine] [WBuszEbobq0] First video frame rendered (1280x720)
+
+[2026-12-22 01:30:49.004] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:30:48.791] [INFO] [LyricsHelper] Unison: Lyrics unavailable
+
+[2026-12-22 01:30:48.659] [INFO] [LyricsHelper] LrcRed: No matching track found
+
+[2026-12-22 01:30:48.496] [INFO] [LyricsHelper] BetterLyricsPortato: Portato lyrics unavailable
+
+[2026-12-22 01:30:48.176] [INFO] [LyricsHelper] LrcLib: Lyrics unavailable
+
+[2026-12-22 01:30:48.008] [INFO] [MusicVideoEngine] [WBuszEbobq0] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:47.903] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:30:47.640] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:47.626] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:41.537] [INFO] [MusicVideoEngine] [F2AitTPI5U0] First video frame rendered (640x480)
+
+[2026-12-22 01:30:40.559] [INFO] [MusicVideoEngine] [F2AitTPI5U0] Starting dual-player video (480p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:39.399] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:35.565] [WARN] [ChunkedHttpDataSource] range 1576570-2100857 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:32.424] [WARN] [ChunkedHttpDataSource] range 1576548-2100835 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:30.401] [WARN] [ChunkedHttpDataSource] range 4840252-5364539 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:30.055] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] Starting dual-player video (360p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:28.364] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:27.066] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Video URL refused; refreshing cipher and retrying (1/2)
+
+[2026-12-22 01:30:27.064] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Video playback failed at 360p (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-22 01:30:26.921] [WARN] [ChunkedHttpDataSource] range 1576570-2100857 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:23.218] [WARN] [ChunkedHttpDataSource] range 1576570-2100857 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:20.425] [WARN] [ChunkedHttpDataSource] range 1576548-2100835 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:17.383] [INFO] [YTPlayerUtils] [F2AitTPI5U0] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:30:17.208] [WARN] [ChunkedHttpDataSource] range 4437510-4961797 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:16.405] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:16.209] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] Starting dual-player video (360p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:15.619] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:15.580] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Stepping video quality down from 480p to 360p
+
+[2026-12-22 01:30:15.579] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Video playback failed at 480p (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED): Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+
+[2026-12-22 01:30:15.041] [WARN] [ChunkedHttpDataSource] range 7402089-7926376 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:14.185] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] Starting dual-player video (480p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:30:13.294] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:30:13.249] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Stepping video quality down from 720p to 480p
+
+[2026-12-22 01:30:13.248] [WARN] [MusicVideoEngine] [oRdxUFDoQe0] Video playback failed at 720p (ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED): Skipping atom with length > 2147483647 (unsupported). {contentIsMalformed=false, dataType=1}
+
+[2026-12-22 01:30:12.470] [WARN] [ChunkedHttpDataSource] range 14735724-15260011 refused for TVHTML5_SIMPLY: Response code: 403
+
+[2026-12-22 01:30:12.128] [WARN] [ChunkedHttpDataSource] range 4137562-4661849 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:30:08.489] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:30:07.545] [WARN] [ChunkedHttpDataSource] range 2564698-3088985 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:30:05.974] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:54.612] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:52.988] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:51.617] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:51.435] [WARN] [ChunkedHttpDataSource] range 1777916-2302203 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:29:50.040] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:33.326] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:32.130] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:31.974] [WARN] [ChunkedHttpDataSource] range 1253628-1777915 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:29:30.733] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:30.436] [WARN] [ChunkedHttpDataSource] range 693822-1218109 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:29:29.566] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:28.479] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:27.418] [WARN] [ChunkedHttpDataSource] range 693822-1218109 refused for TVHTML5_SIMPLY: java.io.InterruptedIOException
+
+[2026-12-22 01:29:26.411] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:24.419] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:23.919] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:22.729] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] First video frame rendered (960x720)
+
+[2026-12-22 01:29:21.153] [INFO] [MusicVideoEngine] [oRdxUFDoQe0] Starting dual-player video (720p · H.264, mime=video/mp4) via tubex/TVHTML5_SIMPLY
+
+[2026-12-22 01:29:20.844] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:29:20.837] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 534 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:29:20.171] [INFO] [YTPlayerUtils] [oRdxUFDoQe0] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:29:17.689] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:29:17.077] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:29:16.921] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:54.935] [INFO] [AutoMixEngine] [WlTlUseVt7E] Analyzed (stream): BPM=139.3, Key=Em (74%)
+
+[2026-12-22 01:28:44.806] [INFO] [AutoMixEngine] [jrlS8KCvgy4] Analyzed (stream): BPM=78.5, Key=C (76%)
+
+[2026-12-22 01:28:24.343] [INFO] [YTPlayerUtils] [WlTlUseVt7E] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:28:23.323] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:23.189] [INFO] [YTPlayerUtils] [jrlS8KCvgy4] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:28:22.586] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:12.856] [INFO] [YTPlayerUtils] [103783] Resolved verified playable fallback via tubex: aSebQtGamrg
+
+[2026-12-22 01:28:12.856] [INFO] [YTPlayerUtils] [aSebQtGamrg] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:28:12.670] [INFO] [AutoMixEngine] Batch fetched BPM & Key via API for 4/4 queue tracks
+
+[2026-12-22 01:28:12.274] [INFO] [YTPlayerUtils] [103784] Resolved verified playable fallback via tubex: Rgrt_8mXrK8
+
+[2026-12-22 01:28:12.274] [INFO] [YTPlayerUtils] [Rgrt_8mXrK8] Resolved verified audio (audio/webm, itag=251) via tubex/TVHTML5_SIMPLY (attempt 1)
+
+[2026-12-22 01:28:11.629] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:11.605] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:11.175] [INFO] [YTPlayerUtils] [103783] Unplayable track, attempting fallback search via tubex: Happy (From "Despicable Me 2")
+
+[2026-12-22 01:28:11.107] [WARN] [YTPlayerUtils] [103783] tubex audio extraction failed (VISIONOS: ERROR (This video is unavailable))
+
+[2026-12-22 01:28:11.106] [WARN] [TubeX] Client rejected for 103783 -> VISIONOS: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:11.094] [INFO] [YTPlayerUtils] [103784] Unplayable track, attempting fallback search via tubex: Get Lucky (Radio Edit - feat. Pharrell Williams and Nile Rodgers)
+
+[2026-12-22 01:28:11.017] [WARN] [TubeX] Client rejected for 103783 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.977] [WARN] [YTPlayerUtils] [103784] tubex audio extraction failed (VISIONOS: ERROR (This video is unavailable))
+
+[2026-12-22 01:28:10.976] [WARN] [TubeX] Client rejected for 103784 -> VISIONOS: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.951] [WARN] [TubeX] Client rejected for 103783 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.867] [WARN] [TubeX] Client rejected for 103784 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.848] [WARN] [TubeX] Client rejected for 103783 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.767] [WARN] [TubeX] Client rejected for 103784 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.741] [WARN] [TubeX] Client rejected for 103783 -> IOS: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.676] [WARN] [TubeX] Client rejected for 103784 -> ANDROID_VR: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.644] [WARN] [TubeX] Client rejected for 103783 -> TVHTML5: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.569] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 82 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.565] [WARN] [TubeX] Client rejected for 103784 -> IOS: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.543] [WARN] [TubeX] Client rejected for 103783 -> TVHTML5_SIMPLY: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.522] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.470] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.441] [WARN] [TubeX] Client rejected for 103784 -> TVHTML5: ERROR (This video is unavailable)
+
+[2026-12-22 01:28:10.425] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 82 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.423] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 82 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.421] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 87 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:10.377] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 529 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:28:09.580] [INFO] [LyricsHelper] Paxsenix: No tracks found on Paxsenix
+
+[2026-12-22 01:28:08.870] [INFO] [LyricsHelper] YouLyPlus: No lyrics found from any YouLyPlus server
+
+[2026-12-22 01:28:08.788] [WARN] [PoTokenGenerator] poToken generation timed out after 8000ms; proceeding without PoToken
+
+[2026-12-22 01:28:08.533] [INFO] [LyricsHelper] Unison: Lyrics unavailable
+
+[2026-12-22 01:28:08.174] [INFO] [LyricsHelper] BetterLyrics: Lyrics unavailable
+
+[2026-12-22 01:28:08.172] [ERROR] [Exception] NullPointerException
+java.lang.NullPointerException
+	at com.music.innertube.YouTube.next-0E7RQCE(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:376)
+	at com.music.innertube.YouTube$next$1.invokeSuspend(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:13)
+	at kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:9)
+	at ga.s0.run(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:115)
+	at com.google.common.util.concurrent.u.run(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:21)
+	at na.j.run(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:3)
+	at na.a.run(r8-map-id-492ef5cda53a64fa7bb651bd7f4a370d79694cff4aa5560ed59fc55096a14078:88)
+
+[2026-12-22 01:28:08.169] [INFO] [LyricsHelper] BetterLyricsPortato: Portato lyrics unavailable
+
+[2026-12-22 01:28:06.640] [INFO] [LyricsHelper] YouTube Subtitle: No subtitles available (HTTP 400)
+
+[2026-12-22 01:28:02.956] [WARN] [App] Proxy enabled without a valid host:port address; skipping proxy.
+
+[2026-12-22 01:20:10.753] [WARN] [AutoMixEngine] [GNMpHickW20] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-22 01:19:25.032] [WARN] [MusicService] Recovering playback [QoXM47vargE] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-22 01:19:17.694] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 01:19:17.481] [WARN] [MusicService] Recovering playback [QoXM47vargE] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-22 00:34:03.150] [WARN] [AutoMixEngine] [HPrNFRWpGHw] Auto-Mix analysis attempt 1 failed: HTTP 403
+
+[2026-12-22 00:33:21.831] [ERROR] [MusicService] Playback error [HPrNFRWpGHw] isVideo=false code=2001 (ERROR_CODE_IO_NETWORK_CONNECTION_FAILED): Source error
+androidx.media3.exoplayer.ExoPlaybackException: Source error
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleIoException(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:17)
+	at androidx.media3.exoplayer.ExoPlayerImplInternal.handleMessage(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:331)
+	at android.os.Handler.dispatchMessage(Handler.java:102)
+	at android.os.Looper.loopOnce(Looper.java:233)
+	at android.os.Looper.loop(Looper.java:334)
+	at android.os.HandlerThread.run(HandlerThread.java:67)
+Caused by: androidx.media3.datasource.HttpDataSource$HttpDataSourceException: java.io.IOException: java.util.concurrent.ExecutionException: java.net.SocketTimeoutException: failed to connect to rr2---sn-h5mpn-30aer.googlevideo.com/202.179.118.141 (port 443) from /192.168.1.19 (port 43940) after 15000ms
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:224)
+	at u7.m.c(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:39)
+	at u7.m.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:84)
+	at androidx.media3.datasource.DefaultDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:161)
+	at androidx.media3.datasource.cache.CacheDataSource.openNextSource(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:277)
+	at androidx.media3.datasource.cache.CacheDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:130)
+	at androidx.media3.datasource.ResolvingDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:12)
+	at androidx.media3.datasource.StatsDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:11)
+	at androidx.media3.exoplayer.source.ProgressiveMediaPeriod$ExtractingLoadable.load(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:24)
+	at androidx.media3.exoplayer.upstream.Loader$LoadTask.run(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:35)
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+	at java.lang.Thread.run(Thread.java:1012)
+Caused by: java.io.IOException: java.util.concurrent.ExecutionException: java.net.SocketTimeoutException: failed to connect to rr2---sn-h5mpn-30aer.googlevideo.com/202.179.118.141 (port 443) from /192.168.1.19 (port 43940) after 15000ms
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.executeCall(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:26)
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.open(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:25)
+	... 12 more
+Caused by: java.util.concurrent.ExecutionException: java.net.SocketTimeoutException: failed to connect to rr2---sn-h5mpn-30aer.googlevideo.com/202.179.118.141 (port 443) from /192.168.1.19 (port 43940) after 15000ms
+	at com.google.common.util.concurrent.q.e(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:21)
+	at com.google.common.util.concurrent.q.get(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:99)
+	at androidx.media3.datasource.okhttp.OkHttpDataSource.executeCall(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:16)
+	... 13 more
+Caused by: java.net.SocketTimeoutException: failed to connect to rr2---sn-h5mpn-30aer.googlevideo.com/202.179.118.141 (port 443) from /192.168.1.19 (port 43940) after 15000ms
+	at libcore.io.IoBridge.connectErrno(IoBridge.java:235)
+	at libcore.io.IoBridge.connect(IoBridge.java:179)
+	at java.net.PlainSocketImpl.socketConnect(PlainSocketImpl.java:142)
+	at java.net.AbstractPlainSocketImpl.doConnect(AbstractPlainSocketImpl.java:390)
+	at java.net.AbstractPlainSocketImpl.connectToAddress(AbstractPlainSocketImpl.java:230)
+	at java.net.AbstractPlainSocketImpl.connect(AbstractPlainSocketImpl.java:212)
+	at java.net.SocksSocketImpl.connect(SocksSocketImpl.java:436)
+	at java.net.Socket.connect(Socket.java:646)
+	at pb.e.f(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:6)
+	at jb.c.h(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:71)
+	at jb.c.d(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:28)
+	at jb.j.a(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:3)
+	at ib.d.run(r8-map-id-739d13deb86c8aae6e91003c19af33871c9c97e10b6bc732dfc4a78b150cc5ff:126)
+	... 3 more
+
+[2026-12-22 00:33:03.065] [WARN] [TubeX] Client rejected for HPrNFRWpGHw -> VISIONOS: UNPLAYABLE (This video is not available)
+
+[2026-12-22 00:33:02.909] [WARN] [MusicService] Recovering playback [HPrNFRWpGHw] isVideo=false code=2004 (ERROR_CODE_IO_BAD_HTTP_STATUS): Response code: 403
+
+[2026-12-22 00:32:57.282] [WARN] [PoTokenWebView] JS: [obtainPoToken] Token size 92 bytes may be outside expected range (110-128)
+
+[2026-12-22 00:32:57.220] [WARN] [TubeX] Client rejected for HPrNFRWpGHw -> VISIONOS: UNPLAYABLE (This video is not available)
+

@@ -9,17 +9,16 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -55,21 +54,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -77,17 +75,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
-import com.gumlaybeg.nimbletune.BuildConfig
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.constants.AppLanguageKey
 import com.gumlaybeg.nimbletune.constants.FirstSetupPassed
 import com.gumlaybeg.nimbletune.constants.SYSTEM_DEFAULT
 import com.gumlaybeg.nimbletune.ui.component.AppLanguageBottomSheet
 import com.gumlaybeg.nimbletune.ui.component.ModernSwitch
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
 import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
-import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
-import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
-import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelGroupedSection
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
@@ -199,44 +194,29 @@ fun SetupWizard(
         currentStep -= 1
     }
 
-    val progress by animateFloatAsState(
-        targetValue = (currentStep + 1f) / SETUP_STEP_COUNT.toFloat(),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "setup_progress",
-    )
+    val screenBackground = if (currentStep == 0 || currentStep == 2 || currentStep == 4) {
+        colors.background
+    } else {
+        colors.groupedBackground
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.groupedBackground),
+            .background(screenBackground),
     ) {
-        // Lightweight ambient Apple Music-style accent glow behind the canvas
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val primaryRadius = size.width * 0.78f
-            val secondaryRadius = size.width * 0.64f
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.85f, size.height * 0.14f),
-                    radius = primaryRadius,
-                ),
-                radius = primaryRadius,
-                center = Offset(size.width * 0.85f, size.height * 0.14f),
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        Color(0xFF5E5CE6).copy(alpha = if (colors.isDark) 0.15f else 0.08f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(size.width * 0.12f, size.height * 0.82f),
-                    radius = secondaryRadius,
-                ),
-                radius = secondaryRadius,
-                center = Offset(size.width * 0.12f, size.height * 0.82f),
+        // Subtle Apple Music top wash on Welcome / Ready screens
+        if (currentStep == 0 || currentStep == 4) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(260.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            0f to colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.08f),
+                            1f to Color.Transparent,
+                        )
+                    )
             )
         }
 
@@ -246,85 +226,26 @@ fun SetupWizard(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // Top bar: Back button + thin iOS progress capsule
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
-            ) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (currentStep > 0) colors.elevatedBackground
-                            else Color.Transparent,
-                        )
-                        .then(
-                            if (currentStep > 0) {
-                                Modifier
-                                    .border(
-                                        width = 0.5.dp,
-                                        color = colors.separator.copy(alpha = 0.55f),
-                                        shape = CircleShape,
-                                    )
-                                    .clickable {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        currentStep -= 1
-                                    }
-                            } else {
-                                Modifier
-                            },
-                        ),
-                ) {
+            // Minimal iOS top bar: borderless "< Back" + UIPageControl dots
+            IosOnboardingTopBar(
+                currentStep = currentStep,
+                totalSteps = SETUP_STEP_COUNT,
+                onBack = {
                     if (currentStep > 0) {
-                        Icon(
-                            painter = painterResource(R.drawable.solar_chevron_left),
-                            contentDescription = stringResource(R.string.action_back),
-                            tint = colors.content,
-                            modifier = Modifier.size(18.dp),
-                        )
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        currentStep -= 1
                     }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.35f)),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(progress)
-                            .height(4.dp)
-                            .clip(CircleShape)
-                            .background(colors.accent),
-                    )
-                }
-
-                Text(
-                    text = "${currentStep + 1}/$SETUP_STEP_COUNT",
-                    style = IosTypography.caption1.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = colors.secondaryContent,
-                    modifier = Modifier.width(34.dp),
-                )
-            }
+                },
+            )
 
             AnimatedContent(
                 targetState = currentStep,
                 transitionSpec = {
                     val forward = targetState > initialState
-                    (slideInHorizontally(tween(260)) { if (forward) it / 4 else -it / 4 } +
+                    (slideInHorizontally(tween(280)) { if (forward) it / 3 else -it / 3 } +
                         fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(220)) { if (forward) -it / 6 else it / 6 } +
-                            fadeOut(tween(160)))
+                        (slideOutHorizontally(tween(220)) { if (forward) -it / 4 else it / 4 } +
+                            fadeOut(tween(150)))
                 },
                 modifier = Modifier.weight(1f),
                 label = "setup_step",
@@ -395,183 +316,324 @@ fun SetupWizard(
 }
 
 @Composable
+private fun IosOnboardingTopBar(
+    currentStep: Int,
+    totalSteps: Int,
+    onBack: () -> Unit,
+) {
+    val colors = FresnelTheme.colors
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .padding(horizontal = 12.dp),
+    ) {
+        if (currentStep > 0) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .clip(CircleShape)
+                    .clickable(onClick = onBack)
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.solar_chevron_left),
+                    contentDescription = stringResource(R.string.action_back),
+                    tint = colors.accent,
+                    modifier = Modifier.size(18.dp),
+                )
+                Text(
+                    text = stringResource(R.string.action_back),
+                    style = IosTypography.body.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Normal,
+                    ),
+                    color = colors.accent,
+                )
+            }
+        }
+
+        // Authentic UIPageControl dots
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            repeat(totalSteps) { index ->
+                val isSelected = index == currentStep
+                val dotWidth by animateDpAsState(
+                    targetValue = if (isSelected) 16.dp else 6.dp,
+                    animationSpec = tween(220),
+                    label = "page_dot_w_$index",
+                )
+                val dotColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        colors.accent
+                    } else {
+                        colors.secondaryContent.copy(alpha = 0.28f)
+                    },
+                    animationSpec = tween(220),
+                    label = "page_dot_c_$index",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(width = dotWidth, height = 6.dp)
+                        .clip(CircleShape)
+                        .background(dotColor),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Apple Music / OBWelcomeController primary rounded-rectangle tray button (50dp height, 14dp continuous corners).
+ */
+@Composable
+private fun IosOnboardingPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    prominent: Boolean = true,
+) {
+    val colors = FresnelTheme.colors
+    val shape = ContinuousRoundedRectangle(14.dp)
+    val bg = if (prominent) colors.accent else colors.systemGray5
+    val fg = when {
+        !prominent -> colors.content
+        bg.luminance() > 0.65f -> Color.Black
+        else -> Color.White
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .glassLiftSquash(
+                interactionSource = interactionSource,
+                liftScale = 1.015f,
+                pressScale = 0.975f,
+                squashStrength = 0.025f,
+            )
+            .clip(shape)
+            .background(bg, shape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
+    ) {
+        Text(
+            text = text,
+            style = IosTypography.headline.copy(
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            color = fg,
+        )
+    }
+}
+
+@Composable
 private fun WelcomeStep(
     languageLabel: String,
     onChooseLanguage: () -> Unit,
     onGetStarted: () -> Unit,
 ) {
     val colors = FresnelTheme.colors
-    val iconShape = ContinuousRoundedRectangle(24.dp)
+    val iconShape = ContinuousRoundedRectangle(20.dp)
 
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 28.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(modifier = Modifier.weight(0.55f))
-
-        Box(
-            contentAlignment = Alignment.Center,
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .size(84.dp)
-                .clip(iconShape)
-                .background(colors.elevatedBackground, iconShape)
-                .border(
-                    width = 0.75.dp,
-                    color = colors.separator.copy(alpha = 0.5f),
-                    shape = iconShape,
-                ),
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Image(
-                painter = painterResource(R.drawable.simple_tube_one),
-                contentDescription = stringResource(R.string.setup_welcome_app_name),
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(ContinuousRoundedRectangle(20.dp)),
-            )
-        }
+            Spacer(modifier = Modifier.height(18.dp))
 
-        Spacer(modifier = Modifier.height(26.dp))
-
-        Text(
-            text = stringResource(R.string.setup_welcome_hi_there),
-            style = IosTypography.title2.copy(
-                fontWeight = FontWeight.Medium,
-                letterSpacing = (-0.3).sp,
-            ),
-            color = colors.secondaryContent,
-        )
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Text(
-            text = stringResource(R.string.setup_welcome_title),
-            style = IosTypography.largeTitle.copy(
-                fontSize = 36.sp,
-                lineHeight = 40.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.9).sp,
-            ),
-            color = colors.content,
-        )
-
-        Text(
-            text = stringResource(R.string.setup_welcome_app_name),
-            style = IosTypography.largeTitle.copy(
-                fontSize = 40.sp,
-                lineHeight = 44.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-1.1).sp,
-            ),
-            color = colors.accent,
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Text(
-            text = stringResource(R.string.setup_welcome_tagline),
-            style = IosTypography.body.copy(
-                fontSize = 17.sp,
-                lineHeight = 23.sp,
-            ),
-            color = colors.secondaryContent,
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(colors.elevatedBackground)
-                .border(0.5.dp, colors.separator.copy(alpha = 0.5f), CircleShape)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(7.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent),
-            )
-            Text(
-                text = "v${BuildConfig.VERSION_NAME}",
-                style = IosTypography.caption1.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.secondaryContent,
-            )
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
-        // Language picker pill row
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(ContinuousRoundedRectangle(16.dp))
-                .background(colors.elevatedBackground)
-                .border(
-                    width = 0.5.dp,
-                    color = colors.separator.copy(alpha = 0.55f),
-                    shape = ContinuousRoundedRectangle(16.dp),
-                )
-                .clickable(onClick = onChooseLanguage)
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-        ) {
+            // Centered iOS App Icon Squircle
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(colors.accent.copy(alpha = 0.14f)),
+                    .size(78.dp)
+                    .shadow(
+                        elevation = if (colors.isDark) 0.dp else 12.dp,
+                        shape = iconShape,
+                        ambientColor = Color.Black.copy(alpha = 0.14f),
+                        spotColor = Color.Black.copy(alpha = 0.18f),
+                    )
+                    .clip(iconShape)
+                    .background(colors.elevatedBackground, iconShape)
+                    .border(0.5.dp, colors.separator.copy(alpha = 0.45f), iconShape),
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.solar_globe),
-                    contentDescription = null,
+                Image(
+                    painter = painterResource(R.drawable.simple_tube_one),
+                    contentDescription = stringResource(R.string.setup_welcome_app_name),
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(ContinuousRoundedRectangle(18.dp)),
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            // Centered Apple Music Welcome Title
+            Text(
+                text = "${stringResource(R.string.setup_welcome_title)}\n${stringResource(R.string.setup_welcome_app_name)}",
+                style = IosTypography.largeTitle.copy(
+                    fontSize = 33.sp,
+                    lineHeight = 37.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.8).sp,
+                ),
+                color = colors.content,
+                textAlign = TextAlign.Center,
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = stringResource(R.string.setup_welcome_tagline),
+                style = IosTypography.subheadline.copy(
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                ),
+                color = colors.secondaryContent,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(horizontal = 8.dp),
+            )
+
+            Spacer(modifier = Modifier.height(30.dp))
+
+            // Authentic borderless iOS OBWelcomeController feature callouts
+            Column(
+                verticalArrangement = Arrangement.spacedBy(22.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AppleWelcomeFeatureItem(
+                    iconRes = R.drawable.solar_play,
                     tint = colors.accent,
-                    modifier = Modifier.size(18.dp),
+                    title = stringResource(R.string.setup_feature_seamless_title),
+                    description = stringResource(R.string.setup_feature_seamless_desc),
+                )
+                AppleWelcomeFeatureItem(
+                    iconRes = R.drawable.solar_block,
+                    tint = colors.accent,
+                    title = stringResource(R.string.setup_feature_adfree_title),
+                    description = stringResource(R.string.setup_feature_adfree_desc),
+                )
+                AppleWelcomeFeatureItem(
+                    iconRes = R.drawable.solar_download,
+                    tint = colors.accent,
+                    title = stringResource(R.string.setup_feature_offline_title),
+                    description = stringResource(R.string.setup_feature_offline_desc),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.setup_choose_language),
-                    style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.content,
-                )
-                Text(
-                    text = stringResource(R.string.setup_choose_language_desc),
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+
+            Spacer(modifier = Modifier.height(22.dp))
+        }
+
+        // Clean single-row iOS language selector cell
+        val langShape = ContinuousRoundedRectangle(12.dp)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(langShape)
+                .background(colors.groupedBackground)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.4f), langShape)
+                .clickable(onClick = onChooseLanguage)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.solar_globe),
+                contentDescription = null,
+                tint = colors.accent,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(
+                text = stringResource(R.string.setup_choose_language),
+                style = IosTypography.subheadline.copy(fontWeight = FontWeight.Medium),
+                color = colors.content,
+                modifier = Modifier.weight(1f),
+            )
             Text(
                 text = languageLabel,
-                style = IosTypography.subheadline.copy(fontWeight = FontWeight.Medium),
-                color = colors.accent,
+                style = IosTypography.subheadline,
+                color = colors.secondaryContent,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Icon(
                 painter = painterResource(R.drawable.solar_chevron_right),
                 contentDescription = null,
-                tint = colors.secondaryContent.copy(alpha = 0.7f),
-                modifier = Modifier.size(16.dp),
+                tint = colors.secondaryContent.copy(alpha = 0.55f),
+                modifier = Modifier.size(14.dp),
             )
         }
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        FresnelButton(
+        IosOnboardingPrimaryButton(
+            text = stringResource(R.string.setup_btn_get_started),
             onClick = onGetStarted,
-            emphasis = FresnelEmphasis.Prominent,
-            size = FresnelButtonSize.Large,
-            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Composable
+private fun AppleWelcomeFeatureItem(
+    @DrawableRes iconRes: Int,
+    tint: Color,
+    title: String,
+    description: String,
+) {
+    val colors = FresnelTheme.colors
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .size(28.dp),
+        )
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.weight(1f),
         ) {
             Text(
-                text = stringResource(R.string.setup_btn_get_started),
-                fontWeight = FontWeight.SemiBold,
+                text = title,
+                style = IosTypography.subheadline.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = colors.content,
+            )
+            Text(
+                text = description,
+                style = IosTypography.subheadline.copy(
+                    fontSize = 14.sp,
+                    lineHeight = 19.sp,
+                ),
+                color = colors.secondaryContent,
             )
         }
     }
@@ -586,47 +648,47 @@ private fun PermissionsStep(
     onContinue: () -> Unit,
 ) {
     val colors = FresnelTheme.colors
-    val heading = buildAnnotatedString {
-        append(stringResource(R.string.setup_permissions_title))
-        append("\n")
-        withStyle(SpanStyle(color = colors.accent)) {
-            append(stringResource(R.string.setup_permissions_highlight))
-        }
-    }
 
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
-            text = heading,
+            text = stringResource(R.string.setup_permissions_title),
             style = IosTypography.largeTitle.copy(
-                fontSize = 34.sp,
-                lineHeight = 38.sp,
+                fontSize = 32.sp,
+                lineHeight = 36.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = (-0.7).sp,
             ),
             color = colors.content,
+            textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = stringResource(R.string.setup_permissions_desc),
-            style = IosTypography.body.copy(lineHeight = 22.sp),
+            style = IosTypography.subheadline.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            ),
             color = colors.secondaryContent,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
 
         Spacer(modifier = Modifier.height(26.dp))
 
         FresnelGroupedSection {
-            SetupPermissionRow(
+            IosPermissionCell(
                 iconRes = R.drawable.solar_bell,
-                iconTint = Color(0xFFFF453A),
+                badgeColor = Color(0xFFFF3B30),
                 title = stringResource(R.string.setup_permission_notifications_title),
                 description = if (notificationsGranted) {
                     stringResource(R.string.setup_permission_granted)
@@ -636,10 +698,10 @@ private fun PermissionsStep(
                 checked = notificationsGranted,
                 onClick = onToggleNotifications,
             )
-            FresnelHairlineDivider(insetStart = 64.dp)
-            SetupPermissionRow(
+            FresnelHairlineDivider(insetStart = 58.dp)
+            IosPermissionCell(
                 iconRes = R.drawable.solar_folder,
-                iconTint = Color(0xFF0A84FF),
+                badgeColor = Color(0xFF007AFF),
                 title = stringResource(R.string.setup_permission_local_title),
                 description = if (audioGranted) {
                     stringResource(R.string.setup_permission_granted)
@@ -653,24 +715,17 @@ private fun PermissionsStep(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        FresnelButton(
+        IosOnboardingPrimaryButton(
+            text = stringResource(R.string.action_next),
             onClick = onContinue,
-            emphasis = FresnelEmphasis.Prominent,
-            size = FresnelButtonSize.Large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(R.string.action_next),
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
     }
 }
 
 @Composable
-private fun SetupPermissionRow(
-    iconRes: Int,
-    iconTint: Color,
+private fun IosPermissionCell(
+    @DrawableRes iconRes: Int,
+    badgeColor: Color,
     title: String,
     description: String,
     checked: Boolean,
@@ -679,30 +734,31 @@ private fun SetupPermissionRow(
     val colors = FresnelTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
+        // Authentic 29dp iOS Settings squircle badge
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(36.dp)
-                .clip(ContinuousRoundedRectangle(10.dp))
-                .background(iconTint.copy(alpha = 0.16f)),
+                .size(29.dp)
+                .clip(ContinuousRoundedRectangle(7.dp))
+                .background(badgeColor),
         ) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
+                tint = Color.White,
+                modifier = Modifier.size(17.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                style = IosTypography.body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
                 color = colors.content,
             )
             Text(
@@ -735,12 +791,6 @@ private fun PrivacyTermsStep(
         hasScrolledToBottom = true
     }
 
-    val chevronRotation by animateFloatAsState(
-        targetValue = if (hasScrolledToBottom) -90f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "privacy_chevron",
-    )
-
     val sections = listOf(
         R.string.setup_privacy_heading_1 to R.string.setup_privacy_body_1,
         R.string.setup_privacy_heading_2 to R.string.setup_privacy_body_2,
@@ -750,79 +800,72 @@ private fun PrivacyTermsStep(
     )
 
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(ContinuousRoundedRectangle(12.dp))
-                    .background(colors.accent.copy(alpha = 0.14f)),
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.solar_shield),
-                    contentDescription = null,
-                    tint = colors.accent,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-            Column {
-                Text(
-                    text = stringResource(R.string.setup_privacy_title),
-                    style = IosTypography.title1.copy(
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.6).sp,
-                    ),
-                    color = colors.content,
-                )
-                Text(
-                    text = stringResource(R.string.setup_privacy_desc),
-                    style = IosTypography.caption1,
-                    color = colors.secondaryContent,
-                )
-            }
-        }
+        // Classic Apple Data & Privacy blue/accent shield emblem
+        Icon(
+            painter = painterResource(R.drawable.solar_shield),
+            contentDescription = null,
+            tint = colors.accent,
+            modifier = Modifier.size(36.dp),
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = stringResource(R.string.setup_privacy_title),
+            style = IosTypography.title1.copy(
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.6).sp,
+            ),
+            color = colors.content,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(
+            text = stringResource(R.string.setup_privacy_desc),
+            style = IosTypography.caption1,
+            color = colors.secondaryContent,
+            textAlign = TextAlign.Center,
+        )
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        val cardShape = ContinuousRoundedRectangle(14.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(ContinuousRoundedRectangle(20.dp))
-                .background(colors.elevatedBackground)
-                .border(
-                    width = 0.5.dp,
-                    color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
-                    shape = ContinuousRoundedRectangle(20.dp),
-                ),
+                .clip(cardShape)
+                .background(colors.groupedBackground, cardShape)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.4f), cardShape),
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
             ) {
                 sections.forEach { (headingRes, bodyRes) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             text = stringResource(headingRes),
-                            style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                            style = IosTypography.subheadline.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.content,
                         )
                         Text(
                             text = stringResource(bodyRes),
-                            style = IosTypography.subheadline.copy(lineHeight = 20.sp),
+                            style = IosTypography.footnote.copy(lineHeight = 18.sp),
                             color = colors.secondaryContent,
                         )
                     }
@@ -832,7 +875,12 @@ private fun PrivacyTermsStep(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        FresnelButton(
+        IosOnboardingPrimaryButton(
+            text = stringResource(
+                if (hasScrolledToBottom) R.string.setup_btn_agree_continue
+                else R.string.setup_btn_scroll_to_bottom,
+            ),
+            prominent = hasScrolledToBottom,
             onClick = {
                 if (hasScrolledToBottom) {
                     onAgreeContinue()
@@ -842,26 +890,7 @@ private fun PrivacyTermsStep(
                     }
                 }
             },
-            emphasis = if (hasScrolledToBottom) FresnelEmphasis.Prominent else FresnelEmphasis.Regular,
-            size = FresnelButtonSize.Large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(
-                    if (hasScrolledToBottom) R.string.setup_btn_agree_continue
-                    else R.string.setup_btn_scroll_to_bottom,
-                ),
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Icon(
-                painter = painterResource(R.drawable.solar_chevron_down),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(16.dp)
-                    .graphicsLayer { rotationZ = chevronRotation },
-            )
-        }
+        )
     }
 }
 
@@ -873,54 +902,61 @@ private fun CommunityStep(
     val colors = FresnelTheme.colors
 
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 24.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(modifier = Modifier.height(18.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = stringResource(R.string.setup_community_title),
             style = IosTypography.largeTitle.copy(
-                fontSize = 32.sp,
-                lineHeight = 36.sp,
+                fontSize = 30.sp,
+                lineHeight = 34.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.8).sp,
+                letterSpacing = (-0.7).sp,
             ),
             color = colors.content,
+            textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Text(
             text = stringResource(R.string.setup_community_desc),
-            style = IosTypography.body.copy(lineHeight = 22.sp),
+            style = IosTypography.subheadline.copy(
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+            ),
             color = colors.secondaryContent,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
 
         Spacer(modifier = Modifier.height(26.dp))
 
         FresnelGroupedSection {
-            SetupLinkRow(
+            IosLinkCell(
                 iconRes = R.drawable.github,
-                iconTint = colors.content,
+                badgeColor = Color(0xFF2C2C2E),
                 title = stringResource(R.string.setup_community_github_title),
                 subtitle = stringResource(R.string.setup_community_github_desc),
                 onClick = { onOpenUri("https://github.com/gumlaybeg/NimbleTune") },
             )
-            FresnelHairlineDivider(insetStart = 64.dp)
-            SetupLinkRow(
+            FresnelHairlineDivider(insetStart = 58.dp)
+            IosLinkCell(
                 iconRes = R.drawable.user_rounded_linear,
-                iconTint = Color(0xFF0A84FF),
+                badgeColor = Color(0xFF007AFF),
                 title = stringResource(R.string.setup_community_dev_title),
                 subtitle = stringResource(R.string.setup_community_dev_desc),
                 onClick = { onOpenUri("https://github.com/gumlaybeg") },
             )
-            FresnelHairlineDivider(insetStart = 64.dp)
-            SetupLinkRow(
+            FresnelHairlineDivider(insetStart = 58.dp)
+            IosLinkCell(
                 iconRes = R.drawable.solar_code,
-                iconTint = Color(0xFF30D158),
+                badgeColor = Color(0xFF34C759),
                 title = stringResource(R.string.setup_community_license_title),
                 subtitle = stringResource(R.string.setup_community_license_desc),
                 onClick = { onOpenUri("https://github.com/gumlaybeg/NimbleTune/blob/main/LICENSE") },
@@ -929,24 +965,17 @@ private fun CommunityStep(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        FresnelButton(
+        IosOnboardingPrimaryButton(
+            text = stringResource(R.string.action_next),
             onClick = onContinue,
-            emphasis = FresnelEmphasis.Prominent,
-            size = FresnelButtonSize.Large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(R.string.action_next),
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+        )
     }
 }
 
 @Composable
-private fun SetupLinkRow(
-    iconRes: Int,
-    iconTint: Color,
+private fun IosLinkCell(
+    @DrawableRes iconRes: Int,
+    badgeColor: Color,
     title: String,
     subtitle: String,
     onClick: () -> Unit,
@@ -954,30 +983,30 @@ private fun SetupLinkRow(
     val colors = FresnelTheme.colors
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(36.dp)
-                .clip(ContinuousRoundedRectangle(10.dp))
-                .background(iconTint.copy(alpha = 0.14f)),
+                .size(29.dp)
+                .clip(ContinuousRoundedRectangle(7.dp))
+                .background(badgeColor),
         ) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
+                tint = Color.White,
+                modifier = Modifier.size(17.dp),
             )
         }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
+                style = IosTypography.body.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
                 color = colors.content,
             )
             Text(
@@ -989,8 +1018,8 @@ private fun SetupLinkRow(
         Icon(
             painter = painterResource(R.drawable.solar_chevron_right),
             contentDescription = null,
-            tint = colors.secondaryContent.copy(alpha = 0.7f),
-            modifier = Modifier.size(16.dp),
+            tint = colors.secondaryContent.copy(alpha = 0.55f),
+            modifier = Modifier.size(14.dp),
         )
     }
 }
@@ -1002,135 +1031,60 @@ private fun AllSetStep(
     val colors = FresnelTheme.colors
 
     Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 24.dp)
+            .padding(horizontal = 28.dp)
             .padding(bottom = 24.dp),
     ) {
-        Spacer(modifier = Modifier.height(22.dp))
+        Spacer(modifier = Modifier.weight(0.85f))
 
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .size(64.dp)
+                .size(74.dp)
                 .clip(CircleShape)
-                .background(colors.accent.copy(alpha = 0.15f)),
+                .background(colors.accent.copy(alpha = 0.14f)),
         ) {
             Icon(
                 painter = painterResource(R.drawable.solar_check),
                 contentDescription = null,
                 tint = colors.accent,
-                modifier = Modifier.size(32.dp),
+                modifier = Modifier.size(36.dp),
             )
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(22.dp))
 
         Text(
             text = stringResource(R.string.setup_all_set_title),
             style = IosTypography.largeTitle.copy(
-                fontSize = 36.sp,
-                lineHeight = 40.sp,
+                fontSize = 34.sp,
+                lineHeight = 38.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = (-0.9).sp,
+                letterSpacing = (-0.8).sp,
             ),
             color = colors.content,
+            textAlign = TextAlign.Center,
         )
 
         Spacer(modifier = Modifier.height(10.dp))
 
         Text(
             text = stringResource(R.string.setup_all_set_desc),
-            style = IosTypography.body.copy(lineHeight = 22.sp),
+            style = IosTypography.body.copy(
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+            ),
             color = colors.secondaryContent,
+            textAlign = TextAlign.Center,
         )
-
-        Spacer(modifier = Modifier.height(26.dp))
-
-        FresnelGroupedSection {
-            SetupFeatureRow(
-                iconRes = R.drawable.solar_play,
-                iconTint = colors.accent,
-                title = stringResource(R.string.setup_feature_seamless_title),
-                description = stringResource(R.string.setup_feature_seamless_desc),
-            )
-            FresnelHairlineDivider(insetStart = 64.dp)
-            SetupFeatureRow(
-                iconRes = R.drawable.solar_block,
-                iconTint = Color(0xFFFF9F0A),
-                title = stringResource(R.string.setup_feature_adfree_title),
-                description = stringResource(R.string.setup_feature_adfree_desc),
-            )
-            FresnelHairlineDivider(insetStart = 64.dp)
-            SetupFeatureRow(
-                iconRes = R.drawable.solar_download,
-                iconTint = Color(0xFF30D158),
-                title = stringResource(R.string.setup_feature_offline_title),
-                description = stringResource(R.string.setup_feature_offline_desc),
-            )
-        }
 
         Spacer(modifier = Modifier.weight(1f))
 
-        FresnelButton(
+        IosOnboardingPrimaryButton(
+            text = stringResource(R.string.setup_btn_start_listening),
             onClick = onFinish,
-            emphasis = FresnelEmphasis.Prominent,
-            size = FresnelButtonSize.Large,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(
-                text = stringResource(R.string.setup_btn_start_listening),
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SetupFeatureRow(
-    iconRes: Int,
-    iconTint: Color,
-    title: String,
-    description: String,
-) {
-    val colors = FresnelTheme.colors
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(
-                indication = null,
-                interactionSource = remember { MutableInteractionSource() },
-                onClick = {},
-            )
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(36.dp)
-                .clip(ContinuousRoundedRectangle(10.dp))
-                .background(iconTint.copy(alpha = 0.14f)),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(20.dp),
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = IosTypography.headline.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.content,
-            )
-            Text(
-                text = description,
-                style = IosTypography.caption1.copy(lineHeight = 16.sp),
-                color = colors.secondaryContent,
-            )
-        }
+        )
     }
 }

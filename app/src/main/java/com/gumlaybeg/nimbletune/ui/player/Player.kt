@@ -33,6 +33,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -115,6 +116,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.Player.REPEAT_MODE_OFF
@@ -144,6 +146,8 @@ import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.PlayerSliderTrack
+import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
+import com.gumlaybeg.nimbletune.ui.fresnel.IosTypography
 import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
@@ -1003,22 +1007,40 @@ internal fun PlayerVideoStage(
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
     val videoIsBuffering by playerConnection.videoIsBuffering.collectAsState()
-    var overlayVisible by remember { mutableStateOf(true) }
+    val engineQuality by com.gumlaybeg.nimbletune.playback.MusicVideoEngine.quality.collectAsState()
+    var overlayVisible by remember { mutableStateOf(false) }
     var showQualitySheet by remember { mutableStateOf(false) }
+    var showDelayedSpinner by remember { mutableStateOf(false) }
     var localSurfaceHasFrame by remember(mediaMetadata?.id, mediaMetadata?.isVideo) { mutableStateOf(false) }
     val effectiveHasVideoFrame = hasRenderedVideoFrame || localSurfaceHasFrame
     val videoId = mediaMetadata?.id
 
     LaunchedEffect(overlayVisible, isPlaying) {
         if (overlayVisible && isPlaying) {
-            delay(3200L)
+            delay(2800L)
             overlayVisible = false
         }
     }
 
+    // Avoid flashing a blocking spinner during sub-300ms startup/seek transitions
+    val rawBuffering = (playbackState == STATE_BUFFERING || videoIsBuffering) &&
+        !effectiveHasVideoFrame &&
+        playbackClient?.videoQualityLabel != "Audio fallback"
+    LaunchedEffect(rawBuffering, videoId) {
+        if (rawBuffering) {
+            delay(280L)
+            showDelayedSpinner = true
+        } else {
+            showDelayedSpinner = false
+        }
+    }
+
+    val iosDarkGlass = Color(0xFF1C1C1E).copy(alpha = 0.72f)
+    val iosBorder = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f))
+
     Box(
         modifier = modifier
-            .background(Color.Black)
+            .background(Color(0xFF0A0A0C))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -1029,7 +1051,7 @@ internal fun PlayerVideoStage(
         AnimatedVisibility(
             visible = !effectiveHasVideoFrame || mediaMetadata?.isVideo != true,
             enter = fadeIn(tween(120)),
-            exit = fadeOut(tween(220)),
+            exit = fadeOut(tween(240)),
             modifier = Modifier.fillMaxSize(),
         ) {
             AsyncImage(
@@ -1050,14 +1072,30 @@ internal fun PlayerVideoStage(
             )
         }
 
-        if ((playbackState == STATE_BUFFERING || videoIsBuffering) && !effectiveHasVideoFrame) {
-            CircularProgressIndicator(
-                color = Color.White,
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(34.dp),
-            )
+        // Subtle iOS frosted loading badge (only shown if buffering takes >280ms)
+        AnimatedVisibility(
+            visible = showDelayedSpinner && !overlayVisible,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(140)),
+            modifier = Modifier.align(Alignment.Center),
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = iosDarkGlass,
+                border = iosBorder,
+                modifier = Modifier.size(44.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                    CircularProgressIndicator(
+                        color = Color.White,
+                        strokeWidth = 2.2.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
         }
 
+        // Auto-hiding Apple Music / iOS in-card video HUD
         AnimatedVisibility(
             visible = overlayVisible,
             enter = fadeIn(tween(160)),
@@ -1067,68 +1105,98 @@ internal fun PlayerVideoStage(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.25f))
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.48f),
+                            0.4f to Color.Black.copy(alpha = 0.14f),
+                            1f to Color.Black.copy(alpha = 0.42f),
+                        )
+                    ),
             ) {
                 Row(
                     modifier = Modifier
-                        .align(Alignment.TopStart)
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .padding(10.dp),
+                        .padding(horizontal = 10.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    playbackClient?.videoQualityLabel?.let { quality ->
-                        Surface(
-                            onClick = { if (quality != "Audio fallback") showQualitySheet = true },
-                            color = Color.Black.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(6.dp),
-                        ) {
-                            Text(
-                                text = quality,
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            )
-                        }
-                    } ?: Spacer(modifier = Modifier.width(1.dp))
-
-                    val audioOnlyInteraction = remember { MutableInteractionSource() }
+                    // Apple Music Song / Video segmented glass pill
                     Surface(
-                        onClick = { playerConnection.setVideoEnabled(false) },
-                        interactionSource = audioOnlyInteraction,
-                        color = Color.Transparent,
+                        color = iosDarkGlass,
+                        border = iosBorder,
                         shape = CircleShape,
-                        modifier = Modifier
-                            .fresnelInteractiveSurface(
-                                shape = CircleShape,
-                                interactionSource = audioOnlyInteraction,
-                                surfaceTint = Color.Black.copy(alpha = 0.45f),
-                                fallbackColor = Color.Black.copy(alpha = 0.65f),
-                            )
-                            .testTag("video_stage_audio_only_button"),
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(2.dp),
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.music_note_2_linear),
-                                contentDescription = stringResource(R.string.video_audio_only),
-                                tint = Color.White,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.video_audio_only),
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { playerConnection.setVideoEnabled(false) }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                                    .testTag("video_stage_audio_only_button"),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.video_mode_song),
+                                    color = Color.White.copy(alpha = 0.78f),
+                                    style = IosTypography.caption1.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .background(Color.White.copy(alpha = 0.22f))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.video_mode_video),
+                                    color = Color.White,
+                                    style = IosTypography.caption1.copy(
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
+                            }
                         }
+                    }
+
+                    // Crisp quality badge button
+                    val badgeLabel = playbackClient?.videoQualityLabel
+                        ?.substringBefore(" · ")
+                        ?.takeIf { it.isNotBlank() && it != "Audio fallback" }
+                        ?: engineQuality.activeHeight?.let { "${it}p" }
+                        ?: stringResource(R.string.video_quality_auto)
+
+                    Surface(
+                        onClick = {
+                            if (playbackClient?.videoQualityLabel != "Audio fallback") {
+                                showQualitySheet = true
+                            }
+                        },
+                        color = iosDarkGlass,
+                        border = iosBorder,
+                        shape = ContinuousRoundedRectangle(9.dp),
+                    ) {
+                        Text(
+                            text = badgeLabel,
+                            color = Color.White,
+                            style = IosTypography.caption2.copy(
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        )
                     }
                 }
 
+                // Centered Apple Music play/pause frosted pill
                 val stagePlayInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = {
@@ -1141,63 +1209,71 @@ internal fun PlayerVideoStage(
                     },
                     interactionSource = stagePlayInteraction,
                     shape = CircleShape,
-                    color = Color.Transparent,
+                    color = iosDarkGlass,
+                    border = BorderStroke(0.6.dp, Color.White.copy(alpha = 0.24f)),
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .size(52.dp)
+                        .size(54.dp)
                         .fresnelInteractiveSurface(
                             shape = CircleShape,
                             interactionSource = stagePlayInteraction,
-                            surfaceTint = Color.Black.copy(alpha = 0.45f),
-                            fallbackColor = Color.Black.copy(alpha = 0.62f),
+                            surfaceTint = iosDarkGlass,
+                            fallbackColor = iosDarkGlass,
                         )
                         .testTag("video_stage_play_pause_button"),
                 ) {
                     Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Icon(
-                            painter = painterResource(
-                                when {
-                                    playbackState == STATE_ENDED -> R.drawable.solar_replay
-                                    isPlaying -> R.drawable.solar_pause
-                                    else -> R.drawable.solar_play
-                                }
-                            ),
-                            contentDescription = if (isPlaying) stringResource(R.string.video_pause) else stringResource(R.string.play),
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp),
-                        )
+                        if (rawBuffering) {
+                            CircularProgressIndicator(
+                                color = Color.White,
+                                strokeWidth = 2.2.dp,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(
+                                    when {
+                                        playbackState == STATE_ENDED -> R.drawable.solar_replay
+                                        isPlaying -> R.drawable.solar_pause
+                                        else -> R.drawable.solar_play
+                                    }
+                                ),
+                                contentDescription = if (isPlaying) stringResource(R.string.video_pause) else stringResource(R.string.play),
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp),
+                            )
+                        }
                     }
                 }
             }
         }
 
+        // Subtle fullscreen trigger at bottom-end (fades gently when HUD is hidden)
         val stageFsInteraction = remember { MutableInteractionSource() }
+        val fsAlpha by animateFloatAsState(
+            targetValue = if (overlayVisible) 1f else 0.72f,
+            animationSpec = tween(220),
+            label = "stageFullscreenAlpha",
+        )
         Surface(
             onClick = onEnterFullscreenVideo,
             interactionSource = stageFsInteraction,
             shape = CircleShape,
-            color = Color.Transparent,
+            color = iosDarkGlass,
+            border = iosBorder,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(8.dp)
-                .minimumInteractiveComponentSize()
-                .fresnelInteractiveSurface(
-                    shape = CircleShape,
-                    interactionSource = stageFsInteraction,
-                    surfaceTint = Color.Black.copy(alpha = 0.45f),
-                    fallbackColor = Color.Black.copy(alpha = 0.62f),
-                )
+                .graphicsLayer { alpha = fsAlpha }
+                .size(34.dp)
                 .testTag("video_fullscreen_button"),
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(40.dp),
-            ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                 Icon(
                     painter = painterResource(R.drawable.solar_fullscreen),
                     contentDescription = stringResource(R.string.video_fullscreen),
                     tint = Color.White,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(17.dp),
                 )
             }
         }

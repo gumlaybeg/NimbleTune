@@ -370,14 +370,136 @@ object YTPlayerUtils {
             .retryOnConnectionFailure(true)
             .addInterceptor { chain ->
                 val request = chain.request()
-                val req = if (request.header("Accept-Encoding").isNullOrBlank()) {
-                    request.newBuilder().header("Accept-Encoding", "identity").build()
+                val url = request.url
+                val urlString = url.toString()
+                val host = url.host
+                val hasExplicitUa = !request.header("User-Agent").isNullOrBlank()
+                val tubexHeaders = TubeXPlayer.getHeadersForUrl(urlString)
+                if (!tubexHeaders.isNullOrEmpty()) {
+                    val builder = request.newBuilder()
+                    tubexHeaders.forEach { (k, v) ->
+                        if (request.header(k).isNullOrBlank()) {
+                            builder.header(k, v)
+                        }
+                    }
+                    if (request.header("Accept-Encoding").isNullOrBlank() && !tubexHeaders.containsKey("Accept-Encoding")) {
+                        builder.header("Accept-Encoding", "identity")
+                    }
+                    chain.proceed(builder.build())
+                } else if (!hasExplicitUa && (host.contains("googlevideo.com") || host.contains("youtube.com"))) {
+                    val clientParam = url.queryParameter("c")?.uppercase()
+                    val clientVersion = url.queryParameter("cver")
+                    val hintedClient = urlClientHints[urlString]
+                    val userAgent = hintedClient?.userAgent ?: userAgentForClientParam(clientParam, clientVersion)
+                    val isNative = hintedClient?.isNativeClient() ?: isNativeAppClientParam(clientParam)
+                    val builder = request.newBuilder()
+                        .header("User-Agent", userAgent)
+                    if (request.header("Accept-Encoding").isNullOrBlank()) {
+                        builder.header("Accept-Encoding", "identity")
+                    }
+                    if (!isNative) {
+                        val isMusic = clientParam == "WEB_REMIX"
+                        val origin = hintedClient?.requestOrigin()
+                            ?: if (isMusic) YouTubeClient.ORIGIN_YOUTUBE_MUSIC else YouTubeClient.ORIGIN_YOUTUBE
+                        val referer = hintedClient?.requestReferer()
+                            ?: when {
+                                isMusic -> YouTubeClient.REFERER_YOUTUBE_MUSIC
+                                clientParam?.startsWith("TVHTML5") == true -> YouTubeClient.REFERER_YOUTUBE_TV
+                                else -> YouTubeClient.REFERER_YOUTUBE
+                            }
+                        if (request.header("Referer").isNullOrBlank()) builder.header("Referer", referer)
+                        if (request.header("Origin").isNullOrBlank()) builder.header("Origin", origin)
+                    }
+                    chain.proceed(builder.build())
+                } else if (request.header("Accept-Encoding").isNullOrBlank()) {
+                    chain.proceed(request.newBuilder().header("Accept-Encoding", "identity").build())
                 } else {
-                    request
+                    chain.proceed(request)
                 }
-                chain.proceed(req)
             }
             .build()
+    }
+
+    private val videoProbeHttpClient: OkHttpClient by lazy {
+        videoOkHttpClient.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(5, TimeUnit.SECONDS)
+            .callTimeout(7, TimeUnit.SECONDS)
+            .build()
+    }
+
+    sealed interface VideoProbeResult {
+        data object Ok : VideoProbeResult
+        data class Refused(val reason: String) : VideoProbeResult
+        data object Inconclusive : VideoProbeResult
+    }
+
+    /**
+     * Quick head + past-auth-boundary range check so broken video clients (e.g. those serving HTTP 403
+     * past 1 MiB or HTML error pages) are rotated immediately before ExoPlayer buffers and stalls.
+     */
+    fun probeVideoStream(
+        url: String,
+        headers: Map<String, String>,
+        contentLength: Long?,
+    ): VideoProbeResult {
+        fun buildRequest(rangeHeader: String): okhttp3.Request {
+            val builder = okhttp3.Request.Builder()
+                .url(url)
+                .header("Range", rangeHeader)
+                .header("Accept-Encoding", "identity")
+            headers.forEach { (k, v) ->
+                if (!k.equals("Range", ignoreCase = true) && !k.equals("Accept-Encoding", ignoreCase = true)) {
+                    builder.header(k, v)
+                }
+            }
+            return builder.build()
+        }
+
+        try {
+            // Probe 1: Opening container box (bytes 0..1023)
+            videoProbeHttpClient.newCall(buildRequest("bytes=0-1023")).execute().use { resp ->
+                if (resp.code == 403 || resp.code == 404 || resp.code == 410) {
+                    return VideoProbeResult.Refused("HTTP ${resp.code} on head probe")
+                }
+                if (!resp.isSuccessful && resp.code != 206) {
+                    return VideoProbeResult.Inconclusive
+                }
+                val contentType = resp.header("Content-Type")?.lowercase().orEmpty()
+                if (contentType.contains("text/html") || contentType.contains("application/json")) {
+                    return VideoProbeResult.Refused("Invalid content type: $contentType")
+                }
+                val bytes = resp.body?.bytes() ?: return VideoProbeResult.Inconclusive
+                if (bytes.size >= 8) {
+                    val headAscii = String(bytes, 0, minOf(bytes.size, 64), Charsets.ISO_8859_1).lowercase()
+                    if (headAscii.contains("<html") || headAscii.contains("<!doctype")) {
+                        return VideoProbeResult.Refused("HTML error payload returned instead of video")
+                    }
+                    val boxType = String(bytes, 4, 4, Charsets.ISO_8859_1)
+                    val isMp4 = boxType in setOf("ftyp", "moov", "styp", "sidx", "free", "mdat")
+                    val isEbml = bytes[0] == 0x1A.toByte() && bytes[1] == 0x45.toByte() &&
+                        bytes[2] == 0xDF.toByte() && bytes[3] == 0xA3.toByte()
+                    if (!isMp4 && !isEbml) {
+                        return VideoProbeResult.Refused("Unrecognized video header ($boxType)")
+                    }
+                }
+            }
+
+            // Probe 2: Past-1MiB / mid-stream boundary check where n-sig / client auth often fails with 403
+            val clen = url.toHttpUrlOrNull()?.queryParameter("clen")?.toLongOrNull() ?: contentLength
+            if (clen != null && clen > 1_150_000L) {
+                val probeStart = minOf(clen - 512L, maxOf(1_114_112L, clen / 2L))
+                videoProbeHttpClient.newCall(buildRequest("bytes=$probeStart-${probeStart + 63L}")).execute().use { resp ->
+                    if (resp.code == 403 || resp.code == 404 || resp.code == 410) {
+                        return VideoProbeResult.Refused("HTTP ${resp.code} past-1MiB probe at $probeStart")
+                    }
+                }
+            }
+            return VideoProbeResult.Ok
+        } catch (e: Exception) {
+            Timber.tag(TAG).d(e, "Video stream probe skipped due to transient I/O")
+            return VideoProbeResult.Inconclusive
+        }
     }
 
     fun createPlaybackOkHttpClient(): OkHttpClient = sharedPlaybackHttpClient

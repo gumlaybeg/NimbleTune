@@ -4,6 +4,8 @@ import android.view.TextureView
 import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,9 +14,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -30,6 +32,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -40,9 +43,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.VideoQuality
+import com.gumlaybeg.nimbletune.constants.VideoQualityKey
 import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
+import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.fresnel.IosTypography
+import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import kotlin.math.roundToInt
 
 /**
@@ -103,7 +112,7 @@ internal fun MusicVideoSurface(
 
     val alpha by animateFloatAsState(
         targetValue = if (rendered) 1f else 0f,
-        animationSpec = tween(durationMillis = 320),
+        animationSpec = tween(durationMillis = 260),
         label = "musicVideoSurfaceAlpha",
     )
 
@@ -154,43 +163,69 @@ internal fun MusicVideoQualitySheet(
     onDismiss: () -> Unit,
 ) {
     val quality by MusicVideoEngine.quality.collectAsStateWithLifecycle()
+    val (storedQuality, onStoredQualityChange) = rememberEnumPreference(
+        key = VideoQualityKey,
+        defaultValue = VideoQuality.AUTO,
+    )
     val colors = FresnelTheme.colors
 
     FresnelModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = "Video quality",
+        title = stringResource(R.string.video_quality),
+        containerColor = colors.elevatedBackground,
     ) { dismissSheet ->
+        val cardShape = ContinuousRoundedRectangle(16.dp)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .clip(cardShape)
+                .background(colors.groupedBackground, cardShape)
+                .border(0.5.dp, colors.separator.copy(alpha = 0.45f), cardShape),
         ) {
-            val entries = listOf<Int?>(null) + quality.options
-            entries.forEach { option ->
-                val selected = quality.heldHeight == option
-                val label = if (option == null) {
-                    val active = quality.activeHeight
-                    if (active != null) "Auto (${active}p)" else "Auto"
-                } else {
-                    "${option}p"
+            val active = quality.activeHeight
+            quality.options.forEachIndexed { index, option ->
+                val selected = storedQuality == option || quality.selected == option
+                val label = when (option) {
+                    VideoQuality.AUTO -> if (active != null) {
+                        "${stringResource(R.string.video_quality_auto)} (${active}p)"
+                    } else {
+                        stringResource(R.string.video_quality_auto)
+                    }
+                    VideoQuality.HIGHEST -> if (selected && active != null) {
+                        "${stringResource(R.string.video_quality_highest)} (${active}p)"
+                    } else {
+                        stringResource(R.string.video_quality_highest)
+                    }
+                    VideoQuality.Q2160P -> stringResource(R.string.video_quality_2160p)
+                    VideoQuality.Q1440P -> stringResource(R.string.video_quality_1440p)
+                    VideoQuality.Q1080P -> stringResource(R.string.video_quality_1080p)
+                    VideoQuality.Q720P -> stringResource(R.string.video_quality_720p)
+                    VideoQuality.Q480P -> stringResource(R.string.video_quality_480p)
+                    VideoQuality.Q360P -> stringResource(R.string.video_quality_360p)
+                }
+
+                if (index > 0) {
+                    FresnelHairlineDivider(insetStart = 16.dp)
                 }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
                         .clickable {
-                            MusicVideoEngine.setQuality(option)
+                            onStoredQualityChange(option)
+                            MusicVideoEngine.setVideoQuality(option)
                             dismissSheet()
                         }
-                        .padding(horizontal = 14.dp, vertical = 14.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        style = IosTypography.body.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
                         color = if (selected) colors.accent else colors.content,
                     )
                     if (selected) {
@@ -198,7 +233,7 @@ internal fun MusicVideoQualitySheet(
                             painter = painterResource(R.drawable.solar_check),
                             contentDescription = null,
                             tint = colors.accent,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }

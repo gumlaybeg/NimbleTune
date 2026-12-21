@@ -346,9 +346,9 @@ object TubeXPlayer {
         val isMetered = cm.isActiveNetworkMetered
         val downKbps = caps.linkDownstreamBandwidthKbps
         return when {
-            downKbps >= 5_000 -> 720
-            !isMetered -> 720
-            downKbps >= 2_000 -> 480
+            !isMetered && downKbps >= 8_000 -> 1080
+            !isMetered || downKbps >= 3_500 -> 720
+            downKbps >= 1_500 -> 480
             else -> 360
         }
     }
@@ -358,13 +358,44 @@ object TubeXPlayer {
         maxHeight: Int = 720,
     ): Result<TubeX.PlaybackData> {
         syncYouTubeContext()
-        return TubeX.resolveVideoStream(
-            videoId = videoId,
-            maxHeight = maxHeight,
-        ).onSuccess { data ->
+        var lastRefusalReason: String? = null
+        repeat(MAX_VIDEO_PROBE_ATTEMPTS) { attempt ->
+            val result = TubeX.resolveVideoStream(
+                videoId = videoId,
+                maxHeight = maxHeight,
+            )
+            val data = result.getOrNull() ?: return result
             trackUrlHeaders(data.streamUrl, data.streamHeaders)
+
+            val rawMime = data.format.mimeType.substringBefore(';').trim()
+            if (rawMime.isNotBlank() && !rawMime.startsWith("video/", ignoreCase = true)) {
+                val reason = "non-video mime ($rawMime)"
+                DebugLogManager.logWarn(TAG, "[$videoId] Rejecting video client ${data.streamClient}: $reason")
+                markStreamClientFailed(videoId, data.streamClient)
+                if (attempt == 0) refreshAfterStreamRejection()
+                lastRefusalReason = reason
+                return@repeat
+            }
+
+            when (val probe = YTPlayerUtils.probeVideoStream(data.streamUrl, data.streamHeaders, data.format.contentLength)) {
+                is YTPlayerUtils.VideoProbeResult.Refused -> {
+                    Timber.tag(TAG).w("[$videoId] Rejecting video client ${data.streamClient}: ${probe.reason}")
+                    DebugLogManager.logWarn(
+                        TAG,
+                        "[$videoId] Video client ${data.streamClient} failed pre-flight probe (${probe.reason}); rotating client",
+                    )
+                    markStreamClientFailed(videoId, data.streamClient)
+                    if (attempt == 0) refreshAfterStreamRejection()
+                    lastRefusalReason = probe.reason
+                }
+                YTPlayerUtils.VideoProbeResult.Ok,
+                YTPlayerUtils.VideoProbeResult.Inconclusive -> return Result.success(data)
+            }
         }
+        return Result.failure(IOException("Video stream refused across clients (${lastRefusalReason ?: "unknown"})"))
     }
+
+    private const val MAX_VIDEO_PROBE_ATTEMPTS = 4
 
     fun markStreamClientFailed(
         videoId: String,

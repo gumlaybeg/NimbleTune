@@ -89,19 +89,22 @@ class App : Application(), ImageLoaderFactory {
         }
 
         if (dataStore[ProxyEnabledKey] == true) {
-            val proxyAddress = dataStore[ProxyUrlKey]?.toInetSocketAddressOrNull()
-            if (proxyAddress != null) {
-                try {
-                    YouTube.proxy = Proxy(
-                        dataStore[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP),
-                        proxyAddress
-                    )
-                } catch (e: Exception) {
-                    Toast.makeText(this, "Failed to parse proxy url.", LENGTH_SHORT).show()
-                    reportException(e)
+            val rawProxy = dataStore[ProxyUrlKey]?.trim().orEmpty()
+            if (rawProxy.isNotEmpty() && !rawProxy.equals("host:port", ignoreCase = true)) {
+                val proxyAddress = rawProxy.toInetSocketAddressOrNull()
+                if (proxyAddress != null) {
+                    try {
+                        YouTube.proxy = Proxy(
+                            dataStore[ProxyTypeKey].toEnum(defaultValue = Proxy.Type.HTTP),
+                            proxyAddress
+                        )
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Failed to parse proxy url.", LENGTH_SHORT).show()
+                        reportException(e)
+                    }
+                } else {
+                    DebugLogManager.logWarn("App", "Proxy enabled without a valid host:port address; skipping proxy.")
                 }
-            } else {
-                DebugLogManager.logWarn("App", "Proxy enabled without a valid host:port address; skipping proxy.")
             }
         }
 

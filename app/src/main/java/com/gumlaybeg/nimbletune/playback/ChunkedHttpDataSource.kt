@@ -9,7 +9,10 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.TransferListener
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.TubeXPlayer
+import java.io.IOException
 import java.io.InterruptedIOException
+import java.nio.channels.ClosedByInterruptException
+import java.util.concurrent.CancellationException
 
 /**
  * Fetches progressive streams as a sequence of bounded byte-range requests instead of
@@ -64,7 +67,7 @@ class ChunkedHttpDataSource(
                 upstream.open(dataSpec)
             } catch (e: Exception) {
                 chunkOpen = false
-                if (e !is InterruptedIOException) {
+                if (!isCancellation(e)) {
                     val who = dataSpec.uri.host ?: dataSpec.uri.toString().take(120)
                     DebugLogManager.logWarn(TAG, "$who refused stream open: ${e.message}")
                     reportRefusal(dataSpec, e)
@@ -97,7 +100,7 @@ class ChunkedHttpDataSource(
             upstream.open(spec)
         } catch (e: Exception) {
             chunkOpen = false
-            if (e !is InterruptedIOException) {
+            if (!isCancellation(e)) {
                 val clientParam = spec.uri.getQueryParameter("c")
                 DebugLogManager.logWarn(
                     TAG,
@@ -111,12 +114,25 @@ class ChunkedHttpDataSource(
         chunkOpen = true
     }
 
+    private fun isCancellation(error: Throwable): Boolean =
+        generateSequence<Throwable>(error) { it.cause }.any { cause ->
+            cause is InterruptedIOException ||
+                cause is ClosedByInterruptException ||
+                cause is CancellationException ||
+                cause is kotlinx.coroutines.CancellationException ||
+                (cause is IOException && (
+                    cause.message?.contains("cancel", ignoreCase = true) == true ||
+                        cause.message?.contains("socket closed", ignoreCase = true) == true
+                    ))
+        }
+
     private fun reportRefusal(spec: DataSpec, e: Exception) {
-        if (e is HttpDataSource.InvalidResponseCodeException) {
-            val code = e.responseCode
-            if (code == 403 || code == 404 || code == 410) {
-                onRefused?.invoke(spec.uri.toString(), code)
-            }
+        val httpError = generateSequence<Throwable>(e) { it.cause }
+            .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+            .firstOrNull() ?: return
+        val code = httpError.responseCode
+        if (code == 403 || code == 404 || code == 410) {
+            onRefused?.invoke(spec.uri.toString(), code)
         }
     }
 

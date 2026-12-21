@@ -8,14 +8,13 @@ import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -24,11 +23,12 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -44,24 +44,16 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.annotation.DrawableRes
-import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -93,7 +85,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -102,14 +93,19 @@ import androidx.media3.common.Player
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.VideoQuality
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
+import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
 import com.gumlaybeg.nimbletune.playback.PlayerConnection
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
 import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
 import com.gumlaybeg.nimbletune.ui.component.IconButton
 import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
+import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
+import com.gumlaybeg.nimbletune.ui.fresnel.IosTypography
 import com.gumlaybeg.nimbletune.ui.menu.PitchTempoDialog
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
@@ -159,6 +155,7 @@ fun FullscreenVideoScreen(
     val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
     val playbackParameters by playerConnection.playbackParameters.collectAsState()
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
+    val videoQualityState by MusicVideoEngine.quality.collectAsState()
 
     val videoIsBuffering by playerConnection.videoIsBuffering.collectAsState()
     val isLiked = currentSong?.song?.liked == true
@@ -249,7 +246,7 @@ fun FullscreenVideoScreen(
         }
         if (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) {
             while (isActive) {
-                delay(if (captionsEnabled && parsedLyrics.isNotEmpty()) 120L else 200L)
+                delay(if (captionsEnabled && parsedLyrics.isNotEmpty()) 120L else 180L)
                 if (sliderPosition == null) {
                     val d = playerConnection.player.duration
                     position = playerConnection.player.currentPosition.coerceAtLeast(0L)
@@ -278,7 +275,7 @@ fun FullscreenVideoScreen(
             !showQueueSheet &&
             !showQualitySheet
         ) {
-            delay(if (isLocked) 2200L else 3500L)
+            delay(if (isLocked) 2200L else 3200L)
             controlsVisible = false
         }
     }
@@ -430,19 +427,34 @@ fun FullscreenVideoScreen(
             }
         }
 
-        // Buffering spinner when HUD is hidden or loading initial video frames
-        if (isBuffering && (!controlsVisible || !effectiveHasVideoFrame)) {
+        // Delayed subtle iOS spinner only if buffering >280ms
+        var showDelayedSpinner by remember { mutableStateOf(false) }
+        val shouldSpin = isBuffering && (!controlsVisible || !effectiveHasVideoFrame) &&
+            playbackClient?.videoQualityLabel != "Audio fallback"
+        LaunchedEffect(shouldSpin) {
+            if (shouldSpin) {
+                delay(280L)
+                showDelayedSpinner = true
+            } else {
+                showDelayedSpinner = false
+            }
+        }
+        AnimatedVisibility(
+            visible = showDelayedSpinner,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(140)),
+        ) {
             Surface(
                 shape = CircleShape,
-                color = Color(0xFF1C1C1E).copy(alpha = 0.68f),
-                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
-                modifier = Modifier.size(60.dp),
+                color = Color(0xFF1C1C1E).copy(alpha = 0.72f),
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f)),
+                modifier = Modifier.size(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                     CircularProgressIndicator(
                         color = Color.White,
-                        strokeWidth = 2.5.dp,
-                        modifier = Modifier.size(28.dp),
+                        strokeWidth = 2.4.dp,
+                        modifier = Modifier.size(24.dp),
                     )
                 }
             }
@@ -480,7 +492,7 @@ fun FullscreenVideoScreen(
         // Synced lyrics captions overlay
         val captionBottomPadding by animateDpAsState(
             targetValue = when {
-                controlsVisible && !isLocked -> if (isLandscape) 148.dp else 212.dp
+                controlsVisible && !isLocked -> if (isLandscape) 136.dp else 196.dp
                 else -> if (isLandscape) 24.dp else 36.dp
             },
             animationSpec = tween(220),
@@ -499,9 +511,9 @@ fun FullscreenVideoScreen(
         ) {
             currentCaptionText?.let { caption ->
                 Surface(
-                    color = Color(0xFF141416).copy(alpha = 0.74f),
+                    color = Color(0xFF141416).copy(alpha = 0.78f),
                     border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.14f)),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = ContinuousRoundedRectangle(12.dp),
                 ) {
                     AnimatedContent(
                         targetState = caption,
@@ -511,8 +523,7 @@ fun FullscreenVideoScreen(
                         Text(
                             text = line,
                             color = Color.White,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Medium,
+                            style = IosTypography.body.copy(fontWeight = FontWeight.Medium),
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         )
@@ -557,36 +568,52 @@ fun FullscreenVideoScreen(
                     Text(
                         text = stringResource(R.string.video_unlock_controls),
                         color = Color.White,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        style = IosTypography.subheadline.copy(fontWeight = FontWeight.SemiBold),
                     )
                 }
             }
         }
 
-        // Full iOS-style Video Player HUD
+        // Authentic Apple Music / iOS AVPlayer Fullscreen HUD
         AnimatedVisibility(
             visible = controlsVisible && !isLocked,
-            enter = fadeIn(tween(200)),
+            enter = fadeIn(tween(180)),
             exit = fadeOut(tween(220)),
             modifier = Modifier.fillMaxSize(),
         ) {
-            val iosGlassFill = Color(0xFF1C1C1E).copy(alpha = 0.66f)
-            val iosGlassBorder = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f))
+            val iosGlassFill = Color(0xFF1C1C1E).copy(alpha = 0.64f)
+            val iosGlassBorder = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.18f))
             val remainingMs = (duration - currentPos).coerceAtLeast(0L)
+            val qualityPillLabel = when (videoQualityState.selected) {
+                VideoQuality.AUTO -> videoQualityState.activeHeight?.let { "${it}p" } ?: stringResource(R.string.video_quality_auto)
+                VideoQuality.HIGHEST -> videoQualityState.activeHeight?.let { "${it}p Max" } ?: stringResource(R.string.video_quality_highest)
+                VideoQuality.Q2160P -> "4K"
+                VideoQuality.Q1440P -> "1440p"
+                VideoQuality.Q1080P -> "1080p"
+                VideoQuality.Q720P -> "720p"
+                VideoQuality.Q480P -> "480p"
+                VideoQuality.Q360P -> "360p"
+            }
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.24f)),
+                    .background(
+                        Brush.verticalGradient(
+                            0f to Color.Black.copy(alpha = 0.62f),
+                            0.24f to Color.Black.copy(alpha = 0.16f),
+                            0.62f to Color.Black.copy(alpha = 0.18f),
+                            1f to Color.Black.copy(alpha = 0.86f),
+                        )
+                    ),
             ) {
-                // Floating Top Glass Controls (iOS AVPlayer style)
+                // Top iOS AVPlayer Header Row
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
@@ -597,7 +624,7 @@ fun FullscreenVideoScreen(
                         color = iosGlassFill,
                         border = iosGlassBorder,
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .testTag("fullscreen_exit_button"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
@@ -605,12 +632,12 @@ fun FullscreenVideoScreen(
                                 painter = painterResource(R.drawable.solar_close),
                                 contentDescription = stringResource(R.string.video_exit_fullscreen),
                                 tint = Color.White,
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(19.dp),
                             )
                         }
                     }
 
-                    // Grouped utility glass capsule
+                    // Grouped utility glass capsule (CC, Quality, Lock, Heart, More)
                     Surface(
                         shape = CircleShape,
                         color = iosGlassFill,
@@ -625,43 +652,65 @@ fun FullscreenVideoScreen(
                                 IconButton(
                                     onClick = { captionsEnabled = !captionsEnabled },
                                     modifier = Modifier
-                                        .size(38.dp)
+                                        .size(36.dp)
                                         .testTag("fullscreen_captions_button"),
                                 ) {
                                     Icon(
                                         painter = painterResource(if (captionsEnabled) R.drawable.solar_lyrics else R.drawable.solar_lyrics_off),
                                         contentDescription = stringResource(R.string.video_captions),
-                                        tint = if (captionsEnabled) Color.White else Color.White.copy(alpha = 0.55f),
-                                        modifier = Modifier.size(20.dp),
+                                        tint = if (captionsEnabled) Color.White else Color.White.copy(alpha = 0.5f),
+                                        modifier = Modifier.size(19.dp),
                                     )
                                 }
+                            }
+
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        if (playbackClient?.videoQualityLabel != "Audio fallback") {
+                                            showQualitySheet = true
+                                        }
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .testTag("fullscreen_quality_button"),
+                            ) {
+                                Text(
+                                    text = qualityPillLabel,
+                                    color = Color.White,
+                                    style = IosTypography.caption1.copy(
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                )
                             }
 
                             IconButton(
                                 onClick = { isLocked = true },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .testTag("fullscreen_lock_button"),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.solar_lock),
                                     contentDescription = stringResource(R.string.video_lock_controls),
                                     tint = Color.White,
-                                    modifier = Modifier.size(19.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
 
                             IconButton(
                                 onClick = playerConnection::toggleLike,
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .testTag("fullscreen_like_button"),
                             ) {
                                 Icon(
                                     painter = painterResource(if (isLiked) R.drawable.solar_heart_bold else R.drawable.solar_heart_linear),
                                     contentDescription = stringResource(R.string.video_like),
-                                    tint = if (isLiked) Color(0xFFFF375F) else Color.White,
-                                    modifier = Modifier.size(19.dp),
+                                    tint = if (isLiked) Color(0xFFFA2D48) else Color.White,
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
 
@@ -679,29 +728,29 @@ fun FullscreenVideoScreen(
                                     }
                                 },
                                 modifier = Modifier
-                                    .size(38.dp)
+                                    .size(36.dp)
                                     .testTag("fullscreen_more_button"),
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.solar_more_vert),
                                     contentDescription = stringResource(R.string.video_more_options),
                                     tint = Color.White,
-                                    modifier = Modifier.size(19.dp),
+                                    modifier = Modifier.size(18.dp),
                                 )
                             }
                         }
                     }
                 }
 
-                // Center Floating Transport Controls
+                // Center Apple Music / AVPlayer Transport Row (clean glyphs + frosted centerpiece)
                 Row(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 26.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 28.dp else 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TheaterTransportButton(
+                    TheaterTransportGlyph(
                         iconRes = R.drawable.solar_skip_prev,
                         contentDescription = stringResource(R.string.video_previous),
                         enabled = canSkipPrevious,
@@ -711,12 +760,12 @@ fun FullscreenVideoScreen(
                         modifier = Modifier.testTag("fullscreen_prev_button"),
                     )
 
-                    TheaterTransportButton(
+                    TheaterTransportGlyph(
                         iconRes = R.drawable.solar_replay_10,
                         contentDescription = stringResource(R.string.video_seek_back_10),
                         enabled = true,
                         sizeDp = 46,
-                        iconSizeDp = 24,
+                        iconSizeDp = 26,
                         onClick = { triggerRelativeSeek(false) },
                         modifier = Modifier.testTag("fullscreen_replay10_button"),
                     )
@@ -731,18 +780,18 @@ fun FullscreenVideoScreen(
                             }
                         },
                         shape = CircleShape,
-                        color = Color(0xFF1C1C1E).copy(alpha = 0.68f),
+                        color = iosGlassFill,
                         border = BorderStroke(0.75.dp, Color.White.copy(alpha = 0.24f)),
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(68.dp)
                             .testTag("fullscreen_play_pause_button"),
                     ) {
                         Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                             if (isBuffering) {
                                 CircularProgressIndicator(
                                     color = Color.White,
-                                    strokeWidth = 2.5.dp,
-                                    modifier = Modifier.size(30.dp),
+                                    strokeWidth = 2.4.dp,
+                                    modifier = Modifier.size(26.dp),
                                 )
                             } else {
                                 Icon(
@@ -755,23 +804,23 @@ fun FullscreenVideoScreen(
                                     ),
                                     contentDescription = if (isPlaying) stringResource(R.string.video_pause) else stringResource(R.string.play),
                                     tint = Color.White,
-                                    modifier = Modifier.size(36.dp),
+                                    modifier = Modifier.size(32.dp),
                                 )
                             }
                         }
                     }
 
-                    TheaterTransportButton(
+                    TheaterTransportGlyph(
                         iconRes = R.drawable.solar_forward_10,
                         contentDescription = stringResource(R.string.video_seek_forward_10),
                         enabled = true,
                         sizeDp = 46,
-                        iconSizeDp = 24,
+                        iconSizeDp = 26,
                         onClick = { triggerRelativeSeek(true) },
                         modifier = Modifier.testTag("fullscreen_forward10_button"),
                     )
 
-                    TheaterTransportButton(
+                    TheaterTransportGlyph(
                         iconRes = R.drawable.solar_skip_next,
                         contentDescription = stringResource(R.string.video_next),
                         enabled = canSkipNext,
@@ -782,181 +831,186 @@ fun FullscreenVideoScreen(
                     )
                 }
 
-                // Bottom Floating iOS Frosted Glass Dock
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color(0xFF161618).copy(alpha = 0.72f),
-                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
+                // Bottom Edge-to-Edge Apple Music Video Scrubber & Controls
+                Column(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .padding(horizontal = if (isLandscape) 24.dp else 14.dp, vertical = 12.dp),
+                        .padding(horizontal = if (isLandscape) 28.dp else 20.dp)
+                        .padding(bottom = if (isLandscape) 14.dp else 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isLandscape) 8.dp else 12.dp),
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = if (isLandscape) 10.dp else 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(if (isLandscape) 4.dp else 8.dp),
+                    // Song Title + Artist + Quality Tag
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        // Track info row inside dock
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = mediaMetadata?.title ?: stringResource(R.string.unknown),
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2000),
-                                )
-                                Text(
-                                    text = mediaMetadata?.artists?.joinToString { it.name }
-                                        ?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
-                                    color = Color.White.copy(alpha = 0.68f),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            playbackClient?.videoQualityLabel?.let { quality ->
-                                Surface(
-                                    onClick = { if (quality != "Audio fallback") showQualitySheet = true },
-                                    color = Color.White.copy(alpha = 0.14f),
-                                    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
-                                    shape = RoundedCornerShape(6.dp),
-                                ) {
-                                    Text(
-                                        text = quality,
-                                        color = Color.White.copy(alpha = 0.92f),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                                    )
-                                }
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = mediaMetadata?.title ?: stringResource(R.string.unknown),
+                                color = Color.White,
+                                style = IosTypography.title3.copy(
+                                    fontSize = if (isLandscape) 18.sp else 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = (-0.4).sp,
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.basicMarquee(iterations = 1, initialDelayMillis = 2000),
+                            )
+                            Text(
+                                text = mediaMetadata?.artists?.joinToString { it.name }
+                                    ?.takeIf { it.isNotBlank() } ?: stringResource(R.string.unknown),
+                                color = Color.White.copy(alpha = 0.72f),
+                                style = IosTypography.subheadline.copy(fontSize = 14.sp),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
 
-                        // iOS Scrubber with tabular elapsed / remaining timestamps
-                        val safeDuration = duration.coerceAtLeast(1L)
-                        Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                            Slider(
-                                value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
-                                onValueChange = { fraction ->
-                                    sliderPosition = (fraction * safeDuration).toLong()
-                                },
-                                onValueChangeFinished = {
-                                    sliderPosition?.let { target ->
-                                        playerConnection.player.seekTo(target)
-                                        position = target
-                                    }
-                                    sliderPosition = null
-                                },
-                                colors = SliderDefaults.colors(
-                                    thumbColor = Color.White,
-                                    activeTrackColor = Color.White,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.26f),
-                                ),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(26.dp)
-                                    .testTag("fullscreen_seek_slider"),
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                        playbackClient?.videoQualityLabel?.let { quality ->
+                            Surface(
+                                onClick = { if (quality != "Audio fallback") showQualitySheet = true },
+                                color = Color.White.copy(alpha = 0.14f),
+                                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
+                                shape = ContinuousRoundedRectangle(7.dp),
                             ) {
                                 Text(
-                                    text = makeTimeString(currentPos),
-                                    color = Color.White.copy(alpha = 0.85f),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.Medium,
-                                )
-                                Text(
-                                    text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else makeTimeString(duration),
-                                    color = Color.White.copy(alpha = 0.65f),
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                    fontWeight = FontWeight.Medium,
+                                    text = quality,
+                                    color = Color.White.copy(alpha = 0.94f),
+                                    style = IosTypography.caption2.copy(
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                 )
                             }
                         }
+                    }
 
-                        // Compact iOS bottom actions row
-                        val scaleLabel = when (scaleMode) {
-                            VideoScaleMode.FIT -> stringResource(R.string.video_fit_screen)
-                            VideoScaleMode.FILL -> stringResource(R.string.video_fill_screen)
-                            VideoScaleMode.ZOOM -> stringResource(R.string.video_zoom_crop)
-                        }
-                        val speedText = if (playbackParameters.speed == 1f) {
-                            stringResource(R.string.video_speed)
-                        } else {
-                            "${((playbackParameters.speed * 100).toInt() / 100f)}x"
-                        }
-
-                        Row(
+                    // Apple Music iOS expanding capsule scrubber
+                    val safeDuration = duration.coerceAtLeast(1L)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ThinSlider(
+                            value = (currentPos.toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f),
+                            onValueChange = { fraction ->
+                                sliderPosition = (fraction * safeDuration).toLong()
+                            },
+                            onValueChangeFinished = {
+                                sliderPosition?.let { target ->
+                                    playerConnection.player.seekTo(target)
+                                    position = target
+                                }
+                                sliderPosition = null
+                            },
+                            onValueChangeCancelled = {
+                                sliderPosition = null
+                            },
+                            loading = isBuffering && duration <= 0L,
+                            idleHeight = 6.dp,
+                            activeHeight = 11.dp,
+                            activeColor = Color.White.copy(alpha = 0.95f),
+                            inactiveColor = Color.White.copy(alpha = 0.26f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .testTag("fullscreen_seek_slider"),
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            TheaterActionChip(
-                                iconRes = R.drawable.solar_speed,
-                                label = speedText,
-                                onClick = { showSpeedDialog = true },
-                                modifier = Modifier.testTag("fullscreen_speed_button"),
+                            Text(
+                                text = makeTimeString(currentPos),
+                                color = Color.White.copy(alpha = 0.78f),
+                                style = IosTypography.caption2.copy(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
-
-                            TheaterActionChip(
-                                iconRes = R.drawable.music_note_2_linear,
-                                label = stringResource(R.string.video_audio_only),
-                                onClick = {
-                                    playerConnection.setVideoEnabled(false)
-                                    exitFullscreen()
-                                },
-                                modifier = Modifier.testTag("fullscreen_audio_only_button"),
-                            )
-
-                            TheaterActionChip(
-                                iconRes = R.drawable.solar_fullscreen,
-                                label = scaleLabel,
-                                onClick = {
-                                    scaleMode = when (scaleMode) {
-                                        VideoScaleMode.FIT -> VideoScaleMode.FILL
-                                        VideoScaleMode.FILL -> VideoScaleMode.ZOOM
-                                        VideoScaleMode.ZOOM -> VideoScaleMode.FIT
-                                    }
-                                },
-                                modifier = Modifier.testTag("fullscreen_aspect_button"),
-                            )
-
-                            TheaterActionChip(
-                                iconRes = R.drawable.playlist_2_linear,
-                                label = stringResource(R.string.queue),
-                                onClick = { showQueueSheet = true },
-                                modifier = Modifier.testTag("fullscreen_queue_button"),
-                            )
-
-                            TheaterActionChip(
-                                iconRes = R.drawable.solar_refresh,
-                                label = stringResource(R.string.video_rotate),
-                                onClick = {
-                                    activity?.requestedOrientation = if (isLandscape) {
-                                        ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                    } else {
-                                        ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                                    }
-                                },
-                                modifier = Modifier.testTag("fullscreen_rotate_button"),
+                            Text(
+                                text = if (duration > 0L) "-${makeTimeString(remainingMs)}" else makeTimeString(duration),
+                                color = Color.White.copy(alpha = 0.62f),
+                                style = IosTypography.caption2.copy(
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    fontFeatureSettings = "tnum",
+                                ),
                             )
                         }
+                    }
+
+                    // Clean iOS bottom actions row
+                    val scaleLabel = when (scaleMode) {
+                        VideoScaleMode.FIT -> stringResource(R.string.video_fit_screen)
+                        VideoScaleMode.FILL -> stringResource(R.string.video_fill_screen)
+                        VideoScaleMode.ZOOM -> stringResource(R.string.video_zoom_crop)
+                    }
+                    val speedText = if (playbackParameters.speed == 1f) {
+                        stringResource(R.string.video_speed)
+                    } else {
+                        "${((playbackParameters.speed * 100).toInt() / 100f)}x"
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TheaterActionChip(
+                            iconRes = R.drawable.solar_speed,
+                            label = speedText,
+                            onClick = { showSpeedDialog = true },
+                            modifier = Modifier.testTag("fullscreen_speed_button"),
+                        )
+
+                        TheaterActionChip(
+                            iconRes = R.drawable.music_note_2_linear,
+                            label = stringResource(R.string.video_audio_only),
+                            onClick = {
+                                playerConnection.setVideoEnabled(false)
+                                exitFullscreen()
+                            },
+                            modifier = Modifier.testTag("fullscreen_audio_only_button"),
+                        )
+
+                        TheaterActionChip(
+                            iconRes = R.drawable.solar_fullscreen,
+                            label = scaleLabel,
+                            onClick = {
+                                scaleMode = when (scaleMode) {
+                                    VideoScaleMode.FIT -> VideoScaleMode.FILL
+                                    VideoScaleMode.FILL -> VideoScaleMode.ZOOM
+                                    VideoScaleMode.ZOOM -> VideoScaleMode.FIT
+                                }
+                            },
+                            modifier = Modifier.testTag("fullscreen_aspect_button"),
+                        )
+
+                        TheaterActionChip(
+                            iconRes = R.drawable.playlist_2_linear,
+                            label = stringResource(R.string.queue),
+                            onClick = { showQueueSheet = true },
+                            modifier = Modifier.testTag("fullscreen_queue_button"),
+                        )
+
+                        TheaterActionChip(
+                            iconRes = R.drawable.solar_refresh,
+                            label = stringResource(R.string.video_rotate),
+                            onClick = {
+                                activity?.requestedOrientation = if (isLandscape) {
+                                    ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                } else {
+                                    ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                }
+                            },
+                            modifier = Modifier.testTag("fullscreen_rotate_button"),
+                        )
                     }
                 }
             }
@@ -974,7 +1028,7 @@ fun FullscreenVideoScreen(
     }
 
     if (showQueueSheet) {
-        com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet(
+        FresnelModalBottomSheet(
             onDismissRequest = { showQueueSheet = false },
             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
             modifier = Modifier.testTag("fullscreen_queue_sheet"),
@@ -995,7 +1049,7 @@ fun FullscreenVideoScreen(
 }
 
 @Composable
-private fun TheaterTransportButton(
+private fun TheaterTransportGlyph(
     @DrawableRes iconRes: Int,
     contentDescription: String?,
     enabled: Boolean,
@@ -1004,22 +1058,19 @@ private fun TheaterTransportButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = CircleShape,
-        color = Color(0xFF1C1C1E).copy(alpha = if (enabled) 0.56f else 0.28f),
-        border = BorderStroke(0.5.dp, Color.White.copy(alpha = if (enabled) 0.16f else 0.06f)),
-        modifier = modifier.size(sizeDp.dp),
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(sizeDp.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClick = onClick),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = if (enabled) 1f else 0.36f),
-                modifier = Modifier.size(iconSizeDp.dp),
-            )
-        }
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            tint = Color.White.copy(alpha = if (enabled) 0.96f else 0.34f),
+            modifier = Modifier.size(iconSizeDp.dp),
+        )
     }
 }
 
@@ -1033,8 +1084,8 @@ private fun TheaterActionChip(
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = Color.White.copy(alpha = 0.12f),
-        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.12f)),
+        color = Color(0xFF1C1C1E).copy(alpha = 0.62f),
+        border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.16f)),
         modifier = modifier.minimumInteractiveComponentSize(),
     ) {
         Row(
@@ -1051,8 +1102,7 @@ private fun TheaterActionChip(
             Text(
                 text = label,
                 color = Color.White.copy(alpha = 0.94f),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Medium,
+                style = IosTypography.caption1.copy(fontWeight = FontWeight.Medium),
                 maxLines = 1,
             )
         }

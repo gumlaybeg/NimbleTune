@@ -97,6 +97,8 @@ import com.gumlaybeg.nimbletune.constants.ShowLyricsKey
 import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
+import com.gumlaybeg.nimbletune.constants.VideoQuality
+import com.gumlaybeg.nimbletune.constants.VideoQualityKey
 import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.Event
@@ -111,6 +113,7 @@ import com.gumlaybeg.nimbletune.extensions.findNextMediaItemById
 import com.gumlaybeg.nimbletune.extensions.isVideoItem
 import com.gumlaybeg.nimbletune.extensions.metadata
 import com.gumlaybeg.nimbletune.extensions.setOffloadEnabled
+import com.gumlaybeg.nimbletune.extensions.toEnum
 import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.lyrics.LyricsHelper
 import com.gumlaybeg.nimbletune.models.MediaMetadata
@@ -633,6 +636,9 @@ class MusicService : MediaLibraryService(),
                             }
                         }
                         val isVideoEnabled = MusicVideoEngine.applyVideoPreference(mediaItem?.metadata)?.isVideo == true
+                        if (isVideoEnabled && newMediaId != null && !newMediaId.startsWith("LA")) {
+                            MusicVideoEngine.prewarm(newMediaId)
+                        }
                         if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                             consecutivePlaybackErr = 0
                         }
@@ -921,6 +927,14 @@ class MusicService : MediaLibraryService(),
             }
         }
         MusicVideoEngine.attach(player, this)
+        var initialVideoQualityApplied = false
+        dataStore.data
+            .map { it[VideoQualityKey].toEnum(defaultValue = VideoQuality.AUTO) }
+            .distinctUntilChanged()
+            .collectLatest(scope) { quality ->
+                MusicVideoEngine.setVideoQuality(quality, reload = initialVideoQualityApplied)
+                initialVideoQualityApplied = true
+            }
     }
 
     fun waitOnNetworkError() {

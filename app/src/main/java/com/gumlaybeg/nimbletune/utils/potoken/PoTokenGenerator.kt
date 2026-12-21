@@ -75,7 +75,7 @@ class PoTokenGenerator(context: Context) {
     }
 
     private companion object {
-        const val POTOKEN_TIMEOUT_MS = 8_000L
+        const val POTOKEN_TIMEOUT_MS = 15_000L
     }
 
     /**

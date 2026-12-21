@@ -454,7 +454,11 @@ object AutoMixEngine {
                 val reason = errorReason ?: "Audio frames could not be decoded"
                 lastFailureReason[mediaId] = reason
                 updateUiState { it.copy(activity = "Detection failed: $reason") }
-                DebugLogManager.logWarn(TAG, "[$mediaId] Auto-Mix analysis attempt ${attempts + 1} failed: $reason")
+                if (attempts + 1 < MAX_ATTEMPTS_PER_TRACK && (reason.contains("403") || reason.contains("401") || reason.contains("410"))) {
+                    Log.d(TAG, "[$mediaId] Auto-Mix refreshing stream URL after HTTP rejection ($reason)")
+                } else {
+                    DebugLogManager.logWarn(TAG, "[$mediaId] Auto-Mix analysis attempt ${attempts + 1} failed: $reason")
+                }
                 null
             }
         } finally {
@@ -807,10 +811,15 @@ object AutoMixEngine {
         val client = YTPlayerUtils.createPlaybackOkHttpClient()
         val tempFile = File(context.cacheDir, "automix_${mediaId.hashCode()}.tmp")
         try {
-            val req = Request.Builder()
+            val reqBuilder = Request.Builder()
                 .url(streamUrl)
                 .header("Range", "bytes=0-${PARTIAL_DOWNLOAD_MAX_BYTES - 1L}")
-                .build()
+            YTPlayerUtils.headersForStreamUrl(streamUrl).forEach { (name, value) ->
+                if (!name.equals("Range", ignoreCase = true)) {
+                    reqBuilder.header(name, value)
+                }
+            }
+            val req = reqBuilder.build()
             client.newCall(req).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {
                     throw HttpStatusException(resp.code)

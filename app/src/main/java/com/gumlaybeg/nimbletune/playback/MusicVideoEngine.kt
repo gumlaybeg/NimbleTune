@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import com.gumlaybeg.nimbletune.constants.VideoQuality
 import com.gumlaybeg.nimbletune.extensions.isVideoItem
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
@@ -33,10 +34,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
 
 data class MusicVideoQualityState(
-    val options: List<Int> = listOf(1080, 720, 480, 360),
+    val options: List<VideoQuality> = listOf(
+        VideoQuality.AUTO,
+        VideoQuality.HIGHEST,
+        VideoQuality.Q2160P,
+        VideoQuality.Q1440P,
+        VideoQuality.Q1080P,
+        VideoQuality.Q720P,
+        VideoQuality.Q480P,
+        VideoQuality.Q360P,
+    ),
+    val selected: VideoQuality = VideoQuality.AUTO,
     val heldHeight: Int? = null,
     val activeHeight: Int? = null,
     val label: String? = null,
@@ -55,11 +67,11 @@ object MusicVideoEngine {
 
     private const val TAG = "MusicVideoEngine"
 
-    /** Past this drift the picture seeks; below it, playback speed nudges smoothly. */
-    private const val SEEK_DRIFT_MS = 450L
+    /** Past this drift the picture seeks; below it, playback speed nudges smoothly up to +/-22%. */
+    private const val SEEK_DRIFT_MS = 950L
     private const val IGNORE_DRIFT_MS = 25L
-    private const val SYNC_EVERY_MS = 250L
-    private const val SEEK_COOLDOWN_MS = 1_500L
+    private const val SYNC_EVERY_MS = 200L
+    private const val SEEK_COOLDOWN_MS = 2_200L
 
     /** Keep decoder alive briefly across rotation / fullscreen transitions. */
     private const val RELEASE_GRACE_MS = 4_000L
@@ -72,9 +84,10 @@ object MusicVideoEngine {
 
     private const val PREFS_NAME = "music_video"
     private const val KEY_QUALITY = "quality_height"
-    private const val MAX_REFUSED_ATTEMPTS = 2
+    private const val KEY_QUALITY_ENUM = "quality_mode"
+    private const val MAX_REFUSED_ATTEMPTS = 3
     private val REFUSAL_CODES = setOf(403, 404, 410)
-    private val HEIGHT_LADDER = listOf(1080, 720, 480, 360)
+    private val HEIGHT_LADDER = listOf(2160, 1440, 1080, 720, 480, 360)
 
     private data class CachedVideo(
         val url: String,
@@ -97,6 +110,8 @@ object MusicVideoEngine {
     private val noPicture = HashSet<String>()
     private val refusedAttempts = HashMap<String, Int>()
     private val stepDownCaps = HashMap<String, Int>()
+    private val chunkRefusedClients = ConcurrentHashMap<String, String>()
+    private val inFlightPrewarms = HashMap<String, Job>()
 
     private var controller: Player? = null
     private var appContext: Context? = null
@@ -104,12 +119,14 @@ object MusicVideoEngine {
     private var videoPlayer: ExoPlayer? = null
     private var loadedId: String? = null
     private var loadedCap = 720
+    private var loadedClientName: String? = null
+    private var lastLoggedFrameKey: String? = null
     private var loadJob: Job? = null
     private var syncJob: Job? = null
     private var releaseJob: Job? = null
     private var lastSeekAt = 0L
     private var seekStartedAt = 0L
-    private var seekLeadMs = 220L
+    private var seekLeadMs = 140L
 
     var onQualityLabelChanged: ((videoId: String, label: String?) -> Unit)? = null
 
@@ -161,6 +178,7 @@ object MusicVideoEngine {
             noPicture.remove(videoId)
             refusedAttempts.remove(videoId)
             stepDownCaps.remove(videoId)
+            chunkRefusedClients.remove(videoId)
         } else if (loadedId == videoId) {
             unload()
             onQualityLabelChanged?.invoke(videoId, null)
@@ -173,6 +191,7 @@ object MusicVideoEngine {
         streams.clear()
         refusedAttempts.clear()
         stepDownCaps.clear()
+        chunkRefusedClients.clear()
         refresh()
     }
 
@@ -180,10 +199,48 @@ object MusicVideoEngine {
         noPicture.clear()
         refusedAttempts.clear()
         stepDownCaps.clear()
+        chunkRefusedClients.clear()
         if (_disabledTrackIds.value.isNotEmpty()) {
             _disabledTrackIds.value = emptySet()
         }
         refresh()
+    }
+
+    /**
+     * Resolves and probes the stream URL in the background when a music-video track becomes active
+     * so claiming the visible video surface prepares ExoPlayer without waiting on extraction.
+     */
+    fun prewarm(videoId: String) {
+        val ctx = appContext ?: return
+        if (videoId.isBlank() || videoId.startsWith("LA") || isTrackDisabled(videoId) || videoId in noPicture) return
+        val cap = capFor(videoId)
+        if (cachedStream(videoId, cap) != null) return
+        if (loadedId == videoId && loadJob?.isActive == true) return
+        if (inFlightPrewarms[videoId]?.isActive == true) return
+
+        inFlightPrewarms[videoId] = scope.launch {
+            try {
+                val resolved = withContext(Dispatchers.IO) {
+                    resolveCachedVideo(videoId, cap)
+                }
+                streams[videoId] = resolved
+                while (streams.size > 8) streams.remove(streams.keys.first())
+                // Populate video aspect and label metadata early for smoother UI transitions
+                if (wantedVideoId() == videoId && _quality.value.label == null) {
+                    _quality.value = _quality.value.copy(
+                        activeHeight = resolved.height ?: cap,
+                        label = resolved.label,
+                    )
+                    onQualityLabelChanged?.invoke(videoId, resolved.label)
+                }
+            } catch (_: CancellationException) {
+                // Ignore prewarm cancellation
+            } catch (_: Exception) {
+                // Ignore prewarm failure; load() will handle retries and fallback if claimed.
+            } finally {
+                inFlightPrewarms.remove(videoId)
+            }
+        }
     }
 
     private val controllerListener = object : Player.Listener {
@@ -212,12 +269,17 @@ object MusicVideoEngine {
 
     private val videoPlayerListener = object : Player.Listener {
         override fun onRenderedFirstFrame() {
-            _frameOn.value = topSurface()
+            val activeSurface = topSurface()
+            _frameOn.value = activeSurface
             _shownVideoId.value = loadedId
             _isBuffering.value = false
             loadedId?.let { id ->
-                val sz = _videoSize.value
-                DebugLogManager.logInfo(TAG, "[$id] First video frame rendered (${sz.width}x${sz.height})")
+                val frameKey = "$id:${activeSurface?.hashCode() ?: 0}"
+                if (lastLoggedFrameKey != frameKey) {
+                    lastLoggedFrameKey = frameKey
+                    val sz = _videoSize.value
+                    DebugLogManager.logInfo(TAG, "[$id] First video frame rendered (${sz.width}x${sz.height})")
+                }
             }
         }
 
@@ -239,7 +301,7 @@ object MusicVideoEngine {
                     _isBuffering.value = false
                     if (seekStartedAt > 0L) {
                         val took = System.currentTimeMillis() - seekStartedAt
-                        seekLeadMs = ((seekLeadMs + took) / 2L).coerceIn(0L, 1_500L)
+                        seekLeadMs = ((seekLeadMs + took) / 2L).coerceIn(0L, 650L)
                         seekStartedAt = 0L
                     }
                 }
@@ -251,17 +313,28 @@ object MusicVideoEngine {
 
         override fun onPlayerError(error: PlaybackException) {
             val id = loadedId ?: return
+            val failedClient = chunkRefusedClients.remove(id) ?: loadedClientName
             DebugLogManager.logWarn(
                 TAG,
-                "[$id] Video playback failed at ${loadedCap}p (${error.errorCodeName}): ${error.cause?.message ?: error.message}",
+                "[$id] Video playback failed at ${loadedCap}p via $failedClient (${error.errorCodeName}): ${error.cause?.message ?: error.message}",
             )
             streams.remove(id)
 
-            if (isRefusal(error)) {
+            val isContainerOrParserError =
+                error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+
+            val wasRefused = isRefusal(error) || failedClient != null || isContainerOrParserError
+            if (wasRefused) {
+                failedClient?.let { TubeXPlayer.markStreamClientFailed(id, it) }
                 val attempts = (refusedAttempts[id] ?: 0) + 1
                 if (attempts <= MAX_REFUSED_ATTEMPTS) {
                     refusedAttempts[id] = attempts
-                    DebugLogManager.logWarn(TAG, "[$id] Video URL refused; refreshing cipher and retrying ($attempts/$MAX_REFUSED_ATTEMPTS)")
+                    DebugLogManager.logWarn(
+                        TAG,
+                        "[$id] Video stream refused/corrupted on $failedClient; rotating client and retrying ($attempts/$MAX_REFUSED_ATTEMPTS)",
+                    )
                     loadJob?.cancel()
                     loadJob = scope.launch {
                         withContext(Dispatchers.IO) {
@@ -278,6 +351,7 @@ object MusicVideoEngine {
             val nextLower = HEIGHT_LADDER.firstOrNull { it < loadedCap }
             if (nextLower != null && (stepDownCaps[id] ?: Int.MAX_VALUE) > nextLower) {
                 stepDownCaps[id] = nextLower
+                refusedAttempts[id] = 0
                 DebugLogManager.logWarn(TAG, "[$id] Stepping video quality down from ${loadedCap}p to ${nextLower}p")
                 load(id)
                 return
@@ -303,6 +377,8 @@ object MusicVideoEngine {
         _playing.value = player?.isPlaying == true
         if (player == null) {
             releaseJob?.cancel()
+            inFlightPrewarms.values.forEach { it.cancel() }
+            inFlightPrewarms.clear()
             unload()
             videoPlayer?.release()
             videoPlayer = null
@@ -322,6 +398,7 @@ object MusicVideoEngine {
         val exo = ensurePlayer(app)
         if (topSurface() === view) {
             _frameOn.value = null
+            lastLoggedFrameKey = null
             exo.setVideoTextureView(view)
             repaint()
         }
@@ -333,6 +410,7 @@ object MusicVideoEngine {
             if (_frameOn.value === view) _frameOn.value = null
             val next = topSurface()
             if (next != null) {
+                lastLoggedFrameKey = null
                 exo.setVideoTextureView(next)
                 repaint()
             } else {
@@ -348,8 +426,21 @@ object MusicVideoEngine {
     private fun ensurePrefs(context: Context) {
         if (prefs != null) return
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).also { stored ->
-            val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
-            _quality.value = _quality.value.copy(heldHeight = held)
+            val savedEnum = stored.getString(KEY_QUALITY_ENUM, null)
+                ?.let { name -> VideoQuality.entries.firstOrNull { it.name == name } }
+            val resolved = if (savedEnum != null) {
+                savedEnum
+            } else {
+                val held = stored.getInt(KEY_QUALITY, 0).takeIf { it > 0 }
+                when (held) {
+                    null -> VideoQuality.AUTO
+                    else -> VideoQuality.entries.firstOrNull { it.maxHeight == held } ?: VideoQuality.AUTO
+                }
+            }
+            _quality.value = _quality.value.copy(
+                selected = resolved,
+                heldHeight = resolved.maxHeight,
+            )
         }
     }
 
@@ -359,7 +450,8 @@ object MusicVideoEngine {
     )
         .setLoadControl(
             DefaultLoadControl.Builder()
-                .setBufferDurationsMs(15_000, 30_000, 1_000, 1_500)
+                .setBufferDurationsMs(12_000, 30_000, 200, 500)
+                .setPrioritizeTimeOverSizeThresholds(true)
                 .build()
         )
         .build()
@@ -375,7 +467,7 @@ object MusicVideoEngine {
 
     private fun repaint() {
         val exo = videoPlayer ?: return
-        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE) {
+        if (!exo.playWhenReady && exo.playbackState != Player.STATE_IDLE && exo.currentPosition > 50L) {
             exo.seekTo(exo.currentPosition)
         }
     }
@@ -403,22 +495,42 @@ object MusicVideoEngine {
         load(videoId)
     }
 
-    /** Hold video resolution at [height] (e.g. 1080/720/480/360) or null for Auto. */
-    fun setQuality(height: Int?) {
+    fun setVideoQuality(quality: VideoQuality, reload: Boolean = true) {
+        if (_quality.value.selected == quality && _quality.value.heldHeight == quality.maxHeight) {
+            return
+        }
         prefs?.edit()?.apply {
-            if (height == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, height)
+            putString(KEY_QUALITY_ENUM, quality.name)
+            val h = quality.maxHeight
+            if (h == null) remove(KEY_QUALITY) else putInt(KEY_QUALITY, h)
         }?.apply()
-        _quality.value = _quality.value.copy(heldHeight = height)
+        _quality.value = _quality.value.copy(
+            selected = quality,
+            heldHeight = quality.maxHeight,
+        )
+        if (!reload) return
         val id = loadedId ?: wantedVideoId() ?: return
         streams.remove(id)
         stepDownCaps.remove(id)
         noPicture.remove(id)
-        load(id)
+        refusedAttempts.remove(id)
+        if (surfaces.isNotEmpty()) {
+            load(id)
+        }
+    }
+
+    /** Hold video resolution at [height] (e.g. 1080/720/480/360) or null for Auto. */
+    fun setQuality(height: Int?) {
+        val mapped = when (height) {
+            null -> VideoQuality.AUTO
+            else -> VideoQuality.entries.firstOrNull { it.maxHeight == height } ?: VideoQuality.AUTO
+        }
+        setVideoQuality(mapped, reload = true)
     }
 
     private fun capFor(videoId: String): Int {
         val auto = appContext?.let { TubeXPlayer.resolveAdaptiveVideoMaxHeight(it) } ?: 720
-        val desired = _quality.value.heldHeight ?: auto
+        val desired = _quality.value.selected.maxHeight ?: auto
         val stepDown = stepDownCaps[videoId]
         return if (stepDown != null) minOf(desired, stepDown) else desired
     }
@@ -438,6 +550,45 @@ object MusicVideoEngine {
         return entry
     }
 
+    private suspend fun resolveCachedVideo(videoId: String, cap: Int): CachedVideo {
+        val data = TubeXPlayer.resolveVideoStream(
+            videoId = videoId,
+            maxHeight = cap,
+        ).getOrThrow()
+
+        val rawMime = data.format.mimeType
+        val cleanMime = rawMime.substringBefore(';').trim().ifBlank { "video/mp4" }
+        if (!cleanMime.startsWith("video/")) {
+            throw IllegalStateException("Non-video mime type returned: $cleanMime")
+        }
+        val mimeLower = rawMime.lowercase()
+        val codecShort = when {
+            mimeLower.contains("avc1") -> "H.264"
+            mimeLower.contains("vp9") -> "VP9"
+            mimeLower.contains("av01") -> "AV1"
+            else -> "Video"
+        }
+        val resolvedHeight = data.format.height
+        val fps = data.format.fps
+        val label = buildString {
+            append("${resolvedHeight ?: cap}p")
+            if (fps != null && fps > 30) append(fps)
+            append(" · $codecShort")
+        }
+        return CachedVideo(
+            url = data.streamUrl,
+            headers = data.streamHeaders,
+            mimeType = cleanMime,
+            height = resolvedHeight,
+            width = data.format.width,
+            fps = fps,
+            label = label,
+            requestedCap = cap,
+            expiresAtMs = System.currentTimeMillis() + (data.streamExpiresInSeconds * 1000L),
+            clientName = data.streamClient,
+        )
+    }
+
     private fun load(videoId: String) {
         val ctx = appContext ?: return
         unload()
@@ -449,42 +600,7 @@ object MusicVideoEngine {
         loadJob = scope.launch {
             val stream = try {
                 cachedStream(videoId, cap) ?: withContext(Dispatchers.IO) {
-                    val data = TubeXPlayer.resolveVideoStream(
-                        videoId = videoId,
-                        maxHeight = cap,
-                    ).getOrThrow()
-
-                    val rawMime = data.format.mimeType
-                    val cleanMime = rawMime.substringBefore(';').trim().ifBlank { "video/mp4" }
-                    if (!cleanMime.startsWith("video/")) {
-                        throw IllegalStateException("Non-video mime type returned: $cleanMime")
-                    }
-                    val mimeLower = rawMime.lowercase()
-                    val codecShort = when {
-                        mimeLower.contains("avc1") -> "H.264"
-                        mimeLower.contains("vp9") -> "VP9"
-                        mimeLower.contains("av01") -> "AV1"
-                        else -> "Video"
-                    }
-                    val resolvedHeight = data.format.height
-                    val fps = data.format.fps
-                    val label = buildString {
-                        append("${resolvedHeight ?: cap}p")
-                        if (fps != null && fps > 30) append(fps)
-                        append(" · $codecShort")
-                    }
-                    CachedVideo(
-                        url = data.streamUrl,
-                        headers = data.streamHeaders,
-                        mimeType = cleanMime,
-                        height = resolvedHeight,
-                        width = data.format.width,
-                        fps = fps,
-                        label = label,
-                        requestedCap = cap,
-                        expiresAtMs = System.currentTimeMillis() + (data.streamExpiresInSeconds * 1000L),
-                        clientName = data.streamClient,
-                    )
+                    resolveCachedVideo(videoId, cap)
                 }.also { resolved ->
                     streams[videoId] = resolved
                     while (streams.size > 8) streams.remove(streams.keys.first())
@@ -503,6 +619,7 @@ object MusicVideoEngine {
             }
 
             if (loadedId != videoId || surfaces.isEmpty()) return@launch
+            loadedClientName = stream.clientName
             val exo = ensurePlayer(ctx)
             topSurface()?.let { view ->
                 exo.setVideoTextureView(view)
@@ -513,7 +630,10 @@ object MusicVideoEngine {
             val chunkedFactory = ChunkedHttpDataSource.Factory(
                 upstreamFactory = upstreamFactory,
                 chunkSize = CHUNK_BYTES,
-                onRefused = null, // Never bench audio clients on video refusals.
+                onRefused = { _, _ ->
+                    chunkRefusedClients[videoId] = stream.clientName
+                    TubeXPlayer.markStreamClientFailed(videoId, stream.clientName)
+                },
             )
             val mediaItem = MediaItem.Builder()
                 .setUri(stream.url)
@@ -541,13 +661,13 @@ object MusicVideoEngine {
             val audio = controller
             val audioPlaying = audio?.isPlaying == true
             val startPos = audio?.currentPosition?.coerceAtLeast(0L) ?: 0L
-            val initialPos = if (audioPlaying) startPos + seekLeadMs else startPos
+            val initialPos = if (audioPlaying && startPos > 500L) startPos + seekLeadMs else startPos
 
             exo.setMediaSource(source, initialPos)
             exo.playWhenReady = audioPlaying
             exo.prepare()
             lastSeekAt = System.currentTimeMillis()
-            seekStartedAt = if (audioPlaying) lastSeekAt else 0L
+            seekStartedAt = if (audioPlaying && initialPos > 0L) lastSeekAt else 0L
             startSync()
         }
     }
@@ -558,6 +678,8 @@ object MusicVideoEngine {
         syncJob?.cancel()
         syncJob = null
         loadedId = null
+        loadedClientName = null
+        lastLoggedFrameKey = null
         _shownVideoId.value = null
         _frameOn.value = null
         _videoSize.value = VideoSize.UNKNOWN
@@ -591,7 +713,7 @@ object MusicVideoEngine {
         if (!audio.isPlaying) {
             exo.playWhenReady = false
             setSpeed(exo, speed)
-            if (abs(exo.currentPosition - audioPos) > 40L && now - lastSeekAt > 120L) {
+            if (abs(exo.currentPosition - audioPos) > 60L && now - lastSeekAt > 180L) {
                 seek(exo, audioPos, trackLead = false)
             }
             return
@@ -608,7 +730,7 @@ object MusicVideoEngine {
             return
         }
 
-        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 1000f).coerceIn(-0.1f, 0.1f) else 0f
+        val nudge = if (abs(drift) > IGNORE_DRIFT_MS) (-drift / 900f).coerceIn(-0.22f, 0.22f) else 0f
         setSpeed(exo, speed * (1f + nudge))
     }
 

@@ -67,7 +67,10 @@ import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
 import com.gumlaybeg.nimbletune.constants.SkipOnErrorKey
 import com.gumlaybeg.nimbletune.constants.SkipSilenceKey
 import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
+import com.gumlaybeg.nimbletune.constants.VideoQuality
+import com.gumlaybeg.nimbletune.constants.VideoQualityKey
 import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
+import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
 import com.gumlaybeg.nimbletune.playback.AutoMixAnalysisStage
 import com.gumlaybeg.nimbletune.playback.AutoMixEngine
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
@@ -97,6 +100,7 @@ fun PlayerSettings(
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     val (audioQuality, onAudioQualityChange) = rememberEnumPreference(key = AudioQualityKey, defaultValue = AudioQuality.AUTO)
+    val (videoQuality, onVideoQualityChange) = rememberEnumPreference(key = VideoQualityKey, defaultValue = VideoQuality.AUTO)
     val (persistentQueue, onPersistentQueueChange) = rememberPreference(key = PersistentQueueKey, defaultValue = true)
     val (skipSilence, onSkipSilenceChange) = rememberPreference(key = SkipSilenceKey, defaultValue = false)
     val (skipOnErrorKey, onSkipOnErrorChange) = rememberPreference(key = SkipOnErrorKey, defaultValue = true)
@@ -117,6 +121,7 @@ fun PlayerSettings(
     val (keepAlive, onKeepAliveChange) = rememberPreference(key = KeepAliveKey, defaultValue = false)
 
     var showAudioQualityDialog by rememberSaveable { mutableStateOf(false) }
+    var showVideoQualityDialog by rememberSaveable { mutableStateOf(false) }
     var showMinPlaybackDur by rememberSaveable { mutableStateOf(false) }
     var showCrossfadeSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -137,6 +142,22 @@ fun PlayerSettings(
                     AudioQuality.LOW -> stringResource(R.string.audio_quality_low)
                 }
             }
+        )
+    }
+
+    if (showVideoQualityDialog) {
+        EnumDialog(
+            onDismiss = { showVideoQualityDialog = false },
+            onSelect = { selected ->
+                onVideoQualityChange(selected)
+                MusicVideoEngine.setVideoQuality(selected)
+                showVideoQualityDialog = false
+            },
+            title = stringResource(R.string.video_quality),
+            current = videoQuality,
+            values = VideoQuality.entries.toList(),
+            valueText = { videoQualityLabel(it) },
+            modifier = Modifier.testTag("video_quality_dialog"),
         )
     }
 
@@ -453,6 +474,19 @@ fun PlayerSettings(
             )
         )
 
+        ExpressiveSettingGroup(
+            title = stringResource(R.string.grp_video),
+            items = listOf(
+                Material3SettingsItem(
+                    icon = painterResource(R.drawable.solar_video),
+                    title = { Text(stringResource(R.string.video_quality)) },
+                    description = { Text(videoQualityLabel(videoQuality)) },
+                    onClick = { showVideoQualityDialog = true },
+                    modifier = Modifier.testTag("video_quality_setting"),
+                )
+            )
+        )
+
         val playerConnection = LocalPlayerConnection.current
         val autoMixState by (playerConnection?.autoMixState ?: AutoMixEngine.uiState).collectAsState()
         AnimatedVisibility(
@@ -704,4 +738,16 @@ private fun AutoMixTelemetryRow(
             overflow = TextOverflow.Ellipsis,
         )
     }
+}
+
+@Composable
+private fun videoQualityLabel(quality: VideoQuality): String = when (quality) {
+    VideoQuality.AUTO -> stringResource(R.string.video_quality_auto)
+    VideoQuality.HIGHEST -> stringResource(R.string.video_quality_highest)
+    VideoQuality.Q2160P -> stringResource(R.string.video_quality_2160p)
+    VideoQuality.Q1440P -> stringResource(R.string.video_quality_1440p)
+    VideoQuality.Q1080P -> stringResource(R.string.video_quality_1080p)
+    VideoQuality.Q720P -> stringResource(R.string.video_quality_720p)
+    VideoQuality.Q480P -> stringResource(R.string.video_quality_480p)
+    VideoQuality.Q360P -> stringResource(R.string.video_quality_360p)
 }

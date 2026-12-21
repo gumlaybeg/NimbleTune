@@ -96,6 +96,17 @@ val AudioQualityKey = stringPreferencesKey("audioQuality")
 enum class AudioQuality {
     AUTO, HIGH, LOW
 }
+val VideoQualityKey = stringPreferencesKey("videoQuality")
+enum class VideoQuality(val maxHeight: Int?) {
+    AUTO(null),
+    HIGHEST(4320),
+    Q2160P(2160),
+    Q1440P(1440),
+    Q1080P(1080),
+    Q720P(720),
+    Q480P(480),
+    Q360P(360),
+}
 val AudioOffload = booleanPreferencesKey("enableOffload")
 
 val PersistentQueueKey = booleanPreferencesKey("persistentQueue")

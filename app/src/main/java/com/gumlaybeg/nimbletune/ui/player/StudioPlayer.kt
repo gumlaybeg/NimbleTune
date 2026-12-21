@@ -143,6 +143,7 @@ import com.gumlaybeg.nimbletune.ui.component.LocalMenuState
 import com.gumlaybeg.nimbletune.ui.component.Lyrics
 import com.gumlaybeg.nimbletune.ui.component.MediaMetadataListItem
 import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
+import com.gumlaybeg.nimbletune.ui.fresnel.ContinuousRoundedRectangle
 import com.gumlaybeg.nimbletune.ui.fresnel.fresnelInteractiveSurface
 import com.gumlaybeg.nimbletune.ui.menu.LyricsMenu
 import com.gumlaybeg.nimbletune.ui.menu.PlayerMenu
@@ -1279,7 +1280,7 @@ private fun StudioSleeveArtwork(
     }
 
     val aspect = if (isVideoTrack) videoAspect else 1f
-    val shape = RoundedCornerShape(STUDIO_ART_CORNER)
+    val shape = if (isVideoTrack) ContinuousRoundedRectangle(14.dp) else RoundedCornerShape(STUDIO_ART_CORNER)
 
     var horizDrag by remember { mutableFloatStateOf(0f) }
     var vertDrag by remember { mutableFloatStateOf(0f) }
