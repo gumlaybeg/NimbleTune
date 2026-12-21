@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.BitmapDrawable
 import android.os.PowerManager
-import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -989,6 +988,7 @@ fun BottomSheetPlayer(
     }
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 internal fun PlayerVideoStage(
     playerConnection: com.gumlaybeg.nimbletune.playback.PlayerConnection,
@@ -999,83 +999,20 @@ internal fun PlayerVideoStage(
     onEnterFullscreenVideo: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val textureView = remember { TextureView(context) }
     val playbackClient by playerConnection.currentPlaybackClient.collectAsState()
     val isPlaying by playerConnection.isPlaying.collectAsState()
     val playbackState by playerConnection.playbackState.collectAsState()
-    val videoSize by playerConnection.videoSize.collectAsState()
+    val videoIsBuffering by playerConnection.videoIsBuffering.collectAsState()
     var overlayVisible by remember { mutableStateOf(true) }
+    var showQualitySheet by remember { mutableStateOf(false) }
     var localSurfaceHasFrame by remember(mediaMetadata?.id, mediaMetadata?.isVideo) { mutableStateOf(false) }
     val effectiveHasVideoFrame = hasRenderedVideoFrame || localSurfaceHasFrame
+    val videoId = mediaMetadata?.id
 
     LaunchedEffect(overlayVisible, isPlaying) {
         if (overlayVisible && isPlaying) {
             delay(3200L)
             overlayVisible = false
-        }
-    }
-
-    DisposableEffect(
-        playerConnection.player,
-        textureView,
-        isSheetExpandedOrVisible,
-        mediaMetadata?.id,
-        mediaMetadata?.isVideo,
-    ) {
-        var attached = textureView.isAttachedToWindow
-        fun syncBinding() {
-            if (isSheetExpandedOrVisible && attached && mediaMetadata?.isVideo == true) {
-                playerConnection.player.setVideoTextureView(textureView)
-                if (!playerConnection.isPlaying.value &&
-                    playerConnection.playbackState.value == STATE_READY &&
-                    videoSize.width > 0 &&
-                    !effectiveHasVideoFrame
-                ) {
-                    playerConnection.player.seekTo(playerConnection.player.currentPosition)
-                }
-            } else {
-                playerConnection.player.clearVideoTextureView(textureView)
-            }
-        }
-        val surfaceListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
-                syncBinding()
-            }
-
-            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {}
-
-            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-                localSurfaceHasFrame = false
-                return true
-            }
-
-            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
-                if (!localSurfaceHasFrame) {
-                    localSurfaceHasFrame = true
-                }
-            }
-        }
-        val attachListener = object : android.view.View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: android.view.View) {
-                attached = true
-                syncBinding()
-            }
-
-            override fun onViewDetachedFromWindow(v: android.view.View) {
-                attached = false
-                playerConnection.player.clearVideoTextureView(textureView)
-            }
-        }
-        textureView.surfaceTextureListener = surfaceListener
-        textureView.addOnAttachStateChangeListener(attachListener)
-        syncBinding()
-        onDispose {
-            textureView.removeOnAttachStateChangeListener(attachListener)
-            if (textureView.surfaceTextureListener === surfaceListener) {
-                textureView.surfaceTextureListener = null
-            }
-            playerConnection.player.clearVideoTextureView(textureView)
         }
     }
 
@@ -1089,10 +1026,6 @@ internal fun PlayerVideoStage(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        AndroidView(
-            factory = { textureView },
-            modifier = Modifier.fillMaxSize(),
-        )
         AnimatedVisibility(
             visible = !effectiveHasVideoFrame || mediaMetadata?.isVideo != true,
             enter = fadeIn(tween(120)),
@@ -1107,7 +1040,17 @@ internal fun PlayerVideoStage(
             )
         }
 
-        if (playbackState == STATE_BUFFERING && !effectiveHasVideoFrame) {
+        if (isSheetExpandedOrVisible && mediaMetadata?.isVideo == true && !videoId.isNullOrBlank()) {
+            MusicVideoSurface(
+                videoId = videoId,
+                fit = false,
+                priority = 1,
+                onRenderedChanged = { localSurfaceHasFrame = it },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        if ((playbackState == STATE_BUFFERING || videoIsBuffering) && !effectiveHasVideoFrame) {
             CircularProgressIndicator(
                 color = Color.White,
                 strokeWidth = 3.dp,
@@ -1136,6 +1079,7 @@ internal fun PlayerVideoStage(
                 ) {
                     playbackClient?.videoQualityLabel?.let { quality ->
                         Surface(
+                            onClick = { if (quality != "Audio fallback") showQualitySheet = true },
                             color = Color.Black.copy(alpha = 0.65f),
                             shape = RoundedCornerShape(6.dp),
                         ) {
@@ -1257,5 +1201,9 @@ internal fun PlayerVideoStage(
                 )
             }
         }
+    }
+
+    if (showQualitySheet) {
+        MusicVideoQualitySheet(onDismiss = { showQualitySheet = false })
     }
 }

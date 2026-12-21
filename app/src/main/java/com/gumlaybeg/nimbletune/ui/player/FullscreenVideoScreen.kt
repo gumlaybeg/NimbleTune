@@ -7,7 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
-import android.view.TextureView
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -132,6 +131,7 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
 fun FullscreenVideoScreen(
     playerConnection: PlayerConnection,
@@ -160,8 +160,9 @@ fun FullscreenVideoScreen(
     val playbackParameters by playerConnection.playbackParameters.collectAsState()
     val currentLyrics by playerConnection.currentLyrics.collectAsState(initial = null)
 
+    val videoIsBuffering by playerConnection.videoIsBuffering.collectAsState()
     val isLiked = currentSong?.song?.liked == true
-    val isBuffering = playbackState == Player.STATE_BUFFERING
+    val isBuffering = playbackState == Player.STATE_BUFFERING || videoIsBuffering
 
     var position by remember { mutableLongStateOf(playerConnection.player.currentPosition.coerceAtLeast(0L)) }
     var duration by remember {
@@ -176,6 +177,7 @@ fun FullscreenVideoScreen(
     var captionsEnabled by rememberSaveable { mutableStateOf(true) }
     var showSpeedDialog by remember { mutableStateOf(false) }
     var showQueueSheet by remember { mutableStateOf(false) }
+    var showQualitySheet by remember { mutableStateOf(false) }
 
     var seekFeedbackForward by remember { mutableStateOf<Boolean?>(null) }
     var seekFeedbackSeconds by remember { mutableIntStateOf(0) }
@@ -199,6 +201,7 @@ fun FullscreenVideoScreen(
 
     BackHandler {
         when {
+            showQualitySheet -> showQualitySheet = false
             showQueueSheet -> showQueueSheet = false
             showSpeedDialog -> showSpeedDialog = false
             isLocked -> {
@@ -265,13 +268,15 @@ fun FullscreenVideoScreen(
         menuState.isVisible,
         showSpeedDialog,
         showQueueSheet,
+        showQualitySheet,
     ) {
         if (controlsVisible &&
             isPlaying &&
             sliderPosition == null &&
             !menuState.isVisible &&
             !showSpeedDialog &&
-            !showQueueSheet
+            !showQueueSheet &&
+            !showQualitySheet
         ) {
             delay(if (isLocked) 2200L else 3500L)
             controlsVisible = false
@@ -287,71 +292,9 @@ fun FullscreenVideoScreen(
         }
     }
 
-    val textureView = remember { TextureView(context) }
     var localSurfaceHasFrame by remember(mediaMetadata?.id, mediaMetadata?.isVideo) { mutableStateOf(false) }
     val effectiveHasVideoFrame = hasRenderedVideoFrame || localSurfaceHasFrame
-    DisposableEffect(
-        playerConnection.player,
-        textureView,
-        isFullscreenActive,
-        mediaMetadata?.id,
-        mediaMetadata?.isVideo,
-    ) {
-        var attached = textureView.isAttachedToWindow
-        fun syncBinding() {
-            if (isFullscreenActive && attached && mediaMetadata?.isVideo == true) {
-                playerConnection.player.setVideoTextureView(textureView)
-                if (!playerConnection.isPlaying.value &&
-                    playerConnection.playbackState.value == Player.STATE_READY &&
-                    videoSize.width > 0 &&
-                    !effectiveHasVideoFrame
-                ) {
-                    playerConnection.player.seekTo(playerConnection.player.currentPosition)
-                }
-            } else {
-                playerConnection.player.clearVideoTextureView(textureView)
-            }
-        }
-        val surfaceListener = object : TextureView.SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {
-                syncBinding()
-            }
-
-            override fun onSurfaceTextureSizeChanged(surface: android.graphics.SurfaceTexture, width: Int, height: Int) {}
-
-            override fun onSurfaceTextureDestroyed(surface: android.graphics.SurfaceTexture): Boolean {
-                localSurfaceHasFrame = false
-                return true
-            }
-
-            override fun onSurfaceTextureUpdated(surface: android.graphics.SurfaceTexture) {
-                if (!localSurfaceHasFrame) {
-                    localSurfaceHasFrame = true
-                }
-            }
-        }
-        val attachListener = object : android.view.View.OnAttachStateChangeListener {
-            override fun onViewAttachedToWindow(v: android.view.View) {
-                attached = true
-                syncBinding()
-            }
-
-            override fun onViewDetachedFromWindow(v: android.view.View) {
-                attached = false
-                playerConnection.player.clearVideoTextureView(textureView)
-            }
-        }
-        textureView.surfaceTextureListener = surfaceListener
-        textureView.addOnAttachStateChangeListener(attachListener)
-        syncBinding()
-        onDispose {
-            textureView.removeOnAttachStateChangeListener(attachListener)
-            if (textureView.surfaceTextureListener === surfaceListener) {
-                textureView.surfaceTextureListener = null
-            }
-            playerConnection.player.clearVideoTextureView(textureView)
-        }
-    }
+    val activeVideoId = mediaMetadata?.id
 
     val currentPos = sliderPosition ?: position
     val currentCaptionText = remember(parsedLyrics, currentPos, captionsEnabled) {
@@ -453,11 +396,6 @@ fun FullscreenVideoScreen(
             modifier = stageModifier,
             contentAlignment = Alignment.Center,
         ) {
-            AndroidView(
-                factory = { textureView },
-                modifier = Modifier.fillMaxSize(),
-            )
-
             AnimatedVisibility(
                 visible = !effectiveHasVideoFrame || mediaMetadata?.isVideo != true,
                 enter = fadeIn(tween(150)),
@@ -479,6 +417,16 @@ fun FullscreenVideoScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
+            }
+
+            if (isFullscreenActive && mediaMetadata?.isVideo == true && !activeVideoId.isNullOrBlank()) {
+                MusicVideoSurface(
+                    videoId = activeVideoId,
+                    fit = scaleMode == VideoScaleMode.FIT,
+                    priority = 2,
+                    onRenderedChanged = { localSurfaceHasFrame = it },
+                    modifier = Modifier.fillMaxSize(),
+                )
             }
         }
 
@@ -878,6 +826,7 @@ fun FullscreenVideoScreen(
                             }
                             playbackClient?.videoQualityLabel?.let { quality ->
                                 Surface(
+                                    onClick = { if (quality != "Audio fallback") showQualitySheet = true },
                                     color = Color.White.copy(alpha = 0.14f),
                                     border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.2f)),
                                     shape = RoundedCornerShape(6.dp),
@@ -1018,6 +967,10 @@ fun FullscreenVideoScreen(
         PitchTempoDialog(
             onDismiss = { showSpeedDialog = false },
         )
+    }
+
+    if (showQualitySheet) {
+        MusicVideoQualitySheet(onDismiss = { showQualitySheet = false })
     }
 
     if (showQueueSheet) {

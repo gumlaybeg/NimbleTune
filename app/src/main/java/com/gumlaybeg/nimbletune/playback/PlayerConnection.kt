@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,7 +52,7 @@ class PlayerConnection(
         playWhenReady && playbackState != STATE_ENDED
     }.stateIn(scope, SharingStarted.Lazily, player.playWhenReady && player.playbackState != STATE_ENDED)
     val waitingForNetworkConnection: StateFlow<Boolean> = service.waitingForNetworkConnection.asStateFlow()
-    val mediaMetadata = MutableStateFlow(player.currentMetadata)
+    val mediaMetadata = MutableStateFlow(MusicVideoEngine.applyVideoPreference(player.currentMetadata))
     val currentSong = mediaMetadata.flatMapLatest {
         database.song(it?.id)
     }
@@ -101,8 +102,14 @@ class PlayerConnection(
     val playbackParameters = MutableStateFlow(player.playbackParameters)
     val isLoading = MutableStateFlow(player.isLoading)
     val activeAudioFormat = MutableStateFlow(extractAudioFormat(player.currentTracks))
-    val videoSize: StateFlow<VideoSize> = service.videoSize.asStateFlow()
-    val hasRenderedVideoFrame: StateFlow<Boolean> = service.hasRenderedFirstVideoFrame.asStateFlow()
+    val videoSize: StateFlow<VideoSize> = MusicVideoEngine.videoSize
+    val hasRenderedVideoFrame: StateFlow<Boolean> = combine(
+        MusicVideoEngine.shownVideoId,
+        mediaMetadata,
+    ) { shownId, meta ->
+        shownId != null && shownId == meta?.id
+    }.stateIn(scope, SharingStarted.Lazily, false)
+    val videoIsBuffering: StateFlow<Boolean> = MusicVideoEngine.isBuffering
     val crossfadeState: StateFlow<CrossfadeTransitionState> = service.crossfadeState.asStateFlow()
     val autoMixState: StateFlow<AutoMixUiState> = service.autoMixState
     val currentPlaybackClient: StateFlow<PlaybackClientInfo?> = combine(
@@ -122,7 +129,7 @@ class PlayerConnection(
 
         playbackState.value = player.playbackState
         playWhenReady.value = player.playWhenReady
-        mediaMetadata.value = player.currentMetadata
+        mediaMetadata.value = MusicVideoEngine.applyVideoPreference(player.currentMetadata)
         queueTitle.value = service.queueTitle
         queuePlaylistId.value = service.queuePlaylistId
         queueWindows.value = player.getQueueWindows()
@@ -172,7 +179,7 @@ class PlayerConnection(
 
     fun setVideoEnabled(enabled: Boolean) {
         service.setCurrentTrackVideoEnabled(enabled)
-        mediaMetadata.value = player.currentMetadata
+        mediaMetadata.value = MusicVideoEngine.applyVideoPreference(player.currentMetadata)
     }
 
     fun refetchCurrentAudio() {
@@ -200,7 +207,7 @@ class PlayerConnection(
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-        mediaMetadata.value = mediaItem?.metadata
+        mediaMetadata.value = MusicVideoEngine.applyVideoPreference(mediaItem?.metadata)
         currentMediaItemIndex.value = player.currentMediaItemIndex
         currentWindowIndex.value = player.getCurrentQueueIndex()
         playbackParameters.value = player.playbackParameters

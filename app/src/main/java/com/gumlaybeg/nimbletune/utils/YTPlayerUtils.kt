@@ -118,6 +118,31 @@ object YTPlayerUtils {
     private val lastResolvedAudioClient = java.util.concurrent.ConcurrentHashMap<String, String>()
     private val failedVideoClients = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
     private val lastResolvedVideoClient = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val audioUrlOrigin: MutableMap<String, Pair<String, String>> =
+        java.util.Collections.synchronizedMap(
+            object : LinkedHashMap<String, Pair<String, String>>(128, 0.75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, String>>?): Boolean =
+                    size > 120
+            }
+        )
+
+    private val REFUSAL_CODES = setOf(403, 404, 410)
+    private const val PROBE_TIMEOUT_SECONDS = 6L
+    private const val AUTH_BOUNDARY_BYTES = 1024L * 1024L
+    private const val PROBE_READ_BYTES = 16L * 1024L
+    private const val MAX_AUDIO_PROBE_ATTEMPTS = 3
+
+    private enum class AudioProbeVerdict {
+        OK,
+        REFUSED,
+        UNREACHABLE,
+    }
+
+    private val audioProberClient: OkHttpClient by lazy {
+        sharedPlaybackHttpClient.newBuilder()
+            .callTimeout(PROBE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
 
     fun clearCachedVideoStream(videoId: String) {
         cachedOkResponses.remove(videoId)
@@ -131,9 +156,21 @@ object YTPlayerUtils {
             .add(clientName)
     }
 
-    fun markLastVideoClientFailed(videoId: String) {
-        val clientName = lastResolvedVideoClient.remove(videoId) ?: return
+    fun onAudioPlaybackRefused(url: String, responseCode: Int) {
+        if (responseCode !in REFUSAL_CODES) return
+        val host = url.toHttpUrlOrNull()?.host?.lowercase(java.util.Locale.ROOT) ?: return
+        if (!host.endsWith("googlevideo.com")) return
+        val (videoId, clientName) = audioUrlOrigin.remove(url) ?: return
+        DebugLogManager.logWarn(TAG, "[$videoId] Audio URL refused mid-stream (HTTP $responseCode) for $clientName")
         TubeXPlayer.markStreamClientFailed(videoId, clientName)
+        failedAudioClients
+            .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
+            .add(clientName)
+    }
+
+    fun markLastVideoClientFailed(videoId: String) {
+        // Track video failures separately so a bad video stream never benches an audio client.
+        val clientName = lastResolvedVideoClient.remove(videoId) ?: return
         failedVideoClients
             .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
             .add(clientName)
@@ -146,6 +183,7 @@ object YTPlayerUtils {
             lastResolvedAudioClient.clear()
             failedVideoClients.clear()
             lastResolvedVideoClient.clear()
+            audioUrlOrigin.clear()
         } else {
             failedAudioClients.remove(videoId)
             lastResolvedAudioClient.remove(videoId)
@@ -469,20 +507,74 @@ object YTPlayerUtils {
             }
         }
 
-        val tubexResult = TubeXPlayer.playerResponseForPlayback(
-            videoId = videoId,
-            playlistId = playlistId,
-            audioQuality = audioQuality,
-            connectivityManager = connectivityManager,
-            allowBoundedRange = false,
-        )
-        tubexResult.getOrNull()?.let { tubexData ->
+        var tubexError: Throwable? = null
+        var unreachableFallback: TubeXPlayer.PlaybackData? = null
+        var refreshedCipher = false
+
+        for (attempt in 0 until MAX_AUDIO_PROBE_ATTEMPTS) {
+            val tubexResult = TubeXPlayer.playerResponseForPlayback(
+                videoId = videoId,
+                playlistId = playlistId,
+                audioQuality = audioQuality,
+                connectivityManager = connectivityManager,
+                allowBoundedRange = false,
+            )
+            val tubexData = tubexResult.getOrNull()
+            if (tubexData == null) {
+                tubexError = tubexResult.exceptionOrNull()
+                break
+            }
+
+            val verdict = probeAudioStream(tubexData.streamUrl, tubexData.streamHeaders)
+            if (verdict == AudioProbeVerdict.OK) {
+                val resolvedYtClient = clientForStreamName(tubexData.streamClient)
+                trackUrlClientHint(tubexData.streamUrl, resolvedYtClient)
+                lastResolvedAudioClient[videoId] = tubexData.streamClient
+                audioUrlOrigin[tubexData.streamUrl] = videoId to tubexData.streamClient
+                DebugLogManager.logInfo(
+                    TAG,
+                    "[$videoId] Resolved verified audio (${tubexData.format.mimeType.substringBefore(';')}, itag=${tubexData.format.itag}) via tubex/${tubexData.streamClient} (attempt ${attempt + 1})"
+                )
+                return@runCatching PlaybackData(
+                    audioConfig = tubexData.audioConfig,
+                    videoDetails = tubexData.videoDetails,
+                    playbackTracking = tubexData.playbackTracking,
+                    format = tubexData.format,
+                    streamUrl = tubexData.streamUrl,
+                    streamExpiresInSeconds = tubexData.streamExpiresInSeconds,
+                    client = resolvedYtClient,
+                    streamHeaders = tubexData.streamHeaders,
+                    requireBoundedRange = tubexData.requireBoundedRange,
+                    rangeChunkSizeBytes = tubexData.rangeChunkSizeBytes,
+                    useRangeChunks = tubexData.useRangeChunks,
+                )
+            }
+
+            DebugLogManager.logWarn(
+                TAG,
+                "[$videoId] Probe $verdict for tubex/${tubexData.streamClient} (attempt ${attempt + 1}/$MAX_AUDIO_PROBE_ATTEMPTS)"
+            )
+            if (verdict == AudioProbeVerdict.UNREACHABLE && unreachableFallback == null) {
+                unreachableFallback = tubexData
+            }
+            TubeXPlayer.markStreamClientFailed(videoId, tubexData.streamClient)
+            failedAudioClients
+                .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
+                .add(tubexData.streamClient)
+            if (verdict == AudioProbeVerdict.REFUSED && !refreshedCipher) {
+                refreshedCipher = true
+                TubeXPlayer.refreshAfterStreamRejection()
+            }
+        }
+
+        unreachableFallback?.let { tubexData ->
             val resolvedYtClient = clientForStreamName(tubexData.streamClient)
             trackUrlClientHint(tubexData.streamUrl, resolvedYtClient)
             lastResolvedAudioClient[videoId] = tubexData.streamClient
-            DebugLogManager.logInfo(
+            audioUrlOrigin[tubexData.streamUrl] = videoId to tubexData.streamClient
+            DebugLogManager.logWarn(
                 TAG,
-                "[$videoId] Resolved audio (${tubexData.format.mimeType.substringBefore(';')}, itag=${tubexData.format.itag}) via tubex/${tubexData.streamClient}"
+                "[$videoId] Falling back to unverified tubex/${tubexData.streamClient} stream after probe timeout"
             )
             return@runCatching PlaybackData(
                 audioConfig = tubexData.audioConfig,
@@ -499,10 +591,9 @@ object YTPlayerUtils {
             )
         }
 
-        val tubexError = tubexResult.exceptionOrNull()
         DebugLogManager.logWarn(
             TAG,
-            "[$videoId] tubex audio extraction failed (${tubexError?.message ?: "unknown"})"
+            "[$videoId] tubex audio extraction failed (${tubexError?.message ?: "all probed clients refused"})"
         )
 
         if (allowFallback) {
@@ -791,6 +882,57 @@ object YTPlayerUtils {
             }
             val fpsScore = (format.fps ?: 30) * 1_000L
             codecScore + heightScore + fpsScore + (format.bitrate / 1000L)
+        }
+    }
+
+    private fun probeAudioStream(
+        url: String,
+        explicitHeaders: Map<String, String> = emptyMap(),
+    ): AudioProbeVerdict {
+        val parsed = url.toHttpUrlOrNull() ?: return AudioProbeVerdict.REFUSED
+        val length = parsed.queryParameter("clen")?.toLongOrNull()
+        val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) {
+            AUTH_BOUNDARY_BYTES
+        } else {
+            0L
+        }
+        val window = TubeXPlayer.rangeBytesFor(url)
+        val range = when {
+            window != Long.MAX_VALUE -> "bytes=$start-${minOf(start + window, length ?: Long.MAX_VALUE) - 1}"
+            length != null -> "bytes=$start-${length - 1}"
+            else -> "bytes=$start-"
+        }
+        val headers = explicitHeaders.ifEmpty { headersForStreamUrl(url) }
+        val builder = okhttp3.Request.Builder()
+            .url(url)
+            .header("Range", range)
+        headers.forEach { (name, value) ->
+            if (!name.equals("Range", ignoreCase = true)) {
+                builder.header(name, value)
+            }
+        }
+        if (headers.keys.none { it.equals("Accept-Encoding", ignoreCase = true) }) {
+            builder.header("Accept-Encoding", "identity")
+        }
+        val expectedMin = if (length != null && start < length) {
+            minOf(PROBE_READ_BYTES, length - start)
+        } else {
+            PROBE_READ_BYTES
+        }
+        return try {
+            audioProberClient.newCall(builder.build()).execute().use { response ->
+                val contentType = response.header("Content-Type")?.lowercase(java.util.Locale.ROOT)
+                when {
+                    response.code in REFUSAL_CODES -> AudioProbeVerdict.REFUSED
+                    response.code !in 200..299 && response.code != 416 -> AudioProbeVerdict.UNREACHABLE
+                    contentType?.startsWith("audio/") != true -> AudioProbeVerdict.REFUSED
+                    response.body?.source()?.request(expectedMin) != true -> AudioProbeVerdict.UNREACHABLE
+                    else -> AudioProbeVerdict.OK
+                }
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Audio probe failed: ${e.message}")
+            AudioProbeVerdict.UNREACHABLE
         }
     }
 

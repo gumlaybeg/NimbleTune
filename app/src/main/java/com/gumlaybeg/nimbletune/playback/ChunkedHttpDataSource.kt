@@ -3,233 +3,169 @@ package com.gumlaybeg.nimbletune.playback
 import android.net.Uri
 import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.BaseDataSource
 import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
-import androidx.media3.datasource.HttpUtil
-import kotlin.math.min
+import androidx.media3.datasource.TransferListener
+import com.gumlaybeg.nimbletune.utils.DebugLogManager
+import com.gumlaybeg.nimbletune.utils.TubeXPlayer
+import java.io.InterruptedIOException
 
 /**
- * Splits large HTTP GET transfers into bounded byte-range requests (e.g. 2 MB chunks)
- * while presenting the true full content length to ExoPlayer extractors.
+ * Fetches progressive streams as a sequence of bounded byte-range requests instead of
+ * one open-ended GET.
  *
- * This avoids YouTube CDN un-ranged stream throttling without causing premature EOF
- * or malformed container errors in ProgressiveMediaPeriod.
+ * googlevideo throttles unbounded GETs to roughly playback speed (~15 KB/s), which keeps
+ * audio and video stuck buffering with no spare bandwidth to catch up. Bounded ranges are
+ * served at line rate, and capping each range via [TubeXPlayer.rangeBytesFor] respects
+ * stricter client limits (512 KiB for ANDROID_VR / TVHTML5_SIMPLY*, 1 MiB otherwise).
  */
 @UnstableApi
 class ChunkedHttpDataSource(
-    private val upstreamFactory: HttpDataSource.Factory,
+    private val upstream: DataSource,
     private val chunkSize: Long = DEFAULT_CHUNK_SIZE,
-) : BaseDataSource(/* isNetwork = */ true) {
+    private val onRefused: ((url: String, responseCode: Int) -> Unit)? = null,
+) : DataSource {
 
     class Factory(
-        private val upstreamFactory: HttpDataSource.Factory,
+        private val upstreamFactory: DataSource.Factory,
         private val chunkSize: Long = DEFAULT_CHUNK_SIZE,
+        private val onRefused: ((url: String, responseCode: Int) -> Unit)? = null,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            ChunkedHttpDataSource(upstreamFactory, chunkSize)
+            ChunkedHttpDataSource(
+                upstream = upstreamFactory.createDataSource(),
+                chunkSize = chunkSize,
+                onRefused = onRefused,
+            )
     }
 
-    private var upstream: HttpDataSource? = null
-    private var baseDataSpec: DataSpec? = null
-    private var opened = false
-    private var chunkedTransfer = false
-    private var currentPosition = 0L
-    private var currentChunkRead = 0L
-    private var currentChunkTarget = C.LENGTH_UNSET.toLong()
-    private var totalBytesRemaining = C.LENGTH_UNSET.toLong()
+    private var baseSpec: DataSpec? = null
+    private var position = 0L
+    private var bytesRemaining = 0L
+    private var chunkRemaining = 0L
+    private var chunkOpen = false
+    private var rangeBytes = chunkSize
+    private var passthrough = false
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        upstream.addTransferListener(transferListener)
+    }
 
     override fun open(dataSpec: DataSpec): Long {
-        baseDataSpec = dataSpec
-        currentPosition = dataSpec.position
-        currentChunkRead = 0L
-        currentChunkTarget = C.LENGTH_UNSET.toLong()
-        totalBytesRemaining = dataSpec.length
+        baseSpec = dataSpec
+        position = dataSpec.position
 
-        transferInitializing(dataSpec)
-
-        if (dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET) {
-            val ds = upstreamFactory.createDataSource()
-            upstream = ds
-            chunkedTransfer = false
-            val len = try {
-                ds.open(dataSpec)
-            } catch (t: Throwable) {
-                closeUpstreamQuietly()
-                throw t
-            }
-            totalBytesRemaining = len
-            opened = true
-            transferStarted(dataSpec)
-            return len
-        }
-
-        val requestedTotal = dataSpec.length
-        val firstChunkLength = if (requestedTotal != C.LENGTH_UNSET.toLong()) {
-            min(requestedTotal, chunkSize)
-        } else {
-            chunkSize
-        }
-
-        val openedChunkLen = try {
-            openChunk(dataSpec, currentPosition, firstChunkLength)
-        } catch (t: Throwable) {
-            closeUpstreamQuietly()
-            throw t
-        }
-
-        val headers = upstream?.responseHeaders.orEmpty()
-        val contentRange = headers.entries
-            .firstOrNull { it.key.equals("Content-Range", ignoreCase = true) }
-            ?.value
-            ?.firstOrNull()
-        val contentLengthHeader = headers.entries
-            .firstOrNull { it.key.equals("Content-Length", ignoreCase = true) }
-            ?.value
-            ?.firstOrNull()
-
-        if (!contentRange.isNullOrBlank()) {
-            chunkedTransfer = true
-            val documentSize = HttpUtil.getDocumentSize(contentRange)
-            totalBytesRemaining = when {
-                documentSize != C.LENGTH_UNSET.toLong() -> {
-                    val availableFromPos = (documentSize - dataSpec.position).coerceAtLeast(0L)
-                    if (requestedTotal != C.LENGTH_UNSET.toLong()) {
-                        min(requestedTotal, availableFromPos)
-                    } else {
-                        availableFromPos
-                    }
+        val total = dataSpec.uri.getQueryParameter("clen")?.toLongOrNull()
+        if (total == null || dataSpec.httpMethod != DataSpec.HTTP_METHOD_GET) {
+            passthrough = true
+            chunkOpen = true
+            return try {
+                upstream.open(dataSpec)
+            } catch (e: Exception) {
+                chunkOpen = false
+                if (e !is InterruptedIOException) {
+                    val who = dataSpec.uri.host ?: dataSpec.uri.toString().take(120)
+                    DebugLogManager.logWarn(TAG, "$who refused stream open: ${e.message}")
+                    reportRefusal(dataSpec, e)
                 }
-                openedChunkLen != C.LENGTH_UNSET.toLong() && openedChunkLen < firstChunkLength -> {
-                    openedChunkLen
-                }
-                else -> requestedTotal
-            }
-        } else {
-            // Server ignored Range and returned a single full response; stream without re-opening chunks.
-            chunkedTransfer = false
-            currentChunkTarget = C.LENGTH_UNSET.toLong()
-            val fullLen = HttpUtil.getContentLength(contentLengthHeader, contentRange)
-            totalBytesRemaining = when {
-                openedChunkLen != C.LENGTH_UNSET.toLong() -> openedChunkLen
-                fullLen != C.LENGTH_UNSET.toLong() -> fullLen
-                else -> requestedTotal
+                throw e
             }
         }
 
-        opened = true
-        transferStarted(dataSpec)
-        return totalBytesRemaining
+        passthrough = false
+        val end = if (dataSpec.length == C.LENGTH_UNSET.toLong()) {
+            total
+        } else {
+            minOf(total, position + dataSpec.length)
+        }
+        bytesRemaining = (end - position).coerceAtLeast(0L)
+        rangeBytes = minOf(chunkSize, TubeXPlayer.rangeBytesFor(dataSpec.uri.toString()))
+        if (bytesRemaining > 0L) {
+            openChunk()
+        }
+        return bytesRemaining
+    }
+
+    private fun openChunk() {
+        val length = minOf(rangeBytes, bytesRemaining)
+        val spec = requireNotNull(baseSpec).buildUpon()
+            .setPosition(position)
+            .setLength(length)
+            .build()
+        try {
+            upstream.open(spec)
+        } catch (e: Exception) {
+            chunkOpen = false
+            if (e !is InterruptedIOException) {
+                val clientParam = spec.uri.getQueryParameter("c")
+                DebugLogManager.logWarn(
+                    TAG,
+                    "range $position-${position + length - 1} refused for $clientParam: ${e.message}",
+                )
+                reportRefusal(spec, e)
+            }
+            throw e
+        }
+        chunkRemaining = length
+        chunkOpen = true
+    }
+
+    private fun reportRefusal(spec: DataSpec, e: Exception) {
+        if (e is HttpDataSource.InvalidResponseCodeException) {
+            val code = e.responseCode
+            if (code == 403 || code == 404 || code == 410) {
+                onRefused?.invoke(spec.uri.toString(), code)
+            }
+        }
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
         if (length == 0) return 0
-        if (totalBytesRemaining == 0L) return C.RESULT_END_OF_INPUT
+        if (passthrough) return upstream.read(buffer, offset, length)
+        if (bytesRemaining == 0L) return C.RESULT_END_OF_INPUT
 
-        while (true) {
-            val ds = upstream ?: return C.RESULT_END_OF_INPUT
-            val maxRead = if (totalBytesRemaining != C.LENGTH_UNSET.toLong()) {
-                min(length.toLong(), totalBytesRemaining).toInt()
-            } else {
-                length
+        repeat(MAX_EMPTY_RANGES) {
+            if (chunkRemaining == 0L) {
+                closeChunk()
+                openChunk()
             }
-            if (maxRead <= 0) {
-                totalBytesRemaining = 0L
-                return C.RESULT_END_OF_INPUT
+            val read = upstream.read(buffer, offset, minOf(length.toLong(), chunkRemaining).toInt())
+            if (read != C.RESULT_END_OF_INPUT) {
+                position += read
+                chunkRemaining -= read
+                bytesRemaining -= read
+                return read
             }
-
-            val bytesRead = ds.read(buffer, offset, maxRead)
-            if (bytesRead > 0) {
-                currentPosition += bytesRead
-                currentChunkRead += bytesRead
-                if (totalBytesRemaining != C.LENGTH_UNSET.toLong()) {
-                    totalBytesRemaining -= bytesRead
-                }
-                bytesTransferred(bytesRead)
-                return bytesRead
-            }
-
-            // Reached end of current upstream stream
-            if (!chunkedTransfer ||
-                totalBytesRemaining == 0L ||
-                currentChunkTarget == C.LENGTH_UNSET.toLong() ||
-                currentChunkRead < currentChunkTarget
-            ) {
-                totalBytesRemaining = 0L
-                return C.RESULT_END_OF_INPUT
-            }
-
-            // Current chunk finished cleanly; open next bounded range chunk
-            val spec = baseDataSpec ?: return C.RESULT_END_OF_INPUT
-            closeUpstreamQuietly()
-            val nextChunkLength = if (totalBytesRemaining != C.LENGTH_UNSET.toLong()) {
-                min(totalBytesRemaining, chunkSize)
-            } else {
-                chunkSize
-            }
-            if (nextChunkLength <= 0L) {
-                totalBytesRemaining = 0L
-                return C.RESULT_END_OF_INPUT
-            }
-
-            val nextOpened = try {
-                openChunk(spec, currentPosition, nextChunkLength)
-            } catch (e: HttpDataSource.InvalidResponseCodeException) {
-                if (e.responseCode == 416) {
-                    closeUpstreamQuietly()
-                    totalBytesRemaining = 0L
-                    return C.RESULT_END_OF_INPUT
-                }
-                throw e
-            }
-            if (nextOpened == 0L) {
-                closeUpstreamQuietly()
-                totalBytesRemaining = 0L
-                return C.RESULT_END_OF_INPUT
-            }
+            chunkRemaining = 0L
         }
+        return C.RESULT_END_OF_INPUT
     }
 
-    private fun openChunk(baseSpec: DataSpec, position: Long, length: Long): Long {
-        val ds = upstreamFactory.createDataSource()
-        upstream = ds
-        currentChunkRead = 0L
-        val chunkSpec = baseSpec.buildUpon()
-            .setPosition(position)
-            .setLength(length)
-            .build()
-        val openedLen = ds.open(chunkSpec)
-        currentChunkTarget = if (openedLen != C.LENGTH_UNSET.toLong() && openedLen > 0L) openedLen else length
-        return openedLen
-    }
-
-    private fun closeUpstreamQuietly() {
-        val ds = upstream
-        upstream = null
-        if (ds != null) {
+    private fun closeChunk() {
+        if (chunkOpen) {
             try {
-                ds.close()
-            } catch (_: Throwable) {
+                upstream.close()
+            } catch (_: Exception) {
             }
+            chunkOpen = false
         }
     }
 
-    override fun getUri(): Uri? = upstream?.uri ?: baseDataSpec?.uri
+    override fun getUri(): Uri? = upstream.uri ?: baseSpec?.uri
 
-    override fun getResponseHeaders(): Map<String, List<String>> =
-        upstream?.responseHeaders.orEmpty()
+    override fun getResponseHeaders(): Map<String, List<String>> = upstream.responseHeaders
 
     override fun close() {
-        baseDataSpec = null
-        closeUpstreamQuietly()
-        if (opened) {
-            opened = false
-            transferEnded()
-        }
+        closeChunk()
+        baseSpec = null
+        bytesRemaining = 0L
+        chunkRemaining = 0L
     }
 
     companion object {
-        const val DEFAULT_CHUNK_SIZE = 2 * 1024 * 1024L
+        private const val TAG = "ChunkedHttpDataSource"
+        const val DEFAULT_CHUNK_SIZE = 1024L * 1024L
+        private const val MAX_EMPTY_RANGES = 3
     }
 }

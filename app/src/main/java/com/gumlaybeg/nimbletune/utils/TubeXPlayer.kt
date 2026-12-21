@@ -165,6 +165,33 @@ object TubeXPlayer {
 
     fun getHeadersForUrl(url: String): Map<String, String>? = urlHeadersCache[url]
 
+    /**
+     * Largest single byte-range googlevideo reliably serves for the client baked into [url].
+     * ANDROID_VR and TVHTML5_SIMPLY* cap out at 512 KiB; other googlevideo URLs use 1 MiB.
+     */
+    fun rangeBytesFor(url: String): Long {
+        val parsed = try {
+            URI(url)
+        } catch (_: Exception) {
+            return Long.MAX_VALUE
+        }
+        val host = parsed.host?.lowercase(java.util.Locale.ROOT) ?: return Long.MAX_VALUE
+        if (!host.endsWith("googlevideo.com")) return Long.MAX_VALUE
+        val clientParam = parsed.rawQuery
+            ?.split('&')
+            ?.firstOrNull { it.startsWith("c=") }
+            ?.substringAfter('=')
+            ?.uppercase(java.util.Locale.ROOT)
+        return if (clientParam == "ANDROID_VR" || clientParam?.startsWith("TVHTML5_SIMPLY") == true) {
+            NARROW_RANGE_BYTES
+        } else {
+            STANDARD_RANGE_BYTES
+        }
+    }
+
+    private const val STANDARD_RANGE_BYTES = 1024L * 1024L
+    private const val NARROW_RANGE_BYTES = 512L * 1024L
+
     private fun trackUrlHeaders(url: String, headers: Map<String, String>) {
         if (headers.isNotEmpty()) {
             urlHeadersCache[url] = headers
