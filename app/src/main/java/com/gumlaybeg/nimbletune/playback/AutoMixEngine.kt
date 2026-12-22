@@ -864,9 +864,9 @@ object AutoMixEngine {
                 outBpm / (inBpm * 0.5f),
             )
             val bestRatio = candidates.minByOrNull { abs(it - 1f) } ?: 1f
-            // Match smoothly within DJ range (+/- 8%) when BPMs are reasonably close.
-            if (bestRatio in 0.85f..1.18f) {
-                speedMultiplier = bestRatio.coerceIn(0.92f, 1.08f)
+            // keep dj tempo matching gentle (+/- 6%) instead of yeeting the song into chipmunk mode
+            if (bestRatio in 0.88f..1.14f) {
+                speedMultiplier = bestRatio.coerceIn(0.94f, 1.06f)
             } else {
                 bpmNote = "BPM gap too large (${outBpm.roundToInt()} vs ${inBpm.roundToInt()})"
             }

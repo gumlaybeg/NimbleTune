@@ -2199,7 +2199,7 @@ class MusicService : MediaLibraryService(),
         if (autoMixPlan.hasAdjustment) {
             secPlayer.skipSilenceEnabled = false
         }
-        applyAutoMixPlaybackParams(secPlayer, entryParams)
+        applyAutoMixPlaybackParams(secPlayer, entryParams, label = "auto-entry")
         secPlayer.prepare()
         secPlayer.playWhenReady = true
 
@@ -2621,32 +2621,38 @@ class MusicService : MediaLibraryService(),
             saveQueueToDisk()
         }
 
-        // Smoothly glide Auto-Mix speed/pitch back to the user's base parameters directly on the promoted player.
-        // We keep the UI graph buttery at 24 ticks while throttling actual SonicAudioProcessor writes to
-        // a few widely spaced checkpoints so Media3 doesn't choke right at the 1.0x finish line.
+        // Gradually glide Auto-Mix speed/pitch back to the user's base parameters on the promoted player.
+        // Instead of slamming SonicAudioProcessor with 2-3 huge jumps over 3s, scale the ramp duration
+        // to the actual delta (7-14s) with a smooth cosine ease-in-out curve and tiny capped micro-steps.
         autoMixPositionWatchdogJob?.cancel()
         autoMixPositionWatchdogJob = null
         if (autoMixPlan.hasAdjustment && !player.isReleased) {
             val promotedPlayer = player
             val finalBaseParams = safePlaybackParams(baseParams.speed, baseParams.pitch)
-            val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
-            val baseStForGraph = (12.0 * kotlin.math.ln(finalBaseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+            val totalSpeedDelta = kotlin.math.abs(finalBaseParams.speed - entryParams.speed)
+            val totalPitchDelta = kotlin.math.abs(finalBaseParams.pitch - entryParams.pitch)
+            val maxDelta = maxOf(totalSpeedDelta, totalPitchDelta)
+            // scale ramp length to how big the shift actually is so steep shifts stop choking sonic
+            val restoreDurationMs = ((maxDelta / 0.010f) * 800f).toLong().coerceIn(7_000L, 14_000L)
+            val tickMs = 200L
+            val visualSteps = (restoreDurationMs / tickMs).toInt().coerceIn(35, 70)
             DebugLogManager.logInfo(
                 "AutoMix",
-                "Starting restore on [${incomingId ?: "?"}] (${incomingMeta?.title ?: "?"}): " +
+                "Starting gradual restore on [${incomingId ?: "?"}] (${incomingMeta?.title ?: "?"}): " +
                     "entry=${"%.3f".format(entryParams.speed)}/${"%.3f".format(entryParams.pitch)} -> " +
                     "base=${"%.3f".format(finalBaseParams.speed)}/${"%.3f".format(finalBaseParams.pitch)} " +
+                    "duration=${restoreDurationMs}ms steps=$visualSteps " +
                     "pos=${promotedPlayer.currentPosition}ms state=${playerStateName(promotedPlayer.playbackState)} " +
                     "playWhenReady=${promotedPlayer.playWhenReady}"
             )
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = scope.launch {
-                val visualSteps = 24
-                val tickMs = 125L
-                // wait a moment after player swap before poking sonic again
-                val settleDelayMs = 350L
-                val minAudioWriteGapMs = 850L
-                val audioDeltaThreshold = 0.025f
+                // brief breath after player swap, then feather smoothly every ~400ms in tiny <=1% steps
+                val settleDelayMs = 400L
+                val minAudioWriteGapMs = 380L
+                val maxSpeedStep = 0.010f
+                val maxPitchStep = 0.010f
+                val minAudioWriteDelta = 0.003f
                 var lastAppliedSpeed = entryParams.speed
                 var lastAppliedPitch = entryParams.pitch
                 var lastApplyTimeMs = SystemClock.elapsedRealtime() + settleDelayMs
@@ -2722,21 +2728,27 @@ class MusicService : MediaLibraryService(),
                             }
                         }
 
-                        val frac = s.toFloat() / visualSteps.toFloat()
-                        val rawSpeed = (entryParams.speed + (finalBaseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
-                        val rawPitch = (entryParams.pitch + (finalBaseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
-                        val nearBase = s == visualSteps || (
-                            kotlin.math.abs(rawSpeed - finalBaseParams.speed) <= 0.005f &&
-                                kotlin.math.abs(rawPitch - finalBaseParams.pitch) <= 0.005f
-                            )
-                        val targetSpeed = if (nearBase) finalBaseParams.speed else rawSpeed
-                        val targetPitch = if (nearBase) finalBaseParams.pitch else rawPitch
-                        // cap intermediate writes so sonic isn't thrashing right before returning to 1.0x
-                        val allowIntermediate = audioWritesCount < 2 &&
+                        val linearFrac = s.toFloat() / visualSteps.toFloat()
+                        // cosine ease-in-out so the glide starts soft and feathers gently into 1.0x
+                        val frac = (0.5 - 0.5 * kotlin.math.cos(Math.PI * linearFrac.toDouble())).toFloat()
+                        val desiredSpeed = (entryParams.speed + (finalBaseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
+                        val desiredPitch = (entryParams.pitch + (finalBaseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
+                        // clamp each individual sonic jump so even steep shifts step gently
+                        val steppedSpeed = lastAppliedSpeed + (desiredSpeed - lastAppliedSpeed).coerceIn(-maxSpeedStep, maxSpeedStep)
+                        val steppedPitch = lastAppliedPitch + (desiredPitch - lastAppliedPitch).coerceIn(-maxPitchStep, maxPitchStep)
+                        val remainingSpeedAfterStep = kotlin.math.abs(steppedSpeed - finalBaseParams.speed)
+                        val remainingPitchAfterStep = kotlin.math.abs(steppedPitch - finalBaseParams.pitch)
+                        val nearBase = s == visualSteps && remainingSpeedAfterStep <= maxSpeedStep && remainingPitchAfterStep <= maxPitchStep ||
+                            (remainingSpeedAfterStep <= 0.004f && remainingPitchAfterStep <= 0.004f)
+                        val targetSpeed = if (nearBase) finalBaseParams.speed else steppedSpeed
+                        val targetPitch = if (nearBase) finalBaseParams.pitch else steppedPitch
+                        val deltaFromApplied = maxOf(
+                            kotlin.math.abs(targetSpeed - lastAppliedSpeed),
+                            kotlin.math.abs(targetPitch - lastAppliedPitch),
+                        )
+                        val shouldApplyAudio = !restoredFinalParams &&
                             nowMs - lastApplyTimeMs >= minAudioWriteGapMs &&
-                            (kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= audioDeltaThreshold ||
-                                kotlin.math.abs(targetPitch - lastAppliedPitch) >= audioDeltaThreshold)
-                        val shouldApplyAudio = !restoredFinalParams && (nearBase || allowIntermediate)
+                            (nearBase || deltaFromApplied >= minAudioWriteDelta)
                         if (shouldApplyAudio) {
                             val nextParams = if (nearBase) {
                                 finalBaseParams
@@ -2746,7 +2758,7 @@ class MusicService : MediaLibraryService(),
                             applyAutoMixPlaybackParams(
                                 promotedPlayer,
                                 nextParams,
-                                label = if (nearBase) "final-step-$s" else "step-$s",
+                                label = if (nearBase) "final-step-$s" else "step-$s/$visualSteps",
                             )
                             audioWritesCount++
                             lastAppliedSpeed = nextParams.speed
@@ -2757,17 +2769,19 @@ class MusicService : MediaLibraryService(),
                                 scheduleAutoMixStallWatchdog(promotedPlayer, incomingId)
                             }
                         }
-                        val interpSt = entryStForGraph + (baseStForGraph - entryStForGraph) * frac
-                        val interpBpm = autoMixPlan.targetBpm?.let { it * targetSpeed }
-                            ?: autoMixPlan.sourceBpm?.let { it * targetSpeed }
-                        val totalProgress = (0.45f + frac * 0.55f).coerceIn(0.45f, 1f)
+                        val graphSpeed = if (restoredFinalParams) finalBaseParams.speed else lastAppliedSpeed
+                        val graphPitch = if (restoredFinalParams) finalBaseParams.pitch else lastAppliedPitch
+                        val interpSt = (12.0 * kotlin.math.ln(graphPitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+                        val interpBpm = autoMixPlan.targetBpm?.let { it * graphSpeed }
+                            ?: autoMixPlan.sourceBpm?.let { it * graphSpeed }
+                        val totalProgress = (0.45f + linearFrac * 0.55f).coerceIn(0.45f, 1f)
                         AutoMixEngine.updateUiState {
                             it.copy(
-                                isTransitionActive = s < visualSteps,
+                                isTransitionActive = s < visualSteps || !restoredFinalParams,
                                 liveProgress = totalProgress,
-                                livePhase = if (s < visualSteps) "Restore" else "Synced",
+                                livePhase = if (!restoredFinalParams) "Restore" else "Synced",
                                 livePitchSemitones = interpSt,
-                                liveSpeedMultiplier = targetSpeed,
+                                liveSpeedMultiplier = graphSpeed,
                                 liveBpm = interpBpm,
                             )
                         }
@@ -2776,8 +2790,8 @@ class MusicService : MediaLibraryService(),
                                 progress = totalProgress,
                                 bpm = interpBpm,
                                 pitchSemitones = interpSt,
-                                speedMultiplier = targetSpeed,
-                                phase = if (s < visualSteps) "Restore" else "Synced",
+                                speedMultiplier = graphSpeed,
+                                phase = if (!restoredFinalParams) "Restore" else "Synced",
                             ),
                             reset = false,
                         )
@@ -2785,12 +2799,47 @@ class MusicService : MediaLibraryService(),
                             delay(tickMs)
                         }
                     }
+                    // if the capped micro-step loop still hasn't quite kissed 1.0x, finish gently with small steps
+                    var tailStep = 0
+                    while (
+                        !restoredFinalParams &&
+                        exitReason == "completed" &&
+                        isActive &&
+                        this@MusicService.player === promotedPlayer &&
+                        !promotedPlayer.isReleased &&
+                        promotedPlayer.currentMediaItem?.mediaId == incomingId &&
+                        promotedPlayer.playbackState != STATE_IDLE &&
+                        promotedPlayer.playbackState != Player.STATE_ENDED &&
+                        tailStep < 16
+                    ) {
+                        tailStep++
+                        val nextSpeed = lastAppliedSpeed + (finalBaseParams.speed - lastAppliedSpeed).coerceIn(-maxSpeedStep, maxSpeedStep)
+                        val nextPitch = lastAppliedPitch + (finalBaseParams.pitch - lastAppliedPitch).coerceIn(-maxPitchStep, maxPitchStep)
+                        val atBase = kotlin.math.abs(nextSpeed - finalBaseParams.speed) <= 0.004f &&
+                            kotlin.math.abs(nextPitch - finalBaseParams.pitch) <= 0.004f
+                        val nextParams = if (atBase) finalBaseParams else safePlaybackParams(nextSpeed, nextPitch)
+                        applyAutoMixPlaybackParams(
+                            promotedPlayer,
+                            nextParams,
+                            label = if (atBase) "tail-final-$tailStep" else "tail-$tailStep",
+                        )
+                        audioWritesCount++
+                        lastAppliedSpeed = nextParams.speed
+                        lastAppliedPitch = nextParams.pitch
+                        if (atBase) {
+                            restoredFinalParams = true
+                            scheduleAutoMixStallWatchdog(promotedPlayer, incomingId)
+                            break
+                        }
+                        delay(minAudioWriteGapMs)
+                    }
                     if (!restoredFinalParams && exitReason == "completed") {
                         DebugLogManager.logWarn(
                             "AutoMix",
-                            "Restore loop ended on [${incomingId ?: "?"}] without applying final base params; forcing snap"
+                            "Restore tail ended on [${incomingId ?: "?"}] without reaching base params; forcing snap"
                         )
                         applyAutoMixPlaybackParams(promotedPlayer, finalBaseParams, label = "fallback-final")
+                        restoredFinalParams = true
                         scheduleAutoMixStallWatchdog(promotedPlayer, incomingId)
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
