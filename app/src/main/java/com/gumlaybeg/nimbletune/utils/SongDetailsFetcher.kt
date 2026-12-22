@@ -124,7 +124,7 @@ object SongDetailsFetcher {
         val description: String?,
     )
 
-    private data class ParsedCredits(
+    internal data class ParsedCredits(
         val releaseDate: String? = null,
         val albumName: String? = null,
         val label: String? = null,
