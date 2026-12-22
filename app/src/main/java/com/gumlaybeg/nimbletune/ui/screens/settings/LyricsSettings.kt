@@ -830,7 +830,7 @@ private fun LyricsLivePreviewCard(
 ) {
     val fontFamily = remember(lyricsFont) { lyricsFontFamily(lyricsFont) }
     val previewSize = remember(fontSizeSp) {
-        13f + ((fontSizeSp.coerceIn(14, 34) - 14) / 20f) * 4f
+        fontSizeSp.coerceIn(12, 40).toFloat()
     }
     val letterSpacing = remember(lyricsFont, previewSize) {
         if (lyricsFont == LyricsFont.INTER) sfProLetterSpacing(previewSize) else TextUnit.Unspecified

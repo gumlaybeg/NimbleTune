@@ -391,7 +391,7 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="export_quality_original">Original / Best</string>
     <string name="export_quality_original_desc">Highest available bitrate &amp; fidelity</string>
     <string name="export_quality_high">High</string>
-    <string name="export_quality_high_desc">High bitrate (~256 kbps)</string>
+    <string name="export_quality_high_desc">Best standard bitrate available</string>
     <string name="export_quality_medium">Medium</string>
     <string name="export_quality_medium_desc">Balanced size &amp; quality (~128 kbps)</string>
     <string name="export_quality_low">Compact</string>

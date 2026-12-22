@@ -6,9 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
@@ -365,6 +367,7 @@ fun LocalPlaylistScreen(
     }
 
     val fresnelColors = FresnelTheme.colors
+    val awareInsets = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues()
 
     Box(
         modifier = Modifier
@@ -373,7 +376,7 @@ fun LocalPlaylistScreen(
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.union(WindowInsets.ime).asPaddingValues(),
+            contentPadding = PaddingValues(bottom = awareInsets.calculateBottomPadding()),
             modifier = Modifier.fillMaxSize()
         ) {
             playlist?.let { playlist ->
@@ -382,7 +385,9 @@ fun LocalPlaylistScreen(
                         EmptyPlaceholder(
                             icon = R.drawable.music_note_2_linear,
                             text = stringResource(R.string.playlist_is_empty),
-                            modifier = Modifier.animateItem()
+                            modifier = Modifier
+                                .padding(top = awareInsets.calculateTopPadding())
+                                .animateItem()
                         )
                     }
                 } else {
@@ -397,6 +402,7 @@ fun LocalPlaylistScreen(
                             onShowEditDialog = { showEditDialog = true },
                             onShowRemoveDownloadDialog = { showRemoveDownloadDialog = true },
                             snackbarHostState = snackbarHostState,
+                            topPadding = awareInsets.calculateTopPadding(),
                             modifier = Modifier // .animateItem()
                         )
                     }
@@ -544,6 +550,7 @@ fun LocalPlaylistHeader(
     onShowEditDialog: () -> Unit,
     onShowRemoveDownloadDialog: () -> Unit,
     snackbarHostState: SnackbarHostState,
+    topPadding: Dp = 0.dp,
     modifier: Modifier,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
@@ -598,7 +605,7 @@ fun LocalPlaylistHeader(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(top = 12.dp, bottom = 14.dp)
+                .padding(top = topPadding + 12.dp, bottom = 14.dp)
         ) {
             val heroArtModifier = Modifier
                 .size(232.dp)

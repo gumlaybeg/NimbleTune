@@ -303,7 +303,7 @@
     <string name="export_quality_original">Original / Beste</string>
     <string name="export_quality_original_desc">Höchste verfügbare Bitrate &amp; Klangtreue</string>
     <string name="export_quality_high">Hoch</string>
-    <string name="export_quality_high_desc">Hohe Bitrate (~256 kbps)</string>
+    <string name="export_quality_high_desc">Beste verfügbare Standard-Bitrate</string>
     <string name="export_quality_medium">Mittel</string>
     <string name="export_quality_medium_desc">Ausgewogene Größe &amp; Qualität (~128 kbps)</string>
     <string name="export_quality_low">Kompakt</string>

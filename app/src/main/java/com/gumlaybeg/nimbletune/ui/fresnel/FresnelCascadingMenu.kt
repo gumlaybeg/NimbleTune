@@ -547,7 +547,7 @@ fun FresnelCascadingMenu(
                                     text = item.title,
                                     style = IosTypography.body,
                                     color = rowColor,
-                                    maxLines = 1,
+                                    maxLines = if (item.id.startsWith("desc_line_")) 8 else 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 if (!item.effectiveSecondary.isNullOrBlank()) {
@@ -555,7 +555,7 @@ fun FresnelCascadingMenu(
                                         text = item.effectiveSecondary!!,
                                         style = IosTypography.caption1,
                                         color = colors.secondaryContent,
-                                        maxLines = 1,
+                                        maxLines = if (item.id.startsWith("credit_")) 4 else 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }

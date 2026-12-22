@@ -306,7 +306,7 @@
     <string name="export_quality_original">Originale / Optimale</string>
     <string name="export_quality_original_desc">Meilleur débit binaire et fidélité disponibles</string>
     <string name="export_quality_high">Élevée</string>
-    <string name="export_quality_high_desc">Haut débit (~256 kbps)</string>
+    <string name="export_quality_high_desc">Meilleur débit standard disponible</string>
     <string name="export_quality_medium">Moyenne</string>
     <string name="export_quality_medium_desc">Taille et qualité équilibrées (~128 kbps)</string>
     <string name="export_quality_low">Compacte</string>

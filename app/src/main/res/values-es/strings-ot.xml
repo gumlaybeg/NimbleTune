@@ -305,7 +305,7 @@
     <string name="export_quality_original">Original / Mejor</string>
     <string name="export_quality_original_desc">Mayor tasa de bits y fidelidad disponibles</string>
     <string name="export_quality_high">Alta</string>
-    <string name="export_quality_high_desc">Alta tasa de bits (~256 kbps)</string>
+    <string name="export_quality_high_desc">Mejor tasa de bits estándar disponible</string>
     <string name="export_quality_medium">Media</string>
     <string name="export_quality_medium_desc">Tamaño y calidad equilibrados (~128 kbps)</string>
     <string name="export_quality_low">Compacta</string>

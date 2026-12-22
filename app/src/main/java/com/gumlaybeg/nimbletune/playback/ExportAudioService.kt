@@ -9,6 +9,8 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -37,6 +39,7 @@ import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.di.DownloadCache
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.utils.DebugLogManager
+import com.gumlaybeg.nimbletune.utils.Mp4MetadataEmbedder
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils
 import com.gumlaybeg.nimbletune.utils.YTPlayerUtils.ExportQuality
 import dagger.hilt.android.AndroidEntryPoint
@@ -57,6 +60,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -100,6 +104,11 @@ class ExportAudioService : Service() {
                 val songId = intent.getStringExtra(EXTRA_SONG_ID)
                 val title = intent.getStringExtra(EXTRA_SONG_TITLE).orEmpty()
                 val artist = intent.getStringExtra(EXTRA_SONG_ARTIST).orEmpty()
+                val albumArtist = intent.getStringExtra(EXTRA_SONG_ALBUM_ARTIST).orEmpty()
+                val album = intent.getStringExtra(EXTRA_SONG_ALBUM).orEmpty()
+                val thumbnailUrl = intent.getStringExtra(EXTRA_SONG_THUMBNAIL_URL)
+                val date = intent.getStringExtra(EXTRA_SONG_DATE)
+                val genre = intent.getStringExtra(EXTRA_SONG_GENRE)
                 val qualityName = intent.getStringExtra(EXTRA_EXPORT_QUALITY)
                 val quality = runCatching {
                     ExportQuality.valueOf(qualityName ?: ExportQuality.ORIGINAL.name)
@@ -122,7 +131,17 @@ class ExportAudioService : Service() {
 
                 val job = serviceScope.launch {
                     try {
-                        val displayPath = exportTrack(songId, title, artist, quality)
+                        val displayPath = exportTrack(
+                            songId = songId,
+                            title = title,
+                            artist = artist,
+                            albumArtist = albumArtist,
+                            album = album,
+                            thumbnailUrl = thumbnailUrl,
+                            date = date,
+                            genre = genre,
+                            quality = quality,
+                        )
                         exportStates.update {
                             it + (songId to ExportJobState.Completed(songId, title, displayPath))
                         }
@@ -200,6 +219,11 @@ class ExportAudioService : Service() {
         songId: String,
         title: String,
         artist: String,
+        albumArtist: String,
+        album: String,
+        thumbnailUrl: String?,
+        date: String?,
+        genre: String?,
         quality: ExportQuality,
     ): String {
         val safeTitle = sanitizeFileSegment(title.ifBlank { songId })
@@ -237,13 +261,108 @@ class ExportAudioService : Service() {
                 )
             }
 
+            if (extension.equals("m4a", ignoreCase = true) || mimeType.contains("mp4", ignoreCase = true)) {
+                embedMp4MetadataSafely(
+                    file = tempFile,
+                    title = title,
+                    artist = artist,
+                    albumArtist = albumArtist,
+                    album = album,
+                    thumbnailUrl = thumbnailUrl,
+                    date = date,
+                    genre = genre,
+                )
+            }
+
             val fileName = "$truncatedBase.$extension"
-            return saveTempFileToDeviceMusic(tempFile, fileName, title, artist, mimeType)
+            return saveTempFileToDeviceMusic(
+                tempFile = tempFile,
+                fileName = fileName,
+                title = title,
+                artist = artist,
+                album = album,
+                date = date,
+                mimeType = mimeType,
+            )
         } finally {
             if (tempFile.exists()) {
                 tempFile.delete()
             }
         }
+    }
+
+    private fun embedMp4MetadataSafely(
+        file: File,
+        title: String,
+        artist: String,
+        albumArtist: String,
+        album: String,
+        thumbnailUrl: String?,
+        date: String?,
+        genre: String?,
+    ) {
+        runCatching {
+            val coverPair = downloadCoverArtForTagging(thumbnailUrl)
+            val embedded = Mp4MetadataEmbedder.embed(
+                file = file,
+                tags = Mp4MetadataEmbedder.TagData(
+                    title = title.ifBlank { null },
+                    artist = artist.ifBlank { null },
+                    albumArtist = albumArtist.ifBlank { artist.ifBlank { null } },
+                    album = album.ifBlank { null },
+                    date = date?.ifBlank { null },
+                    genre = genre?.ifBlank { null },
+                    coverArt = coverPair?.first,
+                    coverMimeType = coverPair?.second,
+                ),
+            )
+            if (!embedded) {
+                Log.w(TAG, "Skipped MP4 metadata embedding for ${file.name}")
+            }
+        }.onFailure { e ->
+            Log.w(TAG, "Failed to embed MP4 metadata for ${file.name}", e)
+        }
+    }
+
+    private fun downloadCoverArtForTagging(thumbnailUrl: String?): Pair<ByteArray, String>? {
+        val url = thumbnailUrl?.trim().takeUnless { it.isNullOrEmpty() } ?: return null
+        return runCatching {
+            val req = Request.Builder().url(url).get().build()
+            exportHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return null
+                val rawBytes = resp.body?.bytes() ?: return null
+                if (rawBytes.isEmpty()) return null
+                val contentType = resp.header("Content-Type")?.substringBefore(';')?.trim()?.lowercase()
+                val isJpeg = rawBytes.size >= 3 &&
+                    rawBytes[0] == 0xFF.toByte() &&
+                    rawBytes[1] == 0xD8.toByte() &&
+                    rawBytes[2] == 0xFF.toByte()
+                val isPng = rawBytes.size >= 8 &&
+                    rawBytes[0] == 0x89.toByte() &&
+                    rawBytes[1] == 0x50.toByte() &&
+                    rawBytes[2] == 0x4E.toByte() &&
+                    rawBytes[3] == 0x47.toByte()
+                when {
+                    isJpeg -> rawBytes to "image/jpeg"
+                    isPng -> rawBytes to "image/png"
+                    else -> {
+                        val bitmap = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
+                            ?: return if (contentType == "image/jpeg" || contentType == "image/png") {
+                                rawBytes to contentType
+                            } else {
+                                null
+                            }
+                        try {
+                            val jpegOut = ByteArrayOutputStream()
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, jpegOut)
+                            jpegOut.toByteArray() to "image/jpeg"
+                        } finally {
+                            bitmap.recycle()
+                        }
+                    }
+                }
+            }
+        }.getOrNull()
     }
 
     private suspend fun tryReadFromOfflineCache(
@@ -472,6 +591,8 @@ class ExportAudioService : Service() {
         fileName: String,
         title: String,
         artist: String,
+        album: String,
+        date: String?,
         mimeType: String,
     ): String = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -492,6 +613,12 @@ class ExportAudioService : Service() {
                     put(MediaStore.Audio.Media.TITLE, title)
                     if (artist.isNotBlank()) {
                         put(MediaStore.Audio.Media.ARTIST, artist)
+                    }
+                    if (album.isNotBlank()) {
+                        put(MediaStore.Audio.Media.ALBUM, album)
+                    }
+                    date?.take(4)?.toIntOrNull()?.let { year ->
+                        put(MediaStore.Audio.Media.YEAR, year)
                     }
                     put(MediaStore.Audio.Media.RELATIVE_PATH, musicRelDir)
                     put(MediaStore.Audio.Media.IS_PENDING, 1)
@@ -729,6 +856,11 @@ class ExportAudioService : Service() {
         private const val EXTRA_SONG_ID = "extra_song_id"
         private const val EXTRA_SONG_TITLE = "extra_song_title"
         private const val EXTRA_SONG_ARTIST = "extra_song_artist"
+        private const val EXTRA_SONG_ALBUM_ARTIST = "extra_song_album_artist"
+        private const val EXTRA_SONG_ALBUM = "extra_song_album"
+        private const val EXTRA_SONG_THUMBNAIL_URL = "extra_song_thumbnail_url"
+        private const val EXTRA_SONG_DATE = "extra_song_date"
+        private const val EXTRA_SONG_GENRE = "extra_song_genre"
         private const val EXTRA_EXPORT_QUALITY = "extra_export_quality"
 
         val exportStates = MutableStateFlow<Map<String, ExportJobState>>(emptyMap())
@@ -740,11 +872,19 @@ class ExportAudioService : Service() {
         ) {
             if (mediaMetadata.isLocal) return
             val artistString = mediaMetadata.artists.joinToString(", ") { it.name }
+            val primaryArtist = mediaMetadata.artists.firstOrNull()?.name.orEmpty()
+            val albumTitle = mediaMetadata.album?.title.orEmpty()
+            val genreString = mediaMetadata.genre?.joinToString(", ") { it.title }.orEmpty()
             val intent = Intent(context, ExportAudioService::class.java).apply {
                 action = ACTION_EXPORT
                 putExtra(EXTRA_SONG_ID, mediaMetadata.id)
                 putExtra(EXTRA_SONG_TITLE, mediaMetadata.title)
                 putExtra(EXTRA_SONG_ARTIST, artistString)
+                putExtra(EXTRA_SONG_ALBUM_ARTIST, primaryArtist)
+                putExtra(EXTRA_SONG_ALBUM, albumTitle)
+                putExtra(EXTRA_SONG_THUMBNAIL_URL, mediaMetadata.thumbnailUrl)
+                putExtra(EXTRA_SONG_DATE, mediaMetadata.getDateString())
+                putExtra(EXTRA_SONG_GENRE, genreString)
                 putExtra(EXTRA_EXPORT_QUALITY, quality.name)
             }
             ContextCompat.startForegroundService(context, intent)

@@ -302,7 +302,7 @@
     <string name="export_quality_original">原始 / 最佳</string>
     <string name="export_quality_original_desc">最高可用比特率与音质</string>
     <string name="export_quality_high">高</string>
-    <string name="export_quality_high_desc">高比特率（约 256 kbps）</string>
+    <string name="export_quality_high_desc">可用的最高标准比特率</string>
     <string name="export_quality_medium">中</string>
     <string name="export_quality_medium_desc">体积与音质均衡（约 128 kbps）</string>
     <string name="export_quality_low">紧凑</string>

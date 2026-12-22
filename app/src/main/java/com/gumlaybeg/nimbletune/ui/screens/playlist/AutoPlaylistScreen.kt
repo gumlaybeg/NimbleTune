@@ -277,7 +277,6 @@ fun AutoPlaylistScreen(
         LazyColumn(
             state = lazyListState,
             contentPadding = PaddingValues(
-                top = awareInsets.calculateTopPadding(),
                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
             ),
             modifier = Modifier.fillMaxSize()
@@ -289,8 +288,8 @@ fun AutoPlaylistScreen(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    fresnelColors.accent.copy(alpha = 0.18f),
-                                    fresnelColors.accent.copy(alpha = 0.05f),
+                                    fresnelColors.accent.copy(alpha = 0.20f),
+                                    fresnelColors.accent.copy(alpha = 0.07f),
                                     fresnelColors.groupedBackground,
                                 )
                             )
@@ -302,7 +301,10 @@ fun AutoPlaylistScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .padding(top = 12.dp, bottom = 14.dp)
+                            .padding(
+                                top = awareInsets.calculateTopPadding() + 8.dp,
+                                bottom = 14.dp,
+                            )
                     ) {
                         Box(
                             contentAlignment = Alignment.Center,

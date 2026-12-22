@@ -276,6 +276,7 @@ object TubeXPlayer {
         connectivityManager: ConnectivityManager,
         contentHints: ContentHints = ContentHints(),
         allowBoundedRange: Boolean = false,
+        preferAvoidClients: Set<String> = emptySet(),
     ): Result<PlaybackData> =
         try {
             syncYouTubeContext()
@@ -367,16 +368,35 @@ object TubeXPlayer {
                     allowSabr = false,
                     allowBoundedRange = allowBoundedRange,
                 )
-                val standardExcludedClients = failedStreamClients(videoId) + disabledStreamClients + "WEB_REMIX"
-                stream = requireNotNull(
-                    bundle().extractor.extract(
+                val baseExcludedClients = failedStreamClients(videoId) + disabledStreamClients + "WEB_REMIX"
+                val preferredExcluded = if (preferAvoidClients.isNotEmpty()) {
+                    baseExcludedClients + preferAvoidClients
+                } else {
+                    baseExcludedClients
+                }
+                val extractor = bundle().extractor
+                val extracted = try {
+                    extractor.extract(
                         videoId = videoId,
                         hints = standardHints,
-                        excludedClients = standardExcludedClients,
+                        excludedClients = preferredExcluded,
                         audioQuality = audioQuality.toTubeX(connectivityManager),
                         clientPlaybackNonce = generateClientPlaybackNonce(),
-                    ),
-                ) { "tubex returned no playable stream" }
+                    )
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (preferAvoidClients.isEmpty()) throw e
+                    Timber.tag(TAG).d(e, "Preferred clients failed for $videoId; retrying with cooled clients allowed")
+                    extractor.extract(
+                        videoId = videoId,
+                        hints = standardHints,
+                        excludedClients = baseExcludedClients,
+                        audioQuality = audioQuality.toTubeX(connectivityManager),
+                        clientPlaybackNonce = generateClientPlaybackNonce(),
+                    )
+                }
+                stream = requireNotNull(extracted) { "tubex returned no playable stream" }
             }
 
             check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }

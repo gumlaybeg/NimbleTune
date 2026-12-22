@@ -8,6 +8,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -235,6 +236,7 @@ fun OnlinePlaylistScreen(
     }
 
     val fresnelColors = FresnelTheme.colors
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
 
     Box(
         modifier = Modifier
@@ -243,7 +245,7 @@ fun OnlinePlaylistScreen(
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+            contentPadding = PaddingValues(bottom = awareInsets.calculateBottomPadding()),
             modifier = Modifier.fillMaxSize()
         ) {
             playlist.let { playlist ->
@@ -256,8 +258,8 @@ fun OnlinePlaylistScreen(
                                 .background(
                                     Brush.verticalGradient(
                                         colors = listOf(
-                                            fresnelColors.accent.copy(alpha = 0.20f),
-                                            fresnelColors.accent.copy(alpha = 0.06f),
+                                            fresnelColors.accent.copy(alpha = 0.22f),
+                                            fresnelColors.accent.copy(alpha = 0.08f),
                                             fresnelColors.groupedBackground,
                                         )
                                     )
@@ -269,7 +271,10 @@ fun OnlinePlaylistScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 20.dp)
-                                    .padding(top = 12.dp, bottom = 18.dp)
+                                    .padding(
+                                        top = awareInsets.calculateTopPadding() + 8.dp,
+                                        bottom = 18.dp,
+                                    )
                             ) {
                                 AsyncImage(
                                     model = playlist.thumbnail,
@@ -684,7 +689,12 @@ fun OnlinePlaylistScreen(
                             border = BorderStroke(0.5.dp, fresnelColors.separator.copy(alpha = 0.55f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 24.dp)
+                                .padding(
+                                    start = 16.dp,
+                                    end = 16.dp,
+                                    top = awareInsets.calculateTopPadding() + 16.dp,
+                                    bottom = 24.dp,
+                                )
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,

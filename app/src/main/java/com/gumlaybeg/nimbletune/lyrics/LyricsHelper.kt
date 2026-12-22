@@ -28,6 +28,7 @@ import com.gumlaybeg.nimbletune.utils.DebugLogManager
 import com.gumlaybeg.nimbletune.utils.dataStore
 import com.gumlaybeg.nimbletune.utils.get
 import com.gumlaybeg.nimbletune.utils.reportException
+import timber.log.Timber
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -202,12 +203,11 @@ class LyricsHelper @Inject constructor(
                                         }.onFailure { err ->
                                             if (err is CancellationException) throw err
                                             if (isRoutineLyricsMiss(err)) {
-                                                if (provider !== YouTubeSubtitleLyricsProvider) {
-                                                    DebugLogManager.logInfo(
-                                                        "LyricsHelper",
-                                                        "${provider.name}: ${err.message ?: "No lyrics found"}",
-                                                    )
-                                                }
+                                                Timber.tag("LyricsHelper").d(
+                                                    "%s: %s",
+                                                    provider.name,
+                                                    err.message ?: "No lyrics found",
+                                                )
                                             } else {
                                                 reportException(err)
                                             }
@@ -349,12 +349,11 @@ class LyricsHelper @Inject constructor(
                     throw e
                 } catch (e: Exception) {
                     if (isRoutineLyricsMiss(e)) {
-                        if (provider !== YouTubeSubtitleLyricsProvider) {
-                            DebugLogManager.logInfo(
-                                "LyricsHelper",
-                                "${provider.name}: ${e.message ?: "No lyrics found"}",
-                            )
-                        }
+                        Timber.tag("LyricsHelper").d(
+                            "%s: %s",
+                            provider.name,
+                            e.message ?: "No lyrics found",
+                        )
                     } else {
                         reportException(e)
                     }

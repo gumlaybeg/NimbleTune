@@ -114,6 +114,19 @@ fun GlassNavBar(
 
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
     val standaloneIndex = tabs.lastIndex
+    val regularTabCount = (tabs.size - 1).coerceAtLeast(0)
+    val compactTabs = regularTabCount >= 5
+    val tightTabs = regularTabCount == 4
+    val outerGutter = if (compactTabs) 8.dp else NAV_BAR_GUTTER
+    val pillInset = if (compactTabs) 3.dp else PILL_INSET
+    val tabVerticalPadding = if (compactTabs) 10.dp else TAB_VERTICAL_PADDING
+    val iconSize = when {
+        compactTabs -> 24.dp
+        tightTabs -> 25.dp
+        else -> TAB_ICON_SIZE
+    }
+    val labelSize = if (tightTabs) 9.5.sp else 10.sp
+    val componentSpacing = if (compactTabs) 6.dp else 8.dp
 
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
     var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
@@ -126,7 +139,7 @@ fun GlassNavBar(
             .windowInsetsPadding(
                 WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             )
-            .padding(horizontal = NAV_BAR_GUTTER)
+            .padding(horizontal = outerGutter)
             .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth(),
         tabBarContentModifier = glassSurface,
@@ -189,17 +202,19 @@ fun GlassNavBar(
             expandedElevation = 0.dp,
         ),
         sizes = FloatingTabBarDefaults.sizes(
-            tabBarContentPadding = PaddingValues(PILL_INSET),
-            tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+            tabBarContentPadding = PaddingValues(pillInset),
+            tabExpandedContentPadding = PaddingValues(vertical = tabVerticalPadding),
+            componentSpacing = componentSpacing,
+            tabSpacing = 0.dp,
             inlineComponentSpacing = INLINE_SPACING,
             inlineBarPadding = PaddingValues(
-                start = INLINE_GUTTER - NAV_BAR_GUTTER,
-                end = INLINE_GUTTER - NAV_BAR_GUTTER,
+                start = INLINE_GUTTER - outerGutter,
+                end = INLINE_GUTTER - outerGutter,
                 bottom = INLINE_LIFT,
             ),
         ),
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, compactTabs, tightTabs) {
+            listOf(selectedIndex, tabs, contentColor, compactTabs, tightTabs)
         },
     ) {
         tabs.forEachIndexed { index, tab ->
@@ -218,7 +233,7 @@ fun GlassNavBar(
                             painter = painterResource(drawableRes),
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
+                            modifier = Modifier.size(iconSize),
                         )
                     },
                     onClick = onClick,
@@ -231,22 +246,25 @@ fun GlassNavBar(
                             painter = painterResource(drawableRes),
                             contentDescription = tab.label,
                             tint = tint,
-                            modifier = Modifier.size(TAB_ICON_SIZE),
+                            modifier = Modifier.size(iconSize),
                         )
                     },
                     title = {
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontSize = 10.sp,
-                                lineHeight = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            ),
-                            color = tint,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                        )
+                        if (!compactTabs) {
+                            Text(
+                                text = tab.label,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = labelSize,
+                                    lineHeight = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                ),
+                                color = tint,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                            )
+                        }
                     },
                     onClick = onClick,
                 )

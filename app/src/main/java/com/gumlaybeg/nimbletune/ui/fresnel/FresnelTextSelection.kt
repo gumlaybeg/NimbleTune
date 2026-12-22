@@ -1,5 +1,6 @@
 package com.gumlaybeg.nimbletune.ui.fresnel
 
+import android.os.Build
 import android.view.View
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -119,6 +120,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -127,6 +129,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.LayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -1704,6 +1710,14 @@ fun FresnelMagnifier(
 
         val colors = LocalGlassColors.current
         val hasBlur = supportsFresnelBlur()
+        val loupeShape = remember { Capsule() }
+        val loupeShadow = remember {
+            Shadow(
+                radius = 12.dp,
+                offset = DpOffset(0.dp, 4.dp),
+                color = Color.Black.copy(alpha = 0.24f),
+            )
+        }
         Box(
             modifier = Modifier
                 .absoluteOffset { IntOffset(lensLeft.roundToInt(), lensTop.roundToInt()) }
@@ -1716,23 +1730,22 @@ fun FresnelMagnifier(
                     translationY = anchorY + flexDrift.y
                 }
                 .size(with(density) { width.toDp() }, with(density) { height.toDp() })
-                .border(1.dp, colors.subtleStroke, Capsule()),
-        ) {
-            if (hasBlur) {
-                GlassSurface(
-                    modifier = Modifier.fillMaxSize(),
+                .drawBackdrop(
                     backdrop = magnifiedBackdrop,
-                    shape = Capsule(),
-                    material = NavigationGlassMaterial.Clear,
-                ) {}
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clip(Capsule())
-                        .background(backgroundColor.copy(alpha = 0.94f), Capsule()),
+                    shape = { loupeShape },
+                    effects = {
+                        if (hasBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            lens(
+                                refractionHeight = 10.dp.toPx(),
+                                refractionAmount = 14.dp.toPx(),
+                                chromaticAberration = true,
+                            )
+                        }
+                    },
+                    highlight = { Highlight.Default },
+                    shadow = { loupeShadow },
                 )
-            }
-        }
+                .border(1.dp, colors.subtleStroke, loupeShape),
+        )
     }
 }

@@ -49,17 +49,20 @@ class SleepTimer(
         triggerTime = -1L
     }
 
-    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+    fun notifySongTransition() {
         if (pauseWhenSongEnd) {
             pauseWhenSongEnd = false
             mainHandler.post { player.pause() }
         }
     }
 
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        notifySongTransition()
+    }
+
     override fun onPlaybackStateChanged(@Player.State playbackState: Int) {
-        if (playbackState == Player.STATE_ENDED && pauseWhenSongEnd) {
-            pauseWhenSongEnd = false
-            mainHandler.post { player.pause() }
+        if (playbackState == Player.STATE_ENDED) {
+            notifySongTransition()
         }
     }
 }

@@ -145,8 +145,36 @@ object YTPlayerUtils {
     private val REFUSAL_CODES = setOf(403, 404, 410)
     private const val PROBE_TIMEOUT_SECONDS = 4L
     private const val AUTH_BOUNDARY_BYTES = 1024L * 1024L
-    private const val PROBE_READ_BYTES = 2048L
-    private const val MAX_AUDIO_PROBE_ATTEMPTS = 3
+    private const val PROBE_READ_BYTES = 8192L
+    private const val MAX_AUDIO_PROBE_ATTEMPTS = 4
+    private const val FAILED_FALLBACK_TTL_MS = 5 * 60 * 1000L
+    private const val CLIENT_403_COOLDOWN_MS = 90_000L
+    private val failedFallbackSearches = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val coolingAudioClients = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    fun activeCoolingAudioClients(nowMs: Long = System.currentTimeMillis()): Set<String> {
+        val expired = mutableListOf<String>()
+        val active = mutableSetOf<String>()
+        coolingAudioClients.forEach { (client, untilMs) ->
+            if (untilMs <= nowMs) expired += client else active += client
+        }
+        expired.forEach { coolingAudioClients.remove(it) }
+        return active
+    }
+
+    private fun coolAudioClient(clientName: String) {
+        if (clientName.equals("VISIONOS", ignoreCase = true)) return
+        coolingAudioClients[clientName] = System.currentTimeMillis() + CLIENT_403_COOLDOWN_MS
+    }
+
+    private fun isFallbackSearchRecentlyFailed(videoId: String): Boolean {
+        val failedAt = failedFallbackSearches[videoId] ?: return false
+        if (System.currentTimeMillis() - failedAt > FAILED_FALLBACK_TTL_MS) {
+            failedFallbackSearches.remove(videoId)
+            return false
+        }
+        return true
+    }
 
     private enum class AudioProbeVerdict {
         OK,
@@ -181,6 +209,9 @@ object YTPlayerUtils {
         val (videoId, clientName) = audioUrlOrigin.remove(url) ?: return
         DebugLogManager.logWarn(TAG, "[$videoId] Audio URL refused mid-stream (HTTP $responseCode) for $clientName")
         TubeXPlayer.markStreamClientFailed(videoId, clientName)
+        if (responseCode == 403) {
+            coolAudioClient(clientName)
+        }
         failedAudioClients
             .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
             .add(clientName)
@@ -667,6 +698,7 @@ object YTPlayerUtils {
                 audioQuality = audioQuality,
                 connectivityManager = connectivityManager,
                 allowBoundedRange = false,
+                preferAvoidClients = activeCoolingAudioClients(),
             )
             val tubexData = tubexResult.getOrNull()
             if (tubexData == null) {
@@ -674,7 +706,11 @@ object YTPlayerUtils {
                 break
             }
 
-            val verdict = probeAudioStream(tubexData.streamUrl, tubexData.streamHeaders)
+            val verdict = probeAudioStream(
+                url = tubexData.streamUrl,
+                explicitHeaders = tubexData.streamHeaders,
+                expectedContentLength = tubexData.format.contentLength,
+            )
             if (verdict == AudioProbeVerdict.OK) {
                 val resolvedYtClient = clientForStreamName(tubexData.streamClient)
                 trackUrlClientHint(tubexData.streamUrl, resolvedYtClient)
@@ -707,6 +743,9 @@ object YTPlayerUtils {
                 unreachableFallback = tubexData
             }
             TubeXPlayer.markStreamClientFailed(videoId, tubexData.streamClient)
+            if (verdict == AudioProbeVerdict.REFUSED) {
+                coolAudioClient(tubexData.streamClient)
+            }
             failedAudioClients
                 .getOrPut(videoId) { java.util.Collections.synchronizedSet(mutableSetOf()) }
                 .add(tubexData.streamClient)
@@ -745,7 +784,7 @@ object YTPlayerUtils {
             "[$videoId] tubex audio extraction failed (${tubexError?.message ?: "all probed clients refused"})"
         )
 
-        if (allowFallback) {
+        if (allowFallback && !isFallbackSearchRecentlyFailed(videoId)) {
             val nextMeta = runCatching {
                 YouTube.next(WatchEndpoint(videoId = videoId)).getOrNull()?.items?.firstOrNull()
             }.getOrNull()
@@ -785,12 +824,16 @@ object YTPlayerUtils {
                     ).getOrNull()
                     if (fallbackData != null) {
                         resolvedFallbackIds[videoId] = fallbackVideoId
+                        failedFallbackSearches.remove(videoId)
                         DebugLogManager.logInfo(TAG, "[$videoId] Resolved verified playable fallback via tubex: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
                             fallbackReason = "Verified fallback ($videoId -> $fallbackVideoId)"
                         )
                     }
                 }
+                failedFallbackSearches[videoId] = System.currentTimeMillis()
+            } else {
+                failedFallbackSearches[videoId] = System.currentTimeMillis()
             }
         }
 
@@ -1047,9 +1090,10 @@ object YTPlayerUtils {
     private fun probeAudioStream(
         url: String,
         explicitHeaders: Map<String, String> = emptyMap(),
+        expectedContentLength: Long? = null,
     ): AudioProbeVerdict {
         val parsed = url.toHttpUrlOrNull() ?: return AudioProbeVerdict.REFUSED
-        val length = parsed.queryParameter("clen")?.toLongOrNull()
+        val length = parsed.queryParameter("clen")?.toLongOrNull() ?: expectedContentLength?.takeIf { it > 0L }
         val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) {
             AUTH_BOUNDARY_BYTES
         } else {

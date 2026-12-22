@@ -51,13 +51,31 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.R
 import com.gumlaybeg.nimbletune.db.entities.FormatEntity
 import com.gumlaybeg.nimbletune.models.MediaMetadata
-import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelAlertDialog
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButtonSize
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelCascadingMenu
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelMenuItem
+import com.gumlaybeg.nimbletune.ui.fresnel.GlassEmphasis
+import com.gumlaybeg.nimbletune.utils.RichSongDetails
+import com.gumlaybeg.nimbletune.utils.SongDetailsFetcher
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelIconButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelModalBottomSheet
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
@@ -361,97 +379,379 @@ fun DetailsDialog(
     val context = LocalContext.current
     val colors = FresnelTheme.colors
 
-    FresnelAlertDialog(
-        onDismissRequest = { setVisibility(false) },
-        icon = {
-            Icon(
-                painter = painterResource(R.drawable.solar_info),
-                contentDescription = null,
-                modifier = Modifier.size(28.dp),
-            )
-        },
-        buttons = {
-            FresnelButton(
-                onClick = { setVisibility(false) },
-                emphasis = GlassEmphasis.Prominent,
-                size = FresnelButtonSize.Medium,
-            ) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-    ) {
-        Column(
-            modifier = Modifier
-                .sizeIn(minWidth = 260.dp, maxWidth = 520.dp)
-        ) {
-            val details = mutableListOf<Pair<String, String?>>(
-                stringResource(R.string.song_title) to mediaMetadata.title,
-                stringResource(R.string.song_artists) to mediaMetadata.artists.joinToString { it.name },
-                stringResource(R.string.media_id) to mediaMetadata.id,
-                stringResource(R.string.play_count) to currentPlayCount.toString()
-            )
+    var richDetails by remember(mediaMetadata.id) { mutableStateOf<RichSongDetails?>(null) }
+    var isLoading by remember(mediaMetadata.id) { mutableStateOf(true) }
 
-            if (!mediaMetadata.isLocal) {
-                details.add("Itag" to currentFormat?.itag?.toString())
-            } else {
-                details.add(stringResource(R.string.sort_by_date_released) to mediaMetadata.getDateString())
-                details.add(stringResource(R.string.sort_by_date_modified) to mediaMetadata.getDateModifiedString())
-            }
+    LaunchedEffect(mediaMetadata.id) {
+        isLoading = true
+        richDetails = runCatching { SongDetailsFetcher.fetch(mediaMetadata) }.getOrNull()
+        isLoading = false
+    }
 
-            details.addAll(
-                listOf<Pair<String, String?>>(
-                    stringResource(R.string.mime_type) to currentFormat?.mimeType,
-                    stringResource(R.string.codecs) to currentFormat?.codecs,
-                    stringResource(R.string.bitrate) to currentFormat?.bitrate?.let { "${it / 1000} Kbps" },
-                    stringResource(R.string.sample_rate) to currentFormat?.sampleRate?.let { "$it Hz" },
+    fun copyValue(label: String, value: String) {
+        val clipData = ClipData.newPlainText(label, AnnotatedString(value))
+        clipboardManager.nativeClipboard.setPrimaryClip(clipData)
+        Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
+    }
+
+    val unknownLabel = stringResource(R.string.unknown)
+    val artistsDisplay = richDetails?.artist
+        ?.takeIf { it.isNotBlank() }
+        ?: mediaMetadata.artists.joinToString(", ") { it.name }.ifBlank { unknownLabel }
+
+    val albumDisplay = richDetails?.albumName
+        ?.takeIf { it.isNotBlank() }
+        ?: mediaMetadata.album?.title
+    val releaseTypeLabel = richDetails?.releaseType ?: "Release"
+    val albumMeta = buildString {
+        if (!albumDisplay.isNullOrBlank()) {
+            append(albumDisplay)
+        }
+        val extra = buildList {
+            richDetails?.releaseType?.let { add(it) }
+            richDetails?.trackCount?.takeIf { it > 0 }?.let { count ->
+                add(if (count == 1) "1 track" else "$count tracks")
+            }
+        }.joinToString(" · ")
+        if (isNotEmpty() && extra.isNotEmpty()) append(" ($extra)")
+        else if (isEmpty() && extra.isNotEmpty()) append(extra)
+    }.ifBlank { null }
+
+    val headerSubtitle = buildList {
+        add(artistsDisplay)
+        richDetails?.releaseType?.let { add(it) }
+        richDetails?.releaseDate?.let { add(it.substringAfterLast(", ").takeIf { y -> y.length == 4 } ?: it) }
+    }.distinct().joinToString(" · ")
+
+    val creditsSubItems = buildList {
+        richDetails?.composers?.takeIf { it.isNotEmpty() }?.let { list ->
+            val value = list.joinToString(", ")
+            add(
+                FresnelMenuItem(
+                    id = "credit_composers",
+                    title = "Composers",
+                    secondaryText = value,
+                    iconRes = R.drawable.music_note_2_linear,
+                    onClick = { copyValue("Composers", value) },
                 )
             )
+        }
+        richDetails?.lyricists?.takeIf { it.isNotEmpty() }?.let { list ->
+            val value = list.joinToString(", ")
+            add(
+                FresnelMenuItem(
+                    id = "credit_lyricists",
+                    title = "Lyricists",
+                    secondaryText = value,
+                    iconRes = R.drawable.solar_text,
+                    onClick = { copyValue("Lyricists", value) },
+                )
+            )
+        }
+        richDetails?.producers?.takeIf { it.isNotEmpty() }?.let { list ->
+            val value = list.joinToString(", ")
+            add(
+                FresnelMenuItem(
+                    id = "credit_producers",
+                    title = "Producers",
+                    secondaryText = value,
+                    iconRes = R.drawable.solar_sort,
+                    onClick = { copyValue("Producers", value) },
+                )
+            )
+        }
+        richDetails?.label?.takeIf { it.isNotBlank() }?.let { value ->
+            add(
+                FresnelMenuItem(
+                    id = "credit_label",
+                    title = "Record Label",
+                    secondaryText = value,
+                    iconRes = R.drawable.solar_folder,
+                    onClick = { copyValue("Record Label", value) },
+                )
+            )
+        }
+        richDetails?.copyright?.takeIf { it.isNotBlank() }?.let { value ->
+            add(
+                FresnelMenuItem(
+                    id = "credit_copyright",
+                    title = "Copyright",
+                    secondaryText = value,
+                    iconRes = R.drawable.solar_info,
+                    onClick = { copyValue("Copyright", value) },
+                )
+            )
+        }
+    }
 
-            if (!mediaMetadata.isLocal) {
-                details.add(stringResource(R.string.loudness) to currentFormat?.loudnessDb?.let { "$it dB" })
+    val descriptionSubItems = buildList {
+        val desc = richDetails?.description
+        if (!desc.isNullOrBlank()) {
+            add(
+                FresnelMenuItem(
+                    id = "copy_description",
+                    title = "Copy full description",
+                    iconRes = R.drawable.solar_copy,
+                    onClick = { copyValue("Description", desc) },
+                )
+            )
+            desc.lines()
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .take(18)
+                .forEachIndexed { idx, line ->
+                    add(
+                        FresnelMenuItem(
+                            id = "desc_line_$idx",
+                            title = line,
+                            isDividerBefore = idx == 0,
+                            onClick = { copyValue("Description", line) },
+                        )
+                    )
+                }
+        }
+    }
+
+    val technicalDetails = buildList<Pair<String, String?>> {
+        add(stringResource(R.string.media_id) to mediaMetadata.id)
+        add(stringResource(R.string.play_count) to (currentPlayCount ?: 0).toString())
+        if (!mediaMetadata.isLocal) {
+            add("Itag" to currentFormat?.itag?.toString())
+        } else {
+            add(stringResource(R.string.sort_by_date_released) to mediaMetadata.getDateString())
+            add(stringResource(R.string.sort_by_date_modified) to mediaMetadata.getDateModifiedString())
+        }
+        add(stringResource(R.string.mime_type) to currentFormat?.mimeType)
+        add(stringResource(R.string.codecs) to currentFormat?.codecs)
+        add(stringResource(R.string.bitrate) to currentFormat?.bitrate?.let { "${it / 1000} Kbps" })
+        add(stringResource(R.string.sample_rate) to currentFormat?.sampleRate?.let { "$it Hz" })
+        if (!mediaMetadata.isLocal) {
+            add(stringResource(R.string.loudness) to currentFormat?.loudnessDb?.let { "$it dB" })
+        }
+        add(stringResource(R.string.volume) to "${(volume * 100).toInt()}%")
+        add(
+            stringResource(R.string.file_size) to currentFormat?.contentLength?.let {
+                if (mediaMetadata.isLocal && mediaMetadata.localPath != null && File(mediaMetadata.localPath).exists()) {
+                    Formatter.formatShortFileSize(context, File(mediaMetadata.localPath).length())
+                } else {
+                    Formatter.formatShortFileSize(context, it)
+                }
             }
+        )
+        if (mediaMetadata.isLocal) {
+            add("Path" to mediaMetadata.localPath)
+        }
+    }
 
-            details.addAll(
-                listOf<Pair<String, String?>>(
-                    stringResource(R.string.volume) to "${(volume * 100).toInt()}%",
-                    stringResource(R.string.file_size) to currentFormat?.contentLength?.let {
-                        if (mediaMetadata.isLocal && mediaMetadata.localPath != null && File(mediaMetadata.localPath).exists()) {
-                            Formatter.formatShortFileSize(context, File(mediaMetadata.localPath).length())
-                        } else {
-                            Formatter.formatShortFileSize(context, it)
+    val technicalSubItems = technicalDetails.mapIndexed { idx, (label, raw) ->
+        val display = raw ?: unknownLabel
+        FresnelMenuItem(
+            id = "tech_$idx",
+            title = label,
+            secondaryText = display,
+            onClick = { copyValue(label, display) },
+        )
+    }
+
+    val rootItems = buildList {
+        add(
+            FresnelMenuItem(
+                id = "song_artist",
+                title = stringResource(R.string.song_artists),
+                secondaryText = artistsDisplay,
+                iconRes = R.drawable.user_rounded_linear,
+                onClick = { copyValue("Artist", artistsDisplay) },
+            )
+        )
+        if (!albumMeta.isNullOrBlank()) {
+            add(
+                FresnelMenuItem(
+                    id = "song_release",
+                    title = releaseTypeLabel,
+                    secondaryText = albumMeta,
+                    iconRes = R.drawable.vinyl_record_linear,
+                    onClick = { copyValue(releaseTypeLabel, albumMeta) },
+                )
+            )
+        }
+        richDetails?.releaseDate?.takeIf { it.isNotBlank() }?.let { date ->
+            add(
+                FresnelMenuItem(
+                    id = "song_release_date",
+                    title = "Release Date",
+                    secondaryText = date,
+                    iconRes = R.drawable.solar_info,
+                    onClick = { copyValue("Release Date", date) },
+                )
+            )
+        }
+        richDetails?.genre?.takeIf { it.isNotBlank() }?.let { genre ->
+            add(
+                FresnelMenuItem(
+                    id = "song_genre",
+                    title = "Genre",
+                    secondaryText = genre,
+                    iconRes = R.drawable.music_library_2_linear,
+                    onClick = { copyValue("Genre", genre) },
+                )
+            )
+        }
+        val trackNum = richDetails?.trackNumber
+        if (trackNum != null && trackNum > 0) {
+            val total = richDetails?.trackCount
+            val label = if (total != null && total > 0) "$trackNum of $total" else "$trackNum"
+            add(
+                FresnelMenuItem(
+                    id = "song_track_number",
+                    title = "Track",
+                    secondaryText = label,
+                    iconRes = R.drawable.solar_list,
+                    onClick = { copyValue("Track", label) },
+                )
+            )
+        }
+        richDetails?.explicitness?.takeIf { it.isNotBlank() }?.let { exp ->
+            add(
+                FresnelMenuItem(
+                    id = "song_explicitness",
+                    title = "Content Rating",
+                    secondaryText = exp,
+                    iconRes = R.drawable.solar_warning,
+                    onClick = { copyValue("Content Rating", exp) },
+                )
+            )
+        }
+        if (creditsSubItems.isNotEmpty()) {
+            add(
+                FresnelMenuItem(
+                    id = "submenu_credits",
+                    title = "Composers & Credits",
+                    secondaryText = richDetails?.composers?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+                        ?: richDetails?.label,
+                    iconRes = R.drawable.music_note_2_linear,
+                    isDividerBefore = true,
+                    subItems = creditsSubItems,
+                )
+            )
+        }
+        if (descriptionSubItems.isNotEmpty()) {
+            add(
+                FresnelMenuItem(
+                    id = "submenu_description",
+                    title = "YouTube Music Description",
+                    secondaryText = richDetails?.description?.lineSequence()?.firstOrNull(),
+                    iconRes = R.drawable.solar_text,
+                    isDividerBefore = creditsSubItems.isEmpty(),
+                    subItems = descriptionSubItems,
+                )
+            )
+        }
+        add(
+            FresnelMenuItem(
+                id = "submenu_technical",
+                title = "Audio & Stream Details",
+                secondaryText = listOfNotNull(
+                    currentFormat?.codecs,
+                    currentFormat?.bitrate?.let { "${it / 1000} kbps" },
+                ).joinToString(" · ").ifBlank { null },
+                iconRes = R.drawable.solar_sort,
+                isDividerBefore = true,
+                subItems = technicalSubItems,
+            )
+        )
+        add(
+            FresnelMenuItem(
+                id = "details_done",
+                title = stringResource(android.R.string.ok),
+                iconRes = R.drawable.solar_check,
+                isDividerBefore = true,
+                onClick = { setVisibility(false) },
+            )
+        )
+    }
+
+    Dialog(
+        onDismissRequest = { setVisibility(false) },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        FresnelCascadingMenu(
+            items = rootItems,
+            title = "Song Details",
+            onDismissRequest = { setVisibility(false) },
+            dismissOnLeafClick = false,
+            maxHeight = 560.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 22.dp),
+            headerContent = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.systemGray5)
+                                .border(0.5.dp, colors.separator.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AsyncImage(
+                                model = mediaMetadata.thumbnailUrl,
+                                contentDescription = mediaMetadata.title,
+                                contentScale = ContentScale.Crop,
+                                placeholder = painterResource(R.drawable.music_note_2_linear),
+                                error = painterResource(R.drawable.music_note_2_linear),
+                                modifier = Modifier
+                                    .size(52.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { copyValue("Title", mediaMetadata.title) },
+                                ),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Text(
+                                text = mediaMetadata.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.content,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = headerSubtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.secondaryContent,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = colors.accent,
+                                modifier = Modifier.size(18.dp),
+                            )
                         }
                     }
-                )
-            )
-
-            if (mediaMetadata.isLocal) {
-                details.add("Path" to mediaMetadata.localPath)
-            }
-
-            details.forEach { (label, text) ->
-                val displayText = text ?: stringResource(R.string.unknown)
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = colors.secondaryContent,
-                )
-                Text(
-                    text = displayText,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = colors.content,
-                    modifier = Modifier.clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            val clipData = ClipData.newPlainText(label, AnnotatedString(displayText))
-                            clipboardManager.nativeClipboard.setPrimaryClip(clipData)
-                            Toast.makeText(context, R.string.copied, Toast.LENGTH_SHORT).show()
-                        }
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = colors.separator.copy(alpha = 0.45f),
                     )
-                )
-                Spacer(Modifier.height(10.dp))
-            }
-        }
+                }
+            },
+        )
     }
 }
 
