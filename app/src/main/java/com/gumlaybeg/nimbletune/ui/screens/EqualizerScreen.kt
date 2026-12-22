@@ -82,6 +82,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigateUp
 import kotlin.math.roundToInt
 import androidx.compose.ui.res.painterResource
 
@@ -226,7 +227,7 @@ fun EqualizerScreen(
         }
 
         FresnelTopBar(
-            onBack = { navController.navigateUp() },
+            onBack = { navController.safeNavigateUp() },
             onBackLongClick = { navController.backToMain() },
             title = stringResource(R.string.equalizer),
             titleAlpha = titleAlpha,

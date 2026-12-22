@@ -93,6 +93,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSlider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -458,7 +459,7 @@ fun PlayerSettings(
                     icon = painterResource(R.drawable.solar_equalizer),
                     title = { Text(stringResource(R.string.equalizer)) },
                     description = { Text(stringResource(R.string.equalizer_desc)) },
-                    onClick = { navController.navigate("equalizer") },
+                    onClick = { navController.safeNavigate("equalizer", skipIfSameRoute = true) },
                     modifier = Modifier.testTag("equalizer_setting")
                 ),
                 Material3SettingsItem(

@@ -67,6 +67,7 @@ import com.gumlaybeg.nimbletune.ui.component.DownloadGridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.music.innertube.YouTube
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -191,9 +192,9 @@ fun AlbumMenu(
                     modifier = Modifier
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
                             onDismiss()
+                            navController.safeNavigate("artist/${artist.id}")
                         }
                         .padding(horizontal = 12.dp),
                 ) {
@@ -321,8 +322,8 @@ fun AlbumMenu(
             title = R.string.view_artist
         ) {
             if (album.artists.size == 1) {
-                navController.navigate("artist/${album.artists[0].id}")
                 onDismiss()
+                navController.safeNavigate("artist/${album.artists[0].id}")
             } else {
                 showSelectArtistDialog = true
             }

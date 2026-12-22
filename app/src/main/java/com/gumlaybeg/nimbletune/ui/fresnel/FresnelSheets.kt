@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -268,6 +269,7 @@ fun FresnelModalBottomSheet(
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = scrimAlpha))
                 .clickable(
+                    enabled = !controller.isDismissing,
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
                 ) { controller.dismiss() },
@@ -277,6 +279,17 @@ fun FresnelModalBottomSheet(
                 modifier = modifier
                     .fillMaxWidth()
                     .then(if (fillMaxHeight) Modifier.fillMaxHeight() else Modifier)
+                    // once the damn sheet starts sliding away, eat every stray tap so double-taps dont nuke navigation
+                    .pointerInput(controller) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (controller.isDismissing) {
+                                    event.changes.forEach { it.consume() }
+                                }
+                            }
+                        }
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

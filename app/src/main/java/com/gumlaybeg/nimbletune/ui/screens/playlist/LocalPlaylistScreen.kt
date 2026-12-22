@@ -114,6 +114,8 @@ import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTopBar
 import com.gumlaybeg.nimbletune.ui.utils.backToMain
 import com.gumlaybeg.nimbletune.ui.utils.getNSongsString
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigateUp
+import com.gumlaybeg.nimbletune.ui.utils.safePopBackStack
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import com.gumlaybeg.nimbletune.utils.rememberPreference
@@ -249,6 +251,10 @@ fun LocalPlaylistScreen(
         mutableStateOf(false)
     }
 
+    var isDeletingPlaylist by remember {
+        mutableStateOf(false)
+    }
+
     if (showDeletePlaylistDialog) {
         DefaultDialog(
             onDismiss = { showDeletePlaylistDialog = false },
@@ -270,6 +276,8 @@ fun LocalPlaylistScreen(
 
                 TextButton(
                     onClick = {
+                        if (isDeletingPlaylist) return@TextButton
+                        isDeletingPlaylist = true
                         showDeletePlaylistDialog = false
                         database.query {
                             playlist?.let { delete(it.playlist) }
@@ -279,7 +287,7 @@ fun LocalPlaylistScreen(
                             playlist?.playlist?.browseId?.let { YouTube.deletePlaylist(it) }
                         }
 
-                        navController.popBackStack()
+                        navController.safePopBackStack()
                     }
                 ) {
                     Text(text = stringResource(android.R.string.ok))
@@ -526,7 +534,7 @@ fun LocalPlaylistScreen(
         }
 
         FresnelTopBar(
-            onBack = navController::navigateUp,
+            onBack = { navController.safeNavigateUp() },
             onBackLongClick = navController::backToMain,
             title = playlist?.playlist?.name,
             titleAlpha = if (showTopBarTitle) 1f else 0f,

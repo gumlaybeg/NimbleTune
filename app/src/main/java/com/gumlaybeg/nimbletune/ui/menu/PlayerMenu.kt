@@ -98,6 +98,7 @@ import com.gumlaybeg.nimbletune.ui.fresnel.IosTypography
 import com.gumlaybeg.nimbletune.ui.player.SleepTimerDialog
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
 import com.gumlaybeg.nimbletune.ui.utils.resize
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.music.innertube.YouTube
 import kotlinx.coroutines.Dispatchers
@@ -184,10 +185,10 @@ fun PlayerMenu(
                         .fillParentMaxWidth()
                         .heightIn(min = ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
-                            playerBottomSheetState.collapseSoft()
                             onDismiss()
+                            playerBottomSheetState.collapseSoft()
+                            navController.safeNavigate("artist/${artist.id}")
                         }
                         .padding(horizontal = 24.dp),
                 ) {
@@ -601,9 +602,9 @@ fun PlayerMenu(
                 showChevron = true,
                 onClick = {
                     if (mediaMetadata.artists.size == 1) {
-                        navController.navigate("artist/${mediaMetadata.artists[0].id}")
-                        playerBottomSheetState.collapseSoft()
                         onDismiss()
+                        playerBottomSheetState.collapseSoft()
+                        navController.safeNavigate("artist/${mediaMetadata.artists[0].id}")
                     } else {
                         showSelectArtistDialog = true
                     }
@@ -617,9 +618,9 @@ fun PlayerMenu(
                     trailingText = mediaMetadata.album.title.takeIf { it.isNotBlank() },
                     showChevron = true,
                     onClick = {
-                        navController.navigate("album/${mediaMetadata.album.id}")
-                        playerBottomSheetState.collapseSoft()
                         onDismiss()
+                        playerBottomSheetState.collapseSoft()
+                        navController.safeNavigate("album/${mediaMetadata.album.id}")
                     },
                 )
             }
@@ -646,9 +647,10 @@ fun PlayerMenu(
                 showChevron = true,
                 modifier = Modifier.testTag("player_menu_equalizer"),
                 onClick = {
-                    playerBottomSheetState.collapseSoft()
-                    navController.navigate("equalizer")
+                    // dismiss first so the closing sheet locks out frantic double-taps to equalizer
                     onDismiss()
+                    playerBottomSheetState.collapseSoft()
+                    navController.safeNavigate("equalizer", skipIfSameRoute = true)
                 },
             )
             FresnelHairlineDivider(insetStart = 50.dp)

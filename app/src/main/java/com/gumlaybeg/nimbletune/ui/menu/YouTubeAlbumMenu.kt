@@ -53,6 +53,7 @@ import com.gumlaybeg.nimbletune.ui.component.GridMenu
 import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.gumlaybeg.nimbletune.utils.reportException
 import com.music.innertube.YouTube
 import com.music.innertube.models.AlbumItem
@@ -160,11 +161,12 @@ fun YouTubeAlbumMenu(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .fillParentMaxWidth()
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
                             onDismiss()
+                            navController.safeNavigate("artist/${artist.id}")
                         }
                         .padding(horizontal = 12.dp),
                 ) {
@@ -173,11 +175,6 @@ fun YouTubeAlbumMenu(
                         modifier = Modifier
                             .fillParentMaxWidth()
                             .height(ListItemHeight)
-                            .clickable {
-                                showSelectArtistDialog = false
-                                onDismiss()
-                                navController.navigate("artist/${artist.id}")
-                            }
                             .padding(horizontal = 24.dp),
                     ) {
                         Text(
@@ -274,8 +271,8 @@ fun YouTubeAlbumMenu(
                 title = R.string.view_artist
             ) {
                 if (artists.size == 1) {
-                    navController.navigate("artist/${artists[0].id}")
                     onDismiss()
+                    navController.safeNavigate("artist/${artists[0].id}")
                 } else {
                     showSelectArtistDialog = true
                 }

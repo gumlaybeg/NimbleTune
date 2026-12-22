@@ -252,6 +252,9 @@ import com.gumlaybeg.nimbletune.ui.utils.MEDIA_PERMISSION_LEVEL
 import com.gumlaybeg.nimbletune.ui.utils.appBarScrollBehavior
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
 import com.gumlaybeg.nimbletune.ui.utils.resetHeightOffset
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigateUp
+import com.gumlaybeg.nimbletune.ui.utils.safePopBackStack
 import com.gumlaybeg.nimbletune.utils.ActivityLauncherHelper
 import com.gumlaybeg.nimbletune.utils.CrashLogDialog
 import com.gumlaybeg.nimbletune.utils.CrashRecorder
@@ -807,8 +810,8 @@ class MainActivity : ComponentActivity() {
                         if (Screens.MainScreens.fastAny { it.route == navBackStackEntry?.destination?.route } ||
                             Screens.MainScreensNew.fastAny { it.route == navBackStackEntry?.destination?.route }) {
                             if (!navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route }) {
-                                navController.popBackStack()
-                                navController.navigate(Screens.Home.route)
+                                navController.safePopBackStack()
+                                navController.safeNavigate(Screens.Home.route, skipIfSameRoute = true)
                             }
                         }
                     }
@@ -919,7 +922,7 @@ class MainActivity : ComponentActivity() {
                                                         !active && navBackStackEntry?.destination?.route?.startsWith(
                                                             "search"
                                                         ) == true -> {
-                                                            navController.navigateUp()
+                                                            navController.safeNavigateUp()
                                                         }
 
                                                         else -> onActiveChange(true)
@@ -1367,7 +1370,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 composable("settings/changelog") {
                                     ChangelogScreen(
-                                        onDismiss = { navController.navigateUp() }
+                                        onDismiss = { navController.safeNavigateUp() }
                                     )
                                 }
                                 composable("login") {
@@ -1463,7 +1466,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             } else {
                                                 floatingTabBarScrollConnection.expand()
-                                                navController.navigate(screen.route) {
+                                                navController.safeNavigate(screen.route) {
                                                     popUpTo(navController.graph.startDestinationId) {
                                                         saveState = true
                                                     }
@@ -1612,7 +1615,7 @@ class MainActivity : ComponentActivity() {
                                                     searchBarScrollBehavior.state.resetHeightOffset()
                                                 }
                                             } else {
-                                                navController.navigate(screen.route) {
+                                                navController.safeNavigate(screen.route) {
                                                     popUpTo(navController.graph.startDestinationId) {
                                                         saveState = true
                                                     }

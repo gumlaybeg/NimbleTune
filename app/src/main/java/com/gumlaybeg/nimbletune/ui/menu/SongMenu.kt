@@ -77,6 +77,7 @@ import com.gumlaybeg.nimbletune.ui.component.ListDialog
 import com.gumlaybeg.nimbletune.ui.component.ListItem
 import com.gumlaybeg.nimbletune.ui.component.TextFieldDialog
 import com.gumlaybeg.nimbletune.ui.utils.imageCache
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.gumlaybeg.nimbletune.utils.joinByBullet
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.music.innertube.YouTube
@@ -180,9 +181,9 @@ fun SongMenu(
                     modifier = Modifier
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
                             onDismiss()
+                            navController.safeNavigate("artist/${artist.id}")
                         }
                         .padding(horizontal = 12.dp),
                 ) {
@@ -371,8 +372,8 @@ fun SongMenu(
                             secondaryText = song.artists[0].name,
                             iconRes = R.drawable.user_rounded_linear,
                             onClick = {
-                                navController.navigate("artist/${song.artists[0].id}")
                                 onDismiss()
+                                navController.safeNavigate("artist/${song.artists[0].id}")
                             }
                         )
                     )
@@ -388,8 +389,8 @@ fun SongMenu(
                                     title = a.name,
                                     iconRes = R.drawable.user_rounded_linear,
                                     onClick = {
-                                        navController.navigate("artist/${a.id}")
                                         onDismiss()
+                                        navController.safeNavigate("artist/${a.id}")
                                     }
                                 )
                             }
@@ -407,7 +408,7 @@ fun SongMenu(
                         iconRes = R.drawable.vinyl_record_linear,
                         onClick = {
                             onDismiss()
-                            navController.navigate("album/${song.song.albumId}")
+                            navController.safeNavigate("album/${song.song.albumId}")
                         }
                     )
                 )

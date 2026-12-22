@@ -67,6 +67,7 @@ import com.gumlaybeg.nimbletune.ui.component.GridMenuItem
 import com.gumlaybeg.nimbletune.ui.component.ListDialog
 import com.gumlaybeg.nimbletune.ui.component.ListItem
 import com.gumlaybeg.nimbletune.ui.utils.resize
+import com.gumlaybeg.nimbletune.ui.utils.safeNavigate
 import com.gumlaybeg.nimbletune.utils.joinByBullet
 import com.gumlaybeg.nimbletune.utils.makeTimeString
 import com.music.innertube.YouTube
@@ -151,11 +152,12 @@ fun YouTubeSongMenu(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
+                        .fillParentMaxWidth()
                         .height(ListItemHeight)
                         .clickable {
-                            navController.navigate("artist/${artist.id}")
                             showSelectArtistDialog = false
                             onDismiss()
+                            navController.safeNavigate("artist/${artist.id}")
                         }
                         .padding(horizontal = 12.dp),
                 ) {
@@ -164,11 +166,6 @@ fun YouTubeSongMenu(
                         modifier = Modifier
                             .fillParentMaxWidth()
                             .height(ListItemHeight)
-                            .clickable {
-                                navController.navigate("artist/${artist.id}")
-                                showSelectArtistDialog = false
-                                onDismiss()
-                            }
                             .padding(horizontal = 24.dp),
                     ) {
                         Text(
@@ -312,8 +309,8 @@ fun YouTubeSongMenu(
                             secondaryText = artists[0].name,
                             iconRes = R.drawable.user_rounded_linear,
                             onClick = {
-                                navController.navigate("artist/${artists[0].id}")
                                 onDismiss()
+                                navController.safeNavigate("artist/${artists[0].id}")
                             }
                         )
                     )
@@ -329,8 +326,8 @@ fun YouTubeSongMenu(
                                     title = a.name,
                                     iconRes = R.drawable.user_rounded_linear,
                                     onClick = {
-                                        navController.navigate("artist/${a.id}")
                                         onDismiss()
+                                        navController.safeNavigate("artist/${a.id}")
                                     }
                                 )
                             }
@@ -347,8 +344,8 @@ fun YouTubeSongMenu(
                         secondaryText = album.name,
                         iconRes = R.drawable.vinyl_record_linear,
                         onClick = {
-                            navController.navigate("album/${album.id}")
                             onDismiss()
+                            navController.safeNavigate("album/${album.id}")
                         }
                     )
                 )
