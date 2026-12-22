@@ -7,6 +7,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.database.SQLException
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.net.ConnectivityManager
 import android.net.Uri
@@ -14,6 +16,7 @@ import android.os.Binder
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
 import androidx.core.app.NotificationChannelCompat
@@ -82,6 +85,8 @@ import com.gumlaybeg.nimbletune.constants.AutoMixKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeCurveKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationMsKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeGaplessKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeManualSkipKey
 import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.LastPosKey
@@ -146,6 +151,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -172,11 +178,8 @@ import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import kotlin.coroutines.coroutineContext
-import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.pow
-import kotlin.math.sin
 
 const val MAX_CONSECUTIVE_ERR = 3
 
@@ -255,6 +258,10 @@ class MusicService : MediaLibraryService(),
     lateinit var downloadCache: SimpleCache
 
     lateinit var player: ExoPlayer
+        private set
+    private val _playerFlow = MutableStateFlow<ExoPlayer?>(null)
+    val playerFlow: StateFlow<ExoPlayer?> = _playerFlow.asStateFlow()
+    private lateinit var playbackStatsListener: PlaybackStatsListener
     private lateinit var mediaSession: MediaLibrarySession
     private lateinit var notificationManager: NotificationManagerCompat
     private lateinit var playerNotificationManager: PlayerNotificationManager
@@ -283,12 +290,22 @@ class MusicService : MediaLibraryService(),
     private val songUrlCache = ConcurrentHashMap<String, CachedStream>()
 
     private var gaplessPlaybackEnabled = true
+    private var audioNormalizationEnabled = true
     private var crossfadeMs = 0
+    private var crossfadeGapless = true
+    private var crossfadeManualSkipEnabled = false
     @Volatile
     private var crossfadeCurve = CrossfadeCurve.EQUAL_POWER
     private var autoMixEnabled = false
+    private val trackLoudnessCache = ConcurrentHashMap<String, Float>()
     @Volatile
     private var effectiveVolume = 1f
+    @Volatile
+    private var audioFocusDuckFactor = 1f
+    @Volatile
+    private var primaryNormalizationFactor = 1f
+    @Volatile
+    private var secondaryNormalizationFactor = 1f
     @Volatile
     private var primaryCrossfadeFactor = 1f
     @Volatile
@@ -297,34 +314,158 @@ class MusicService : MediaLibraryService(),
     private var prefetchedMediaId: String? = null
     private var autoMixAnalysisJob: Job? = null
     private var autoMixRestoreJob: Job? = null
-    private var crossfadeMonitorJob: Job? = null
-    private var activeCrossfadeJob: Job? = null
+    private var crossfadeTriggerJob: Job? = null
+    private var crossfadePrefetchJob: Job? = null
+    private var crossfadeJob: Job? = null
+    private var secondaryNormalizationJob: Job? = null
+    @Volatile
     private var isCrossfading = false
-    @Volatile
-    var isCrossfadeHandoffInProgress = false
-        private set
-    private var crossfadeTargetIndex = C.INDEX_UNSET
-    private var crossfadeInitiatedForIndex = -1
-    private var crossfadeRetryIndex = -1
-    private var crossfadeRetryCount = 0
-    private var crossfadeNextRetryAtMs = 0L
-    @Volatile
-    private var crossfadeAuxError: PlaybackException? = null
-    @Volatile
-    private var crossfadeAuxUnplayable = false
-    private var crossfadePlayer: ExoPlayer? = null
+    private val _isCrossfadingFlow = MutableStateFlow(false)
+    val isCrossfadingFlow: StateFlow<Boolean> = _isCrossfadingFlow.asStateFlow()
+    private var secondaryPlayer: ExoPlayer? = null
+    private var fadingPlayer: ExoPlayer? = null
     val crossfadeState = MutableStateFlow(CrossfadeTransitionState())
     val autoMixState: StateFlow<AutoMixUiState> = AutoMixEngine.uiState
 
-    private fun applyPrimaryVolume() {
-        if (::player.isInitialized && !player.isReleased) {
-            player.volume = (effectiveVolume * primaryCrossfadeFactor).coerceIn(0f, 1f)
+    private lateinit var audioManager: AudioManager
+    private var audioFocusRequest: AudioFocusRequest? = null
+    private var hasAudioFocus = false
+    private var resumeOnAudioFocusGain = false
+    private var isPausingForAudioFocus = false
+
+    private enum class CrossfadeTrigger {
+        AUTO,
+        MANUAL_NEXT,
+    }
+
+    private val audioFocusChangeListener = AudioManager.OnAudioFocusChangeListener { focusChange ->
+        handleAudioFocusChange(focusChange)
+    }
+
+    private fun setupAudioFocusRequest() {
+        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                .setOnAudioFocusChangeListener(audioFocusChangeListener)
+                .setAcceptsDelayedFocusGain(true)
+                .build()
         }
     }
 
-    private fun applyAuxVolume(aux: ExoPlayer?) {
-        if (aux != null && !aux.isReleased) {
-            aux.volume = (effectiveVolume * secondaryCrossfadeFactor).coerceIn(0f, 1f)
+    private fun requestAudioFocus(): Boolean {
+        if (hasAudioFocus) return true
+        val result = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { audioManager.requestAudioFocus(it) } ?: AudioManager.AUDIOFOCUS_REQUEST_FAILED
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.requestAudioFocus(
+                audioFocusChangeListener,
+                AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN,
+            )
+        }
+        hasAudioFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        return hasAudioFocus
+    }
+
+    private fun abandonAudioFocus() {
+        if (!hasAudioFocus) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.abandonAudioFocus(audioFocusChangeListener)
+        }
+        hasAudioFocus = false
+        resumeOnAudioFocusGain = false
+    }
+
+    private fun handleAudioFocusChange(focusChange: Int) {
+        if (!::player.isInitialized || player.isReleased) return
+        when (focusChange) {
+            AudioManager.AUDIOFOCUS_GAIN -> {
+                hasAudioFocus = true
+                audioFocusDuckFactor = 1f
+                applyPrimaryVolume()
+                applySecondaryVolume()
+                if (resumeOnAudioFocusGain) {
+                    resumeOnAudioFocusGain = false
+                    player.playWhenReady = true
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS -> {
+                hasAudioFocus = false
+                resumeOnAudioFocusGain = false
+                audioFocusDuckFactor = 1f
+                cancelCrossfade()
+                isPausingForAudioFocus = true
+                try {
+                    player.playWhenReady = false
+                } finally {
+                    isPausingForAudioFocus = false
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                hasAudioFocus = false
+                resumeOnAudioFocusGain = player.playWhenReady || isCrossfading
+                isPausingForAudioFocus = true
+                try {
+                    player.playWhenReady = false
+                    secondaryPlayer?.playWhenReady = false
+                } finally {
+                    isPausingForAudioFocus = false
+                }
+            }
+            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                audioFocusDuckFactor = 0.25f
+                applyPrimaryVolume()
+                applySecondaryVolume()
+            }
+        }
+    }
+
+    private fun applyPrimaryVolume() {
+        if (::player.isInitialized && !player.isReleased) {
+            player.volume = (effectiveVolume * audioFocusDuckFactor * primaryNormalizationFactor * primaryCrossfadeFactor)
+                .coerceIn(0f, 1f)
+        }
+    }
+
+    private fun applySecondaryVolume() {
+        val sec = secondaryPlayer ?: return
+        if (!sec.isReleased) {
+            sec.volume = (effectiveVolume * audioFocusDuckFactor * secondaryNormalizationFactor * secondaryCrossfadeFactor)
+                .coerceIn(0f, 1f)
+        }
+    }
+
+    private val secondaryPlayerListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            secondaryPlayer?.let { resolveSecondaryNormalization(it) }
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val failedId = secondaryPlayer?.currentMediaItem?.mediaId
+            if (!failedId.isNullOrBlank()) {
+                val isHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
+                    error.message?.contains("403") == true ||
+                    error.cause?.message?.contains("403") == true
+                if (isHttpStatus) {
+                    songUrlCache.remove(failedId)
+                    YTPlayerUtils.markLastAudioClientFailed(failedId)
+                }
+            }
+            DebugLogManager.logWarn(
+                "Crossfade",
+                "Secondary player error [${failedId ?: "?"}] (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
+            )
+            cancelCrossfade()
         }
     }
 
@@ -350,6 +491,9 @@ class MusicService : MediaLibraryService(),
         val wantOffload = dataStore.get(AudioOffload, false)
         val paramsModified = isPlaybackParamsModified(player.playbackParameters)
         player.setOffloadEnabled(wantOffload && !isVideo && crossfadeMs <= 0 && !autoMixEnabled && !paramsModified)
+        secondaryPlayer?.let { sec ->
+            if (!sec.isReleased) sec.setOffloadEnabled(false)
+        }
     }
 
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
@@ -361,10 +505,10 @@ class MusicService : MediaLibraryService(),
         val paramsModified = isPlaybackParamsModified(playbackParameters)
         // Avoid toggling SkipSilence/AudioOffload mid-ramp or while dragging pitch/tempo sliders,
         // because reconfiguring the AudioSink pipeline causes audible stalls and dropouts.
-        if (lastParamsModifiedStateChanged(paramsModified) && !isCrossfadeHandoffInProgress && !isApplyingAutoMixParams) {
+        if (lastParamsModifiedStateChanged(paramsModified) && !isCrossfading && !isApplyingAutoMixParams) {
             val isVideo = currentMediaMetadata.value?.isVideo == true
             mainHandler.post {
-                if (!player.isReleased && !isCrossfadeHandoffInProgress && !isApplyingAutoMixParams) {
+                if (!player.isReleased && !isCrossfading && !isApplyingAutoMixParams) {
                     val stillModified = isPlaybackParamsModified(player.playbackParameters)
                     val wantSkip = !isVideo && !stillModified && dataStore.get(SkipSilenceKey, false)
                     if (player.skipSilenceEnabled != wantSkip) {
@@ -408,343 +552,17 @@ class MusicService : MediaLibraryService(),
             }
         }
 
-        player = ExoPlayer.Builder(this)
-            .setMediaSourceFactory(createMediaSourceFactory())
-            .setRenderersFactory(createRenderersFactory())
-            .setLoadControl(
-                DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(25_000, 50_000, 350, 1_000)
-                    .setPrioritizeTimeOverSizeThresholds(true)
-                    .build()
-            )
-            .setHandleAudioBecomingNoisy(true)
-            .setWakeMode(C.WAKE_MODE_NETWORK)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
-                    .build(), true
-            )
-            .setSeekBackIncrementMs(5000)
-            .setSeekForwardIncrementMs(5000)
-            .build()
-            .apply {
-                addListener(this@MusicService)
-
-                setSeekParameters(SeekParameters.EXACT)
-                setOffloadEnabled(
-                    dataStore.get(AudioOffload, false) &&
-                        currentMediaMetadata.value?.isVideo != true &&
-                        crossfadeMs <= 0 &&
-                        !autoMixEnabled
-                )
-
-                // skip on error
-                addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        super.onPlayerError(error)
-
-                        // wait for reconnection
-                        val isConnectionError = (error.cause?.cause is PlaybackException)
-                                && (error.cause?.cause as PlaybackException).errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
-                        if (!isNetworkConnected.value || isConnectionError) {
-                            waitOnNetworkError()
-                            return
-                        }
-
-                        var currentCause: Throwable? = error
-                        var isHttp403 = false
-                        var isCacheException = false
-                        var isStreamResolveFailure = false
-                        while (currentCause != null) {
-                            val msg = currentCause.message
-                            if ((currentCause as? HttpDataSource.InvalidResponseCodeException)?.responseCode == 403 ||
-                                msg?.contains("403") == true) {
-                                isHttp403 = true
-                            }
-                            if (currentCause is Cache.CacheException ||
-                                msg?.contains("cache", ignoreCase = true) == true ||
-                                msg?.contains("corrupt", ignoreCase = true) == true) {
-                                isCacheException = true
-                            }
-                            if (currentCause is com.vivimusic.tubex.extraction.StreamResolveException ||
-                                msg?.contains("UNPLAYABLE", ignoreCase = true) == true ||
-                                msg?.contains("The page needs to be reloaded", ignoreCase = true) == true ||
-                                msg?.contains("LOGIN_REQUIRED", ignoreCase = true) == true ||
-                                msg?.contains("no playable stream", ignoreCase = true) == true) {
-                                isStreamResolveFailure = true
-                            }
-                            currentCause = currentCause.cause
-                        }
-
-                        val currentMediaItem = player.currentMediaItem
-                        val mediaId = currentMediaItem?.mediaId
-                        if (isStreamResolveFailure && !isHttp403) {
-                            DebugLogManager.logWarn(
-                                "MusicService",
-                                "Unplayable track [${mediaId ?: "none"}], skipping without retry loop: ${error.cause?.message ?: error.message}"
-                            )
-                            consecutivePlaybackErr = 0
-                            mainHandler.post {
-                                if (player.isReleased) return@post
-                                if (dataStore.get(SkipOnErrorKey, true)) {
-                                    skipOnError()
-                                } else {
-                                    stopOnError()
-                                }
-                            }
-                            return
-                        }
-                        val hasCachedData = mediaId != null && try {
-                            !downloadCache.getCachedSpans(mediaId).isNullOrEmpty()
-                        } catch (_: Exception) {
-                            false
-                        }
-
-                        val isCorruptionOrMalformedError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
-                                || error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
-                                || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
-                                || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-                                || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
-                                || error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
-
-                        val isCacheOrStreamError = isHttp403
-                                || isCacheException
-                                || isCorruptionOrMalformedError
-                                || (hasCachedData && (error.errorCode == 2000 || error.errorCode == 2004))
-                                || error.errorCode == 2004
-                                || error.errorCode == 2000
-
-                        val isRecovering = isCacheOrStreamError && currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR
-                        if (isRecovering) {
-                            DebugLogManager.logWarn(
-                                "MusicService",
-                                "Recovering audio playback [${mediaId ?: "none"}] code=${error.errorCode} (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
-                            )
-                        } else {
-                            DebugLogManager.logError(
-                                "MusicService",
-                                "Playback error [${mediaId ?: "none"}] code=${error.errorCode} (${error.errorCodeName}): ${error.message}",
-                                error
-                            )
-                        }
-
-                        if (isCacheOrStreamError) {
-                            if (mediaId != null) {
-                                songUrlCache.remove(mediaId)
-                                // Purge corrupted or incomplete cache so it will be fetched cleanly from network
-                                if (hasCachedData || isCacheException || isCorruptionOrMalformedError) {
-                                    try {
-                                        Log.w("MusicService", "[$mediaId] Purging corrupted or incomplete playback cache after error (${error.errorCode})")
-                                        downloadCache.removeResource(mediaId)
-                                        scope.launch(Dispatchers.IO) {
-                                            database.updateDownloadStatus(mediaId, null)
-                                        }
-                                    } catch (e: Exception) {
-                                        Log.e("MusicService", "[$mediaId] Failed to remove cache", e)
-                                    }
-                                }
-                                YTPlayerUtils.markLastAudioClientFailed(mediaId)
-                                scope.launch(Dispatchers.IO) {
-                                    TubeXPlayer.refreshAfterStreamRejection()
-                                }
-                            }
-
-                            if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {
-                                consecutivePlaybackErr++
-
-                                if (hasCachedData || isCacheException || isCorruptionOrMalformedError) {
-                                    Toast.makeText(
-                                        this@MusicService,
-                                        "Cache corrupted/incomplete, re-fetching... ($consecutivePlaybackErr/$MAX_CONSECUTIVE_ERR)",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                }
-
-                                val retryIndex = player.currentMediaItemIndex
-                                val currentPosition = player.currentPosition.coerceAtLeast(0L)
-                                val wasPlaying = player.playWhenReady || player.isPlaying
-
-                                mainHandler.post {
-                                    if (player.isReleased) return@post
-                                    if (retryIndex in 0 until player.mediaItemCount) {
-                                        player.replaceMediaItem(retryIndex, currentMediaItem)
-                                        player.seekTo(retryIndex, currentPosition)
-                                        player.prepare()
-                                        if (wasPlaying) {
-                                            player.play()
-                                        }
-                                    } else if (dataStore.get(SkipOnErrorKey, true)) {
-                                        skipOnError()
-                                    } else {
-                                        stopOnError()
-                                    }
-                                }
-                                return
-                            } else {
-                                consecutivePlaybackErr = 0
-                                mainHandler.post {
-                                    if (player.isReleased) return@post
-                                    if (dataStore.get(SkipOnErrorKey, true)) {
-                                        skipOnError()
-                                    } else {
-                                        stopOnError()
-                                    }
-                                }
-                                return
-                            }
-                        }
-
-                        when (error.errorCode) {
-                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> {
-                                waitOnNetworkError()
-                                return
-                            }
-                            PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> {
-                                Toast.makeText(
-                                    this@MusicService,
-                                    "Connection timeout. Please check your internet connection.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                            else -> {
-                                mainHandler.post {
-                                    if (player.isReleased) return@post
-                                    if (dataStore.get(SkipOnErrorKey, true)) {
-                                        skipOnError()
-                                    } else {
-                                        stopOnError()
-                                    }
-                                }
-
-                                Toast.makeText(
-                                    this@MusicService,
-                                    "Error: ${error.message ?: "Playback failed"} (${error.errorCode})",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            }
-                        }
-                    }
-
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        super.onPlaybackStateChanged(playbackState)
-                        if (playbackState == Player.STATE_READY) {
-                            consecutivePlaybackErr = 0
-                            schedulePrefetchNextTrack()
-                            scheduleAutoMixAnalysis()
-                            updateCrossfadeMonitor()
-                        } else if ((playbackState == Player.STATE_ENDED || playbackState == STATE_IDLE) &&
-                            !isCrossfadeHandoffInProgress
-                        ) {
-                            cancelCrossfade()
-                        }
-                    }
-
-                    override fun onPositionDiscontinuity(
-                        oldPosition: Player.PositionInfo,
-                        newPosition: Player.PositionInfo,
-                        reason: Int
-                    ) {
-                        super.onPositionDiscontinuity(oldPosition, newPosition, reason)
-                        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-                            val matchesHandoffTarget =
-                                crossfadeTargetIndex != C.INDEX_UNSET &&
-                                    newPosition.mediaItemIndex == crossfadeTargetIndex
-                            if (!matchesHandoffTarget) {
-                                cancelCrossfade()
-                                crossfadeInitiatedForIndex = -1
-                                crossfadeRetryIndex = -1
-                                crossfadeRetryCount = 0
-                                crossfadeNextRetryAtMs = 0L
-                            }
-                        }
-                    }
-
-                    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                        super.onMediaItemTransition(mediaItem, reason)
-                        val isCrossfadeHandoff = (isCrossfadeHandoffInProgress || crossfadeTargetIndex != C.INDEX_UNSET) &&
-                            crossfadeTargetIndex != C.INDEX_UNSET &&
-                            player.currentMediaItemIndex == crossfadeTargetIndex &&
-                            (reason == MEDIA_ITEM_TRANSITION_REASON_SEEK ||
-                                reason == MEDIA_ITEM_TRANSITION_REASON_AUTO)
-                        if (!isCrossfadeHandoff) {
-                            cancelCrossfade()
-                            crossfadeInitiatedForIndex = -1
-                            crossfadeRetryIndex = -1
-                            crossfadeRetryCount = 0
-                            crossfadeNextRetryAtMs = 0L
-                        } else if (!isCrossfadeHandoffInProgress) {
-                            crossfadeTargetIndex = C.INDEX_UNSET
-                        }
-                        val newMediaId = mediaItem?.mediaId
-                        if (newMediaId != null && mediaItem != null) {
-                            val title = mediaItem.mediaMetadata.title?.toString()
-                            val artist = mediaItem.mediaMetadata.artist?.toString()
-                            if (!title.isNullOrBlank()) {
-                                trackTitleArtistCache[newMediaId] = (title to artist.orEmpty())
-                            }
-                        }
-                        val isVideoEnabled = MusicVideoEngine.applyVideoPreference(mediaItem?.metadata)?.isVideo == true
-                        if (isVideoEnabled && newMediaId != null && !newMediaId.startsWith("LA")) {
-                            MusicVideoEngine.prewarm(newMediaId)
-                        }
-                        if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
-                            consecutivePlaybackErr = 0
-                        }
-                        lastTransitionMediaId = newMediaId
-                        player.setSeekParameters(SeekParameters.EXACT)
-                        player.skipSilenceEnabled = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
-                        updateAudioOffload()
-
-                        // Auto load more songs
-                        val q = queueBoard.getCurrentQueue()
-                        val songId = q?.playlistId
-                        if (dataStore.get(AutoLoadMoreKey, true) &&
-                            reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
-                            player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
-                            songId != null // aka "hasNext"
-                        ) {
-                            scope.launch(SilentHandler) {
-                                val mediaItems = YouTubeQueue(WatchEndpoint(songId)).nextPage()
-                                if (!player.isReleased && player.playbackState != STATE_IDLE) {
-                                    queueBoard.enqueueEnd(mediaItems.drop(1), this@MusicService, isRadio = true)
-                                }
-                            }
-                        }
-
-                        // Loop back to beginning of queue when shuffle AND repeat all
-                        val shouldReshuffle = player.currentMediaItemIndex == 0 &&
-                            lastMediaItemIndex == player.mediaItemCount - 1 &&
-                            (reason == MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == MEDIA_ITEM_TRANSITION_REASON_SEEK) &&
-                            isShuffleEnabled.value && player.repeatMode == REPEAT_MODE_ALL
-
-                        if (shouldReshuffle) {
-                            mainHandler.post {
-                                if (!player.isReleased) {
-                                    queueBoard.shuffleCurrent(this@MusicService, false) // reshuffle queue
-                                    queueBoard.setCurrQueue(this@MusicService)
-                                    updateNotification()
-                                }
-                            }
-                        }
-                        lastMediaItemIndex = player.currentMediaItemIndex
-
-                        updateNotification() // also updates when queue changes
-
-                        queueBoard.setCurrQueuePosIndex(player.currentMediaItemIndex)
-                        queueTitle = q?.title
-
-                        schedulePrefetchNextTrack()
-                        scheduleAutoMixAnalysis()
-                        updateCrossfadeMonitor()
-                    }
-                })
-                sleepTimer = SleepTimer(scope, this)
-                addListener(sleepTimer)
-                addAnalyticsListener(PlaybackStatsListener(false, this@MusicService))
-            }
+        setupAudioFocusRequest()
+        playbackStatsListener = PlaybackStatsListener(false, this@MusicService)
+        player = createExoPlayer().apply {
+            addListener(this@MusicService)
+            addListener(primaryPlayerListener)
+            sleepTimer = SleepTimer(scope, this)
+            addListener(sleepTimer)
+            addAnalyticsListener(playbackStatsListener)
+        }
+        _playerFlow.value = player
         equalizerManager.attachToAudioSession(player.audioSessionId)
-
         mediaLibrarySessionCallback.apply {
             toggleLike = ::toggleLike
             toggleStartRadio = ::toggleStartRadio
@@ -772,13 +590,11 @@ class MusicService : MediaLibraryService(),
 
         connectivityManager = getSystemService()!!
 
-        combine(playerVolume, normalizeFactor) { playerVolume, normalizeFactor ->
-            playerVolume * normalizeFactor
-        }.collectLatest(scope) {
-            effectiveVolume = it
+        playerVolume.collectLatest(scope) { vol ->
+            effectiveVolume = vol.coerceIn(0f, 1f)
             applyPrimaryVolume()
             if (isCrossfading) {
-                applyAuxVolume(crossfadePlayer)
+                applySecondaryVolume()
             }
         }
 
@@ -822,6 +638,21 @@ class MusicService : MediaLibraryService(),
                 crossfadeCurve = curve
             }
 
+        dataStore.data
+            .map { it[CrossfadeGaplessKey] ?: true }
+            .distinctUntilChanged()
+            .collectLatest(scope) { enabled ->
+                crossfadeGapless = enabled
+                scheduleCrossfade()
+            }
+
+        dataStore.data
+            .map { it[CrossfadeManualSkipKey] ?: false }
+            .distinctUntilChanged()
+            .collectLatest(scope) { enabled ->
+                crossfadeManualSkipEnabled = enabled
+            }
+
         val autoMixFlow = dataStore.data
             .map { it[AutoMixKey] ?: false }
             .distinctUntilChanged()
@@ -849,20 +680,18 @@ class MusicService : MediaLibraryService(),
 
         crossfadeMsFlow.collectLatest(scope) { durationMs ->
             crossfadeMs = durationMs
-            crossfadeInitiatedForIndex = -1
-            crossfadeRetryIndex = -1
-            crossfadeRetryCount = 0
-            crossfadeNextRetryAtMs = 0L
             AutoMixEngine.updateUiState { it.copy(crossfadeMs = durationMs) }
             updateAudioOffload()
             if (crossfadeMs <= 0) {
+                crossfadeTriggerJob?.cancel()
+                crossfadeTriggerJob = null
+                crossfadePrefetchJob?.cancel()
+                crossfadePrefetchJob = null
                 cancelCrossfade()
-                crossfadeMonitorJob?.cancel()
-                crossfadeMonitorJob = null
             } else {
                 schedulePrefetchNextTrack()
                 scheduleAutoMixAnalysis()
-                updateCrossfadeMonitor()
+                scheduleCrossfade()
             }
         }
 
@@ -897,11 +726,20 @@ class MusicService : MediaLibraryService(),
         ) { format, normalizeAudio ->
             format to normalizeAudio
         }.collectLatest(scope) { (format, normalizeAudio) ->
-            normalizeFactor.value = if (normalizeAudio && format?.loudnessDb != null) {
-                min(10f.pow(-format.loudnessDb.toFloat() / 20), 1f)
+            audioNormalizationEnabled = normalizeAudio
+            val loudness = format?.loudnessDb?.toFloat()
+            val mediaId = currentMediaMetadata.value?.id
+            if (mediaId != null && loudness != null) {
+                trackLoudnessCache[mediaId] = loudness
+            }
+            val factor = if (normalizeAudio && loudness != null) {
+                min(10f.pow(-loudness / 20f), 1f)
             } else {
                 1f
             }
+            normalizeFactor.value = factor
+            primaryNormalizationFactor = factor
+            applyPrimaryVolume()
         }
 
         initQueue()
@@ -1159,6 +997,7 @@ class MusicService : MediaLibraryService(),
             initQueue()
             queueBoard.initialized = true
         }
+        cancelCrossfade()
         MusicVideoEngine.resetForNewQueue()
         YTPlayerUtils.clearClientFailures()
         queueTitle = title
@@ -1328,16 +1167,24 @@ class MusicService : MediaLibraryService(),
         }
     }
 
-    private fun getOrCreateCrossfadePlayer(): ExoPlayer {
-        crossfadePlayer?.let { if (!it.isReleased) return it }
-        val built = ExoPlayer.Builder(this)
+    private fun createExoPlayer(): ExoPlayer {
+        val wantOffload = dataStore.get(AudioOffload, false) &&
+            currentMediaMetadata.value?.isVideo != true &&
+            crossfadeMs <= 0 &&
+            !autoMixEnabled
+        return ExoPlayer.Builder(this)
             .setMediaSourceFactory(createMediaSourceFactory())
             .setRenderersFactory(createRenderersFactory())
             .setLoadControl(
                 DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(10_000, 30_000, 500, 1_500)
+                    .setBufferDurationsMs(25_000, 50_000, 350, 1_000)
+                    .setPrioritizeTimeOverSizeThresholds(true)
                     .build()
             )
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            // Service owns AudioManager focus centrally so a secondary crossfade player
+            // never steals focus from (or pauses) the outgoing player mid-fade.
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -1345,61 +1192,399 @@ class MusicService : MediaLibraryService(),
                     .build(),
                 /* handleAudioFocus = */ false,
             )
+            .setSeekBackIncrementMs(5000)
+            .setSeekForwardIncrementMs(5000)
             .build()
             .apply {
                 setSeekParameters(SeekParameters.EXACT)
-                setOffloadEnabled(false)
-                addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        crossfadeAuxError = error
-                        val failedId = currentMediaItem?.mediaId
-                        val isUnplayable = generateSequence<Throwable>(error) { it.cause }.any { cause ->
-                            val msg = cause.message
-                            cause is com.vivimusic.tubex.extraction.StreamResolveException ||
-                                msg?.contains("UNPLAYABLE", ignoreCase = true) == true ||
-                                msg?.contains("The page needs to be reloaded", ignoreCase = true) == true ||
-                                msg?.contains("LOGIN_REQUIRED", ignoreCase = true) == true ||
-                                msg?.contains("no playable stream", ignoreCase = true) == true
-                        }
-                        if (isUnplayable) {
-                            crossfadeAuxUnplayable = true
-                        }
-                        if (!failedId.isNullOrBlank()) {
-                            val isHttpStatus = error.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ||
-                                error.message?.contains("403") == true ||
-                                error.cause?.message?.contains("403") == true
-                            if (isHttpStatus) {
-                                songUrlCache.remove(failedId)
-                                YTPlayerUtils.markLastAudioClientFailed(failedId)
-                            }
-                        }
-                        DebugLogManager.logWarn(
-                            "CrossfadeAux",
-                            "Crossfade error [${failedId ?: "?"}] (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
-                        )
-                    }
-                })
+                setOffloadEnabled(wantOffload)
+                skipSilenceEnabled = currentMediaMetadata.value?.isVideo != true &&
+                    dataStore.get(SkipSilenceKey, false)
             }
-        crossfadePlayer = built
-        return built
     }
 
+    private fun releaseExoPlayer(targetPlayer: ExoPlayer) {
+        if (!targetPlayer.isReleased) {
+            targetPlayer.release()
+        }
+    }
+
+    private fun resolveSecondaryNormalization(targetPlayer: ExoPlayer) {
+        val currentMediaId = targetPlayer.currentMediaItem?.mediaId
+        secondaryNormalizationJob?.cancel()
+        secondaryNormalizationJob = null
+
+        if (!audioNormalizationEnabled || currentMediaId == null) {
+            secondaryNormalizationFactor = 1f
+            applySecondaryVolume()
+            return
+        }
+
+        val cachedLoudness = trackLoudnessCache[currentMediaId]
+        if (cachedLoudness != null) {
+            secondaryNormalizationFactor = min(10f.pow(-cachedLoudness / 20f), 1f)
+            applySecondaryVolume()
+            return
+        }
+
+        secondaryNormalizationFactor = 1f
+        applySecondaryVolume()
+
+        secondaryNormalizationJob = scope.launch {
+            try {
+                val format = withContext(Dispatchers.IO) {
+                    database.format(currentMediaId).firstOrNull()
+                }
+                val resolvedLoudness = format?.loudnessDb?.toFloat()
+                if (resolvedLoudness != null) {
+                    trackLoudnessCache[currentMediaId] = resolvedLoudness
+                }
+                if (secondaryPlayer !== targetPlayer || targetPlayer.currentMediaItem?.mediaId != currentMediaId) {
+                    return@launch
+                }
+                secondaryNormalizationFactor = if (audioNormalizationEnabled && resolvedLoudness != null) {
+                    min(10f.pow(-resolvedLoudness / 20f), 1f)
+                } else {
+                    1f
+                }
+                applySecondaryVolume()
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    Timber.tag("Crossfade").w(e, "Failed resolving normalization for $currentMediaId")
+                }
+            }
+        }
+    }
+
+    private fun maybeLoadMore(reason: Int) {
+        val q = queueBoard.getCurrentQueue()
+        val songId = q?.playlistId
+        if (dataStore.get(AutoLoadMoreKey, true) &&
+            reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT &&
+            player.mediaItemCount - player.currentMediaItemIndex <= 5 &&
+            songId != null
+        ) {
+            scope.launch(SilentHandler) {
+                val mediaItems = YouTubeQueue(WatchEndpoint(songId)).nextPage()
+                if (!player.isReleased && player.playbackState != STATE_IDLE) {
+                    queueBoard.enqueueEnd(mediaItems.drop(1), this@MusicService, isRadio = true)
+                }
+            }
+        }
+    }
+
+    private val primaryPlayerListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            super.onPlayerError(error)
+
+            // Wait for reconnection on network errors
+            val isConnectionError = (error.cause?.cause is PlaybackException)
+                && (error.cause?.cause as PlaybackException).errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+            if (!isNetworkConnected.value || isConnectionError) {
+                waitOnNetworkError()
+                return
+            }
+
+            var currentCause: Throwable? = error
+            var isHttp403 = false
+            var isCacheException = false
+            var isStreamResolveFailure = false
+            while (currentCause != null) {
+                val msg = currentCause.message
+                if ((currentCause as? HttpDataSource.InvalidResponseCodeException)?.responseCode == 403 ||
+                    msg?.contains("403") == true) {
+                    isHttp403 = true
+                }
+                if (currentCause is Cache.CacheException ||
+                    msg?.contains("cache", ignoreCase = true) == true ||
+                    msg?.contains("corrupt", ignoreCase = true) == true) {
+                    isCacheException = true
+                }
+                if (currentCause is com.vivimusic.tubex.extraction.StreamResolveException ||
+                    msg?.contains("UNPLAYABLE", ignoreCase = true) == true ||
+                    msg?.contains("The page needs to be reloaded", ignoreCase = true) == true ||
+                    msg?.contains("LOGIN_REQUIRED", ignoreCase = true) == true ||
+                    msg?.contains("no playable stream", ignoreCase = true) == true) {
+                    isStreamResolveFailure = true
+                }
+                currentCause = currentCause.cause
+            }
+
+            val currentMediaItem = player.currentMediaItem
+            val mediaId = currentMediaItem?.mediaId
+            if (isStreamResolveFailure && !isHttp403) {
+                DebugLogManager.logWarn(
+                    "MusicService",
+                    "Unplayable track [${mediaId ?: "none"}], skipping without retry loop: ${error.cause?.message ?: error.message}"
+                )
+                consecutivePlaybackErr = 0
+                mainHandler.post {
+                    if (player.isReleased) return@post
+                    if (dataStore.get(SkipOnErrorKey, true)) {
+                        skipOnError()
+                    } else {
+                        stopOnError()
+                    }
+                }
+                return
+            }
+            val hasCachedData = mediaId != null && try {
+                !downloadCache.getCachedSpans(mediaId).isNullOrEmpty()
+            } catch (_: Exception) {
+                false
+            }
+
+            val isCorruptionOrMalformedError = error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED
+                || error.errorCode == PlaybackException.ERROR_CODE_PARSING_MANIFEST_MALFORMED
+                || error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED
+                || error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED
+                || error.errorCode == PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE
+
+            val isCacheOrStreamError = isHttp403
+                || isCacheException
+                || isCorruptionOrMalformedError
+                || (hasCachedData && (error.errorCode == 2000 || error.errorCode == 2004))
+                || error.errorCode == 2004
+                || error.errorCode == 2000
+
+            val isRecovering = isCacheOrStreamError && currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR
+            if (isRecovering) {
+                DebugLogManager.logWarn(
+                    "MusicService",
+                    "Recovering audio playback [${mediaId ?: "none"}] code=${error.errorCode} (${error.errorCodeName}): ${error.cause?.message ?: error.message}"
+                )
+            } else {
+                DebugLogManager.logError(
+                    "MusicService",
+                    "Playback error [${mediaId ?: "none"}] code=${error.errorCode} (${error.errorCodeName}): ${error.message}",
+                    error
+                )
+            }
+
+            if (isCacheOrStreamError) {
+                if (mediaId != null) {
+                    songUrlCache.remove(mediaId)
+                    if (hasCachedData || isCacheException || isCorruptionOrMalformedError) {
+                        try {
+                            Log.w("MusicService", "[$mediaId] Purging corrupted or incomplete playback cache after error (${error.errorCode})")
+                            downloadCache.removeResource(mediaId)
+                            scope.launch(Dispatchers.IO) {
+                                database.updateDownloadStatus(mediaId, null)
+                            }
+                        } catch (e: Exception) {
+                            Log.e("MusicService", "[$mediaId] Failed to remove cache", e)
+                        }
+                    }
+                    YTPlayerUtils.markLastAudioClientFailed(mediaId)
+                    scope.launch(Dispatchers.IO) {
+                        TubeXPlayer.refreshAfterStreamRejection()
+                    }
+                }
+
+                if (currentMediaItem != null && consecutivePlaybackErr < MAX_CONSECUTIVE_ERR) {
+                    consecutivePlaybackErr++
+
+                    if (hasCachedData || isCacheException || isCorruptionOrMalformedError) {
+                        Toast.makeText(
+                            this@MusicService,
+                            "Cache corrupted/incomplete, re-fetching... ($consecutivePlaybackErr/$MAX_CONSECUTIVE_ERR)",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+
+                    val retryIndex = player.currentMediaItemIndex
+                    val currentPosition = player.currentPosition.coerceAtLeast(0L)
+                    val wasPlaying = player.playWhenReady || player.isPlaying
+
+                    mainHandler.post {
+                        if (player.isReleased) return@post
+                        if (retryIndex in 0 until player.mediaItemCount) {
+                            player.replaceMediaItem(retryIndex, currentMediaItem)
+                            player.seekTo(retryIndex, currentPosition)
+                            player.prepare()
+                            if (wasPlaying) {
+                                player.play()
+                            }
+                        } else if (dataStore.get(SkipOnErrorKey, true)) {
+                            skipOnError()
+                        } else {
+                            stopOnError()
+                        }
+                    }
+                    return
+                } else {
+                    consecutivePlaybackErr = 0
+                    mainHandler.post {
+                        if (player.isReleased) return@post
+                        if (dataStore.get(SkipOnErrorKey, true)) {
+                            skipOnError()
+                        } else {
+                            stopOnError()
+                        }
+                    }
+                    return
+                }
+            }
+
+            when (error.errorCode) {
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED -> {
+                    waitOnNetworkError()
+                    return
+                }
+                PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> {
+                    Toast.makeText(
+                        this@MusicService,
+                        "Connection timeout. Please check your internet connection.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+                else -> {
+                    mainHandler.post {
+                        if (player.isReleased) return@post
+                        if (dataStore.get(SkipOnErrorKey, true)) {
+                            skipOnError()
+                        } else {
+                            stopOnError()
+                        }
+                    }
+
+                    Toast.makeText(
+                        this@MusicService,
+                        "Error: ${error.message ?: "Playback failed"} (${error.errorCode})",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            super.onPlaybackStateChanged(playbackState)
+            if (playbackState == Player.STATE_READY) {
+                consecutivePlaybackErr = 0
+                schedulePrefetchNextTrack()
+                scheduleAutoMixAnalysis()
+                scheduleCrossfade()
+            } else if (playbackState == STATE_IDLE && !isCrossfading) {
+                cancelCrossfade()
+            }
+        }
+
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int
+        ) {
+            super.onPositionDiscontinuity(oldPosition, newPosition, reason)
+            if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                if (isCrossfading) {
+                    cancelCrossfade()
+                }
+                scheduleCrossfade()
+            }
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            super.onMediaItemTransition(mediaItem, reason)
+            // Any transition on the primary player is a non-swap jump (user skip, natural end
+            // when crossfade didn't run, or repeat), so clear any stray crossfade state.
+            if (isCrossfading || secondaryPlayer != null) {
+                cancelCrossfade()
+            }
+            val newMediaId = mediaItem?.mediaId
+            if (newMediaId != null && mediaItem != null) {
+                val title = mediaItem.mediaMetadata.title?.toString()
+                val artist = mediaItem.mediaMetadata.artist?.toString()
+                if (!title.isNullOrBlank()) {
+                    trackTitleArtistCache[newMediaId] = (title to artist.orEmpty())
+                }
+            }
+            val isVideoEnabled = MusicVideoEngine.applyVideoPreference(mediaItem?.metadata)?.isVideo == true
+            if (isVideoEnabled && newMediaId != null && !newMediaId.startsWith("LA")) {
+                MusicVideoEngine.prewarm(newMediaId)
+            }
+            if (newMediaId != lastTransitionMediaId || reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                consecutivePlaybackErr = 0
+            }
+            lastTransitionMediaId = newMediaId
+            player.setSeekParameters(SeekParameters.EXACT)
+            player.skipSilenceEnabled = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
+            updateAudioOffload()
+
+            maybeLoadMore(reason)
+
+            // Loop back to beginning of queue when shuffle AND repeat all
+            val shouldReshuffle = player.currentMediaItemIndex == 0 &&
+                lastMediaItemIndex == player.mediaItemCount - 1 &&
+                (reason == MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == MEDIA_ITEM_TRANSITION_REASON_SEEK) &&
+                isShuffleEnabled.value && player.repeatMode == REPEAT_MODE_ALL
+
+            if (shouldReshuffle) {
+                mainHandler.post {
+                    if (!player.isReleased) {
+                        queueBoard.shuffleCurrent(this@MusicService, false)
+                        queueBoard.setCurrQueue(this@MusicService)
+                        updateNotification()
+                    }
+                }
+            }
+            lastMediaItemIndex = player.currentMediaItemIndex
+
+            updateNotification()
+            queueBoard.setCurrQueuePosIndex(player.currentMediaItemIndex)
+            queueTitle = queueBoard.getCurrentQueue()?.title
+
+            schedulePrefetchNextTrack()
+            scheduleAutoMixAnalysis()
+            scheduleCrossfade()
+        }
+    }
+
+    fun cancelCrossfadeIfActive() = cancelCrossfade()
+
     private fun cancelCrossfade() {
-        val jobToCancel = activeCrossfadeJob
-        activeCrossfadeJob = null
+        crossfadeTriggerJob?.cancel()
+        crossfadeTriggerJob = null
+        crossfadePrefetchJob?.cancel()
+        crossfadePrefetchJob = null
+        val jobToCancel = crossfadeJob
+        crossfadeJob = null
         jobToCancel?.cancel()
+        secondaryNormalizationJob?.cancel()
+        secondaryNormalizationJob = null
+
         val hadRestore = autoMixRestoreJob?.isActive == true
         autoMixRestoreJob?.cancel()
         autoMixRestoreJob = null
         val savedBase = autoMixUserBaseParams
         autoMixUserBaseParams = null
+
+        val secToRelease = secondaryPlayer
+        secondaryPlayer = null
+        if (secToRelease != null) {
+            try {
+                secToRelease.removeListener(secondaryPlayerListener)
+                secToRelease.stop()
+                secToRelease.clearMediaItems()
+                releaseExoPlayer(secToRelease)
+            } catch (_: Exception) {}
+        }
+
+        val fadingToRelease = fadingPlayer
+        fadingPlayer = null
+        if (fadingToRelease != null) {
+            try {
+                fadingToRelease.stop()
+                fadingToRelease.clearMediaItems()
+                releaseExoPlayer(fadingToRelease)
+            } catch (_: Exception) {}
+        }
+
         isCrossfading = false
-        isCrossfadeHandoffInProgress = false
-        crossfadeTargetIndex = C.INDEX_UNSET
-        crossfadeAuxError = null
-        crossfadeAuxUnplayable = false
+        _isCrossfadingFlow.value = false
         primaryCrossfadeFactor = 1f
         secondaryCrossfadeFactor = 0f
+        secondaryNormalizationFactor = 1f
         crossfadeState.value = CrossfadeTransitionState()
         AutoMixEngine.updateUiState {
             it.copy(
@@ -1409,21 +1594,16 @@ class MusicService : MediaLibraryService(),
                 liveProgress = 0f,
             )
         }
-        crossfadePlayer?.let { aux ->
-            if (!aux.isReleased) {
-                aux.volume = 0f
-                aux.pause()
-                aux.stop()
-                aux.clearMediaItems()
-            }
-        }
-        applyPrimaryVolume()
-        if (!player.isReleased && hadRestore && savedBase != null) {
-            isApplyingAutoMixParams = true
-            try {
-                player.playbackParameters = safePlaybackParams(savedBase.speed, savedBase.pitch)
-            } finally {
-                isApplyingAutoMixParams = false
+        if (::player.isInitialized && !player.isReleased) {
+            player.pauseAtEndOfMediaItems = false
+            applyPrimaryVolume()
+            if (hadRestore && savedBase != null) {
+                isApplyingAutoMixParams = true
+                try {
+                    player.playbackParameters = safePlaybackParams(savedBase.speed, savedBase.pitch)
+                } finally {
+                    isApplyingAutoMixParams = false
+                }
             }
         }
     }
@@ -1648,250 +1828,399 @@ class MusicService : MediaLibraryService(),
         }
     }
 
-    private fun updateCrossfadeMonitor() {
-        if (player.isReleased) return
-        if (crossfadeMs <= 0 || !player.playWhenReady || player.playbackState != Player.STATE_READY) {
-            crossfadeMonitorJob?.cancel()
-            crossfadeMonitorJob = null
+    private fun scheduleCrossfade() {
+        crossfadeTriggerJob?.cancel()
+        crossfadeTriggerJob = null
+        crossfadePrefetchJob?.cancel()
+        crossfadePrefetchJob = null
+        if (!::player.isInitialized || player.isReleased) return
+        if (isCrossfading) return
+        if (crossfadeMs <= 0) return
+        val duration = player.duration
+        if (duration == C.TIME_UNSET || duration <= crossfadeMs.toLong()) return
+        val currentItem = player.currentMediaItem ?: return
+        if (currentItem.isVideoItem) return
+        val hasNext = player.nextMediaItemIndex != C.INDEX_UNSET || player.repeatMode == REPEAT_MODE_ONE
+        if (!hasNext) return
+        if (crossfadeGapless && player.repeatMode != REPEAT_MODE_ONE && isNextItemGapless()) return
+        if (sleepTimer.pauseWhenSongEnd) return
+
+        val nextIdx = if (player.repeatMode == REPEAT_MODE_ONE) player.currentMediaItemIndex else player.nextMediaItemIndex
+        if (nextIdx != C.INDEX_UNSET && nextIdx in 0 until player.mediaItemCount) {
+            if (player.getMediaItemAt(nextIdx).isVideoItem) return
+        }
+
+        val fadeMs = crossfadeMs.toLong().coerceIn(300L, 12_000L)
+        val triggerTime = duration - fadeMs
+        val currentPos = player.currentPosition.coerceAtLeast(0L)
+        val delayMs = triggerTime - currentPos
+        val prefetchDelayMs = (triggerTime - 15_000L) - currentPos
+        val targetMediaId = currentItem.mediaId
+
+        if (prefetchDelayMs > 0L) {
+            crossfadePrefetchJob = scope.launch {
+                delay(prefetchDelayMs)
+                if (isActive && !player.isReleased && player.currentMediaItem?.mediaId == targetMediaId) {
+                    schedulePrefetchNextTrack()
+                }
+            }
+        } else {
+            schedulePrefetchNextTrack()
+        }
+
+        if (delayMs <= 0L) {
+            if (player.isPlaying && currentPos < duration - 400L && !sleepTimer.pauseWhenSongEnd) {
+                startCrossfade(CrossfadeTrigger.AUTO)
+            }
             return
         }
-        if (crossfadeMonitorJob?.isActive == true) return
-        crossfadeMonitorJob = scope.launch {
-            while (isActive && !player.isReleased && crossfadeMs > 0 && player.playWhenReady) {
-                if (!isCrossfading &&
-                    activeCrossfadeJob?.isActive != true &&
-                    player.playbackState == Player.STATE_READY &&
-                    player.repeatMode != REPEAT_MODE_ONE
-                ) {
-                    val currentIndex = player.currentMediaItemIndex
-                    val nextIndex = player.nextMediaItemIndex
-                    val currentItem = player.currentMediaItem
-                    if (
-                        currentIndex != crossfadeInitiatedForIndex &&
-                        nextIndex != C.INDEX_UNSET &&
-                        nextIndex in 0 until player.mediaItemCount &&
-                        currentItem != null &&
-                        !currentItem.isVideoItem
-                    ) {
-                        val nextItem = player.getMediaItemAt(nextIndex)
-                        val duration = player.duration
-                        val position = player.currentPosition
-                        if (!nextItem.isVideoItem &&
-                            duration != C.TIME_UNSET &&
-                            duration > 2_500L &&
-                            position >= 0L
-                        ) {
-                            val fadeMs = crossfadeMs.toLong()
-                                .coerceIn(100L, 12_000L)
-                                .coerceAtMost((duration / 2L).coerceAtLeast(350L))
-                            val remaining = duration - position
-                            if (remaining <= maxOf(fadeMs + 15_000L, 18_000L)) {
-                                schedulePrefetchNextTrack()
-                            }
-                            val preBufferWindow = maxOf(fadeMs + 9_000L, 10_000L).coerceAtMost((duration * 3L) / 4L)
-                            val now = System.currentTimeMillis()
-                            if (remaining in 350L..preBufferWindow && now >= crossfadeNextRetryAtMs) {
-                                if (crossfadeRetryIndex != currentIndex) {
-                                    crossfadeRetryIndex = currentIndex
-                                    crossfadeRetryCount = 0
-                                }
-                                startCrossfadeTransition(currentIndex, nextIndex, nextItem, fadeMs)
-                            }
-                        }
-                    }
-                }
-                delay(100L)
+
+        crossfadeTriggerJob = scope.launch {
+            delay(delayMs)
+            if (isActive &&
+                !player.isReleased &&
+                player.isPlaying &&
+                player.currentMediaItem?.mediaId == targetMediaId &&
+                !sleepTimer.pauseWhenSongEnd
+            ) {
+                startCrossfade(CrossfadeTrigger.AUTO)
             }
         }
     }
 
-    private fun startCrossfadeTransition(
-        outgoingIndex: Int,
-        nextIndex: Int,
-        nextItem: MediaItem,
-        fadeDurationMs: Long,
+    private fun isNextItemGapless(): Boolean {
+        val current = player.currentMediaItem?.mediaMetadata ?: return false
+        val nextIndex = player.nextMediaItemIndex
+        if (nextIndex == C.INDEX_UNSET || nextIndex !in 0 until player.mediaItemCount) return false
+        val next = player.getMediaItemAt(nextIndex).mediaMetadata
+        return !current.albumTitle.isNullOrBlank() && current.albumTitle == next.albumTitle
+    }
+
+    private fun startCrossfade(trigger: CrossfadeTrigger = CrossfadeTrigger.AUTO) {
+        if (isCrossfading || secondaryPlayer != null) return
+        if (player.isReleased) return
+
+        val savedRepeatMode = player.repeatMode
+        val targetIndex = when {
+            trigger == CrossfadeTrigger.AUTO && savedRepeatMode == REPEAT_MODE_ONE -> player.currentMediaItemIndex
+            else -> player.nextMediaItemIndex
+        }
+        if (targetIndex == C.INDEX_UNSET || targetIndex !in 0 until player.mediaItemCount) return
+
+        val outgoingItem = player.currentMediaItem ?: return
+        val nextItem = player.getMediaItemAt(targetIndex)
+        if (outgoingItem.isVideoItem || nextItem.isVideoItem) return
+
+        val baseParams = safePlaybackParams(
+            player.playbackParameters.speed,
+            player.playbackParameters.pitch,
+        )
+        val autoMixPlan = if (autoMixEnabled) {
+            AutoMixEngine.computeTransitionPlan(outgoingItem.mediaId, nextItem.mediaId)
+        } else {
+            AutoMixPlan()
+        }
+        val entryParams = if (autoMixPlan.hasAdjustment) {
+            safePlaybackParams(
+                speed = (baseParams.speed * autoMixPlan.speedMultiplier).coerceIn(0.85f, 1.20f),
+                pitch = (baseParams.pitch * autoMixPlan.pitchMultiplier).coerceIn(0.80f, 1.25f),
+            )
+        } else {
+            baseParams
+        }
+
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
+        secPlayer.addListener(secondaryPlayerListener)
+
+        val itemCount = player.mediaItemCount
+        val items = ArrayList<MediaItem>(itemCount)
+        for (i in 0 until itemCount) {
+            items.add(player.getMediaItemAt(i))
+        }
+
+        secPlayer.setMediaItems(items, targetIndex, 0L)
+        secPlayer.volume = 0f
+        secPlayer.repeatMode = savedRepeatMode
+        secPlayer.playbackParameters = entryParams
+        secPlayer.prepare()
+        secPlayer.playWhenReady = true
+
+        performCrossfadeSwap(
+            trigger = trigger,
+            autoMixPlan = autoMixPlan,
+            baseParams = baseParams,
+            entryParams = entryParams,
+        )
+    }
+
+    fun manualSkipToNextWithCrossfade(): Boolean {
+        if (crossfadeMs <= 0 || !crossfadeManualSkipEnabled) return false
+        if (isCrossfading || secondaryPlayer != null) return false
+        if (player.isReleased) return false
+        if (player.nextMediaItemIndex == C.INDEX_UNSET) return false
+        if (player.duration == C.TIME_UNSET) return false
+        if (crossfadeGapless && isNextItemGapless()) return false
+        if (!player.isPlaying) return false
+
+        crossfadeTriggerJob?.cancel()
+        crossfadeTriggerJob = null
+        crossfadePrefetchJob?.cancel()
+        crossfadePrefetchJob = null
+        startCrossfade(CrossfadeTrigger.MANUAL_NEXT)
+        return isCrossfading
+    }
+
+    fun manualSkipToPreviousWithCrossfade(): Boolean {
+        cancelCrossfade()
+        return false
+    }
+
+    fun manualSeekToIndexWithCrossfade(targetIndex: Int): Boolean {
+        if (crossfadeMs <= 0 || !crossfadeManualSkipEnabled) return false
+        if (isCrossfading || secondaryPlayer != null) return false
+        if (player.isReleased) return false
+        if (targetIndex !in 0 until player.mediaItemCount) return false
+        if (targetIndex == player.currentMediaItemIndex) return false
+        if (player.duration == C.TIME_UNSET) return false
+        if (!player.isPlaying) return false
+
+        crossfadeTriggerJob?.cancel()
+        crossfadeTriggerJob = null
+        crossfadePrefetchJob?.cancel()
+        crossfadePrefetchJob = null
+        startCrossfadeToIndex(targetIndex)
+        return isCrossfading
+    }
+
+    private fun startCrossfadeToIndex(targetIndex: Int) {
+        if (isCrossfading || secondaryPlayer != null) return
+        if (targetIndex !in 0 until player.mediaItemCount) return
+        val outgoingItem = player.currentMediaItem ?: return
+        val nextItem = player.getMediaItemAt(targetIndex)
+        if (outgoingItem.isVideoItem || nextItem.isVideoItem) return
+
+        val savedRepeatMode = player.repeatMode
+        val baseParams = safePlaybackParams(
+            player.playbackParameters.speed,
+            player.playbackParameters.pitch,
+        )
+        val autoMixPlan = if (autoMixEnabled) {
+            AutoMixEngine.computeTransitionPlan(outgoingItem.mediaId, nextItem.mediaId)
+        } else {
+            AutoMixPlan()
+        }
+        val entryParams = if (autoMixPlan.hasAdjustment) {
+            safePlaybackParams(
+                speed = (baseParams.speed * autoMixPlan.speedMultiplier).coerceIn(0.85f, 1.20f),
+                pitch = (baseParams.pitch * autoMixPlan.pitchMultiplier).coerceIn(0.80f, 1.25f),
+            )
+        } else {
+            baseParams
+        }
+
+        val secPlayer = createExoPlayer()
+        secondaryPlayer = secPlayer
+        secPlayer.addListener(secondaryPlayerListener)
+
+        val itemCount = player.mediaItemCount
+        val items = ArrayList<MediaItem>(itemCount)
+        for (i in 0 until itemCount) {
+            items.add(player.getMediaItemAt(i))
+        }
+
+        secPlayer.setMediaItems(items, targetIndex, 0L)
+        secPlayer.volume = 0f
+        secPlayer.repeatMode = savedRepeatMode
+        secPlayer.playbackParameters = entryParams
+        secPlayer.prepare()
+        secPlayer.playWhenReady = true
+
+        performCrossfadeSwap(
+            trigger = CrossfadeTrigger.MANUAL_NEXT,
+            autoMixPlan = autoMixPlan,
+            baseParams = baseParams,
+            entryParams = entryParams,
+        )
+    }
+
+    private fun performCrossfadeSwap(
+        trigger: CrossfadeTrigger = CrossfadeTrigger.AUTO,
+        autoMixPlan: AutoMixPlan = AutoMixPlan(),
+        baseParams: PlaybackParameters = PlaybackParameters.DEFAULT,
+        entryParams: PlaybackParameters = PlaybackParameters.DEFAULT,
     ) {
-        val previousJob = activeCrossfadeJob
-        activeCrossfadeJob = null
-        previousJob?.cancel()
+        val nextPlayer = secondaryPlayer ?: return
+        val currentPlayer = player
+        val outgoingMeta = currentPlayer.currentMetadata ?: currentMediaMetadata.value
+        val incomingMeta = nextPlayer.currentMetadata
 
-        val launchedJob = scope.launch {
-            val thisJob = coroutineContext[Job]
-            var fadeActuallyStarted = false
+        // Start incoming player silently and resolve its loudness normalization before fade-in
+        primaryCrossfadeFactor = 1f
+        secondaryCrossfadeFactor = 0f
+        applyPrimaryVolume()
+        applySecondaryVolume()
+        resolveSecondaryNormalization(nextPlayer)
+
+        isCrossfading = true
+        _isCrossfadingFlow.value = true
+        crossfadeState.value = CrossfadeTransitionState(
+            isActive = true,
+            progress = 0f,
+            outgoingMetadata = outgoingMeta,
+            incomingMetadata = incomingMeta,
+            autoMixActive = autoMixPlan.hasAdjustment,
+        )
+
+        currentPlayer.pauseAtEndOfMediaItems = true
+
+        // Mirror user-initiated play/pause from outgoing player onto incoming player
+        val playPauseListener = object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (isCrossfading && secondaryPlayer === nextPlayer &&
+                    reason == Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
+                ) {
+                    nextPlayer.playWhenReady = playWhenReady
+                }
+            }
+        }
+        currentPlayer.addListener(playPauseListener)
+
+        val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+        if (autoMixEnabled) {
+            autoMixUserBaseParams = baseParams
+            val appliedSummary = autoMixPlan.formatCompactSummary()
+            val entryBpm = autoMixPlan.targetBpm?.let { it * entryParams.speed } ?: autoMixPlan.sourceBpm
+            AutoMixEngine.updateUiState {
+                it.copy(
+                    isTransitionActive = true,
+                    activeAppliedPlan = autoMixPlan,
+                    plannedTransition = autoMixPlan,
+                    lastTransitionSummary = appliedSummary,
+                    lastTransitionTimestampMs = System.currentTimeMillis(),
+                    liveProgress = 0f,
+                    livePhase = "Blend",
+                    livePitchSemitones = entryStForGraph,
+                    liveSpeedMultiplier = entryParams.speed,
+                    liveBpm = entryBpm,
+                    detailMessage = appliedSummary,
+                )
+            }
+            AutoMixEngine.recordTransitionPoint(
+                AutoMixTransitionPoint(
+                    progress = 0f,
+                    bpm = entryBpm,
+                    pitchSemitones = entryStForGraph,
+                    speedMultiplier = entryParams.speed,
+                    phase = "Blend",
+                ),
+                reset = true,
+            )
+        }
+
+        crossfadeJob?.cancel()
+        crossfadeJob = scope.launch {
+            val configuredDurationMs = crossfadeMs.toLong().coerceIn(300L, 12_000L)
             try {
-                if (player.isReleased || !player.playWhenReady) return@launch
-
-                val aux = getOrCreateCrossfadePlayer()
-                crossfadeAuxError = null
-                crossfadeAuxUnplayable = false
-
-                val baseParams = safePlaybackParams(
-                    player.playbackParameters.speed,
-                    player.playbackParameters.pitch,
-                )
-                val outgoingItem = player.currentMediaItem
-                val outgoingMeta = outgoingItem?.metadata ?: currentMediaMetadata.value
-                val incomingMeta = nextItem.metadata
-                val autoMixPlan = if (autoMixEnabled && outgoingItem != null) {
-                    AutoMixEngine.computeTransitionPlan(outgoingItem.mediaId, nextItem.mediaId)
+                // Wait until incoming player is buffered and ready before fading out outgoing,
+                // preventing Song A from fading into silence or Song B bursting in mid-curve.
+                val waitStartMs = SystemClock.elapsedRealtime()
+                val maxWaitMs = if (trigger == CrossfadeTrigger.AUTO && currentPlayer.duration != C.TIME_UNSET) {
+                    (currentPlayer.duration - currentPlayer.currentPosition - 400L).coerceIn(0L, 4_000L)
                 } else {
-                    AutoMixPlan()
+                    4_000L
                 }
-                val entryParams = if (autoMixPlan.hasAdjustment) {
-                    safePlaybackParams(
-                        speed = (baseParams.speed * autoMixPlan.speedMultiplier).coerceIn(0.85f, 1.20f),
-                        pitch = (baseParams.pitch * autoMixPlan.pitchMultiplier).coerceIn(0.80f, 1.25f),
-                    )
-                } else {
-                    baseParams
+                while (
+                    isActive &&
+                    secondaryPlayer === nextPlayer &&
+                    nextPlayer.playbackState != Player.STATE_READY &&
+                    nextPlayer.playbackState != STATE_IDLE &&
+                    currentPlayer.playbackState != Player.STATE_ENDED
+                ) {
+                    if (SystemClock.elapsedRealtime() - waitStartMs >= maxWaitMs) {
+                        break
+                    }
+                    if (trigger == CrossfadeTrigger.AUTO &&
+                        currentPlayer.duration != C.TIME_UNSET &&
+                        currentPlayer.currentPosition >= (currentPlayer.duration - 350L).coerceAtLeast(0L)
+                    ) {
+                        break
+                    }
+                    delay(25L)
                 }
 
-                // Pre-buffer incoming track silently on aux while outgoing track continues smoothly on main player.
-                aux.playWhenReady = false
-                aux.volume = 0f
-                aux.playbackParameters = entryParams
-                aux.setMediaItem(nextItem, 0L)
-                aux.prepare()
-                DebugLogManager.logInfo(
-                    "Crossfade",
-                    "Pre-buffering [${nextItem.mediaId}] for ${fadeDurationMs}ms fade (autoMix=${autoMixPlan.hasAdjustment})"
-                )
-
-                var bufferWaitMs = 0L
-                while (isActive && !player.isReleased &&
-                    aux.playbackState == Player.STATE_BUFFERING &&
-                    crossfadeAuxError == null &&
-                    bufferWaitMs < 7_500L
-                ) {
-                    val dur = player.duration
-                    val remaining = dur - player.currentPosition
-                    if (dur != C.TIME_UNSET && dur > 0L && remaining < 300L) {
-                        return@launch
-                    }
-                    delay(20L)
-                    bufferWaitMs += 20L
-                }
-                if (!isActive || player.isReleased || !player.playWhenReady ||
-                    crossfadeAuxError != null || aux.playbackState != Player.STATE_READY
-                ) {
-                    if (crossfadeAuxError == null) {
-                        DebugLogManager.logWarn(
-                            "Crossfade",
-                            "Aux not ready after ${bufferWaitMs}ms (state=${aux.playbackState}), retry=$crossfadeRetryCount"
-                        )
-                    }
+                if (!isActive || secondaryPlayer !== nextPlayer) {
                     return@launch
                 }
 
-                // Wait until we reach the exact configured fade window while aux stays pre-buffered at 0:00.
-                while (isActive && !player.isReleased && player.playWhenReady && player.playbackState == Player.STATE_READY) {
-                    val dur = player.duration
-                    val pos = player.currentPosition
-                    if (dur == C.TIME_UNSET || dur <= 0L) break
-                    val remaining = dur - pos
-                    if (remaining <= fadeDurationMs) break
-                    delay(25L)
-                }
-                if (!isActive || player.isReleased || !player.playWhenReady) return@launch
-
-                val remainingBeforeFade = if (player.duration != C.TIME_UNSET && player.duration > 0L) {
-                    (player.duration - player.currentPosition - 480L).coerceAtLeast(180L)
-                } else {
-                    fadeDurationMs
-                }
-                val actualFadeMs = min(fadeDurationMs, remainingBeforeFade).coerceAtLeast(180L)
-
-                // Start incoming track silently and confirm frames begin advancing before raising its gain.
-                fadeActuallyStarted = true
-                crossfadeInitiatedForIndex = outgoingIndex
-                isCrossfading = true
-                updateAudioOffload()
-                crossfadeState.value = CrossfadeTransitionState(
-                    isActive = true,
-                    progress = 0f,
-                    outgoingMetadata = outgoingMeta,
-                    incomingMetadata = incomingMeta,
-                    autoMixActive = autoMixPlan.hasAdjustment,
-                )
-                if (autoMixEnabled) {
-                    autoMixUserBaseParams = baseParams
-                    val appliedSummary = autoMixPlan.formatCompactSummary()
-                    val entrySt = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
-                    val entryBpm = autoMixPlan.targetBpm?.let { it * entryParams.speed } ?: autoMixPlan.sourceBpm
-                    AutoMixEngine.updateUiState {
-                        it.copy(
-                            isTransitionActive = true,
-                            activeAppliedPlan = autoMixPlan,
-                            plannedTransition = autoMixPlan,
-                            lastTransitionSummary = appliedSummary,
-                            lastTransitionTimestampMs = System.currentTimeMillis(),
-                            liveProgress = 0f,
-                            livePhase = "Blend",
-                            livePitchSemitones = entrySt,
-                            liveSpeedMultiplier = entryParams.speed,
-                            liveBpm = entryBpm,
-                            detailMessage = appliedSummary,
-                        )
-                    }
-                    AutoMixEngine.recordTransitionPoint(
-                        AutoMixTransitionPoint(
-                            progress = 0f,
-                            bpm = entryBpm,
-                            pitchSemitones = entrySt,
-                            speedMultiplier = entryParams.speed,
-                            phase = "Blend",
-                        ),
-                        reset = true,
+                if (nextPlayer.playbackState != Player.STATE_READY) {
+                    DebugLogManager.logWarn(
+                        "Crossfade",
+                        "Incoming track not ready after wait (state=${nextPlayer.playbackState}); aborting fade"
                     )
-                    DebugLogManager.logInfo("AutoMix", "Blending: $appliedSummary")
+                    cancelCrossfade()
+                    return@launch
                 }
 
-                aux.volume = 0f
-                aux.playWhenReady = true
-                var startWait = 0L
-                while (isActive && !player.isReleased && aux.playbackState == Player.STATE_READY &&
-                    aux.currentPosition <= 0L && startWait < 120L
-                ) {
-                    delay(12L)
-                    startWait += 12L
+                // Re-sync fade duration to the remaining tail after buffering on AUTO transitions
+                val effectiveDurationMs = if (trigger == CrossfadeTrigger.AUTO && currentPlayer.duration != C.TIME_UNSET) {
+                    val remaining = currentPlayer.duration - currentPlayer.currentPosition
+                    remaining.coerceIn(300L, configuredDurationMs)
+                } else {
+                    configuredDurationMs
                 }
 
-                val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
-                val baseStForGraph = (12.0 * kotlin.math.ln(baseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
-                var lastGraphEmitMs = 0L
                 val activeCurve = crossfadeCurve
-                var elapsedMs = 0L
-                var lastTickMs = System.currentTimeMillis()
-                while (isActive && !player.isReleased && isCrossfading) {
-                    val nowMs = System.currentTimeMillis()
-                    val dtMs = (nowMs - lastTickMs).coerceIn(0L, 120L)
-                    lastTickMs = nowMs
+                var activeElapsedMs = 0L
+                var lastTickAtMs = SystemClock.elapsedRealtime()
+                var lastGraphEmitMs = 0L
 
-                    if (!player.playWhenReady) {
-                        if (!aux.isReleased) aux.playWhenReady = false
-                        delay(33L)
-                        continue
-                    } else if (!aux.isReleased && !aux.playWhenReady) {
-                        aux.playWhenReady = true
+                while (isActive && secondaryPlayer === nextPlayer) {
+                    while (!currentPlayer.playWhenReady && !nextPlayer.playWhenReady &&
+                        isActive &&
+                        secondaryPlayer === nextPlayer &&
+                        currentPlayer.playbackState != Player.STATE_ENDED
+                    ) {
+                        delay(80L)
+                        lastTickAtMs = SystemClock.elapsedRealtime()
                     }
 
-                    elapsedMs += dtMs
-                    val t = (elapsedMs.toFloat() / actualFadeMs.toFloat()).coerceIn(0f, 1f)
-                    primaryCrossfadeFactor = activeCurve.fadeOut(t)
-                    secondaryCrossfadeFactor = activeCurve.fadeIn(t)
+                    if (!isActive || secondaryPlayer !== nextPlayer) {
+                        return@launch
+                    }
+
+                    // If outgoing track reached the end, finalize cleanly onto the incoming player
+                    if (currentPlayer.playbackState == Player.STATE_ENDED ||
+                        (!currentPlayer.isPlaying && currentPlayer.duration != C.TIME_UNSET &&
+                            currentPlayer.currentPosition >= (currentPlayer.duration - 250L).coerceAtLeast(0L))
+                    ) {
+                        DebugLogManager.logInfo(
+                            "Crossfade",
+                            "Outgoing track finished at ${activeElapsedMs}ms, promoting incoming player"
+                        )
+                        break
+                    }
+
+                    val nowMs = SystemClock.elapsedRealtime()
+                    activeElapsedMs += (nowMs - lastTickAtMs).coerceAtLeast(0L)
+                    lastTickAtMs = nowMs
+
+                    val progress = (activeElapsedMs.toFloat() / effectiveDurationMs.toFloat()).coerceIn(0f, 1f)
+                    primaryCrossfadeFactor = activeCurve.fadeOut(progress)
+                    secondaryCrossfadeFactor = activeCurve.fadeIn(progress)
                     applyPrimaryVolume()
-                    applyAuxVolume(aux)
+                    applySecondaryVolume()
                     crossfadeState.value = CrossfadeTransitionState(
                         isActive = true,
-                        progress = t,
+                        progress = progress,
                         outgoingMetadata = outgoingMeta,
                         incomingMetadata = incomingMeta,
                         autoMixActive = autoMixPlan.hasAdjustment,
                     )
 
-                    if (autoMixEnabled && (elapsedMs - lastGraphEmitMs >= 120L || t >= 1f)) {
-                        lastGraphEmitMs = elapsedMs
-                        val blendProgress = (t * 0.45f).coerceIn(0f, 0.45f)
+                    if (autoMixEnabled && (activeElapsedMs - lastGraphEmitMs >= 120L || progress >= 1f)) {
+                        lastGraphEmitMs = activeElapsedMs
+                        val blendProgress = (progress * 0.45f).coerceIn(0f, 0.45f)
                         val blendBpm = autoMixPlan.targetBpm?.let { it * entryParams.speed } ?: autoMixPlan.sourceBpm
                         AutoMixEngine.updateUiState {
                             it.copy(
@@ -1914,233 +2243,221 @@ class MusicService : MediaLibraryService(),
                         )
                     }
 
-                    if (t >= 1f || player.playbackState == Player.STATE_ENDED ||
-                        (player.duration != C.TIME_UNSET && player.duration > 0L && player.duration - player.currentPosition <= 450L)
-                    ) {
+                    if (progress >= 1f) {
                         break
                     }
                     delay(33L)
                 }
 
-                if (!isActive || player.isReleased || !player.playWhenReady) return@launch
-
-                // Hand incoming track back from aux -> main player seamlessly while aux keeps playing at full volume.
-                isCrossfadeHandoffInProgress = true
-                crossfadeTargetIndex = nextIndex
-                aux.volume = effectiveVolume
-
-                // Quietly pause/mute outgoing main player before seek so it never hits STATE_ENDED mid-handoff.
-                player.volume = 0f
-                player.playWhenReady = false
-                if (autoMixPlan.hasAdjustment) {
-                    isApplyingAutoMixParams = true
-                    try {
-                        player.playbackParameters = entryParams
-                    } finally {
-                        isApplyingAutoMixParams = false
-                    }
+                if (secondaryPlayer === nextPlayer) {
+                    currentPlayer.removeListener(playPauseListener)
+                    finalizeCrossfadeSwap(
+                        oldPlayer = currentPlayer,
+                        newPlayer = nextPlayer,
+                        autoMixPlan = autoMixPlan,
+                        baseParams = baseParams,
+                        entryParams = entryParams,
+                    )
                 }
-
-                // Use a shorter lead when the next track is already local or cached in SimpleCache.
-                val nextIsLocalOrCached = nextItem.metadata?.isLocal == true || runCatching {
-                    downloadCache.getCachedBytes(nextItem.mediaId, 0, 262_144L) >= 131_072L
-                }.getOrDefault(false)
-                var handoffPos = aux.currentPosition.coerceAtLeast(0L) + if (nextIsLocalOrCached) 340L else 680L
-                var aligned = false
-                for (attempt in 0 until 2) {
-                    if (!isActive || player.isReleased) break
-                    player.volume = 0f
-                    player.playWhenReady = false
-                    player.seekTo(nextIndex, handoffPos)
-
-                    var readyWait = 0L
-                    while (isActive && !player.isReleased &&
-                        (player.currentMediaItemIndex != nextIndex ||
-                            player.playbackState != Player.STATE_READY) &&
-                        readyWait < 3_000L
-                    ) {
-                        delay(10L)
-                        readyWait += 10L
-                    }
-                    if (!isActive || player.isReleased || player.playbackState != Player.STATE_READY) {
-                        break
-                    }
-
-                    val auxNow = aux.currentPosition.coerceAtLeast(0L)
-                    if (auxNow <= handoffPos - 18L || attempt == 1) {
-                        aligned = true
-                        break
-                    }
-                    // Preparation took longer than the initial lead; snap tightly inside the now-warm buffer.
-                    handoffPos = auxNow + 220L
-                }
-
-                if (!isActive || player.isReleased) return@launch
-
-                if (aligned) {
-                    while (isActive && !player.isReleased &&
-                        aux.currentPosition < handoffPos - 28L
-                    ) {
-                        delay(8L)
-                    }
-                }
-
-                if (!isActive || player.isReleased) return@launch
-
-                // Start main player silently while aux continues carrying audio uninterrupted.
-                player.volume = 0f
-                player.playWhenReady = true
-                if (!player.isPlaying) {
-                    player.play()
-                }
-
-                // Wait briefly for main player to spin up its AudioTrack without falling behind aux.
-                var frameWait = 0L
-                while (isActive && !player.isReleased &&
-                    (!player.isPlaying || player.playbackState != Player.STATE_READY) &&
-                    frameWait < 280L
-                ) {
-                    delay(10L)
-                    frameWait += 10L
-                }
-
-                // Constant-power handoff (~128ms) so main reaches full gain with zero dip or loading gap.
-                val handoffSteps = 8
-                for (step in 1..handoffSteps) {
-                    if (!isActive || player.isReleased) break
-                    val frac = step.toFloat() / handoffSteps.toFloat()
-                    primaryCrossfadeFactor = activeCurve.fadeIn(frac)
-                    secondaryCrossfadeFactor = activeCurve.fadeOut(frac)
-                    applyPrimaryVolume()
-                    applyAuxVolume(aux)
-                    delay(16L)
-                }
-                primaryCrossfadeFactor = 1f
-                secondaryCrossfadeFactor = 0f
-                applyPrimaryVolume()
-                applyAuxVolume(aux)
-                sleepTimer.notifySongTransition()
-                delay(16L)
-                DebugLogManager.logInfo("Crossfade", "Handoff completed to [${nextItem.mediaId}]")
-
-                // Smoothly glide Auto-Mix speed/pitch back to the user's base parameters over ~3 seconds.
-                // Visual telemetry updates every 120ms so Nerd Stats animates smoothly, while actual
-                // SonicAudioProcessor parameter updates are throttled (~320ms / >=0.008 delta) to eliminate glitches.
-                if (autoMixPlan.hasAdjustment && !player.isReleased) {
-                    autoMixRestoreJob?.cancel()
-                    autoMixRestoreJob = scope.launch {
-                        val visualSteps = 24
-                        val tickMs = 125L
-                        var lastAppliedSpeed = entryParams.speed
-                        var lastAppliedPitch = entryParams.pitch
-                        var lastApplyTimeMs = System.currentTimeMillis()
-                        try {
-                            for (s in 1..visualSteps) {
-                                if (player.isReleased || player.currentMediaItemIndex != nextIndex) break
-                                val frac = s.toFloat() / visualSteps.toFloat()
-                                val targetSpeed = (entryParams.speed + (baseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
-                                val targetPitch = (entryParams.pitch + (baseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
-                                val nowMs = System.currentTimeMillis()
-                                val shouldApplyAudio = s == visualSteps ||
-                                    (nowMs - lastApplyTimeMs >= 320L && (
-                                        kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= 0.008f ||
-                                            kotlin.math.abs(targetPitch - lastAppliedPitch) >= 0.008f
-                                        ))
-                                if (shouldApplyAudio) {
-                                    isApplyingAutoMixParams = true
-                                    try {
-                                        val nextParams = safePlaybackParams(targetSpeed, targetPitch)
-                                        player.playbackParameters = nextParams
-                                        lastAppliedSpeed = nextParams.speed
-                                        lastAppliedPitch = nextParams.pitch
-                                        lastApplyTimeMs = nowMs
-                                    } finally {
-                                        isApplyingAutoMixParams = false
-                                    }
-                                }
-                                val interpSt = entryStForGraph + (baseStForGraph - entryStForGraph) * frac
-                                val interpBpm = autoMixPlan.targetBpm?.let { it * targetSpeed }
-                                    ?: autoMixPlan.sourceBpm?.let { it * targetSpeed }
-                                val totalProgress = (0.45f + frac * 0.55f).coerceIn(0.45f, 1f)
-                                AutoMixEngine.updateUiState {
-                                    it.copy(
-                                        isTransitionActive = s < visualSteps,
-                                        liveProgress = totalProgress,
-                                        livePhase = if (s < visualSteps) "Restore" else "Synced",
-                                        livePitchSemitones = interpSt,
-                                        liveSpeedMultiplier = targetSpeed,
-                                        liveBpm = interpBpm,
-                                    )
-                                }
-                                AutoMixEngine.recordTransitionPoint(
-                                    AutoMixTransitionPoint(
-                                        progress = totalProgress,
-                                        bpm = interpBpm,
-                                        pitchSemitones = interpSt,
-                                        speedMultiplier = targetSpeed,
-                                        phase = if (s < visualSteps) "Restore" else "Synced",
-                                    ),
-                                    reset = false,
-                                )
-                                delay(tickMs)
-                            }
-                        } finally {
-                            autoMixUserBaseParams = null
-                            AutoMixEngine.updateUiState {
-                                it.copy(
-                                    isTransitionActive = false,
-                                    activeAppliedPlan = null,
-                                    livePhase = "Synced",
-                                    liveProgress = 1f,
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    autoMixUserBaseParams = null
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    Timber.tag("Crossfade").e(e, "Error during crossfade swap")
+                    cancelCrossfade()
                 }
             } finally {
-                if (!fadeActuallyStarted && crossfadeRetryIndex == outgoingIndex) {
-                    if (crossfadeAuxUnplayable) {
-                        crossfadeInitiatedForIndex = outgoingIndex
-                    } else {
-                        crossfadeRetryCount++
-                        crossfadeNextRetryAtMs = System.currentTimeMillis() + 1_200L
-                        if (crossfadeRetryCount >= 3) {
-                            crossfadeInitiatedForIndex = outgoingIndex
-                        }
-                    }
-                }
-                if (activeCrossfadeJob === thisJob || activeCrossfadeJob == null) {
-                    isCrossfading = false
-                    isCrossfadeHandoffInProgress = false
-                    crossfadeTargetIndex = C.INDEX_UNSET
-                    crossfadeAuxError = null
-                    crossfadeAuxUnplayable = false
-                    primaryCrossfadeFactor = 1f
-                    secondaryCrossfadeFactor = 0f
-                    crossfadeState.value = CrossfadeTransitionState()
-                    if (autoMixRestoreJob?.isActive != true) {
-                        AutoMixEngine.updateUiState {
-                            it.copy(isTransitionActive = false, activeAppliedPlan = null)
-                        }
-                    }
-                    applyPrimaryVolume()
-                    crossfadePlayer?.let { aux ->
-                        if (!aux.isReleased) {
-                            aux.volume = 0f
-                            aux.pause()
-                            aux.stop()
-                            aux.clearMediaItems()
-                        }
-                    }
-                    if (activeCrossfadeJob === thisJob) {
-                        activeCrossfadeJob = null
-                    }
+                if (!currentPlayer.isReleased) {
+                    currentPlayer.removeListener(playPauseListener)
                 }
             }
         }
-        activeCrossfadeJob = launchedJob
+    }
+
+    private fun finalizeCrossfadeSwap(
+        oldPlayer: ExoPlayer,
+        newPlayer: ExoPlayer,
+        autoMixPlan: AutoMixPlan,
+        baseParams: PlaybackParameters,
+        entryParams: PlaybackParameters,
+    ) {
+        val incomingMeta = newPlayer.currentMetadata
+        val incomingId = newPlayer.currentMediaItem?.mediaId
+        val shouldKeepPlaying = oldPlayer.playWhenReady || newPlayer.playWhenReady
+        DebugLogManager.logInfo(
+            "Crossfade",
+            "Swapping primary player to [${incomingId ?: "?"}] (${incomingMeta?.title})"
+        )
+
+        fadingPlayer = oldPlayer
+        player = newPlayer
+        secondaryPlayer = null
+        crossfadeJob = null
+
+        primaryNormalizationFactor = secondaryNormalizationFactor
+        normalizeFactor.value = primaryNormalizationFactor
+        secondaryNormalizationFactor = 1f
+        primaryCrossfadeFactor = 1f
+        secondaryCrossfadeFactor = 0f
+
+        oldPlayer.removeListener(this)
+        oldPlayer.removeListener(primaryPlayerListener)
+        oldPlayer.removeListener(sleepTimer)
+        oldPlayer.removeAnalyticsListener(playbackStatsListener)
+
+        newPlayer.removeListener(secondaryPlayerListener)
+        newPlayer.addListener(this)
+        newPlayer.addListener(primaryPlayerListener)
+        newPlayer.addListener(sleepTimer)
+        newPlayer.addAnalyticsListener(playbackStatsListener)
+
+        sleepTimer.player = player
+
+        try {
+            (mediaSession as MediaSession).player = player
+        } catch (e: Exception) {
+            Timber.tag("Crossfade").e(e, "Failed to swap player in MediaSession")
+        }
+        try {
+            playerNotificationManager.setPlayer(player)
+        } catch (e: Exception) {
+            Timber.tag("Crossfade").e(e, "Failed to swap player in PlayerNotificationManager")
+        }
+
+        MusicVideoEngine.attach(player, this)
+        equalizerManager.attachToAudioSession(player.audioSessionId)
+
+        lastMediaItemIndex = player.currentMediaItemIndex
+        lastTransitionMediaId = incomingId
+        queueBoard.setCurrQueuePosIndex(player.currentMediaItemIndex)
+        queueTitle = queueBoard.getCurrentQueue()?.title
+        currentMediaMetadata.value = MusicVideoEngine.applyVideoPreference(incomingMeta)
+
+        try {
+            applyPrimaryVolume()
+            player.pauseAtEndOfMediaItems = false
+            val isVideoEnabled = currentMediaMetadata.value?.isVideo == true
+            player.skipSilenceEnabled = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
+            updateAudioOffload()
+            if (shouldKeepPlaying) {
+                player.playWhenReady = true
+                player.play()
+            }
+        } catch (_: Exception) {}
+
+        // Emit new player BEFORE releasing oldPlayer so PlayerConnection re-attaches seamlessly
+        _playerFlow.value = null
+        _playerFlow.value = player
+
+        cleanupCrossfade()
+
+        updateNotification()
+        scheduleCrossfade()
+        maybeLoadMore(MEDIA_ITEM_TRANSITION_REASON_AUTO)
+        schedulePrefetchNextTrack()
+        scheduleAutoMixAnalysis()
+        if (dataStore.get(PersistentQueueKey, true)) {
+            saveQueueToDisk()
+        }
+
+        // Smoothly glide Auto-Mix speed/pitch back to the user's base parameters directly on the promoted player.
+        if (autoMixPlan.hasAdjustment && !player.isReleased) {
+            val promotedPlayer = player
+            val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+            val baseStForGraph = (12.0 * kotlin.math.ln(baseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+            autoMixRestoreJob?.cancel()
+            autoMixRestoreJob = scope.launch {
+                val visualSteps = 24
+                val tickMs = 125L
+                var lastAppliedSpeed = entryParams.speed
+                var lastAppliedPitch = entryParams.pitch
+                var lastApplyTimeMs = SystemClock.elapsedRealtime()
+                try {
+                    for (s in 1..visualSteps) {
+                        if (this@MusicService.player !== promotedPlayer ||
+                            promotedPlayer.isReleased ||
+                            promotedPlayer.currentMediaItem?.mediaId != incomingId
+                        ) break
+                        val frac = s.toFloat() / visualSteps.toFloat()
+                        val targetSpeed = (entryParams.speed + (baseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
+                        val targetPitch = (entryParams.pitch + (baseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
+                        val nowMs = SystemClock.elapsedRealtime()
+                        val shouldApplyAudio = s == visualSteps ||
+                            (nowMs - lastApplyTimeMs >= 320L && (
+                                kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= 0.008f ||
+                                    kotlin.math.abs(targetPitch - lastAppliedPitch) >= 0.008f
+                                ))
+                        if (shouldApplyAudio) {
+                            isApplyingAutoMixParams = true
+                            try {
+                                val nextParams = safePlaybackParams(targetSpeed, targetPitch)
+                                promotedPlayer.playbackParameters = nextParams
+                                lastAppliedSpeed = nextParams.speed
+                                lastAppliedPitch = nextParams.pitch
+                                lastApplyTimeMs = nowMs
+                            } finally {
+                                isApplyingAutoMixParams = false
+                            }
+                        }
+                        val interpSt = entryStForGraph + (baseStForGraph - entryStForGraph) * frac
+                        val interpBpm = autoMixPlan.targetBpm?.let { it * targetSpeed }
+                            ?: autoMixPlan.sourceBpm?.let { it * targetSpeed }
+                        val totalProgress = (0.45f + frac * 0.55f).coerceIn(0.45f, 1f)
+                        AutoMixEngine.updateUiState {
+                            it.copy(
+                                isTransitionActive = s < visualSteps,
+                                liveProgress = totalProgress,
+                                livePhase = if (s < visualSteps) "Restore" else "Synced",
+                                livePitchSemitones = interpSt,
+                                liveSpeedMultiplier = targetSpeed,
+                                liveBpm = interpBpm,
+                            )
+                        }
+                        AutoMixEngine.recordTransitionPoint(
+                            AutoMixTransitionPoint(
+                                progress = totalProgress,
+                                bpm = interpBpm,
+                                pitchSemitones = interpSt,
+                                speedMultiplier = targetSpeed,
+                                phase = if (s < visualSteps) "Restore" else "Synced",
+                            ),
+                            reset = false,
+                        )
+                        delay(tickMs)
+                    }
+                } finally {
+                    autoMixUserBaseParams = null
+                    AutoMixEngine.updateUiState {
+                        it.copy(
+                            isTransitionActive = false,
+                            activeAppliedPlan = null,
+                            livePhase = "Synced",
+                            liveProgress = 1f,
+                        )
+                    }
+                }
+            }
+        } else {
+            autoMixUserBaseParams = null
+        }
+    }
+
+    private fun cleanupCrossfade() {
+        fadingPlayer?.let { old ->
+            try {
+                old.stop()
+                old.clearMediaItems()
+                releaseExoPlayer(old)
+            } catch (_: Exception) {}
+        }
+        fadingPlayer = null
+        secondaryNormalizationJob?.cancel()
+        secondaryNormalizationJob = null
+        primaryCrossfadeFactor = 1f
+        secondaryCrossfadeFactor = 0f
+        secondaryNormalizationFactor = 1f
+        isCrossfading = false
+        _isCrossfadingFlow.value = false
+        crossfadeState.value = CrossfadeTransitionState()
+        sleepTimer.notifySongTransition()
     }
 
     private fun schedulePrefetchNextTrack() {
@@ -2256,6 +2573,11 @@ class MusicService : MediaLibraryService(),
         }
         currentMediaMetadata.value = rawMeta.copy(isVideo = enabled)
         player.skipSilenceEnabled = !enabled && dataStore.get(SkipSilenceKey, false)
+        if (enabled && isCrossfading) {
+            cancelCrossfade()
+        } else if (!enabled) {
+            scheduleCrossfade()
+        }
         updateAudioOffload()
     }
 
@@ -2312,21 +2634,23 @@ class MusicService : MediaLibraryService(),
     }
 
     override fun onEvents(player: Player, events: Player.Events) {
+        if (player !== this@MusicService.player) return
         if (events.containsAny(Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAY_WHEN_READY_CHANGED)) {
             val isBufferingOrReady =
                 player.playbackState == Player.STATE_BUFFERING || player.playbackState == Player.STATE_READY
             if (isBufferingOrReady && player.playWhenReady) {
+                requestAudioFocus()
                 openAudioEffectSession()
-                updateCrossfadeMonitor()
+                scheduleCrossfade()
             } else {
                 closeAudioEffectSession()
                 if (!player.playWhenReady) {
                     waitingForNetworkConnection.value = false
-                    if (crossfadeTargetIndex == C.INDEX_UNSET) {
-                        cancelCrossfade()
+                    crossfadeTriggerJob?.cancel()
+                    crossfadeTriggerJob = null
+                    if (!isPausingForAudioFocus && !isCrossfading) {
+                        abandonAudioFocus()
                     }
-                    crossfadeMonitorJob?.cancel()
-                    crossfadeMonitorJob = null
                 }
             }
         }
@@ -2335,6 +2659,7 @@ class MusicService : MediaLibraryService(),
         }
         if (events.contains(EVENT_TIMELINE_CHANGED) && !this@MusicService.player.isReleased) {
             schedulePrefetchNextTrack()
+            scheduleCrossfade()
             if (autoMixEnabled) {
                 val curId = player.currentMediaItem?.mediaId
                 val nextIdx = player.nextMediaItemIndex
@@ -2355,6 +2680,7 @@ class MusicService : MediaLibraryService(),
 
     override fun onRepeatModeChanged(repeatMode: Int) {
         updateNotification()
+        scheduleCrossfade()
         scope.launch {
             dataStore.edit { settings ->
                 settings[RepeatModeKey] = repeatMode
@@ -2703,12 +3029,10 @@ class MusicService : MediaLibraryService(),
         prefetchJob?.cancel()
         MusicVideoEngine.onQualityLabelChanged = null
         MusicVideoEngine.attach(null)
-        crossfadeMonitorJob?.cancel()
+        crossfadeTriggerJob?.cancel()
+        crossfadePrefetchJob?.cancel()
         cancelCrossfade()
-        crossfadePlayer?.let { aux ->
-            if (!aux.isReleased) aux.release()
-        }
-        crossfadePlayer = null
+        abandonAudioFocus()
         deInitQueue()
         try {
             stopForeground(STOP_FOREGROUND_DETACH)
@@ -2720,8 +3044,10 @@ class MusicService : MediaLibraryService(),
         equalizerManager.release()
         mediaSession.release()
         player.removeListener(this)
+        player.removeListener(primaryPlayerListener)
         player.removeListener(sleepTimer)
-        player.release()
+        player.removeAnalyticsListener(playbackStatsListener)
+        releaseExoPlayer(player)
         stopSelf()
     }
 

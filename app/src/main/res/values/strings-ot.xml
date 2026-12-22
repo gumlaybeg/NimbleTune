@@ -381,6 +381,13 @@ while also allowing users to translate our app as well. New, specific strings to
     <string name="crossfade_off">Off</string>
     <string name="crossfade_seconds">%1$d seconds</string>
     <string name="crossfade_seconds_precise">%1$s seconds</string>
+    <string name="crossfade_curve">Crossfade curve</string>
+    <string name="crossfade_curve_preview_outgoing">Outgoing</string>
+    <string name="crossfade_curve_preview_incoming">Incoming</string>
+    <string name="crossfade_gapless_albums">Keep albums gapless</string>
+    <string name="crossfade_gapless_albums_desc">Skip crossfade between consecutive tracks from the same album</string>
+    <string name="crossfade_manual_skip">Crossfade on skip</string>
+    <string name="crossfade_manual_skip_desc">Blend smoothly when skipping forward or picking a song in the queue</string>
     <string name="auto_mix">Auto-Mix (BPM &amp; Key)</string>
     <string name="auto_mix_desc">Detect tempo and musical key on analyzed tracks and gently blend speed and pitch during crossfades</string>
 

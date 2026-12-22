@@ -382,11 +382,7 @@ fun QueueV2(
                                                 playerConnection.player.togglePlayPause()
                                             } else {
                                                 val targetIdx = window.firstPeriodIndex
-                                                if (targetIdx in 0 until playerConnection.player.mediaItemCount) {
-                                                    playerConnection.player.seekToDefaultPosition(targetIdx)
-                                                    playerConnection.player.prepare()
-                                                    playerConnection.player.playWhenReady = true
-                                                }
+                                                playerConnection.seekToQueueIndex(targetIdx)
                                             }
                                         }
                                 )

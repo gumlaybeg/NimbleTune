@@ -240,8 +240,8 @@ fun MiniPlayer(
                     playerConnection.player.togglePlayPause()
                 }
             },
-            onNext = { playerConnection.player.seekToNext() },
-            onPrevious = { playerConnection.player.seekToPrevious() },
+            onNext = { playerConnection.seekToNext() },
+            onPrevious = { playerConnection.seekToPrevious() },
             onExpand = onExpand,
             onDismiss = onDismiss,
             onPullDelta = onPullDelta,
@@ -347,9 +347,9 @@ fun SwipeableMiniPlayerBox(
                                     val canSkipNext = playerConnection.player.nextMediaItemIndex != C.INDEX_UNSET
 
                                     if (isRightSwipe && canSkipPrevious) {
-                                        playerConnection.player.seekToPrevious()
+                                        playerConnection.seekToPrevious()
                                     } else if (!isRightSwipe && canSkipNext) {
-                                        playerConnection.player.seekToNext()
+                                        playerConnection.seekToNext()
                                     }
                                 }
 
@@ -593,7 +593,7 @@ private fun MiniPlayerTransportControls(
         MiniPlayerTransportButton(
             iconRes = R.drawable.solar_skip_prev,
             contentDescription = null,
-            onClick = { playerConnection.player.seekToPrevious() },
+            onClick = { playerConnection.seekToPrevious() },
             enabled = canSkipPrevious,
             iconColor = iconColor,
             disabledIconColor = disabledIconColor,
@@ -633,7 +633,7 @@ private fun MiniPlayerTransportControls(
         MiniPlayerTransportButton(
             iconRes = R.drawable.solar_skip_next,
             contentDescription = null,
-            onClick = { playerConnection.player.seekToNext() },
+            onClick = { playerConnection.seekToNext() },
             enabled = canSkipNext,
             iconColor = iconColor,
             disabledIconColor = disabledIconColor,

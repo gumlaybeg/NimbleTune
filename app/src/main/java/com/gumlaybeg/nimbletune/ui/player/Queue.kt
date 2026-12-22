@@ -345,9 +345,7 @@ class QueueViewModel @Inject constructor(
                     it.mediaItem.metadata?.id == action.id || it.uid.toString() == action.id
                 }
                 if (index >= 0) {
-                    conn.player.seekToDefaultPosition(index)
-                    conn.player.prepare()
-                    conn.player.play()
+                    conn.seekToQueueIndex(index)
                 }
             }
 

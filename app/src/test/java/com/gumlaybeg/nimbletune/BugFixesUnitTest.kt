@@ -214,13 +214,23 @@ class BugFixesUnitTest {
             assertEquals(0f, curve.fadeOut(1f), 1e-4f)
             assertEquals(1f, curve.fadeIn(1f), 1e-4f)
 
+            var prevOut = curve.fadeOut(0f)
+            var prevIn = curve.fadeIn(0f)
             for (step in 0..20) {
                 val t = step / 20f
                 val outGain = curve.fadeOut(t)
                 val inGain = curve.fadeIn(t)
                 val power = outGain * outGain + inGain * inGain
                 assertEquals("Power mismatch for $curve at t=$t", 1f, power, 1e-4f)
+                assertTrue("fadeOut not monotonic for $curve at t=$t", outGain <= prevOut + 1e-5f)
+                assertTrue("fadeIn not monotonic for $curve at t=$t", inGain >= prevIn - 1e-5f)
+                prevOut = outGain
+                prevIn = inGain
             }
+            assertEquals(1f, curve.fadeOut(-0.5f), 1e-4f)
+            assertEquals(0f, curve.fadeIn(-0.5f), 1e-4f)
+            assertEquals(0f, curve.fadeOut(1.5f), 1e-4f)
+            assertEquals(1f, curve.fadeIn(1.5f), 1e-4f)
         }
         assertEquals(CrossfadeCurve.SMOOTHSTEP, CrossfadeCurve.fromName("smoothstep"))
         assertEquals(CrossfadeCurve.EQUAL_POWER, CrossfadeCurve.fromName("unknown"))

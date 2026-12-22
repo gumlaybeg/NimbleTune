@@ -254,11 +254,11 @@ internal fun StudioNowPlayingScreen(
     }
 
     val onPreviousAction: () -> Unit = {
-        if (canSkipPrevious) playerConnection.player.seekToPrevious()
+        if (canSkipPrevious) playerConnection.seekToPrevious()
     }
 
     val onNextAction: () -> Unit = {
-        if (canSkipNext) playerConnection.player.seekToNext()
+        if (canSkipNext) playerConnection.seekToNext()
     }
 
     val onVideoAction: () -> Unit = {
@@ -1934,11 +1934,7 @@ private fun StudioInlineQueuePanel(
                                                 playerConnection.player.togglePlayPause()
                                             } else {
                                                 val targetIdx = window.firstPeriodIndex
-                                                if (targetIdx in 0 until playerConnection.player.mediaItemCount) {
-                                                    playerConnection.player.seekToDefaultPosition(targetIdx)
-                                                    playerConnection.player.prepare()
-                                                    playerConnection.player.playWhenReady = true
-                                                }
+                                                playerConnection.seekToQueueIndex(targetIdx)
                                             }
                                         },
                                 )

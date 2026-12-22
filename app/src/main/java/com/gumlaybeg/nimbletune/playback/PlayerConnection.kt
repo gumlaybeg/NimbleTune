@@ -14,6 +14,7 @@ import androidx.media3.common.Player.STATE_ENDED
 import androidx.media3.common.Timeline
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
 import com.gumlaybeg.nimbletune.db.MusicDatabase
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.extensions.currentMetadata
@@ -24,6 +25,7 @@ import com.gumlaybeg.nimbletune.playback.MusicService.MusicBinder
 import com.gumlaybeg.nimbletune.playback.queues.Queue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -34,8 +36,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlayerConnection(
@@ -44,12 +46,23 @@ class PlayerConnection(
     scope: CoroutineScope,
 ) : Player.Listener {
     val service = binder.service
-    val player = service.player
+
+    /**
+     * Dynamic accessor so callers always hit the active primary ExoPlayer after
+     * a crossfade player-promotion swap.
+     */
+    val player: ExoPlayer
+        get() = service.player
+
+    private var attachedPlayer: Player? = null
+    private var playerObserverJob: Job? = null
+    private var metadataObserverJob: Job? = null
 
     val playbackState = MutableStateFlow(player.playbackState)
     private val playWhenReady = MutableStateFlow(player.playWhenReady)
-    val isPlaying = combine(playbackState, playWhenReady) { playbackState, playWhenReady ->
-        playWhenReady && playbackState != STATE_ENDED
+    val isCrossfading: StateFlow<Boolean> = service.isCrossfadingFlow
+    val isPlaying = combine(playbackState, playWhenReady, service.isCrossfadingFlow) { state, ready, fading ->
+        if (fading) ready else ready && state != STATE_ENDED
     }.stateIn(scope, SharingStarted.Lazily, player.playWhenReady && player.playbackState != STATE_ENDED)
     val waitingForNetworkConnection: StateFlow<Boolean> = service.waitingForNetworkConnection.asStateFlow()
     val mediaMetadata = MutableStateFlow(MusicVideoEngine.applyVideoPreference(player.currentMetadata))
@@ -125,24 +138,76 @@ class PlayerConnection(
     val equalizerState: StateFlow<EqualizerState> = service.equalizerManager.state
 
     init {
-        player.addListener(this)
+        updateAttachedPlayer(player)
 
-        playbackState.value = player.playbackState
-        playWhenReady.value = player.playWhenReady
-        mediaMetadata.value = MusicVideoEngine.applyVideoPreference(player.currentMetadata)
+        // Re-attach listener and refresh all UI flows whenever crossfade promotes a new ExoPlayer.
+        playerObserverJob = scope.launch {
+            service.playerFlow.collect { newPlayer ->
+                if (newPlayer != null && newPlayer !== attachedPlayer) {
+                    updateAttachedPlayer(newPlayer)
+                }
+            }
+        }
+
+        // Keep metadata and queue state in sync with authoritative service metadata across swaps.
+        metadataObserverJob = scope.launch {
+            service.currentMediaMetadata.collect { meta ->
+                if (meta != null && meta.id != mediaMetadata.value?.id) {
+                    mediaMetadata.value = meta
+                    val p = attachedPlayer ?: player
+                    currentMediaItemIndex.value = p.currentMediaItemIndex
+                    currentWindowIndex.value = p.getCurrentQueueIndex()
+                    queueWindows.value = p.getQueueWindows()
+                    updateCanSkipPreviousAndNext(p)
+                }
+            }
+        }
+    }
+
+    private fun updateAttachedPlayer(newPlayer: Player) {
+        attachedPlayer?.removeListener(this)
+        attachedPlayer = newPlayer
+        newPlayer.addListener(this)
+
+        playbackState.value = newPlayer.playbackState
+        playWhenReady.value = newPlayer.playWhenReady
+        mediaMetadata.value = MusicVideoEngine.applyVideoPreference(newPlayer.currentMetadata)
         queueTitle.value = service.queueTitle
         queuePlaylistId.value = service.queuePlaylistId
-        queueWindows.value = player.getQueueWindows()
-        currentWindowIndex.value = player.getCurrentQueueIndex()
-        currentMediaItemIndex.value = player.currentMediaItemIndex
-        repeatMode.value = player.repeatMode
-        playbackParameters.value = player.playbackParameters
-        isLoading.value = player.isLoading
-        activeAudioFormat.value = extractAudioFormat(player.currentTracks)
+        queueWindows.value = newPlayer.getQueueWindows()
+        currentWindowIndex.value = newPlayer.getCurrentQueueIndex()
+        currentMediaItemIndex.value = newPlayer.currentMediaItemIndex
+        repeatMode.value = newPlayer.repeatMode
+        playbackParameters.value = newPlayer.playbackParameters
+        isLoading.value = if (service.isCrossfadingFlow.value) false else newPlayer.isLoading
+        activeAudioFormat.value = extractAudioFormat(newPlayer.currentTracks)
+        error.value = newPlayer.playerError
+        updateCanSkipPreviousAndNext(newPlayer)
     }
 
     fun playQueue(queue: Queue, replace: Boolean = true, isRadio: Boolean = false, title: String? = null) {
         service.playQueue(queue, replace = replace, title = title, isRadio = isRadio)
+    }
+
+    fun seekToNext() {
+        if (!service.manualSkipToNextWithCrossfade()) {
+            player.seekToNext()
+        }
+    }
+
+    fun seekToPrevious() {
+        service.manualSkipToPreviousWithCrossfade()
+        player.seekToPrevious()
+    }
+
+    fun seekToQueueIndex(targetIndex: Int) {
+        if (!service.manualSeekToIndexWithCrossfade(targetIndex)) {
+            if (targetIndex in 0 until player.mediaItemCount) {
+                player.seekToDefaultPosition(targetIndex)
+                player.prepare()
+                player.playWhenReady = true
+            }
+        }
     }
 
     /**
@@ -194,32 +259,22 @@ class PlayerConnection(
     fun resetEqualizer() = service.equalizerManager.reset()
 
     override fun onPlaybackStateChanged(state: Int) {
-        if (service.isCrossfadeHandoffInProgress &&
-            (state == Player.STATE_BUFFERING || state == STATE_ENDED)
-        ) {
-            // Keep UI steady while the aux player seamlessly carries audio through handoff.
-            return
-        }
         playbackState.value = state
         error.value = player.playerError
     }
 
     override fun onPlayWhenReadyChanged(newPlayWhenReady: Boolean, reason: Int) {
-        if (service.isCrossfadeHandoffInProgress && !newPlayWhenReady &&
-            reason != Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST
-        ) {
-            return
-        }
         playWhenReady.value = newPlayWhenReady
     }
 
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        val active = attachedPlayer ?: player
         mediaMetadata.value = MusicVideoEngine.applyVideoPreference(mediaItem?.metadata)
-        currentMediaItemIndex.value = player.currentMediaItemIndex
-        currentWindowIndex.value = player.getCurrentQueueIndex()
-        playbackParameters.value = player.playbackParameters
-        activeAudioFormat.value = extractAudioFormat(player.currentTracks)
-        updateCanSkipPreviousAndNext()
+        currentMediaItemIndex.value = active.currentMediaItemIndex
+        currentWindowIndex.value = active.getCurrentQueueIndex()
+        playbackParameters.value = active.playbackParameters
+        activeAudioFormat.value = extractAudioFormat(active.currentTracks)
+        updateCanSkipPreviousAndNext(active)
     }
 
     override fun onTracksChanged(tracks: Tracks) {
@@ -231,16 +286,17 @@ class PlayerConnection(
     }
 
     override fun onIsLoadingChanged(isLoading: Boolean) {
-        this.isLoading.value = if (service.isCrossfadeHandoffInProgress) false else isLoading
+        this.isLoading.value = if (service.isCrossfadingFlow.value) false else isLoading
     }
 
     override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-        queueWindows.value = player.getQueueWindows()
+        val active = attachedPlayer ?: player
+        queueWindows.value = active.getQueueWindows()
         queueTitle.value = service.queueTitle
         queuePlaylistId.value = service.queuePlaylistId
-        currentMediaItemIndex.value = player.currentMediaItemIndex
-        currentWindowIndex.value = player.getCurrentQueueIndex()
-        updateCanSkipPreviousAndNext()
+        currentMediaItemIndex.value = active.currentMediaItemIndex
+        currentWindowIndex.value = active.getCurrentQueueIndex()
+        updateCanSkipPreviousAndNext(active)
     }
 
     /**
@@ -275,16 +331,16 @@ class PlayerConnection(
         return null
     }
 
-    private fun updateCanSkipPreviousAndNext() {
-        val timeline = player.currentTimeline
-        val currentIndex = player.currentMediaItemIndex
+    private fun updateCanSkipPreviousAndNext(targetPlayer: Player = attachedPlayer ?: player) {
+        val timeline = targetPlayer.currentTimeline
+        val currentIndex = targetPlayer.currentMediaItemIndex
         if (!timeline.isEmpty && currentIndex in 0 until timeline.windowCount) {
             val window = timeline.getWindow(currentIndex, Timeline.Window())
-            canSkipPrevious.value = player.isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-                    || !window.isLive()
-                    || player.isCommandAvailable(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
+            canSkipPrevious.value = targetPlayer.isCommandAvailable(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+                || !window.isLive()
+                || targetPlayer.isCommandAvailable(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM)
             canSkipNext.value = window.isLive() && window.isDynamic
-                    || player.isCommandAvailable(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
+                || targetPlayer.isCommandAvailable(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM)
         } else {
             canSkipPrevious.value = false
             canSkipNext.value = false
@@ -292,7 +348,12 @@ class PlayerConnection(
     }
 
     fun dispose() {
-        player.removeListener(this)
+        playerObserverJob?.cancel()
+        playerObserverJob = null
+        metadataObserverJob?.cancel()
+        metadataObserverJob = null
+        attachedPlayer?.removeListener(this)
+        attachedPlayer = null
     }
 
     companion object {

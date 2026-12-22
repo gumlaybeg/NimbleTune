@@ -59,8 +59,11 @@ import com.gumlaybeg.nimbletune.constants.AudioQuality
 import com.gumlaybeg.nimbletune.constants.AudioQualityKey
 import com.gumlaybeg.nimbletune.constants.AutoLoadMoreKey
 import com.gumlaybeg.nimbletune.constants.AutoMixKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeCurveKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationKey
 import com.gumlaybeg.nimbletune.constants.CrossfadeDurationMsKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeGaplessKey
+import com.gumlaybeg.nimbletune.constants.CrossfadeManualSkipKey
 import com.gumlaybeg.nimbletune.constants.GaplessPlaybackKey
 import com.gumlaybeg.nimbletune.constants.KeepAliveKey
 import com.gumlaybeg.nimbletune.constants.PersistentQueueKey
@@ -70,10 +73,12 @@ import com.gumlaybeg.nimbletune.constants.StopMusicOnTaskClearKey
 import com.gumlaybeg.nimbletune.constants.VideoQuality
 import com.gumlaybeg.nimbletune.constants.VideoQualityKey
 import com.gumlaybeg.nimbletune.constants.minPlaybackDurKey
+import com.gumlaybeg.nimbletune.playback.CrossfadeCurve
 import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
 import com.gumlaybeg.nimbletune.playback.AutoMixAnalysisStage
 import com.gumlaybeg.nimbletune.playback.AutoMixEngine
 import com.gumlaybeg.nimbletune.ui.component.CounterDialog
+import com.gumlaybeg.nimbletune.ui.component.CrossfadeCurvePreview
 import com.gumlaybeg.nimbletune.ui.component.EnumDialog
 import com.gumlaybeg.nimbletune.ui.component.ExpressiveSettingGroup
 import com.gumlaybeg.nimbletune.ui.component.Material3SettingsItem
@@ -108,6 +113,9 @@ fun PlayerSettings(
     val (gaplessPlayback, onGaplessPlaybackChange) = rememberPreference(key = GaplessPlaybackKey, defaultValue = true)
     val (crossfadeDurationSec, onCrossfadeDurationSecChange) = rememberPreference(key = CrossfadeDurationKey, defaultValue = 0)
     val (crossfadeDurationMsPref, onCrossfadeDurationMsChange) = rememberPreference(key = CrossfadeDurationMsKey, defaultValue = -1)
+    val (crossfadeCurvePref, onCrossfadeCurveChange) = rememberPreference(key = CrossfadeCurveKey, defaultValue = CrossfadeCurve.EQUAL_POWER.name)
+    val (crossfadeGapless, onCrossfadeGaplessChange) = rememberPreference(key = CrossfadeGaplessKey, defaultValue = true)
+    val (crossfadeManualSkip, onCrossfadeManualSkipChange) = rememberPreference(key = CrossfadeManualSkipKey, defaultValue = false)
     val (autoMix, onAutoMixChange) = rememberPreference(key = AutoMixKey, defaultValue = false)
     val effectiveCrossfadeMs = if (crossfadeDurationMsPref >= 0) {
         crossfadeDurationMsPref.coerceIn(0, 12_000)
@@ -182,6 +190,15 @@ fun PlayerSettings(
         var sliderTenths by remember(effectiveCrossfadeMs) {
             mutableFloatStateOf(((effectiveCrossfadeMs / 100f).roundToInt().coerceIn(0, 120)) / 10f)
         }
+        var selectedCurve by remember(crossfadeCurvePref) {
+            mutableStateOf(CrossfadeCurve.fromName(crossfadeCurvePref))
+        }
+        var selectedGapless by remember(crossfadeGapless) {
+            mutableStateOf(crossfadeGapless)
+        }
+        var selectedManualSkip by remember(crossfadeManualSkip) {
+            mutableStateOf(crossfadeManualSkip)
+        }
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val coroutineScope = rememberCoroutineScope()
         var isDismissing by remember { mutableStateOf(false) }
@@ -217,9 +234,10 @@ fun PlayerSettings(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
                     .padding(bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
                     text = stringResource(R.string.crossfade),
@@ -302,6 +320,78 @@ fun PlayerSettings(
                         )
                     }
                 }
+                if (selectedTenths > 0) {
+                    Text(
+                        text = stringResource(R.string.crossfade_curve),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fresnelColors.content
+                    )
+                    CrossfadeCurvePreview(
+                        curve = selectedCurve,
+                        durationSeconds = selectedTenths / 10f,
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        CrossfadeCurve.entries.forEach { curveOption ->
+                            FresnelChip(
+                                label = curveOption.displayName,
+                                selected = selectedCurve == curveOption,
+                                onClick = { selectedCurve = curveOption },
+                                modifier = Modifier.testTag("crossfade_curve_${curveOption.name.lowercase()}")
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.crossfade_gapless_albums),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = fresnelColors.content
+                            )
+                            Text(
+                                text = stringResource(R.string.crossfade_gapless_albums_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = fresnelColors.secondaryContent
+                            )
+                        }
+                        ModernSwitch(
+                            checked = selectedGapless,
+                            onCheckedChange = { selectedGapless = it }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                            Text(
+                                text = stringResource(R.string.crossfade_manual_skip),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = fresnelColors.content
+                            )
+                            Text(
+                                text = stringResource(R.string.crossfade_manual_skip_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = fresnelColors.secondaryContent
+                            )
+                        }
+                        ModernSwitch(
+                            checked = selectedManualSkip,
+                            onCheckedChange = { selectedManualSkip = it }
+                        )
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
@@ -320,6 +410,9 @@ fun PlayerSettings(
                                 val ms = selectedTenths * 100
                                 onCrossfadeDurationMsChange(ms)
                                 onCrossfadeDurationSecChange((ms / 1000f).roundToInt())
+                                onCrossfadeCurveChange(selectedCurve.name)
+                                onCrossfadeGaplessChange(selectedGapless)
+                                onCrossfadeManualSkipChange(selectedManualSkip)
                             }
                         },
                         modifier = Modifier.testTag("crossfade_apply_button")

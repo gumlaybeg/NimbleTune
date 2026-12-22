@@ -15,7 +15,7 @@ import kotlin.time.Duration.Companion.minutes
 
 class SleepTimer(
     private val scope: CoroutineScope,
-    val player: Player,
+    var player: Player,
 ) : Player.Listener {
     private val mainHandler = Handler(player.applicationLooper)
     private var sleepTimerJob: Job? = null
