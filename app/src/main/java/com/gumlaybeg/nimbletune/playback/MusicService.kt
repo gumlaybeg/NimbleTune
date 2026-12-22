@@ -314,6 +314,7 @@ class MusicService : MediaLibraryService(),
     private var prefetchedMediaId: String? = null
     private var autoMixAnalysisJob: Job? = null
     private var autoMixRestoreJob: Job? = null
+    private var autoMixPositionWatchdogJob: Job? = null
     private var crossfadeTriggerJob: Job? = null
     private var crossfadePrefetchJob: Job? = null
     private var crossfadeJob: Job? = null
@@ -472,6 +473,10 @@ class MusicService : MediaLibraryService(),
     @Volatile
     private var isApplyingAutoMixParams = false
     @Volatile
+    private var lastAutoMixAppliedParams: PlaybackParameters? = null
+    @Volatile
+    private var lastAutoMixAppliedAtMs: Long = 0L
+    @Volatile
     private var autoMixUserBaseParams: PlaybackParameters? = null
     @Volatile
     private var lastAppliedParamsModified: Boolean? = null
@@ -483,6 +488,75 @@ class MusicService : MediaLibraryService(),
         val safeSpeed = if (speed.isFinite()) speed.coerceIn(0.25f, 2.0f) else 1f
         val safePitch = if (pitch.isFinite()) pitch.coerceIn(0.5f, 2.0f) else 1f
         return PlaybackParameters(safeSpeed, safePitch)
+    }
+
+    private fun applyAutoMixPlaybackParams(targetPlayer: ExoPlayer, params: PlaybackParameters) {
+        if (targetPlayer.isReleased) return
+        val current = targetPlayer.playbackParameters
+        if (kotlin.math.abs(current.speed - params.speed) <= 0.002f &&
+            kotlin.math.abs(current.pitch - params.pitch) <= 0.002f
+        ) {
+            return
+        }
+        lastAutoMixAppliedParams = params
+        lastAutoMixAppliedAtMs = SystemClock.elapsedRealtime()
+        isApplyingAutoMixParams = true
+        try {
+            targetPlayer.playbackParameters = params
+        } finally {
+            isApplyingAutoMixParams = false
+        }
+    }
+
+    private fun isFromAutoMixApply(params: PlaybackParameters): Boolean {
+        if (isApplyingAutoMixParams) return true
+        val last = lastAutoMixAppliedParams ?: return false
+        val elapsed = SystemClock.elapsedRealtime() - lastAutoMixAppliedAtMs
+        return elapsed in 0L..1_500L &&
+            kotlin.math.abs(last.speed - params.speed) <= 0.004f &&
+            kotlin.math.abs(last.pitch - params.pitch) <= 0.004f
+    }
+
+    private fun scheduleAutoMixStallWatchdog(targetPlayer: ExoPlayer, mediaId: String?) {
+        autoMixPositionWatchdogJob?.cancel()
+        autoMixPositionWatchdogJob = scope.launch {
+            // Give Media3's AudioSink a brief moment to settle after returning to base params
+            delay(180L)
+            if (this@MusicService.player !== targetPlayer ||
+                targetPlayer.isReleased ||
+                targetPlayer.currentMediaItem?.mediaId != mediaId ||
+                !targetPlayer.playWhenReady ||
+                targetPlayer.playbackState != Player.STATE_READY ||
+                isCrossfading
+            ) {
+                return@launch
+            }
+            val posBefore = targetPlayer.currentPosition
+            val duration = targetPlayer.duration
+            if (duration != C.TIME_UNSET && posBefore >= (duration - 300L).coerceAtLeast(0L)) {
+                return@launch
+            }
+            delay(500L)
+            if (this@MusicService.player !== targetPlayer ||
+                targetPlayer.isReleased ||
+                targetPlayer.currentMediaItem?.mediaId != mediaId ||
+                !targetPlayer.playWhenReady ||
+                targetPlayer.playbackState != Player.STATE_READY ||
+                isCrossfading
+            ) {
+                return@launch
+            }
+            val posAfter = targetPlayer.currentPosition
+            if (kotlin.math.abs(posAfter - posBefore) < 20L) {
+                val stuckPos = posAfter.coerceAtLeast(0L)
+                DebugLogManager.logWarn(
+                    "AutoMix",
+                    "Audio clock stalled after AutoMix restore on [${mediaId ?: "?"}] at ${stuckPos}ms; recovering"
+                )
+                targetPlayer.seekTo(stuckPos)
+                targetPlayer.play()
+            }
+        }
     }
 
     private fun updateAudioOffload() {
@@ -497,18 +571,26 @@ class MusicService : MediaLibraryService(),
     }
 
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
-        if (!isApplyingAutoMixParams && autoMixRestoreJob?.isActive == true) {
+        val fromAutoMix = isFromAutoMixApply(playbackParameters)
+        if (!fromAutoMix && autoMixRestoreJob?.isActive == true) {
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = null
+            autoMixPositionWatchdogJob?.cancel()
+            autoMixPositionWatchdogJob = null
             autoMixUserBaseParams = null
         }
         val paramsModified = isPlaybackParamsModified(playbackParameters)
-        // Avoid toggling SkipSilence/AudioOffload mid-ramp or while dragging pitch/tempo sliders,
-        // because reconfiguring the AudioSink pipeline causes audible stalls and dropouts.
-        if (lastParamsModifiedStateChanged(paramsModified) && !isCrossfading && !isApplyingAutoMixParams) {
+        // ExoPlayer delivers onPlaybackParametersChanged asynchronously after AutoMix writes.
+        // Never toggle SkipSilence/AudioOffload on AutoMix callbacks (or mid-ramp/mid-crossfade),
+        // because reconfiguring the AudioSink pipeline on the 1.0x boundary stalls playback.
+        if (fromAutoMix || isCrossfading || autoMixRestoreJob?.isActive == true) {
+            lastAppliedParamsModified = paramsModified
+            return
+        }
+        if (lastParamsModifiedStateChanged(paramsModified)) {
             val isVideo = currentMediaMetadata.value?.isVideo == true
             mainHandler.post {
-                if (!player.isReleased && !isCrossfading && !isApplyingAutoMixParams) {
+                if (!player.isReleased && !isCrossfading && autoMixRestoreJob?.isActive != true) {
                     val stillModified = isPlaybackParamsModified(player.playbackParameters)
                     val wantSkip = !isVideo && !stillModified && dataStore.get(SkipSilenceKey, false)
                     if (player.skipSilenceEnabled != wantSkip) {
@@ -621,7 +703,9 @@ class MusicService : MediaLibraryService(),
         ) { skipSilence, isVideo ->
             skipSilence && !isVideo
         }.collectLatest(scope) { enabled ->
-            player.skipSilenceEnabled = enabled
+            if (!isCrossfading && autoMixRestoreJob?.isActive != true && player.skipSilenceEnabled != enabled) {
+                player.skipSilenceEnabled = enabled
+            }
         }
 
         val crossfadeMsFlow = combine(
@@ -715,6 +799,8 @@ class MusicService : MediaLibraryService(),
                 autoMixAnalysisJob = null
                 autoMixRestoreJob?.cancel()
                 autoMixRestoreJob = null
+                autoMixPositionWatchdogJob?.cancel()
+                autoMixPositionWatchdogJob = null
             }
         }
 
@@ -1508,7 +1594,10 @@ class MusicService : MediaLibraryService(),
             }
             lastTransitionMediaId = newMediaId
             player.setSeekParameters(SeekParameters.EXACT)
-            player.skipSilenceEnabled = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
+            val wantSkip = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
+            if (player.skipSilenceEnabled != wantSkip) {
+                player.skipSilenceEnabled = wantSkip
+            }
             updateAudioOffload()
 
             maybeLoadMore(reason)
@@ -1556,6 +1645,8 @@ class MusicService : MediaLibraryService(),
         val hadRestore = autoMixRestoreJob?.isActive == true
         autoMixRestoreJob?.cancel()
         autoMixRestoreJob = null
+        autoMixPositionWatchdogJob?.cancel()
+        autoMixPositionWatchdogJob = null
         val savedBase = autoMixUserBaseParams
         autoMixUserBaseParams = null
 
@@ -1598,12 +1689,7 @@ class MusicService : MediaLibraryService(),
             player.pauseAtEndOfMediaItems = false
             applyPrimaryVolume()
             if (hadRestore && savedBase != null) {
-                isApplyingAutoMixParams = true
-                try {
-                    player.playbackParameters = safePlaybackParams(savedBase.speed, savedBase.pitch)
-                } finally {
-                    isApplyingAutoMixParams = false
-                }
+                applyAutoMixPlaybackParams(player, safePlaybackParams(savedBase.speed, savedBase.pitch))
             }
         }
     }
@@ -1942,7 +2028,10 @@ class MusicService : MediaLibraryService(),
         secPlayer.setMediaItems(items, targetIndex, 0L)
         secPlayer.volume = 0f
         secPlayer.repeatMode = savedRepeatMode
-        secPlayer.playbackParameters = entryParams
+        if (autoMixPlan.hasAdjustment) {
+            secPlayer.skipSilenceEnabled = false
+        }
+        applyAutoMixPlaybackParams(secPlayer, entryParams)
         secPlayer.prepare()
         secPlayer.playWhenReady = true
 
@@ -2032,7 +2121,10 @@ class MusicService : MediaLibraryService(),
         secPlayer.setMediaItems(items, targetIndex, 0L)
         secPlayer.volume = 0f
         secPlayer.repeatMode = savedRepeatMode
-        secPlayer.playbackParameters = entryParams
+        if (autoMixPlan.hasAdjustment) {
+            secPlayer.skipSilenceEnabled = false
+        }
+        applyAutoMixPlaybackParams(secPlayer, entryParams)
         secPlayer.prepare()
         secPlayer.playWhenReady = true
 
@@ -2335,7 +2427,10 @@ class MusicService : MediaLibraryService(),
             applyPrimaryVolume()
             player.pauseAtEndOfMediaItems = false
             val isVideoEnabled = currentMediaMetadata.value?.isVideo == true
-            player.skipSilenceEnabled = !isVideoEnabled && dataStore.get(SkipSilenceKey, false)
+            val wantSkip = !isVideoEnabled && !autoMixPlan.hasAdjustment && dataStore.get(SkipSilenceKey, false)
+            if (player.skipSilenceEnabled != wantSkip) {
+                player.skipSilenceEnabled = wantSkip
+            }
             updateAudioOffload()
             if (shouldKeepPlaying) {
                 player.playWhenReady = true
@@ -2359,10 +2454,13 @@ class MusicService : MediaLibraryService(),
         }
 
         // Smoothly glide Auto-Mix speed/pitch back to the user's base parameters directly on the promoted player.
+        autoMixPositionWatchdogJob?.cancel()
+        autoMixPositionWatchdogJob = null
         if (autoMixPlan.hasAdjustment && !player.isReleased) {
             val promotedPlayer = player
+            val finalBaseParams = safePlaybackParams(baseParams.speed, baseParams.pitch)
             val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
-            val baseStForGraph = (12.0 * kotlin.math.ln(baseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+            val baseStForGraph = (12.0 * kotlin.math.ln(finalBaseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = scope.launch {
                 val visualSteps = 24
@@ -2370,31 +2468,59 @@ class MusicService : MediaLibraryService(),
                 var lastAppliedSpeed = entryParams.speed
                 var lastAppliedPitch = entryParams.pitch
                 var lastApplyTimeMs = SystemClock.elapsedRealtime()
+                var restoredFinalParams = false
                 try {
                     for (s in 1..visualSteps) {
-                        if (this@MusicService.player !== promotedPlayer ||
+                        while (
+                            isActive &&
+                            this@MusicService.player === promotedPlayer &&
+                            !promotedPlayer.isReleased &&
+                            promotedPlayer.currentMediaItem?.mediaId == incomingId &&
+                            promotedPlayer.playbackState != STATE_IDLE &&
+                            promotedPlayer.playbackState != Player.STATE_ENDED &&
+                            (!promotedPlayer.playWhenReady || promotedPlayer.playbackState == Player.STATE_BUFFERING)
+                        ) {
+                            delay(80L)
+                        }
+                        if (!isActive ||
+                            this@MusicService.player !== promotedPlayer ||
                             promotedPlayer.isReleased ||
-                            promotedPlayer.currentMediaItem?.mediaId != incomingId
+                            promotedPlayer.currentMediaItem?.mediaId != incomingId ||
+                            promotedPlayer.playbackState == STATE_IDLE ||
+                            promotedPlayer.playbackState == Player.STATE_ENDED
                         ) break
+
                         val frac = s.toFloat() / visualSteps.toFloat()
-                        val targetSpeed = (entryParams.speed + (baseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
-                        val targetPitch = (entryParams.pitch + (baseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
+                        val rawSpeed = (entryParams.speed + (finalBaseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
+                        val rawPitch = (entryParams.pitch + (finalBaseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
+                        val nearBase = s == visualSteps || (
+                            kotlin.math.abs(rawSpeed - finalBaseParams.speed) <= 0.004f &&
+                                kotlin.math.abs(rawPitch - finalBaseParams.pitch) <= 0.004f
+                            )
+                        val targetSpeed = if (nearBase) finalBaseParams.speed else rawSpeed
+                        val targetPitch = if (nearBase) finalBaseParams.pitch else rawPitch
                         val nowMs = SystemClock.elapsedRealtime()
-                        val shouldApplyAudio = s == visualSteps ||
-                            (nowMs - lastApplyTimeMs >= 320L && (
-                                kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= 0.008f ||
-                                    kotlin.math.abs(targetPitch - lastAppliedPitch) >= 0.008f
-                                ))
+                        val shouldApplyAudio = !restoredFinalParams && (
+                            nearBase || (
+                                nowMs - lastApplyTimeMs >= 450L && (
+                                    kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= 0.015f ||
+                                        kotlin.math.abs(targetPitch - lastAppliedPitch) >= 0.015f
+                                    )
+                                )
+                            )
                         if (shouldApplyAudio) {
-                            isApplyingAutoMixParams = true
-                            try {
-                                val nextParams = safePlaybackParams(targetSpeed, targetPitch)
-                                promotedPlayer.playbackParameters = nextParams
-                                lastAppliedSpeed = nextParams.speed
-                                lastAppliedPitch = nextParams.pitch
-                                lastApplyTimeMs = nowMs
-                            } finally {
-                                isApplyingAutoMixParams = false
+                            val nextParams = if (nearBase) {
+                                finalBaseParams
+                            } else {
+                                safePlaybackParams(targetSpeed, targetPitch)
+                            }
+                            applyAutoMixPlaybackParams(promotedPlayer, nextParams)
+                            lastAppliedSpeed = nextParams.speed
+                            lastAppliedPitch = nextParams.pitch
+                            lastApplyTimeMs = nowMs
+                            if (nearBase) {
+                                restoredFinalParams = true
+                                scheduleAutoMixStallWatchdog(promotedPlayer, incomingId)
                             }
                         }
                         val interpSt = entryStForGraph + (baseStForGraph - entryStForGraph) * frac
@@ -2421,7 +2547,9 @@ class MusicService : MediaLibraryService(),
                             ),
                             reset = false,
                         )
-                        delay(tickMs)
+                        if (s < visualSteps) {
+                            delay(tickMs)
+                        }
                     }
                 } finally {
                     autoMixUserBaseParams = null
