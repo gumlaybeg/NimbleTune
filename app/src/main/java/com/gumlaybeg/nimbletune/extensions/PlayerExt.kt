@@ -106,6 +106,7 @@ fun Player.setOffloadEnabled(enabled: Boolean) {
     } else {
         TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
     }
+    // don't poke trackSelectionParameters with the exact same value or exoplayer throws a little tantrum and stalls audio
     if (trackSelectionParameters.audioOffloadPreferences.audioOffloadMode == targetMode) {
         return
     }

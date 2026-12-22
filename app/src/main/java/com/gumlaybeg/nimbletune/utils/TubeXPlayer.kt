@@ -75,6 +75,10 @@ object TubeXPlayer {
     private var currentBundle: ExtractionBundle? = null
     private val bundleMutex = Mutex()
     private val streamClientFailures = ConcurrentHashMap<String, FailedStreamClients>()
+    // googlevideo loves handing out 403s past 1MiB to the same clients over and over, so remember who shit the bed
+    private val recentVideoClientRefusals = ConcurrentHashMap<String, Long>()
+    private const val VIDEO_CLIENT_COOLDOWN_MS = 5 * 60 * 1000L
+    private const val MAX_PRE_EXCLUDED_VIDEO_CLIENTS = 3
     private val urlHeadersCache: MutableMap<String, Map<String, String>> =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, Map<String, String>>(256, 0.75f, true) {
@@ -437,12 +441,28 @@ object TubeXPlayer {
         maxHeight: Int = 720,
     ): Result<TubeX.PlaybackData> {
         syncYouTubeContext()
+        val nowMs = System.currentTimeMillis()
+        val preExcluded = recentVideoClientRefusals.entries
+            .filter { (nowMs - it.value) in 0 until VIDEO_CLIENT_COOLDOWN_MS }
+            .sortedByDescending { it.value }
+            .take(MAX_PRE_EXCLUDED_VIDEO_CLIENTS)
+            .map { it.key }
+        if (preExcluded.isNotEmpty()) {
+            preExcluded.forEach { client -> TubeX.markStreamClientFailed(videoId, client, nowMs) }
+        }
+        var clearedPreExcluded = false
         var lastRefusalReason: String? = null
         repeat(MAX_VIDEO_PROBE_ATTEMPTS) { attempt ->
-            val result = TubeX.resolveVideoStream(
+            var result = TubeX.resolveVideoStream(
                 videoId = videoId,
                 maxHeight = maxHeight,
             )
+            if (result.isFailure && preExcluded.isNotEmpty() && !clearedPreExcluded) {
+                // oops we cooled off too many clients, wipe the slate and let tubex try them all once
+                clearedPreExcluded = true
+                TubeX.clearStreamClientFailures()
+                result = TubeX.resolveVideoStream(videoId = videoId, maxHeight = maxHeight)
+            }
             val data = result.getOrNull() ?: return result
             trackUrlHeaders(data.streamUrl, data.streamHeaders)
 
@@ -458,17 +478,23 @@ object TubeXPlayer {
 
             when (val probe = YTPlayerUtils.probeVideoStream(data.streamUrl, data.streamHeaders, data.format.contentLength)) {
                 is YTPlayerUtils.VideoProbeResult.Refused -> {
-                    Timber.tag(TAG).w("[$videoId] Rejecting video client ${data.streamClient}: ${probe.reason}")
+                    // keep a single warning here because timber already pipes straight into DebugLogManager
                     DebugLogManager.logWarn(
                         TAG,
                         "[$videoId] Video client ${data.streamClient} failed pre-flight probe (${probe.reason}); rotating client",
                     )
+                    if (probe.reason.contains("403")) {
+                        recentVideoClientRefusals[data.streamClient] = System.currentTimeMillis()
+                    }
                     markStreamClientFailed(videoId, data.streamClient)
                     if (attempt == 0) refreshAfterStreamRejection()
                     lastRefusalReason = probe.reason
                 }
                 YTPlayerUtils.VideoProbeResult.Ok,
-                YTPlayerUtils.VideoProbeResult.Inconclusive -> return Result.success(data)
+                YTPlayerUtils.VideoProbeResult.Inconclusive -> {
+                    recentVideoClientRefusals.remove(data.streamClient)
+                    return Result.success(data)
+                }
             }
         }
         return Result.failure(IOException("Video stream refused across clients (${lastRefusalReason ?: "unknown"})"))

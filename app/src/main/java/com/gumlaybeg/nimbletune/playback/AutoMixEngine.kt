@@ -75,6 +75,7 @@ data class AutoMixPlan(
     val keyShiftLabel: String? = null,
     val statusNote: String? = null,
 ) {
+    // if the diff is microscopic don't wake up sonic for nothing, that bastard breaks audio enough already
     val hasAdjustment: Boolean
         get() = abs(speedMultiplier - 1f) > 0.005f || abs(pitchSemitones) > 0.05f
 

@@ -28,11 +28,19 @@ class PoTokenGenerator(context: Context) {
 
     @Volatile
     private var lastFailureElapsedMs = 0L
+    @Volatile
+    private var consecutiveFailures = 0
 
     private val webPoTokenGenLock = Mutex()
     private var webPoTokenSessionId: String? = null
     private var webPoTokenStreamingPot: String? = null
     private var webPoTokenGenerator: PoTokenWebView? = null
+
+    private fun currentCooldownMs(): Long = when {
+        consecutiveFailures <= 1 -> 60_000L
+        consecutiveFailures == 2 -> 180_000L
+        else -> 300_000L
+    }
 
     private fun isNetworkConnected(): Boolean {
         val cm = applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -55,19 +63,24 @@ class PoTokenGenerator(context: Context) {
         }
 
         val failedAt = lastFailureElapsedMs
-        if (failedAt > 0L && (SystemClock.elapsedRealtime() - failedAt) < FAILURE_COOLDOWN_MS) {
-            Timber.tag(TAG).d("Skipping PoToken generation during cooldown backoff")
+        val cooldownMs = currentCooldownMs()
+        if (failedAt > 0L && (SystemClock.elapsedRealtime() - failedAt) < cooldownMs) {
+            Timber.tag(TAG).d("Skipping PoToken generation during cooldown backoff (${cooldownMs / 1000}s)")
             return null
         }
 
+        val startMs = SystemClock.elapsedRealtime()
         return try {
             withTimeout(POTOKEN_TIMEOUT_MS) {
-                getWebClientPoToken(videoId, sessionId, forceRecreate = false)
+                getWebClientPoToken(videoId, sessionId, forceRecreate = false, deadlineMs = startMs + POTOKEN_TIMEOUT_MS)
             }.also {
                 lastFailureElapsedMs = 0L
+                consecutiveFailures = 0
             }
         } catch (e: TimeoutCancellationException) {
-            Timber.tag(TAG).w("poToken generation timed out after ${POTOKEN_TIMEOUT_MS}ms; proceeding without PoToken")
+            consecutiveFailures++
+            val nextCooldownSec = currentCooldownMs() / 1000
+            Timber.tag(TAG).w("poToken generation timed out after ${POTOKEN_TIMEOUT_MS}ms; backing off ${nextCooldownSec}s (failures=$consecutiveFailures)")
             lastFailureElapsedMs = SystemClock.elapsedRealtime()
             clearGenerator()
             null
@@ -78,7 +91,9 @@ class PoTokenGenerator(context: Context) {
             webViewBadImpl = true
             null
         } catch (e: Exception) {
-            Timber.tag(TAG).w("PO token generation unavailable (${e::class.simpleName ?: "unknown"}: ${e.message}); proceeding without PoToken")
+            consecutiveFailures++
+            val nextCooldownSec = currentCooldownMs() / 1000
+            Timber.tag(TAG).w("PO token generation unavailable (${e::class.simpleName ?: "unknown"}: ${e.message}); backing off ${nextCooldownSec}s")
             lastFailureElapsedMs = SystemClock.elapsedRealtime()
             clearGenerator()
             null
@@ -105,8 +120,9 @@ class PoTokenGenerator(context: Context) {
     }
 
     private companion object {
-        const val POTOKEN_TIMEOUT_MS = 12_000L
-        const val FAILURE_COOLDOWN_MS = 45_000L
+        // botguard inside a sleepy android webview takes forever, give it realistic headroom without looping forever
+        const val POTOKEN_TIMEOUT_MS = 18_000L
+        const val MIN_RETRY_BUDGET_MS = 10_000L
     }
 
     /**
@@ -114,7 +130,12 @@ class PoTokenGenerator(context: Context) {
      * case the current [webPoTokenGenerator] threw an error last time
      * [PoTokenWebView.generatePoToken] was called
      */
-    private suspend fun getWebClientPoToken(videoId: String, sessionId: String, forceRecreate: Boolean): PoTokenResult {
+    private suspend fun getWebClientPoToken(
+        videoId: String,
+        sessionId: String,
+        forceRecreate: Boolean,
+        deadlineMs: Long,
+    ): PoTokenResult {
         val (poTokenGenerator, streamingPot, hasBeenRecreated) =
             webPoTokenGenLock.withLock {
                 val shouldRecreate =
@@ -154,11 +175,18 @@ class PoTokenGenerator(context: Context) {
         val playerPot = try {
             poTokenGenerator.generatePoToken(videoId)
         } catch (throwable: Throwable) {
-            if (hasBeenRecreated) {
+            val remainingMs = deadlineMs - SystemClock.elapsedRealtime()
+            if (hasBeenRecreated || remainingMs < MIN_RETRY_BUDGET_MS) {
+                // don't spin up a brand new webview with 3 seconds left on the clock like a clown
                 throw throwable
             } else {
-                Timber.tag(TAG).w("PO-token generation failed; recreating WebView")
-                return getWebClientPoToken(videoId = videoId, sessionId = sessionId, forceRecreate = true)
+                Timber.tag(TAG).d("PO-token generation failed (${throwable.message}); recreating WebView with ${remainingMs}ms left")
+                return getWebClientPoToken(
+                    videoId = videoId,
+                    sessionId = sessionId,
+                    forceRecreate = true,
+                    deadlineMs = deadlineMs,
+                )
             }
         }
 

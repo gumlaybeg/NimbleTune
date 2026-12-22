@@ -487,11 +487,30 @@ class MusicService : MediaLibraryService(),
     private fun safePlaybackParams(speed: Float, pitch: Float): PlaybackParameters {
         val safeSpeed = if (speed.isFinite()) speed.coerceIn(0.25f, 2.0f) else 1f
         val safePitch = if (pitch.isFinite()) pitch.coerceIn(0.5f, 2.0f) else 1f
+        // snap tiny floating point dust back to default so sonic stops pretending it needs to run
+        if (kotlin.math.abs(safeSpeed - 1f) <= 0.005f && kotlin.math.abs(safePitch - 1f) <= 0.005f) {
+            return PlaybackParameters.DEFAULT
+        }
         return PlaybackParameters(safeSpeed, safePitch)
     }
 
-    private fun applyAutoMixPlaybackParams(targetPlayer: ExoPlayer, params: PlaybackParameters) {
-        if (targetPlayer.isReleased) return
+    private fun playerStateName(state: Int): String = when (state) {
+        Player.STATE_IDLE -> "IDLE"
+        Player.STATE_BUFFERING -> "BUFFERING"
+        Player.STATE_READY -> "READY"
+        Player.STATE_ENDED -> "ENDED"
+        else -> "UNKNOWN($state)"
+    }
+
+    private fun applyAutoMixPlaybackParams(
+        targetPlayer: ExoPlayer,
+        params: PlaybackParameters,
+        label: String = "apply",
+    ) {
+        if (targetPlayer.isReleased) {
+            DebugLogManager.logWarn("AutoMix", "Skipped param write ($label): player already released")
+            return
+        }
         val current = targetPlayer.playbackParameters
         if (kotlin.math.abs(current.speed - params.speed) <= 0.002f &&
             kotlin.math.abs(current.pitch - params.pitch) <= 0.002f
@@ -503,6 +522,20 @@ class MusicService : MediaLibraryService(),
         isApplyingAutoMixParams = true
         try {
             targetPlayer.playbackParameters = params
+            DebugLogManager.logInfo(
+                "AutoMix",
+                "Applied params ($label) [${targetPlayer.currentMediaItem?.mediaId ?: "?"}] " +
+                    "speed=${"%.3f".format(current.speed)}->${"%.3f".format(params.speed)} " +
+                    "pitch=${"%.3f".format(current.pitch)}->${"%.3f".format(params.pitch)} " +
+                    "pos=${targetPlayer.currentPosition}ms state=${playerStateName(targetPlayer.playbackState)} " +
+                    "playing=${targetPlayer.isPlaying}"
+            )
+        } catch (e: Exception) {
+            DebugLogManager.logError(
+                "AutoMix",
+                "Failed setting playbackParameters ($label) on [${targetPlayer.currentMediaItem?.mediaId ?: "?"}]: ${e.message}",
+                e
+            )
         } finally {
             isApplyingAutoMixParams = false
         }
@@ -512,50 +545,176 @@ class MusicService : MediaLibraryService(),
         if (isApplyingAutoMixParams) return true
         val last = lastAutoMixAppliedParams ?: return false
         val elapsed = SystemClock.elapsedRealtime() - lastAutoMixAppliedAtMs
-        return elapsed in 0L..1_500L &&
-            kotlin.math.abs(last.speed - params.speed) <= 0.004f &&
-            kotlin.math.abs(last.pitch - params.pitch) <= 0.004f
+        return elapsed in 0L..2_000L &&
+            kotlin.math.abs(last.speed - params.speed) <= 0.005f &&
+            kotlin.math.abs(last.pitch - params.pitch) <= 0.005f
+    }
+
+    // media3 1.5.1 + sonic on android 12 loves silently bricking the audio clock right when you stop touching it
+    // so we poke the timeline gently, flush if it freezes, and rebuild the item if it still refuses to breathe
+    private suspend fun recoverStalledAutoMixPlayer(
+        targetPlayer: ExoPlayer,
+        mediaId: String?,
+        stuckPos: Long,
+        reason: String,
+    ): Boolean {
+        if (this@MusicService.player !== targetPlayer ||
+            targetPlayer.isReleased ||
+            targetPlayer.currentMediaItem?.mediaId != mediaId
+        ) {
+            return false
+        }
+        val stateBefore = playerStateName(targetPlayer.playbackState)
+        val params = targetPlayer.playbackParameters
+        DebugLogManager.logWarn(
+            "AutoMix",
+            "Stall detected ($reason) on [${mediaId ?: "?"}] at ${stuckPos}ms " +
+                "(state=$stateBefore, playWhenReady=${targetPlayer.playWhenReady}, " +
+                "isPlaying=${targetPlayer.isPlaying}, buf=${targetPlayer.bufferedPosition}ms, " +
+                "speed=${"%.3f".format(params.speed)}, pitch=${"%.3f".format(params.pitch)}); running tier-1 flush"
+        )
+        try {
+            // pause + seek + prepare forces DefaultAudioSink/Sonic to actually flush instead of staring at the wall
+            targetPlayer.pause()
+            targetPlayer.seekTo(stuckPos.coerceAtLeast(0L))
+            targetPlayer.prepare()
+            targetPlayer.playWhenReady = true
+            targetPlayer.play()
+        } catch (e: Exception) {
+            DebugLogManager.logError("AutoMix", "Tier-1 stall recovery threw on [${mediaId ?: "?"}]", e)
+        }
+
+        delay(800L)
+        if (this@MusicService.player !== targetPlayer ||
+            targetPlayer.isReleased ||
+            targetPlayer.currentMediaItem?.mediaId != mediaId ||
+            !targetPlayer.playWhenReady
+        ) {
+            return false
+        }
+        val posAfterTier1 = targetPlayer.currentPosition
+        if (kotlin.math.abs(posAfterTier1 - stuckPos) >= 20L && targetPlayer.playbackState == Player.STATE_READY) {
+            DebugLogManager.logInfo(
+                "AutoMix",
+                "Tier-1 recovery unstuck [${mediaId ?: "?"}] (${stuckPos}ms -> ${posAfterTier1}ms)"
+            )
+            return true
+        }
+
+        // if sonic is truly possessed, nuke and replace the current media item at the same timestamp
+        val idx = targetPlayer.currentMediaItemIndex
+        val item = targetPlayer.currentMediaItem
+        DebugLogManager.logError(
+            "AutoMix",
+            "Tier-1 recovery failed on [${mediaId ?: "?"}] (still at ${posAfterTier1}ms, " +
+                "state=${playerStateName(targetPlayer.playbackState)}, isPlaying=${targetPlayer.isPlaying}, " +
+                "buf=${targetPlayer.bufferedPosition}ms, speed=${"%.3f".format(targetPlayer.playbackParameters.speed)}, " +
+                "pitch=${"%.3f".format(targetPlayer.playbackParameters.pitch)}); running tier-2 item reload"
+        )
+        if (item != null && idx in 0 until targetPlayer.mediaItemCount) {
+            try {
+                targetPlayer.replaceMediaItem(idx, item)
+                targetPlayer.seekTo(idx, stuckPos.coerceAtLeast(0L))
+                targetPlayer.prepare()
+                targetPlayer.playWhenReady = true
+                targetPlayer.play()
+            } catch (e: Exception) {
+                DebugLogManager.logError("AutoMix", "Tier-2 stall recovery threw on [${mediaId ?: "?"}]", e)
+                return false
+            }
+            delay(1_000L)
+            if (this@MusicService.player === targetPlayer &&
+                !targetPlayer.isReleased &&
+                targetPlayer.currentMediaItem?.mediaId == mediaId
+            ) {
+                val posAfterTier2 = targetPlayer.currentPosition
+                if (kotlin.math.abs(posAfterTier2 - stuckPos) >= 20L) {
+                    DebugLogManager.logInfo(
+                        "AutoMix",
+                        "Tier-2 recovery unstuck [${mediaId ?: "?"}] (${stuckPos}ms -> ${posAfterTier2}ms)"
+                    )
+                    return true
+                }
+                DebugLogManager.logError(
+                    "AutoMix",
+                    "Tier-2 recovery STILL stalled on [${mediaId ?: "?"}] at ${posAfterTier2}ms " +
+                        "(state=${playerStateName(targetPlayer.playbackState)}, isPlaying=${targetPlayer.isPlaying}, " +
+                        "buf=${targetPlayer.bufferedPosition}ms)"
+                )
+            }
+        }
+        return false
     }
 
     private fun scheduleAutoMixStallWatchdog(targetPlayer: ExoPlayer, mediaId: String?) {
         autoMixPositionWatchdogJob?.cancel()
         autoMixPositionWatchdogJob = scope.launch {
-            // Give Media3's AudioSink a brief moment to settle after returning to base params
-            delay(180L)
-            if (this@MusicService.player !== targetPlayer ||
-                targetPlayer.isReleased ||
-                targetPlayer.currentMediaItem?.mediaId != mediaId ||
-                !targetPlayer.playWhenReady ||
-                targetPlayer.playbackState != Player.STATE_READY ||
-                isCrossfading
-            ) {
-                return@launch
+            DebugLogManager.logInfo("AutoMix", "Post-restore watchdog armed for [${mediaId ?: "?"}]")
+            val checkWindowsMs = listOf(350L, 850L, 1_100L)
+            var recoveredOnce = false
+            for (windowMs in checkWindowsMs) {
+                delay(windowMs)
+                if (this@MusicService.player !== targetPlayer ||
+                    targetPlayer.isReleased ||
+                    targetPlayer.currentMediaItem?.mediaId != mediaId ||
+                    isCrossfading
+                ) {
+                    DebugLogManager.logInfo(
+                        "AutoMix",
+                        "Watchdog exiting for [${mediaId ?: "?"}] (playerChanged=${this@MusicService.player !== targetPlayer}, " +
+                            "released=${targetPlayer.isReleased}, mediaId=${targetPlayer.currentMediaItem?.mediaId}, crossfading=$isCrossfading)"
+                    )
+                    return@launch
+                }
+                if (!targetPlayer.playWhenReady) {
+                    DebugLogManager.logInfo("AutoMix", "Watchdog stopped for [${mediaId ?: "?"}]: paused by user/focus")
+                    return@launch
+                }
+                val duration = targetPlayer.duration
+                val posBefore = targetPlayer.currentPosition
+                if (duration != C.TIME_UNSET && posBefore >= (duration - 350L).coerceAtLeast(0L)) {
+                    return@launch
+                }
+                if (targetPlayer.playbackState != Player.STATE_READY) {
+                    DebugLogManager.logWarn(
+                        "AutoMix",
+                        "Watchdog saw non-READY state=${playerStateName(targetPlayer.playbackState)} " +
+                            "on [${mediaId ?: "?"}] at ${posBefore}ms (buf=${targetPlayer.bufferedPosition}ms)"
+                    )
+                    continue
+                }
+                delay(550L)
+                if (this@MusicService.player !== targetPlayer ||
+                    targetPlayer.isReleased ||
+                    targetPlayer.currentMediaItem?.mediaId != mediaId ||
+                    !targetPlayer.playWhenReady ||
+                    isCrossfading
+                ) {
+                    return@launch
+                }
+                val posAfter = targetPlayer.currentPosition
+                if (kotlin.math.abs(posAfter - posBefore) < 20L) {
+                    if (!recoveredOnce) {
+                        recoveredOnce = true
+                        recoverStalledAutoMixPlayer(
+                            targetPlayer = targetPlayer,
+                            mediaId = mediaId,
+                            stuckPos = posAfter,
+                            reason = "post-restore clock frozen (${posBefore}ms -> ${posAfter}ms)",
+                        )
+                    } else {
+                        DebugLogManager.logError(
+                            "AutoMix",
+                            "Post-restore clock froze again on [${mediaId ?: "?"}] at ${posAfter}ms after prior recovery"
+                        )
+                        return@launch
+                    }
+                }
             }
-            val posBefore = targetPlayer.currentPosition
-            val duration = targetPlayer.duration
-            if (duration != C.TIME_UNSET && posBefore >= (duration - 300L).coerceAtLeast(0L)) {
-                return@launch
-            }
-            delay(500L)
-            if (this@MusicService.player !== targetPlayer ||
-                targetPlayer.isReleased ||
-                targetPlayer.currentMediaItem?.mediaId != mediaId ||
-                !targetPlayer.playWhenReady ||
-                targetPlayer.playbackState != Player.STATE_READY ||
-                isCrossfading
-            ) {
-                return@launch
-            }
-            val posAfter = targetPlayer.currentPosition
-            if (kotlin.math.abs(posAfter - posBefore) < 20L) {
-                val stuckPos = posAfter.coerceAtLeast(0L)
-                DebugLogManager.logWarn(
-                    "AutoMix",
-                    "Audio clock stalled after AutoMix restore on [${mediaId ?: "?"}] at ${stuckPos}ms; recovering"
-                )
-                targetPlayer.seekTo(stuckPos)
-                targetPlayer.play()
-            }
+            DebugLogManager.logInfo(
+                "AutoMix",
+                "Post-restore watchdog finished cleanly for [${mediaId ?: "?"}] at ${targetPlayer.currentPosition}ms"
+            )
         }
     }
 
@@ -573,6 +732,12 @@ class MusicService : MediaLibraryService(),
     override fun onPlaybackParametersChanged(playbackParameters: PlaybackParameters) {
         val fromAutoMix = isFromAutoMixApply(playbackParameters)
         if (!fromAutoMix && autoMixRestoreJob?.isActive == true) {
+            DebugLogManager.logWarn(
+                "AutoMix",
+                "Restore cancelled by external playbackParameters change " +
+                    "(speed=${"%.3f".format(playbackParameters.speed)}, pitch=${"%.3f".format(playbackParameters.pitch)}, " +
+                    "lastApplied=${lastAutoMixAppliedParams?.let { "${"%.3f".format(it.speed)}/${"%.3f".format(it.pitch)}" } ?: "none"})"
+            )
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = null
             autoMixPositionWatchdogJob?.cancel()
@@ -1643,6 +1808,9 @@ class MusicService : MediaLibraryService(),
         secondaryNormalizationJob = null
 
         val hadRestore = autoMixRestoreJob?.isActive == true
+        if (hadRestore) {
+            DebugLogManager.logInfo("AutoMix", "cancelCrossfade cancelled active restore job")
+        }
         autoMixRestoreJob?.cancel()
         autoMixRestoreJob = null
         autoMixPositionWatchdogJob?.cancel()
@@ -2124,7 +2292,7 @@ class MusicService : MediaLibraryService(),
         if (autoMixPlan.hasAdjustment) {
             secPlayer.skipSilenceEnabled = false
         }
-        applyAutoMixPlaybackParams(secPlayer, entryParams)
+        applyAutoMixPlaybackParams(secPlayer, entryParams, label = "entry")
         secPlayer.prepare()
         secPlayer.playWhenReady = true
 
@@ -2454,6 +2622,8 @@ class MusicService : MediaLibraryService(),
         }
 
         // Smoothly glide Auto-Mix speed/pitch back to the user's base parameters directly on the promoted player.
+        // We keep the UI graph buttery at 24 ticks while throttling actual SonicAudioProcessor writes to
+        // a few widely spaced checkpoints so Media3 doesn't choke right at the 1.0x finish line.
         autoMixPositionWatchdogJob?.cancel()
         autoMixPositionWatchdogJob = null
         if (autoMixPlan.hasAdjustment && !player.isReleased) {
@@ -2461,14 +2631,31 @@ class MusicService : MediaLibraryService(),
             val finalBaseParams = safePlaybackParams(baseParams.speed, baseParams.pitch)
             val entryStForGraph = (12.0 * kotlin.math.ln(entryParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
             val baseStForGraph = (12.0 * kotlin.math.ln(finalBaseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+            DebugLogManager.logInfo(
+                "AutoMix",
+                "Starting restore on [${incomingId ?: "?"}] (${incomingMeta?.title ?: "?"}): " +
+                    "entry=${"%.3f".format(entryParams.speed)}/${"%.3f".format(entryParams.pitch)} -> " +
+                    "base=${"%.3f".format(finalBaseParams.speed)}/${"%.3f".format(finalBaseParams.pitch)} " +
+                    "pos=${promotedPlayer.currentPosition}ms state=${playerStateName(promotedPlayer.playbackState)} " +
+                    "playWhenReady=${promotedPlayer.playWhenReady}"
+            )
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = scope.launch {
                 val visualSteps = 24
                 val tickMs = 125L
+                // wait a moment after player swap before poking sonic again
+                val settleDelayMs = 350L
+                val minAudioWriteGapMs = 850L
+                val audioDeltaThreshold = 0.025f
                 var lastAppliedSpeed = entryParams.speed
                 var lastAppliedPitch = entryParams.pitch
-                var lastApplyTimeMs = SystemClock.elapsedRealtime()
+                var lastApplyTimeMs = SystemClock.elapsedRealtime() + settleDelayMs
                 var restoredFinalParams = false
+                var audioWritesCount = 0
+                var lastObservedPosMs = promotedPlayer.currentPosition
+                var lastProgressAtMs = SystemClock.elapsedRealtime()
+                var midRampRecoveryAttempted = false
+                var exitReason = "completed"
                 try {
                     for (s in 1..visualSteps) {
                         while (
@@ -2480,41 +2667,88 @@ class MusicService : MediaLibraryService(),
                             promotedPlayer.playbackState != Player.STATE_ENDED &&
                             (!promotedPlayer.playWhenReady || promotedPlayer.playbackState == Player.STATE_BUFFERING)
                         ) {
+                            lastProgressAtMs = SystemClock.elapsedRealtime()
                             delay(80L)
                         }
-                        if (!isActive ||
-                            this@MusicService.player !== promotedPlayer ||
-                            promotedPlayer.isReleased ||
-                            promotedPlayer.currentMediaItem?.mediaId != incomingId ||
-                            promotedPlayer.playbackState == STATE_IDLE ||
-                            promotedPlayer.playbackState == Player.STATE_ENDED
-                        ) break
+                        if (!isActive) {
+                            exitReason = "coroutine cancelled"
+                            break
+                        }
+                        if (this@MusicService.player !== promotedPlayer) {
+                            exitReason = "primary player swapped away"
+                            break
+                        }
+                        if (promotedPlayer.isReleased) {
+                            exitReason = "player released"
+                            break
+                        }
+                        if (promotedPlayer.currentMediaItem?.mediaId != incomingId) {
+                            exitReason = "mediaId changed to ${promotedPlayer.currentMediaItem?.mediaId ?: "null"}"
+                            break
+                        }
+                        if (promotedPlayer.playbackState == STATE_IDLE || promotedPlayer.playbackState == Player.STATE_ENDED) {
+                            exitReason = "unexpected state=${playerStateName(promotedPlayer.playbackState)} at ${promotedPlayer.currentPosition}ms"
+                            DebugLogManager.logWarn(
+                                "AutoMix",
+                                "Restore aborted mid-ramp on [${incomingId ?: "?"}]: $exitReason " +
+                                    "(step=$s/$visualSteps, isPlaying=${promotedPlayer.isPlaying}, buf=${promotedPlayer.bufferedPosition}ms)"
+                            )
+                            break
+                        }
+
+                        // catch a silent audio clock freeze during the ramp itself, not just after nearBase
+                        val nowMs = SystemClock.elapsedRealtime()
+                        val curPosMs = promotedPlayer.currentPosition
+                        if (curPosMs > lastObservedPosMs + 15L || curPosMs < lastObservedPosMs - 15L) {
+                            lastObservedPosMs = curPosMs
+                            lastProgressAtMs = nowMs
+                        } else if (
+                            promotedPlayer.playbackState == Player.STATE_READY &&
+                            promotedPlayer.playWhenReady &&
+                            nowMs - lastProgressAtMs >= 950L &&
+                            !midRampRecoveryAttempted
+                        ) {
+                            midRampRecoveryAttempted = true
+                            val duration = promotedPlayer.duration
+                            if (duration == C.TIME_UNSET || curPosMs < (duration - 350L).coerceAtLeast(0L)) {
+                                recoverStalledAutoMixPlayer(
+                                    targetPlayer = promotedPlayer,
+                                    mediaId = incomingId,
+                                    stuckPos = curPosMs,
+                                    reason = "mid-ramp step $s/$visualSteps frozen for ${nowMs - lastProgressAtMs}ms",
+                                )
+                                lastObservedPosMs = promotedPlayer.currentPosition
+                                lastProgressAtMs = SystemClock.elapsedRealtime()
+                            }
+                        }
 
                         val frac = s.toFloat() / visualSteps.toFloat()
                         val rawSpeed = (entryParams.speed + (finalBaseParams.speed - entryParams.speed) * frac).coerceIn(0.5f, 2.0f)
                         val rawPitch = (entryParams.pitch + (finalBaseParams.pitch - entryParams.pitch) * frac).coerceIn(0.5f, 2.0f)
                         val nearBase = s == visualSteps || (
-                            kotlin.math.abs(rawSpeed - finalBaseParams.speed) <= 0.004f &&
-                                kotlin.math.abs(rawPitch - finalBaseParams.pitch) <= 0.004f
+                            kotlin.math.abs(rawSpeed - finalBaseParams.speed) <= 0.005f &&
+                                kotlin.math.abs(rawPitch - finalBaseParams.pitch) <= 0.005f
                             )
                         val targetSpeed = if (nearBase) finalBaseParams.speed else rawSpeed
                         val targetPitch = if (nearBase) finalBaseParams.pitch else rawPitch
-                        val nowMs = SystemClock.elapsedRealtime()
-                        val shouldApplyAudio = !restoredFinalParams && (
-                            nearBase || (
-                                nowMs - lastApplyTimeMs >= 450L && (
-                                    kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= 0.015f ||
-                                        kotlin.math.abs(targetPitch - lastAppliedPitch) >= 0.015f
-                                    )
-                                )
-                            )
+                        // cap intermediate writes so sonic isn't thrashing right before returning to 1.0x
+                        val allowIntermediate = audioWritesCount < 2 &&
+                            nowMs - lastApplyTimeMs >= minAudioWriteGapMs &&
+                            (kotlin.math.abs(targetSpeed - lastAppliedSpeed) >= audioDeltaThreshold ||
+                                kotlin.math.abs(targetPitch - lastAppliedPitch) >= audioDeltaThreshold)
+                        val shouldApplyAudio = !restoredFinalParams && (nearBase || allowIntermediate)
                         if (shouldApplyAudio) {
                             val nextParams = if (nearBase) {
                                 finalBaseParams
                             } else {
                                 safePlaybackParams(targetSpeed, targetPitch)
                             }
-                            applyAutoMixPlaybackParams(promotedPlayer, nextParams)
+                            applyAutoMixPlaybackParams(
+                                promotedPlayer,
+                                nextParams,
+                                label = if (nearBase) "final-step-$s" else "step-$s",
+                            )
+                            audioWritesCount++
                             lastAppliedSpeed = nextParams.speed
                             lastAppliedPitch = nextParams.pitch
                             lastApplyTimeMs = nowMs
@@ -2551,7 +2785,28 @@ class MusicService : MediaLibraryService(),
                             delay(tickMs)
                         }
                     }
+                    if (!restoredFinalParams && exitReason == "completed") {
+                        DebugLogManager.logWarn(
+                            "AutoMix",
+                            "Restore loop ended on [${incomingId ?: "?"}] without applying final base params; forcing snap"
+                        )
+                        applyAutoMixPlaybackParams(promotedPlayer, finalBaseParams, label = "fallback-final")
+                        scheduleAutoMixStallWatchdog(promotedPlayer, incomingId)
+                    }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    exitReason = "cancelled"
+                    throw e
+                } catch (e: Exception) {
+                    exitReason = "exception: ${e.message}"
+                    DebugLogManager.logError("AutoMix", "Exception during restore on [${incomingId ?: "?"}]", e)
                 } finally {
+                    DebugLogManager.logInfo(
+                        "AutoMix",
+                        "Restore finished for [${incomingId ?: "?"}] reason=$exitReason writes=$audioWritesCount " +
+                            "restoredFinal=$restoredFinalParams " +
+                            "pos=${if (!promotedPlayer.isReleased) promotedPlayer.currentPosition else -1L}ms " +
+                            "state=${if (!promotedPlayer.isReleased) playerStateName(promotedPlayer.playbackState) else "RELEASED"}"
+                    )
                     autoMixUserBaseParams = null
                     AutoMixEngine.updateUiState {
                         it.copy(

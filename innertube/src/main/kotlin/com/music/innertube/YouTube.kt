@@ -1085,16 +1085,30 @@ object YouTube {
                 }
             }
 
-            // Safely extract header title — null means the API response is unrecognisable
-            val title = header?.title?.runs?.firstOrNull()?.text
-                ?: throw IllegalStateException("Playlist title not found for id=$playlistId (header=${header != null})")
+            // youtube casually sends playlists without a responsive header just to ruin everyone's evening
+            val detailHeader = base?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicDetailHeaderRenderer
+                ?: response.header?.musicEditablePlaylistDetailHeaderRenderer?.header?.musicDetailHeaderRenderer
+                ?: response.header?.musicDetailHeaderRenderer
+            val topMusicHeader = response.header?.musicHeaderRenderer
+            val immersiveHeader = response.header?.musicImmersiveHeaderRenderer
 
-            // Thumbnail is optional — fall back to empty string rather than crashing
-            val thumbnailUrl = header.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+            val title = header?.title?.runs?.firstOrNull()?.text
+                ?: detailHeader?.title?.runs?.firstOrNull()?.text
+                ?: topMusicHeader?.title?.runs?.firstOrNull()?.text
+                ?: immersiveHeader?.title?.runs?.firstOrNull()?.text
+                ?: response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer
+                    ?.contents?.firstOrNull()?.musicShelfRenderer?.title?.runs?.firstOrNull()?.text
+                ?: "Playlist"
+
+            // thumbnail is optional too, stop throwing temper tantrums over missing artwork
+            val thumbnailUrl = header?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: detailHeader?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: topMusicHeader?.thumbnail?.thumbnails?.lastOrNull()?.url
+                ?: immersiveHeader?.thumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
                 ?: ""
 
             // shuffleEndpoint is NOT guaranteed — remove !! to avoid NPE
-            val shuffleEndpoint = header.buttons.lastOrNull()?.menuRenderer?.items?.firstOrNull()
+            val shuffleEndpoint = header?.buttons?.lastOrNull()?.menuRenderer?.items?.firstOrNull()
                 ?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint
 
             val sectionListContents = response.contents?.twoColumnBrowseResultsRenderer
@@ -1111,7 +1125,7 @@ object YouTube {
             val descFromSecondaryShelf = secondarySectionListContents?.firstNotNullOfOrNull {
                 it.musicDescriptionShelfRenderer?.description?.runs?.joinToString("") { run -> run.text }
             }
-            val descFromHeader = header.description?.musicDescriptionShelfRenderer?.description?.runs?.joinToString("") { it.text }
+            val descFromHeader = header?.description?.musicDescriptionShelfRenderer?.description?.runs?.joinToString("") { it.text }
             val descFromEditable = base?.musicEditablePlaylistDetailHeaderRenderer
                 ?.header?.musicDetailHeaderRenderer
                 ?.description?.runs?.joinToString("") { it.text }
@@ -1120,19 +1134,21 @@ object YouTube {
             val descFromMicroformat = response.microformat?.microformatDataRenderer?.description
 
             val description: String? = descFromShelf ?: descFromSecondaryShelf ?: descFromHeader ?: descFromEditable ?: descFromTopLevel ?: descFromMicroformat
-            val facepileAuthor = header.facepile?.getAuthorName()?.let { authorName ->
+            val facepile = header?.facepile
+            val facepileAuthor = facepile?.getAuthorName()?.let { authorName ->
                 Artist(
                     name = authorName,
-                    id = header.facepile.getAuthorBrowseId()
+                    id = facepile.getAuthorBrowseId()
                 )
             }
-            val straplineAuthor = header.straplineTextOne?.runs?.firstOrNull()?.let {
+            val straplineAuthor = (header?.straplineTextOne ?: topMusicHeader?.straplineTextOne)?.runs?.firstOrNull()?.let {
                 Artist(
                     name = it.text,
                     id = it.navigationEndpoint?.browseEndpoint?.browseId
                 )
             }
-            val subtitleAuthor = header.subtitle.runs?.let { runs ->
+            val subtitleRuns = header?.subtitle?.runs ?: detailHeader?.subtitle?.runs ?: topMusicHeader?.subtitle?.runs
+            val subtitleAuthor = subtitleRuns?.let { runs ->
                 runs.find { it.navigationEndpoint?.browseEndpoint?.browseId != null }?.let {
                     Artist(
                         name = it.text,
@@ -1158,9 +1174,10 @@ object YouTube {
             }
             val author = facepileAuthor ?: straplineAuthor ?: subtitleAuthor
 
-            val authorThumbnailUrl = header.facepile?.getAuthorThumbnailUrl()
-                ?: header.straplineThumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
-                ?: header.straplineThumbnail?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
+            val authorThumbnailUrl = header?.facepile?.getAuthorThumbnailUrl()
+                ?: header?.straplineThumbnail?.musicThumbnailRenderer?.getThumbnailUrl()
+                ?: header?.straplineThumbnail?.croppedSquareThumbnailRenderer?.getThumbnailUrl()
+                ?: topMusicHeader?.straplineThumbnail?.thumbnails?.lastOrNull()?.url
 
             val primarySongs = response.contents?.twoColumnBrowseResultsRenderer?.secondaryContents?.sectionListRenderer
                 ?.contents?.firstOrNull()?.musicPlaylistShelfRenderer?.contents?.getItems()?.mapNotNull {
@@ -1178,11 +1195,13 @@ object YouTube {
                     id = playlistId,
                     title = title,
                     author = author,
-                    songCountText = header.secondSubtitle?.runs?.firstOrNull()?.text,
+                    songCountText = header?.secondSubtitle?.runs?.firstOrNull()?.text
+                        ?: detailHeader?.secondSubtitle?.runs?.firstOrNull()?.text
+                        ?: topMusicHeader?.secondSubtitle?.runs?.firstOrNull()?.text,
                     thumbnail = thumbnailUrl,
                     playEndpoint = null,
                     shuffleEndpoint = shuffleEndpoint,
-                    radioEndpoint = header.buttons.getOrNull(2)?.menuRenderer?.items?.find {
+                    radioEndpoint = header?.buttons?.getOrNull(2)?.menuRenderer?.items?.find {
                         it.menuNavigationItemRenderer?.icon?.iconType == "MIX"
                     }?.menuNavigationItemRenderer?.navigationEndpoint?.watchPlaylistEndpoint,
                     isEditable = editable,

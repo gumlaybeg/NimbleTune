@@ -813,6 +813,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    // track the live swapped player or the miniplayer quietly vanishes into the void after crossfade
                     val activePlayer by remember(playerConnection) {
                         playerConnection?.service?.playerFlow ?: flowOf(null)
                     }.collectAsState(initial = playerConnection?.player)

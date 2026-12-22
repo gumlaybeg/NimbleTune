@@ -233,7 +233,7 @@ class PoTokenWebView private constructor(
         } catch (e: TimeoutCancellationException) {
             isDead = true
             popPoTokenContinuation(requestKey)
-            Timber.tag(TAG).w("PO-token generation timed out after ${GENERATE_TIMEOUT_MS}ms")
+            Timber.tag(TAG).d("PO-token generation timed out after ${GENERATE_TIMEOUT_MS}ms")
             throw PoTokenException("poToken generation timed out after ${GENERATE_TIMEOUT_MS}ms")
         }
     }
@@ -350,6 +350,13 @@ class PoTokenWebView private constructor(
     fun close() {
         if (closed) return
         closed = true
+        isDead = true
+
+        // fail anything still hanging around so coroutines don't rot until timeout
+        val closedError = PoTokenException("PoToken WebView closed")
+        popAllPoTokenContinuations().forEach { (_, cont) ->
+            runCatching { cont.resumeWithException(closedError) }
+        }
 
         scope.cancel()
 
@@ -382,8 +389,8 @@ class PoTokenWebView private constructor(
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
-        private const val INIT_TIMEOUT_MS = 10_000L
-        private const val GENERATE_TIMEOUT_MS = 8_000L
+        private const val INIT_TIMEOUT_MS = 11_000L
+        private const val GENERATE_TIMEOUT_MS = 6_000L
 
         private val httpClient = OkHttpClient.Builder()
             .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
@@ -415,7 +422,7 @@ class PoTokenWebView private constructor(
                     }
                 }
             } catch (e: TimeoutCancellationException) {
-                Timber.tag(TAG).w("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
+                Timber.tag(TAG).d("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
                 closeQuietly(created)
                 throw PoTokenException("PoTokenWebView init timed out after ${INIT_TIMEOUT_MS}ms")
             } catch (e: CancellationException) {
