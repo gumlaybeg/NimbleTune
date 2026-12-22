@@ -813,31 +813,45 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                    LaunchedEffect(playerConnection) {
-                        val player = playerConnection?.player ?: return@LaunchedEffect
-                        if (player.currentMediaItem == null) {
+                    val activePlayer by remember(playerConnection) {
+                        playerConnection?.service?.playerFlow ?: flowOf(null)
+                    }.collectAsState(initial = playerConnection?.player)
+
+                    LaunchedEffect(playerConnection, activePlayer, activeFullscreenMeta?.id) {
+                        val player = (activePlayer ?: playerConnection?.player)?.takeIf { !it.isReleased }
+                            ?: return@LaunchedEffect
+                        if (player.currentMediaItem == null && activeFullscreenMeta == null) {
                             if (!playerBottomSheetState.isDismissed) {
                                 playerBottomSheetState.dismiss()
                             }
-                        } else {
+                        } else if (player.currentMediaItem != null) {
                             if (playerBottomSheetState.isDismissed) {
                                 playerBottomSheetState.collapseSoft()
                             }
                         }
                     }
 
-                    DisposableEffect(playerConnection, playerBottomSheetState) {
-                        val player = playerConnection?.player ?: return@DisposableEffect onDispose { }
+                    DisposableEffect(playerConnection, activePlayer, playerBottomSheetState) {
+                        val player = (activePlayer ?: playerConnection?.player)?.takeIf { !it.isReleased }
+                            ?: return@DisposableEffect onDispose { }
                         val listener = object : Player.Listener {
                             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem != null && playerBottomSheetState.isDismissed) {
+                                if (mediaItem != null && playerBottomSheetState.isDismissed) {
+                                    playerBottomSheetState.collapseSoft()
+                                }
+                            }
+
+                            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                                if (playWhenReady && !player.isReleased && player.currentMediaItem != null && playerBottomSheetState.isDismissed) {
                                     playerBottomSheetState.collapseSoft()
                                 }
                             }
                         }
                         player.addListener(listener)
                         onDispose {
-                            player.removeListener(listener)
+                            if (!player.isReleased) {
+                                player.removeListener(listener)
+                            }
                         }
                     }
 
@@ -1460,7 +1474,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     scrollConnection = floatingTabBarScrollConnection,
-                                    mediaMetadata = if (!playerBottomSheetState.isDismissed) playerMetadata else null,
+                                    mediaMetadata = if (
+                                        !playerBottomSheetState.isDismissed ||
+                                        (activePlayer ?: playerConnection?.player)?.takeIf { !it.isReleased }?.currentMediaItem != null
+                                    ) {
+                                        playerMetadata
+                                    } else {
+                                        null
+                                    },
                                     isPlaying = isPlaying,
                                     isLoading = playbackState == Player.STATE_BUFFERING,
                                     canSkipNext = canSkipNext,
@@ -1475,8 +1496,8 @@ class MainActivity : ComponentActivity() {
                                             player.togglePlayPause()
                                         }
                                     },
-                                    onNext = { playerConnection?.player?.seekToNext() },
-                                    onPrevious = { playerConnection?.player?.seekToPrevious() },
+                                    onNext = { playerConnection?.seekToNext() },
+                                    onPrevious = { playerConnection?.seekToPrevious() },
                                     onExpand = { playerBottomSheetState.expandSoft() },
                                     onDismiss = {
                                         playerConnection?.let { conn ->
