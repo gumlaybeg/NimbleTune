@@ -389,13 +389,13 @@ class PoTokenWebView private constructor(
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.3"
         private const val JS_INTERFACE = "PoTokenWebView"
 
-        private const val INIT_TIMEOUT_MS = 11_000L
-        private const val GENERATE_TIMEOUT_MS = 6_000L
+        private const val INIT_TIMEOUT_MS = 15_000L
+        private const val GENERATE_TIMEOUT_MS = 8_000L
 
         private val httpClient = OkHttpClient.Builder()
-            .connectTimeout(5, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
-            .callTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(10, java.util.concurrent.TimeUnit.SECONDS)
+            .callTimeout(12, java.util.concurrent.TimeUnit.SECONDS)
             .proxySelector(object : ProxySelector() {
                 override fun select(uri: URI?): List<Proxy> = listOf(YouTube.proxy ?: Proxy.NO_PROXY)
                 override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) {}

@@ -148,7 +148,7 @@ object YTPlayerUtils {
     private const val PROBE_READ_BYTES = 8192L
     private const val MAX_AUDIO_PROBE_ATTEMPTS = 4
     private const val FAILED_FALLBACK_TTL_MS = 5 * 60 * 1000L
-    private const val CLIENT_403_COOLDOWN_MS = 90_000L
+    private const val CLIENT_403_COOLDOWN_MS = 10 * 60 * 1000L
     private val failedFallbackSearches = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val coolingAudioClients = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -165,6 +165,7 @@ object YTPlayerUtils {
     private fun coolAudioClient(clientName: String) {
         if (clientName.equals("VISIONOS", ignoreCase = true)) return
         coolingAudioClients[clientName] = System.currentTimeMillis() + CLIENT_403_COOLDOWN_MS
+        TubeXPlayer.markAudioClientCooling(clientName)
     }
 
     private fun isFallbackSearchRecentlyFailed(videoId: String): Boolean {

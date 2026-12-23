@@ -25,6 +25,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -65,6 +66,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
@@ -139,6 +141,7 @@ import com.gumlaybeg.nimbletune.lyrics.LyricsEntry
 import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
 import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
 import com.gumlaybeg.nimbletune.models.MediaMetadata
+import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
 import com.gumlaybeg.nimbletune.playback.PlayerConnection.Companion.queueBoard
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
 import com.gumlaybeg.nimbletune.ui.component.BottomSheetState
@@ -224,7 +227,10 @@ internal fun StudioNowPlayingScreen(
 
     val currentPos = sliderPosition ?: position
     val isLiked = currentSong?.song?.liked == true
+    val disabledVideoIds by MusicVideoEngine.disabledTrackIds.collectAsState()
     val isVideoTrack = mediaMetadata?.isVideo == true && !mediaMetadata.isLocal
+    val supportsVideo = mediaMetadata != null && !mediaMetadata.isLocal &&
+        (isVideoTrack || disabledVideoIds.contains(mediaMetadata.id))
     val isBuffering = playbackState == STATE_BUFFERING
     val isEnded = playbackState == STATE_ENDED
 
@@ -267,6 +273,8 @@ internal fun StudioNowPlayingScreen(
     val onVideoAction: () -> Unit = {
         if (isVideoTrack) {
             onEnterFullscreenVideo()
+        } else if (supportsVideo) {
+            playerConnection.setVideoEnabled(true)
         }
     }
 
@@ -619,6 +627,8 @@ private fun StudioPortraitPlayer(
                                     onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
                                     onSwipeDownCollapse = { state.collapseSoft() },
                                     onEnterFullscreenVideo = onEnterFullscreenVideo,
+                                    showSwitchToVideoPill = supportsVideo && !isVideoTrack,
+                                    onSwitchToVideo = { playerConnection.setVideoEnabled(true) },
                                     bouncy = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -822,7 +832,7 @@ private fun StudioPortraitPlayer(
                         repeatMode = repeatMode,
                         autoLoadMore = autoLoadMore,
                         isVideoTrack = isVideoTrack,
-                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal && mediaMetadata.isVideo,
+                        showVideoControl = supportsVideo,
                         activeOutput = activeOutput,
                         onToggleLyrics = {
                             onPlayerStateChange(
@@ -1028,6 +1038,8 @@ private fun StudioLandscapePlayer(
                                     onSwipeUpQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
                                     onSwipeDownCollapse = { state.collapseSoft() },
                                     onEnterFullscreenVideo = onEnterFullscreenVideo,
+                                    showSwitchToVideoPill = supportsVideo && !isVideoTrack,
+                                    onSwitchToVideo = { playerConnection.setVideoEnabled(true) },
                                     bouncy = true,
                                     modifier = Modifier.size(sizeCap),
                                 )
@@ -1112,7 +1124,7 @@ private fun StudioLandscapePlayer(
                                 repeatMode = repeatMode,
                                 autoLoadMore = autoLoadMore,
                                 isVideoTrack = isVideoTrack,
-                                showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal && mediaMetadata.isVideo,
+                                showVideoControl = supportsVideo,
                                 activeOutput = activeOutput,
                                 onToggleLyrics = {
                                     onPlayerStateChange(
@@ -1280,7 +1292,7 @@ private fun StudioLandscapePlayer(
                                         repeatMode = repeatMode,
                                         autoLoadMore = autoLoadMore,
                                         isVideoTrack = isVideoTrack,
-                                        showVideoControl = mediaMetadata != null && !mediaMetadata.isLocal && mediaMetadata.isVideo,
+                                        showVideoControl = supportsVideo,
                                         activeOutput = activeOutput,
                                         onToggleLyrics = { onPlayerStateChange(PlayerInternalState.LYRICS) },
                                         onToggleQueue = { onPlayerStateChange(PlayerInternalState.QUEUE) },
@@ -1367,6 +1379,8 @@ private fun StudioSleeveArtwork(
     onSwipeUpQueue: () -> Unit,
     onSwipeDownCollapse: () -> Unit,
     onEnterFullscreenVideo: () -> Unit,
+    showSwitchToVideoPill: Boolean = false,
+    onSwitchToVideo: () -> Unit = {},
     bouncy: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1538,6 +1552,57 @@ private fun StudioSleeveArtwork(
                         .fillMaxWidth(fadeProgress)
                         .background(Color.White.copy(alpha = 0.92f)),
                 )
+            }
+        }
+
+        if (showSwitchToVideoPill && !isVideoTrack) {
+            // user hit Song and lost the Video button like a vanished sock, keep the exact pill right here
+            Surface(
+                color = Color.Black.copy(alpha = 0.52f),
+                border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.22f)),
+                shape = CircleShape,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(10.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(2.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.22f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.video_mode_song),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable(onClick = onSwitchToVideo)
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("artwork_switch_to_video_button"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.video_mode_video),
+                            color = Color.White.copy(alpha = 0.80f),
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                        )
+                    }
+                }
             }
         }
     }

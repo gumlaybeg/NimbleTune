@@ -557,6 +557,7 @@ class MusicService : MediaLibraryService(),
         mediaId: String?,
         stuckPos: Long,
         reason: String,
+        baseParams: PlaybackParameters = PlaybackParameters.DEFAULT,
     ): Boolean {
         if (this@MusicService.player !== targetPlayer ||
             targetPlayer.isReleased ||
@@ -566,6 +567,7 @@ class MusicService : MediaLibraryService(),
         }
         val stateBefore = playerStateName(targetPlayer.playbackState)
         val params = targetPlayer.playbackParameters
+        val resumePos = (stuckPos + 20L).coerceAtLeast(0L)
         DebugLogManager.logWarn(
             "AutoMix",
             "Stall detected ($reason) on [${mediaId ?: "?"}] at ${stuckPos}ms " +
@@ -574,9 +576,10 @@ class MusicService : MediaLibraryService(),
                 "speed=${"%.3f".format(params.speed)}, pitch=${"%.3f".format(params.pitch)}); running tier-1 flush"
         )
         try {
-            // pause + seek + prepare forces DefaultAudioSink/Sonic to actually flush instead of staring at the wall
+            // drop sonic back to neutral before flushing or this cursed android 12 sink just stays frozen forever
+            applyAutoMixPlaybackParams(targetPlayer, baseParams, label = "tier1-reset")
             targetPlayer.pause()
-            targetPlayer.seekTo(stuckPos.coerceAtLeast(0L))
+            targetPlayer.seekTo(resumePos)
             targetPlayer.prepare()
             targetPlayer.playWhenReady = true
             targetPlayer.play()
@@ -613,14 +616,14 @@ class MusicService : MediaLibraryService(),
         )
         if (item != null && idx in 0 until targetPlayer.mediaItemCount) {
             try {
+                applyAutoMixPlaybackParams(targetPlayer, baseParams, label = "tier2-reset")
                 targetPlayer.replaceMediaItem(idx, item)
-                targetPlayer.seekTo(idx, stuckPos.coerceAtLeast(0L))
+                targetPlayer.seekTo(idx, resumePos)
                 targetPlayer.prepare()
                 targetPlayer.playWhenReady = true
                 targetPlayer.play()
             } catch (e: Exception) {
                 DebugLogManager.logError("AutoMix", "Tier-2 stall recovery threw on [${mediaId ?: "?"}]", e)
-                return false
             }
             delay(1_000L)
             if (this@MusicService.player === targetPlayer &&
@@ -639,11 +642,83 @@ class MusicService : MediaLibraryService(),
                     "AutoMix",
                     "Tier-2 recovery STILL stalled on [${mediaId ?: "?"}] at ${posAfterTier2}ms " +
                         "(state=${playerStateName(targetPlayer.playbackState)}, isPlaying=${targetPlayer.isPlaying}, " +
-                        "buf=${targetPlayer.bufferedPosition}ms)"
+                        "buf=${targetPlayer.bufferedPosition}ms); running tier-3 player rebuild"
                 )
             }
         }
-        return false
+        return rebuildStalledPrimaryPlayer(targetPlayer, mediaId, resumePos, baseParams)
+    }
+
+    private fun rebuildStalledPrimaryPlayer(
+        oldPlayer: ExoPlayer,
+        mediaId: String?,
+        resumePosMs: Long,
+        baseParams: PlaybackParameters,
+    ): Boolean {
+        if (this@MusicService.player !== oldPlayer || oldPlayer.isReleased) return false
+        return try {
+            val items = (0 until oldPlayer.mediaItemCount).map { oldPlayer.getMediaItemAt(it) }
+            if (items.isEmpty()) return false
+            val currentIdx = oldPlayer.currentMediaItemIndex.coerceIn(0, items.lastIndex)
+            val repeatMode = oldPlayer.repeatMode
+            val shuffleEnabled = oldPlayer.shuffleModeEnabled
+            val shouldPlay = oldPlayer.playWhenReady
+
+            val newPlayer = createExoPlayer()
+            player = newPlayer
+
+            oldPlayer.removeListener(this)
+            oldPlayer.removeListener(primaryPlayerListener)
+            oldPlayer.removeListener(sleepTimer)
+            oldPlayer.removeAnalyticsListener(playbackStatsListener)
+
+            newPlayer.addListener(this)
+            newPlayer.addListener(primaryPlayerListener)
+            newPlayer.addListener(sleepTimer)
+            newPlayer.addAnalyticsListener(playbackStatsListener)
+
+            sleepTimer.player = newPlayer
+            try {
+                (mediaSession as MediaSession).player = newPlayer
+            } catch (e: Exception) {
+                Timber.tag("AutoMix").e(e, "Tier-3 failed updating MediaSession player")
+            }
+            try {
+                playerNotificationManager.setPlayer(newPlayer)
+            } catch (e: Exception) {
+                Timber.tag("AutoMix").e(e, "Tier-3 failed updating PlayerNotificationManager")
+            }
+
+            MusicVideoEngine.attach(newPlayer, this)
+            equalizerManager.attachToAudioSession(newPlayer.audioSessionId)
+
+            newPlayer.repeatMode = repeatMode
+            newPlayer.shuffleModeEnabled = shuffleEnabled
+            newPlayer.playbackParameters = baseParams
+            newPlayer.setMediaItems(items, currentIdx, resumePosMs.coerceAtLeast(0L))
+            newPlayer.pauseAtEndOfMediaItems = false
+            applyPrimaryVolume()
+            updateAudioOffload()
+            newPlayer.prepare()
+            if (shouldPlay) {
+                newPlayer.playWhenReady = true
+                newPlayer.play()
+            }
+
+            _playerFlow.value = null
+            _playerFlow.value = newPlayer
+            releaseExoPlayer(oldPlayer)
+            updateNotification()
+            DebugLogManager.logWarn(
+                "AutoMix",
+                "Tier-3 rebuilt primary ExoPlayer for [${mediaId ?: "?"}] at ${resumePosMs}ms " +
+                    "(speed=${"%.3f".format(baseParams.speed)}, pitch=${"%.3f".format(baseParams.pitch)})"
+            )
+            true
+        } catch (e: Exception) {
+            DebugLogManager.logError("AutoMix", "Tier-3 player rebuild failed for [${mediaId ?: "?"}]", e)
+            false
+        }
     }
 
     private fun scheduleAutoMixStallWatchdog(targetPlayer: ExoPlayer, mediaId: String?) {
@@ -2647,12 +2722,12 @@ class MusicService : MediaLibraryService(),
             )
             autoMixRestoreJob?.cancel()
             autoMixRestoreJob = scope.launch {
-                // brief breath after player swap, then feather smoothly every ~400ms in tiny <=1% steps
-                val settleDelayMs = 400L
-                val minAudioWriteGapMs = 380L
-                val maxSpeedStep = 0.010f
-                val maxPitchStep = 0.010f
-                val minAudioWriteDelta = 0.003f
+                // brief breath after player swap, then feather gently every ~900ms so sonic stops wedging on android 12
+                val settleDelayMs = 600L
+                val minAudioWriteGapMs = 900L
+                val maxSpeedStep = 0.015f
+                val maxPitchStep = 0.015f
+                val minAudioWriteDelta = 0.012f
                 var lastAppliedSpeed = entryParams.speed
                 var lastAppliedPitch = entryParams.pitch
                 var lastApplyTimeMs = SystemClock.elapsedRealtime() + settleDelayMs
@@ -2722,9 +2797,27 @@ class MusicService : MediaLibraryService(),
                                     mediaId = incomingId,
                                     stuckPos = curPosMs,
                                     reason = "mid-ramp step $s/$visualSteps frozen for ${nowMs - lastProgressAtMs}ms",
+                                    baseParams = finalBaseParams,
                                 )
-                                lastObservedPosMs = promotedPlayer.currentPosition
-                                lastProgressAtMs = SystemClock.elapsedRealtime()
+                                // stop poking sonic with stepped pitch right after rescuing a dead clock
+                                restoredFinalParams = true
+                                lastAppliedSpeed = finalBaseParams.speed
+                                lastAppliedPitch = finalBaseParams.pitch
+                                exitReason = "recovered mid-ramp"
+                                val finalSt = (12.0 * kotlin.math.ln(finalBaseParams.pitch.toDouble().coerceAtLeast(0.01)) / kotlin.math.ln(2.0)).toFloat()
+                                val finalBpm = autoMixPlan.targetBpm?.let { it * finalBaseParams.speed }
+                                    ?: autoMixPlan.sourceBpm?.let { it * finalBaseParams.speed }
+                                AutoMixEngine.updateUiState {
+                                    it.copy(
+                                        isTransitionActive = false,
+                                        liveProgress = 1f,
+                                        livePhase = "Synced",
+                                        livePitchSemitones = finalSt,
+                                        liveSpeedMultiplier = finalBaseParams.speed,
+                                        liveBpm = finalBpm,
+                                    )
+                                }
+                                break
                             }
                         }
 

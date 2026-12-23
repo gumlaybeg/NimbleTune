@@ -76,6 +76,7 @@ import com.gumlaybeg.nimbletune.db.entities.SongEntity
 import com.gumlaybeg.nimbletune.extensions.toMediaItem
 import com.gumlaybeg.nimbletune.models.MediaMetadata
 import com.gumlaybeg.nimbletune.playback.ExoDownloadService
+import com.gumlaybeg.nimbletune.playback.MusicVideoEngine
 import com.gumlaybeg.nimbletune.playback.PlayerConnection.Companion.queueBoard
 import com.gumlaybeg.nimbletune.playback.queues.YouTubeQueue
 import com.gumlaybeg.nimbletune.ui.component.AsyncImageLocal
@@ -468,6 +469,7 @@ fun PlayerMenu(
         )
 
         // Group 1: Playback, Video & Queue
+        val disabledVideoIds by MusicVideoEngine.disabledTrackIds.collectAsState()
         AppleMenuCard {
             if (!mediaMetadata.isLocal) {
                 if (mediaMetadata.isVideo) {
@@ -490,6 +492,17 @@ fun PlayerMenu(
                         onClick = {
                             playerConnection.setVideoEnabled(false)
                             onSwitchToAudioOnly?.invoke()
+                            onDismiss()
+                        },
+                    )
+                    FresnelHairlineDivider(insetStart = 50.dp)
+                } else if (disabledVideoIds.contains(mediaMetadata.id)) {
+                    AppleMenuRow(
+                        iconRes = R.drawable.solar_video,
+                        title = stringResource(R.string.video_watch),
+                        modifier = Modifier.testTag("player_menu_watch_video"),
+                        onClick = {
+                            playerConnection.setVideoEnabled(true)
                             onDismiss()
                         },
                     )

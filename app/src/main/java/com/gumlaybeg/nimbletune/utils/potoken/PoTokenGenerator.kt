@@ -121,8 +121,8 @@ class PoTokenGenerator(context: Context) {
 
     private companion object {
         // botguard inside a sleepy android webview takes forever, give it realistic headroom without looping forever
-        const val POTOKEN_TIMEOUT_MS = 18_000L
-        const val MIN_RETRY_BUDGET_MS = 10_000L
+        const val POTOKEN_TIMEOUT_MS = 26_000L
+        const val MIN_RETRY_BUDGET_MS = 12_000L
     }
 
     /**

@@ -77,8 +77,39 @@ object TubeXPlayer {
     private val streamClientFailures = ConcurrentHashMap<String, FailedStreamClients>()
     // googlevideo loves handing out 403s past 1MiB to the same clients over and over, so remember who shit the bed
     private val recentVideoClientRefusals = ConcurrentHashMap<String, Long>()
-    private const val VIDEO_CLIENT_COOLDOWN_MS = 5 * 60 * 1000L
+    private val recentAudioClientRefusals = ConcurrentHashMap<String, Long>()
+    private const val VIDEO_CLIENT_COOLDOWN_MS = 20 * 60 * 1000L
+    private const val AUDIO_CLIENT_COOLDOWN_MS = 20 * 60 * 1000L
     private const val MAX_PRE_EXCLUDED_VIDEO_CLIENTS = 3
+    private val videoResolveLocks = ConcurrentHashMap<String, Mutex>()
+    private val recentVideoResults = ConcurrentHashMap<String, RecentVideoResult>()
+    private const val RECENT_VIDEO_RESULT_TTL_MS = 10_000L
+    private val CLIENT_UNPLAYABLE_REGEX = Regex("""->\s*([A-Z0-9_]+):\s*UNPLAYABLE""")
+
+    private data class RecentVideoResult(
+        val data: TubeX.PlaybackData,
+        val resolvedAtMs: Long,
+    )
+
+    fun markAudioClientCooling(clientName: String, nowMs: Long = System.currentTimeMillis()) {
+        val normalized = clientName.trim().uppercase(java.util.Locale.ROOT)
+        if (normalized.isEmpty() || normalized == "VISIONOS") return
+        recentAudioClientRefusals[normalized] = nowMs
+    }
+
+    private fun activeCoolingAudioClients(nowMs: Long = System.currentTimeMillis()): Set<String> {
+        val expired = mutableListOf<String>()
+        val active = mutableSetOf<String>()
+        recentAudioClientRefusals.forEach { (client, failedAt) ->
+            if ((nowMs - failedAt) !in 0 until AUDIO_CLIENT_COOLDOWN_MS) {
+                expired += client
+            } else {
+                active += client
+            }
+        }
+        expired.forEach { recentAudioClientRefusals.remove(it) }
+        return active
+    }
     private val urlHeadersCache: MutableMap<String, Map<String, String>> =
         java.util.Collections.synchronizedMap(
             object : LinkedHashMap<String, Map<String, String>>(256, 0.75f, true) {
@@ -373,8 +404,9 @@ object TubeXPlayer {
                     allowBoundedRange = allowBoundedRange,
                 )
                 val baseExcludedClients = failedStreamClients(videoId) + disabledStreamClients + "WEB_REMIX"
-                val preferredExcluded = if (preferAvoidClients.isNotEmpty()) {
-                    baseExcludedClients + preferAvoidClients
+                val effectiveAvoidClients = preferAvoidClients + activeCoolingAudioClients()
+                val preferredExcluded = if (effectiveAvoidClients.isNotEmpty()) {
+                    baseExcludedClients + effectiveAvoidClients
                 } else {
                     baseExcludedClients
                 }
@@ -390,7 +422,7 @@ object TubeXPlayer {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    if (preferAvoidClients.isEmpty()) throw e
+                    if (effectiveAvoidClients.isEmpty()) throw e
                     Timber.tag(TAG).d(e, "Preferred clients failed for $videoId; retrying with cooled clients allowed")
                     extractor.extract(
                         videoId = videoId,
@@ -440,6 +472,27 @@ object TubeXPlayer {
         videoId: String,
         maxHeight: Int = 720,
     ): Result<TubeX.PlaybackData> {
+        val lockKey = "$videoId:$maxHeight"
+        val mutex = videoResolveLocks.computeIfAbsent(lockKey) { Mutex() }
+        // stop firing two identical video probes 10ms apart and getting double-slapped with 403s
+        return mutex.withLock {
+            val cached = recentVideoResults[lockKey]
+            val nowCheck = System.currentTimeMillis()
+            if (cached != null && (nowCheck - cached.resolvedAtMs) in 0 until RECENT_VIDEO_RESULT_TTL_MS) {
+                return@withLock Result.success(cached.data)
+            }
+            resolveVideoStreamInternal(videoId, maxHeight).also { res ->
+                res.getOrNull()?.let { data ->
+                    recentVideoResults[lockKey] = RecentVideoResult(data, System.currentTimeMillis())
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveVideoStreamInternal(
+        videoId: String,
+        maxHeight: Int = 720,
+    ): Result<TubeX.PlaybackData> {
         syncYouTubeContext()
         val nowMs = System.currentTimeMillis()
         val preExcluded = recentVideoClientRefusals.entries
@@ -483,7 +536,7 @@ object TubeXPlayer {
                         TAG,
                         "[$videoId] Video client ${data.streamClient} failed pre-flight probe (${probe.reason}); rotating client",
                     )
-                    if (probe.reason.contains("403")) {
+                    if (!data.streamClient.equals("VISIONOS", ignoreCase = true) && probe.reason.contains("403")) {
                         recentVideoClientRefusals[data.streamClient] = System.currentTimeMillis()
                     }
                     markStreamClientFailed(videoId, data.streamClient)
@@ -508,6 +561,7 @@ object TubeXPlayer {
         nowMs: Long = System.currentTimeMillis(),
     ) {
         TubeX.markStreamClientFailed(videoId, clientName, nowMs)
+        recentVideoResults.keys.removeIf { it.startsWith("$videoId:") }
         streamClientFailures.compute(videoId) { _, failures ->
             FailedStreamClients(failures?.clientNames.orEmpty() + clientName, nowMs)
         }
@@ -517,8 +571,10 @@ object TubeXPlayer {
         TubeX.clearStreamClientFailures()
         if (videoId == null) {
             streamClientFailures.clear()
+            recentVideoResults.clear()
         } else {
             streamClientFailures.remove(videoId)
+            recentVideoResults.keys.removeIf { it.startsWith("$videoId:") }
         }
     }
 
@@ -633,6 +689,13 @@ object TubeXPlayer {
             InnerTubeLogLevel.WARN -> {
                 Timber.tag(event.tag).w(message)
                 DebugLogManager.logWarn(event.tag, message)
+                CLIENT_UNPLAYABLE_REGEX.find(message)?.groupValues?.getOrNull(1)?.let { rejectedClient ->
+                    if (!rejectedClient.equals("VISIONOS", ignoreCase = true)) {
+                        val now = System.currentTimeMillis()
+                        markAudioClientCooling(rejectedClient, now)
+                        recentVideoClientRefusals[rejectedClient] = now
+                    }
+                }
             }
             InnerTubeLogLevel.ERROR -> {
                 Timber.tag(event.tag).e(message)
