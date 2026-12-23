@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -99,6 +100,8 @@ fun FloatingTabBar(
     shapes: FloatingTabBarShapes = FloatingTabBarDefaults.shapes(),
     sizes: FloatingTabBarSizes = FloatingTabBarDefaults.sizes(),
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
+    singleRowExpanded: Boolean = false,
+    compactTabsWidth: Dp? = null,
     contentKey: Any? = null,
     content: FloatingTabBarScope.() -> Unit,
 ) {
@@ -122,6 +125,8 @@ fun FloatingTabBar(
         shapes = shapes,
         sizes = sizes,
         elevations = elevations,
+        singleRowExpanded = singleRowExpanded,
+        compactTabsWidth = compactTabsWidth,
         contentKey = contentKey,
         content = content,
     )
@@ -139,6 +144,8 @@ fun FloatingTabBar(
     shapes: FloatingTabBarShapes = FloatingTabBarDefaults.shapes(),
     sizes: FloatingTabBarSizes = FloatingTabBarDefaults.sizes(),
     elevations: FloatingTabBarElevations = FloatingTabBarDefaults.elevations(),
+    singleRowExpanded: Boolean = false,
+    compactTabsWidth: Dp? = null,
     contentKey: Any? = null,
     content: FloatingTabBarScope.() -> Unit,
 ) {
@@ -178,6 +185,8 @@ fun FloatingTabBar(
                     sizes = sizes,
                     elevations = elevations,
                     tabBarContentModifier = tabBarContentModifier,
+                    singleRowExpanded = singleRowExpanded,
+                    compactTabsWidth = compactTabsWidth,
                     animatedVisibilityScope = this@AnimatedContent,
                 )
             }
@@ -500,28 +509,15 @@ private fun SharedTransitionScope.ExpandedBar(
     sizes: FloatingTabBarSizes,
     elevations: FloatingTabBarElevations,
     tabBarContentModifier: @Composable () -> Modifier,
+    singleRowExpanded: Boolean = false,
+    compactTabsWidth: Dp? = null,
     animatedVisibilityScope: AnimatedVisibilityScope,
 ) {
     val standaloneTab = scope.standaloneTab
     val hasTabGroup = scope.tabs.isNotEmpty()
 
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        if (accessory != null) {
-            ExpandedAccessory(
-                accessory = accessory,
-                isAccessoryShared = isAccessoryShared,
-                shapes = shapes,
-                colors = colors,
-                elevations = elevations,
-                animatedVisibilityScope = animatedVisibilityScope,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-
+    if (singleRowExpanded && accessory != null) {
+        // stacking the miniplayer on top of tabs in landscape eats half the damn screen, keep them on one row
         Row(
             horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
             verticalAlignment = Alignment.CenterVertically,
@@ -530,6 +526,11 @@ private fun SharedTransitionScope.ExpandedBar(
                 .height(IntrinsicSize.Max),
         ) {
             if (hasTabGroup) {
+                val tabsWidthModifier = if (compactTabsWidth != null) {
+                    Modifier.width(compactTabsWidth)
+                } else {
+                    Modifier.weight(1f)
+                }
                 ExpandedTabs(
                     scope = scope,
                     selectedTabKey = selectedTabKey,
@@ -539,9 +540,22 @@ private fun SharedTransitionScope.ExpandedBar(
                     elevations = elevations,
                     animatedVisibilityScope = animatedVisibilityScope,
                     tabBarContentModifier = tabBarContentModifier,
-                    modifier = Modifier.weight(1f),
+                    modifier = tabsWidthModifier,
                 )
             }
+
+            ExpandedAccessory(
+                accessory = accessory,
+                isAccessoryShared = isAccessoryShared,
+                shapes = shapes,
+                colors = colors,
+                elevations = elevations,
+                animatedVisibilityScope = animatedVisibilityScope,
+                fillMaxHeight = true,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
 
             if (standaloneTab != null) {
                 ExpandedStandaloneTab(
@@ -557,6 +571,60 @@ private fun SharedTransitionScope.ExpandedBar(
                 )
             }
         }
+    } else {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            if (accessory != null) {
+                ExpandedAccessory(
+                    accessory = accessory,
+                    isAccessoryShared = isAccessoryShared,
+                    shapes = shapes,
+                    colors = colors,
+                    elevations = elevations,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(sizes.componentSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+            ) {
+                if (hasTabGroup) {
+                    ExpandedTabs(
+                        scope = scope,
+                        selectedTabKey = selectedTabKey,
+                        shapes = shapes,
+                        sizes = sizes,
+                        colors = colors,
+                        elevations = elevations,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        tabBarContentModifier = tabBarContentModifier,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+
+                if (standaloneTab != null) {
+                    ExpandedStandaloneTab(
+                        standaloneTab = standaloneTab,
+                        shapes = shapes,
+                        colors = colors,
+                        elevations = elevations,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                        tabBarContentModifier = tabBarContentModifier,
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .aspectRatio(1f),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -569,8 +637,10 @@ private fun SharedTransitionScope.ExpandedAccessory(
     elevations: FloatingTabBarElevations,
     animatedVisibilityScope: AnimatedVisibilityScope,
     modifier: Modifier,
+    fillMaxHeight: Boolean = false,
 ) {
     Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier.then(
             if (isAccessoryShared) {
                 Modifier.sharedElement(
@@ -587,6 +657,7 @@ private fun SharedTransitionScope.ExpandedAccessory(
     ) {
         accessory(
             Modifier
+                .then(if (fillMaxHeight) Modifier.fillMaxHeight() else Modifier)
                 .shadow(
                     shape = shapes.accessoryShape,
                     elevation = elevations.expandedElevation,

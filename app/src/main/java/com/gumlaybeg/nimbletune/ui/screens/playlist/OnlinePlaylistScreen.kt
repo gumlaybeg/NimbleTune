@@ -54,8 +54,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
@@ -237,6 +239,11 @@ fun OnlinePlaylistScreen(
 
     val fresnelColors = FresnelTheme.colors
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val layoutDirection = LocalLayoutDirection.current
+    val horizontalCutoutStart = awareInsets.calculateLeftPadding(layoutDirection)
+    val horizontalCutoutEnd = awareInsets.calculateRightPadding(layoutDirection)
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenWidthDp >= 560
 
     Box(
         modifier = Modifier
@@ -245,13 +252,303 @@ fun OnlinePlaylistScreen(
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = PaddingValues(bottom = awareInsets.calculateBottomPadding()),
+            contentPadding = PaddingValues(
+                start = horizontalCutoutStart,
+                end = horizontalCutoutEnd,
+                bottom = awareInsets.calculateBottomPadding(),
+            ),
             modifier = Modifier.fillMaxSize()
         ) {
             playlist.let { playlist ->
                 if (playlist != null) {
                     val playableSongs = songs.filterNot { it.isPremiumLocked }
                     item(key = "online_playlist_hero") {
+                        val coverSize = if (isLandscape) {
+                            if (configuration.screenHeightDp >= 500) 196.dp else 160.dp
+                        } else {
+                            232.dp
+                        }
+                        val heroArt: @Composable () -> Unit = {
+                            AsyncImage(
+                                model = playlist.thumbnail,
+                                contentDescription = playlist.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(coverSize)
+                                    .shadow(
+                                        elevation = 18.dp,
+                                        shape = RoundedCornerShape(16.dp),
+                                        ambientColor = Color.Black.copy(alpha = 0.28f),
+                                        spotColor = Color.Black.copy(alpha = 0.28f),
+                                    )
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                            )
+                        }
+                        val heroMeta: @Composable (Boolean) -> Unit = { alignStart ->
+                            Column(
+                                horizontalAlignment = if (alignStart) Alignment.Start else Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = playlist.title,
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+
+                                playlist.author?.let { artist ->
+                                    val annotatedString = buildAnnotatedString {
+                                        withStyle(
+                                            style = MaterialTheme.typography.titleMedium.copy(
+                                                fontWeight = FontWeight.Normal,
+                                                color = fresnelColors.accent
+                                            ).toSpanStyle()
+                                        ) {
+                                            if (artist.id != null) {
+                                                withLink(
+                                                    LinkAnnotation.Clickable(artist.id!!) {
+                                                        navController.navigate("artist/${artist.id}")
+                                                    }
+                                                ) { append(artist.name) }
+                                            } else append(artist.name)
+                                        }
+                                    }
+                                    Text(
+                                        text = annotatedString,
+                                        textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
+                                    )
+                                }
+
+                                playlist.songCountText?.let { songCountText ->
+                                    Text(
+                                        text = songCountText,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Medium,
+                                        color = fresnelColors.secondaryContent,
+                                        textAlign = if (alignStart) TextAlign.Start else TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                        val heroPrimaryActions: @Composable () -> Unit = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                            ) {
+                                playlist.playEndpoint?.let { playEndpoint ->
+                                    FresnelButton(
+                                        enabled = playableSongs.isNotEmpty(),
+                                        onClick = {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    playlistId = playEndpoint.playlistId,
+                                                    title = playlist.title,
+                                                    items = playableSongs.map { it.toMediaMetadata() },
+                                                )
+                                            )
+                                        },
+                                        emphasis = GlassEmphasis.Prominent,
+                                        size = FresnelButtonSize.Large,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_play),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.play),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+
+                                playlist.shuffleEndpoint?.let {
+                                    FresnelButton(
+                                        enabled = playableSongs.isNotEmpty(),
+                                        onClick = {
+                                            playerConnection.playQueue(
+                                                ListQueue(
+                                                    playlistId = playlist.playEndpoint?.playlistId,
+                                                    title = playlist.title,
+                                                    items = playableSongs.map { it.toMediaMetadata() },
+                                                    startShuffled = true,
+                                                )
+                                            )
+                                        },
+                                        emphasis = GlassEmphasis.Regular,
+                                        size = FresnelButtonSize.Large,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.solar_shuffle),
+                                            contentDescription = null,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.shuffle),
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        val heroSecondaryActions: @Composable () -> Unit = {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(if (isLandscape) 12.dp else 18.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(top = 2.dp)
+                            ) {
+                                if (playlist.id != "LM") {
+                                    FresnelIconButton(
+                                        onClick = {
+                                            if (dbPlaylist?.playlist == null) {
+                                                database.transaction {
+                                                    val playlistEntity = PlaylistEntity(
+                                                        name = playlist.title,
+                                                        browseId = playlist.id,
+                                                        isEditable = playlist.isEditable,
+                                                        playEndpointParams = playlist.playEndpoint?.params,
+                                                        shuffleEndpointParams = playlist.shuffleEndpoint?.params,
+                                                        radioEndpointParams = playlist.radioEndpoint?.params
+                                                    ).toggleLike()
+
+                                                    insert(playlistEntity)
+                                                    playableSongs.map(SongItem::toMediaMetadata)
+                                                        .onEach(::insert)
+                                                        .mapIndexed { index, song ->
+                                                            PlaylistSongMap(
+                                                                songId = song.id,
+                                                                playlistId = playlistEntity.id,
+                                                                position = index
+                                                            )
+                                                        }
+                                                        .forEach(::insert)
+                                                }
+                                            } else {
+                                                database.transaction {
+                                                    update(dbPlaylist!!.playlist.toggleLike())
+                                                }
+                                            }
+                                        },
+                                        size = 40.dp,
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(
+                                                if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border
+                                            ),
+                                            contentDescription = null,
+                                            tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) fresnelColors.accent else LocalContentColor.current,
+                                            modifier = Modifier.size(20.dp),
+                                        )
+                                    }
+                                }
+
+                                if (dbPlaylist != null) {
+                                    when (downloadState) {
+                                        Download.STATE_COMPLETED -> {
+                                            FresnelIconButton(
+                                                onClick = { showRemoveDownloadDialog = true },
+                                                size = 40.dp,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.solar_offline_pin),
+                                                    contentDescription = null,
+                                                    tint = fresnelColors.accent,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        }
+
+                                        Download.STATE_DOWNLOADING -> {
+                                            FresnelIconButton(
+                                                onClick = {
+                                                    playableSongs.forEach { song ->
+                                                        DownloadService.sendRemoveDownload(
+                                                            context,
+                                                            ExoDownloadService::class.java,
+                                                            song.id,
+                                                            false
+                                                        )
+                                                    }
+                                                },
+                                                size = 40.dp,
+                                            ) {
+                                                CircularProgressIndicator(
+                                                    strokeWidth = 2.dp,
+                                                    color = fresnelColors.accent,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                            }
+                                        }
+
+                                        else -> {
+                                            FresnelIconButton(
+                                                onClick = {
+                                                    viewModel.viewModelScope.launch(Dispatchers.IO) {
+                                                        syncUtils.syncPlaylist(playlist.id, dbPlaylist!!.id)
+                                                    }
+                                                    val _songs = playableSongs.map { it.toMediaMetadata() }
+                                                    if (_songs.isNotEmpty()) {
+                                                        downloadUtil.download(_songs)
+                                                    }
+                                                },
+                                                size = 40.dp,
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.solar_download),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                FresnelIconButton(
+                                    enabled = playableSongs.isNotEmpty(),
+                                    onClick = {
+                                        playerConnection.enqueueEnd(
+                                            items = playableSongs.map { it.toMediaItem() }
+                                        )
+                                    },
+                                    size = 40.dp,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.queue_music),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+
+                                FresnelIconButton(
+                                    onClick = {
+                                        menuState.show {
+                                            YouTubePlaylistMenu(
+                                                playlist = playlist,
+                                                songs = playableSongs,
+                                                coroutineScope = coroutineScope,
+                                                onDismiss = menuState::dismiss
+                                            )
+                                        }
+                                    },
+                                    size = 40.dp,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.solar_more_vert),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            }
+                        }
+
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -265,291 +562,46 @@ fun OnlinePlaylistScreen(
                                     )
                                 )
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp)
-                                    .padding(
-                                        top = awareInsets.calculateTopPadding() + 8.dp,
-                                        bottom = 18.dp,
-                                    )
-                            ) {
-                                AsyncImage(
-                                    model = playlist.thumbnail,
-                                    contentDescription = playlist.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .size(232.dp)
-                                        .shadow(
-                                            elevation = 18.dp,
-                                            shape = RoundedCornerShape(16.dp),
-                                            ambientColor = Color.Black.copy(alpha = 0.28f),
-                                            spotColor = Color.Black.copy(alpha = 0.28f),
-                                        )
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-                                )
-
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Text(
-                                        text = playlist.title,
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-
-                                    playlist.author?.let { artist ->
-                                        val annotatedString = buildAnnotatedString {
-                                            withStyle(
-                                                style = MaterialTheme.typography.titleMedium.copy(
-                                                    fontWeight = FontWeight.Normal,
-                                                    color = fresnelColors.accent
-                                                ).toSpanStyle()
-                                            ) {
-                                                if (artist.id != null) {
-                                                    withLink(
-                                                        LinkAnnotation.Clickable(artist.id!!) {
-                                                            navController.navigate("artist/${artist.id}")
-                                                        }
-                                                    ) { append(artist.name) }
-                                                } else append(artist.name)
-                                            }
-                                        }
-                                        Text(
-                                            text = annotatedString,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
-
-                                    playlist.songCountText?.let { songCountText ->
-                                        Text(
-                                            text = songCountText,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Medium,
-                                            color = fresnelColors.secondaryContent,
-                                            textAlign = TextAlign.Center,
-                                        )
-                                    }
-                                }
-
+                            if (isLandscape) {
+                                // stacked playlist header in landscape is a wall of empty air, put art beside controls
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(24.dp),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 4.dp)
+                                        .padding(horizontal = 24.dp)
+                                        .padding(
+                                            top = awareInsets.calculateTopPadding() + 8.dp,
+                                            bottom = 18.dp,
+                                        )
                                 ) {
-                                    playlist.playEndpoint?.let { playEndpoint ->
-                                        FresnelButton(
-                                            enabled = playableSongs.isNotEmpty(),
-                                            onClick = {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        playlistId = playEndpoint.playlistId,
-                                                        title = playlist.title,
-                                                        items = playableSongs.map { it.toMediaMetadata() },
-                                                    )
-                                                )
-                                            },
-                                            emphasis = GlassEmphasis.Prominent,
-                                            size = FresnelButtonSize.Large,
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.solar_play),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.play),
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
-                                    }
-
-                                    playlist.shuffleEndpoint?.let {
-                                        FresnelButton(
-                                            enabled = playableSongs.isNotEmpty(),
-                                            onClick = {
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        playlistId = playlist.playEndpoint?.playlistId,
-                                                        title = playlist.title,
-                                                        items = playableSongs.map { it.toMediaMetadata() },
-                                                        startShuffled = true,
-                                                    )
-                                                )
-                                            },
-                                            emphasis = GlassEmphasis.Regular,
-                                            size = FresnelButtonSize.Large,
-                                            modifier = Modifier.weight(1f),
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(R.drawable.solar_shuffle),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(19.dp)
-                                            )
-                                            Text(
-                                                text = stringResource(R.string.shuffle),
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                        }
+                                    heroArt()
+                                    Column(
+                                        horizontalAlignment = Alignment.Start,
+                                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        heroMeta(true)
+                                        heroPrimaryActions()
+                                        heroSecondaryActions()
                                     }
                                 }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(top = 2.dp)
+                            } else {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 20.dp)
+                                        .padding(
+                                            top = awareInsets.calculateTopPadding() + 8.dp,
+                                            bottom = 18.dp,
+                                        )
                                 ) {
-                                    if (playlist.id != "LM") {
-                                        FresnelIconButton(
-                                            onClick = {
-                                                if (dbPlaylist?.playlist == null) {
-                                                    database.transaction {
-                                                        val playlistEntity = PlaylistEntity(
-                                                            name = playlist.title,
-                                                            browseId = playlist.id,
-                                                            isEditable = playlist.isEditable,
-                                                            playEndpointParams = playlist.playEndpoint?.params,
-                                                            shuffleEndpointParams = playlist.shuffleEndpoint?.params,
-                                                            radioEndpointParams = playlist.radioEndpoint?.params
-                                                        ).toggleLike()
-
-                                                        insert(playlistEntity)
-                                                        playableSongs.map(SongItem::toMediaMetadata)
-                                                            .onEach(::insert)
-                                                            .mapIndexed { index, song ->
-                                                                PlaylistSongMap(
-                                                                    songId = song.id,
-                                                                    playlistId = playlistEntity.id,
-                                                                    position = index
-                                                                )
-                                                            }
-                                                            .forEach(::insert)
-                                                    }
-                                                } else {
-                                                    database.transaction {
-                                                        update(dbPlaylist!!.playlist.toggleLike())
-                                                    }
-                                                }
-                                            },
-                                            size = 40.dp,
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(
-                                                    if (dbPlaylist?.playlist?.bookmarkedAt != null) R.drawable.favorite else R.drawable.favorite_border
-                                                ),
-                                                contentDescription = null,
-                                                tint = if (dbPlaylist?.playlist?.bookmarkedAt != null) fresnelColors.accent else LocalContentColor.current,
-                                                modifier = Modifier.size(20.dp),
-                                            )
-                                        }
-                                    }
-
-                                    if (dbPlaylist != null) {
-                                        when (downloadState) {
-                                            Download.STATE_COMPLETED -> {
-                                                FresnelIconButton(
-                                                    onClick = { showRemoveDownloadDialog = true },
-                                                    size = 40.dp,
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.solar_offline_pin),
-                                                        contentDescription = null,
-                                                        tint = fresnelColors.accent,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
-
-                                            Download.STATE_DOWNLOADING -> {
-                                                FresnelIconButton(
-                                                    onClick = {
-                                                        playableSongs.forEach { song ->
-                                                            DownloadService.sendRemoveDownload(
-                                                                context,
-                                                                ExoDownloadService::class.java,
-                                                                song.id,
-                                                                false
-                                                            )
-                                                        }
-                                                    },
-                                                    size = 40.dp,
-                                                ) {
-                                                    CircularProgressIndicator(
-                                                        strokeWidth = 2.dp,
-                                                        color = fresnelColors.accent,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-
-                                            else -> {
-                                                FresnelIconButton(
-                                                    onClick = {
-                                                        viewModel.viewModelScope.launch(Dispatchers.IO) {
-                                                            syncUtils.syncPlaylist(playlist.id, dbPlaylist!!.id)
-                                                        }
-                                                        val _songs = playableSongs.map { it.toMediaMetadata() }
-                                                        if (_songs.isNotEmpty()) {
-                                                            downloadUtil.download(_songs)
-                                                        }
-                                                    },
-                                                    size = 40.dp,
-                                                ) {
-                                                    Icon(
-                                                        painter = painterResource(R.drawable.solar_download),
-                                                        contentDescription = null,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    FresnelIconButton(
-                                        enabled = playableSongs.isNotEmpty(),
-                                        onClick = {
-                                            playerConnection.enqueueEnd(
-                                                items = playableSongs.map { it.toMediaItem() }
-                                            )
-                                        },
-                                        size = 40.dp,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.queue_music),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
-
-                                    FresnelIconButton(
-                                        onClick = {
-                                            menuState.show {
-                                                YouTubePlaylistMenu(
-                                                    playlist = playlist,
-                                                    songs = playableSongs,
-                                                    coroutineScope = coroutineScope,
-                                                    onDismiss = menuState::dismiss
-                                                )
-                                            }
-                                        },
-                                        size = 40.dp,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.solar_more_vert),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
+                                    heroArt()
+                                    heroMeta(false)
+                                    heroPrimaryActions()
+                                    heroSecondaryActions()
                                 }
                             }
                         }

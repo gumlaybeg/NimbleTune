@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -270,6 +271,9 @@ fun LibraryScreen(
     }
 
     val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val layoutDirection = LocalLayoutDirection.current
+    val horizontalStart = awareInsets.calculateLeftPadding(layoutDirection) + 16.dp
+    val horizontalEnd = awareInsets.calculateRightPadding(layoutDirection) + 16.dp
 
     Box(
         modifier = Modifier
@@ -317,8 +321,8 @@ fun LibraryScreen(
                         LazyColumn(
                             state = lazyListState,
                             contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = horizontalStart,
+                                end = horizontalEnd,
                                 top = awareInsets.calculateTopPadding() + 4.dp,
                                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
                             ),
@@ -470,8 +474,8 @@ fun LibraryScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             contentPadding = PaddingValues(
-                                start = 16.dp,
-                                end = 16.dp,
+                                start = horizontalStart,
+                                end = horizontalEnd,
                                 top = awareInsets.calculateTopPadding() + 4.dp,
                                 bottom = awareInsets.calculateBottomPadding() + 24.dp,
                             ),

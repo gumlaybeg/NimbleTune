@@ -12,19 +12,23 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
@@ -132,142 +136,170 @@ fun GlassNavBar(
     var miniPlayerBounds by remember { mutableStateOf<Rect?>(null) }
     val adaptiveMiniGlass = rememberAdaptiveMiniPlayerGlassStyle(pillBoundsInWindow = miniPlayerBounds)
 
-    FloatingTabBar(
-        selectedTabKey = selectedIndex,
-        scrollConnection = scrollConnection,
+    BoxWithConstraints(
+        contentAlignment = Alignment.BottomCenter,
         modifier = modifier
             .windowInsetsPadding(
-                WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                    .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
             )
-            .padding(horizontal = outerGutter)
-            .padding(bottom = NAV_BAR_LIFT)
             .fillMaxWidth(),
-        tabBarContentModifier = glassSurface,
-        inlineAccessory = mediaMetadata?.let { current ->
-            { accessoryModifier, _ ->
-                GlassNowPlaying(
-                    mediaMetadata = current,
-                    isInline = true,
-                    isPlaying = isPlaying,
-                    isLoading = isLoading,
-                    canSkipNext = canSkipNext,
-                    canSkipPrevious = canSkipPrevious,
-                    swipeToSkipEnabled = swipeToSkipEnabled,
-                    contentColor = adaptiveMiniGlass.contentColor,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrevious = onPrevious,
-                    onExpand = onExpand,
-                    onDismiss = onDismiss,
-                    onPullDelta = onPullDelta,
-                    onPullEnd = onPullEnd,
-                    modifier = accessoryModifier
-                        .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
-                        .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
-                )
-            }
-        },
-        expandedAccessory = mediaMetadata?.let { current ->
-            { accessoryModifier, _ ->
-                GlassNowPlaying(
-                    mediaMetadata = current,
-                    isInline = false,
-                    isPlaying = isPlaying,
-                    isLoading = isLoading,
-                    canSkipNext = canSkipNext,
-                    canSkipPrevious = canSkipPrevious,
-                    swipeToSkipEnabled = swipeToSkipEnabled,
-                    contentColor = adaptiveMiniGlass.contentColor,
-                    onPlayPause = onPlayPause,
-                    onNext = onNext,
-                    onPrevious = onPrevious,
-                    onExpand = onExpand,
-                    onDismiss = onDismiss,
-                    onPullDelta = onPullDelta,
-                    onPullEnd = onPullEnd,
-                    modifier = accessoryModifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
-                        .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
-                )
-            }
-        },
-        colors = FloatingTabBarDefaults.colors(
-            backgroundColor = Color.Transparent,
-            accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
-        ),
-        elevations = FloatingTabBarDefaults.elevations(
-            inlineElevation = 0.dp,
-            expandedElevation = 0.dp,
-        ),
-        sizes = FloatingTabBarDefaults.sizes(
-            tabBarContentPadding = PaddingValues(pillInset),
-            tabExpandedContentPadding = PaddingValues(vertical = tabVerticalPadding),
-            componentSpacing = componentSpacing,
-            tabSpacing = 0.dp,
-            inlineComponentSpacing = INLINE_SPACING,
-            inlineBarPadding = PaddingValues(
-                start = INLINE_GUTTER - outerGutter,
-                end = INLINE_GUTTER - outerGutter,
-                bottom = INLINE_LIFT,
-            ),
-        ),
-        contentKey = remember(selectedIndex, tabs, contentColor, compactTabs, tightTabs) {
-            listOf(selectedIndex, tabs, contentColor, compactTabs, tightTabs)
-        },
     ) {
-        tabs.forEachIndexed { index, tab ->
-            val isSelected = index == selectedIndex
-            val tint = if (isSelected) selectedColor else unselectedColor
-            val onClick = {
-                if (!isSelected) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                currentOnTabSelected(index)
-            }
-            val drawableRes = if (isSelected) (tab.selectedIconRes ?: tab.iconRes) else tab.iconRes
-            if (index == standaloneIndex) {
-                standaloneTab(
-                    key = index,
-                    icon = {
-                        Icon(
-                            painter = painterResource(drawableRes),
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(iconSize),
-                        )
-                    },
-                    onClick = onClick,
-                )
-            } else {
-                tab(
-                    key = index,
-                    icon = {
-                        Icon(
-                            painter = painterResource(drawableRes),
-                            contentDescription = tab.label,
-                            tint = tint,
-                            modifier = Modifier.size(iconSize),
-                        )
-                    },
-                    title = {
-                        if (!compactTabs) {
-                            Text(
-                                text = tab.label,
-                                style = MaterialTheme.typography.labelSmall.copy(
-                                    fontSize = labelSize,
-                                    lineHeight = 12.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                ),
-                                color = tint,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+        val isLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
+        val isCompactLandscape = isLandscape && maxHeight < 540.dp
+        val singleRowLandscape = isCompactLandscape && mediaMetadata != null
+        val showCompactLabels = !compactTabs && !(singleRowLandscape && regularTabCount >= 3)
+        val effectiveOuterGutter = if (isLandscape) 12.dp else outerGutter
+        val effectiveBottomLift = if (isCompactLandscape) 6.dp else NAV_BAR_LIFT
+        val effectiveTabVerticalPadding = if (singleRowLandscape) {
+            if (showCompactLabels) 5.dp else 10.dp
+        } else {
+            tabVerticalPadding
+        }
+        val compactTabsWidth = if (singleRowLandscape && regularTabCount > 0) {
+            val perTab = if (showCompactLabels) 78.dp else 54.dp
+            (perTab * regularTabCount + pillInset * 2).coerceAtMost(maxWidth * 0.42f)
+        } else {
+            null
+        }
+
+        FloatingTabBar(
+            selectedTabKey = selectedIndex,
+            scrollConnection = scrollConnection,
+            singleRowExpanded = singleRowLandscape,
+            compactTabsWidth = compactTabsWidth,
+            modifier = Modifier
+                .widthIn(max = if (isLandscape) 980.dp else 640.dp)
+                .padding(horizontal = effectiveOuterGutter)
+                .padding(bottom = effectiveBottomLift)
+                .fillMaxWidth(),
+            tabBarContentModifier = glassSurface,
+            inlineAccessory = mediaMetadata?.let { current ->
+                { accessoryModifier, _ ->
+                    GlassNowPlaying(
+                        mediaMetadata = current,
+                        isInline = true,
+                        isPlaying = isPlaying,
+                        isLoading = isLoading,
+                        canSkipNext = canSkipNext,
+                        canSkipPrevious = canSkipPrevious,
+                        swipeToSkipEnabled = swipeToSkipEnabled,
+                        contentColor = adaptiveMiniGlass.contentColor,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onExpand = onExpand,
+                        onDismiss = onDismiss,
+                        onPullDelta = onPullDelta,
+                        onPullEnd = onPullEnd,
+                        modifier = accessoryModifier
+                            .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
+                            .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
+                    )
+                }
+            },
+            expandedAccessory = mediaMetadata?.let { current ->
+                { accessoryModifier, _ ->
+                    GlassNowPlaying(
+                        mediaMetadata = current,
+                        isInline = singleRowLandscape,
+                        isPlaying = isPlaying,
+                        isLoading = isLoading,
+                        canSkipNext = canSkipNext,
+                        canSkipPrevious = canSkipPrevious,
+                        swipeToSkipEnabled = swipeToSkipEnabled,
+                        contentColor = adaptiveMiniGlass.contentColor,
+                        onPlayPause = onPlayPause,
+                        onNext = onNext,
+                        onPrevious = onPrevious,
+                        onExpand = onExpand,
+                        onDismiss = onDismiss,
+                        onPullDelta = onPullDelta,
+                        onPullEnd = onPullEnd,
+                        modifier = accessoryModifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { miniPlayerBounds = it.boundsInWindow() }
+                            .liquidGlass(shape = pillShape, surfaceTint = adaptiveMiniGlass.surfaceTint),
+                    )
+                }
+            },
+            colors = FloatingTabBarDefaults.colors(
+                backgroundColor = Color.Transparent,
+                accessoryBackgroundColor = Color.Transparent,
+                indicatorColor = glassIndicatorColor(),
+            ),
+            elevations = FloatingTabBarDefaults.elevations(
+                inlineElevation = 0.dp,
+                expandedElevation = 0.dp,
+            ),
+            sizes = FloatingTabBarDefaults.sizes(
+                tabBarContentPadding = PaddingValues(pillInset),
+                tabExpandedContentPadding = PaddingValues(vertical = effectiveTabVerticalPadding),
+                componentSpacing = componentSpacing,
+                tabSpacing = 0.dp,
+                inlineComponentSpacing = INLINE_SPACING,
+                inlineBarPadding = PaddingValues(
+                    start = if (isLandscape) 4.dp else INLINE_GUTTER - outerGutter,
+                    end = if (isLandscape) 4.dp else INLINE_GUTTER - outerGutter,
+                    bottom = if (isCompactLandscape) 2.dp else INLINE_LIFT,
+                ),
+            ),
+            contentKey = remember(selectedIndex, tabs, contentColor, compactTabs, tightTabs, singleRowLandscape, showCompactLabels) {
+                listOf(selectedIndex, tabs, contentColor, compactTabs, tightTabs, singleRowLandscape, showCompactLabels)
+            },
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                val isSelected = index == selectedIndex
+                val tint = if (isSelected) selectedColor else unselectedColor
+                val onClick = {
+                    if (!isSelected) haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    currentOnTabSelected(index)
+                }
+                val drawableRes = if (isSelected) (tab.selectedIconRes ?: tab.iconRes) else tab.iconRes
+                if (index == standaloneIndex) {
+                    standaloneTab(
+                        key = index,
+                        icon = {
+                            Icon(
+                                painter = painterResource(drawableRes),
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(if (singleRowLandscape) 23.dp else iconSize),
                             )
-                        }
-                    },
-                    onClick = onClick,
-                )
+                        },
+                        onClick = onClick,
+                    )
+                } else {
+                    tab(
+                        key = index,
+                        icon = {
+                            Icon(
+                                painter = painterResource(drawableRes),
+                                contentDescription = tab.label,
+                                tint = tint,
+                                modifier = Modifier.size(if (singleRowLandscape) 22.dp else iconSize),
+                            )
+                        },
+                        title = {
+                            if (showCompactLabels) {
+                                Text(
+                                    text = tab.label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = labelSize,
+                                        lineHeight = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    ),
+                                    color = tint,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                                )
+                            }
+                        },
+                        onClick = onClick,
+                    )
+                }
             }
         }
     }

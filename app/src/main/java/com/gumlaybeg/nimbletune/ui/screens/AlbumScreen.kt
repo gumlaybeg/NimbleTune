@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -86,8 +88,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -401,8 +405,14 @@ fun AlbumScreen(
         animationSpec = tween(220),
         label = "albumTopBarBackdropAlpha"
     )
-    val playerAwareBottom = LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val layoutDirection = LocalLayoutDirection.current
+    val playerAwareBottom = awareInsets.calculateBottomPadding()
+    val horizontalCutoutStart = awareInsets.calculateLeftPadding(layoutDirection)
+    val horizontalCutoutEnd = awareInsets.calculateRightPadding(layoutDirection)
     val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenWidthDp >= 560
 
     Box(
         modifier = Modifier
@@ -411,7 +421,11 @@ fun AlbumScreen(
     ) {
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(bottom = playerAwareBottom + 28.dp),
+            contentPadding = PaddingValues(
+                start = horizontalCutoutStart,
+                end = horizontalCutoutEnd,
+                bottom = playerAwareBottom + 28.dp,
+            ),
             modifier = Modifier.fillMaxSize()
         ) {
             val albumData = albumWithSongs
@@ -425,6 +439,221 @@ fun AlbumScreen(
                             .fillMaxWidth()
                             .background(backdropColor)
                     ) {
+                        if (isLandscape) {
+                            // aspectRatio(0.84f) in landscape makes the cover taller than the whole phone, split it like apple music
+                            val heroCoverSize = if (configuration.screenHeightDp >= 500) 224.dp else 184.dp
+                            val resolvedReleaseType = remember(releaseType, albumData.album.songCount, albumData.songs.size) {
+                                val apiType = releaseType?.trim()
+                                val count = albumData.album.songCount.takeIf { it > 0 } ?: albumData.songs.size
+                                when {
+                                    apiType.equals("Single", ignoreCase = true) -> "Single"
+                                    apiType.equals("EP", ignoreCase = true) -> "EP"
+                                    apiType.equals("Album", ignoreCase = true) -> when {
+                                        count in 1..2 -> "Single"
+                                        count in 3..6 -> "EP"
+                                        else -> "Album"
+                                    }
+                                    !apiType.isNullOrBlank() -> apiType
+                                    count in 1..2 -> "Single"
+                                    count in 3..6 -> "EP"
+                                    else -> "Album"
+                                }
+                            }
+                            val metadataLine = remember(resolvedReleaseType, albumData.album.year, albumData.album.songCount) {
+                                buildList {
+                                    add(resolvedReleaseType)
+                                    albumData.album.year?.let { add(it.toString()) }
+                                    if (albumData.album.songCount > 0) {
+                                        val label = if (albumData.album.songCount == 1) "1 song" else "${albumData.album.songCount} songs"
+                                        add(label)
+                                    }
+                                }.joinToString(" \u00B7 ")
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            0.0f to backdropMidColor,
+                                            0.82f to backdropColor,
+                                            1.0f to backdropColor,
+                                        )
+                                    )
+                                    .padding(
+                                        top = statusBarTop + 56.dp,
+                                        bottom = 18.dp,
+                                        start = 24.dp,
+                                        end = 24.dp,
+                                    )
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(heroCoverSize)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(backdropMidColor)
+                                    ) {
+                                        AsyncImage(
+                                            model = albumData.album.thumbnailUrl?.resize(1080, 1080),
+                                            contentDescription = albumData.album.title,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                        AnimatedAlbumArtwork(
+                                            albumTitle = albumData.album.title,
+                                            artistName = albumData.artists.firstOrNull()?.name,
+                                            enabled = animatedAlbumArtworkEnabled,
+                                            isVisible = !showTopBarTitle,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+
+                                    Column(
+                                        horizontalAlignment = Alignment.Start,
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Text(
+                                            text = albumData.album.title,
+                                            style = MaterialTheme.typography.headlineSmall.copy(
+                                                fontSize = 26.sp,
+                                                lineHeight = 31.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                letterSpacing = (-0.3).sp,
+                                            ),
+                                            color = onBackdrop,
+                                            textAlign = TextAlign.Start,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+
+                                        if (albumData.artists.isNotEmpty()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            val annotatedArtists = remember(albumData.artists, onBackdrop) {
+                                                buildAnnotatedString {
+                                                    withStyle(
+                                                        style = SpanStyle(
+                                                            fontSize = 18.sp,
+                                                            fontWeight = FontWeight.Normal,
+                                                            color = onBackdrop.copy(alpha = 0.92f),
+                                                        )
+                                                    ) {
+                                                        val artistLinkColor = onBackdrop.copy(alpha = 0.92f)
+                                                        val artistLinkStyles = TextLinkStyles(
+                                                            style = SpanStyle(color = artistLinkColor, textDecoration = TextDecoration.None),
+                                                            focusedStyle = SpanStyle(color = artistLinkColor, textDecoration = TextDecoration.None),
+                                                            hoveredStyle = SpanStyle(color = artistLinkColor, textDecoration = TextDecoration.None),
+                                                            pressedStyle = SpanStyle(color = artistLinkColor.copy(alpha = 0.65f), textDecoration = TextDecoration.None),
+                                                        )
+                                                        albumData.artists.fastForEachIndexed { idx, artist ->
+                                                            withLink(
+                                                                LinkAnnotation.Clickable(
+                                                                    tag = artist.id,
+                                                                    styles = artistLinkStyles,
+                                                                ) {
+                                                                    navController.navigate("artist/${artist.id}")
+                                                                }
+                                                            ) {
+                                                                append(artist.name)
+                                                            }
+                                                            if (idx != albumData.artists.lastIndex) append(", ")
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                            Text(
+                                                text = annotatedArtists,
+                                                textAlign = TextAlign.Start,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = metadataLine,
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontSize = 12.5.sp,
+                                                fontWeight = FontWeight.Medium,
+                                            ),
+                                            color = onBackdropSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+
+                                        Spacer(Modifier.height(16.dp))
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                            modifier = Modifier.widthIn(max = 320.dp)
+                                        ) {
+                                            AlbumSolidPlayPill(
+                                                label = stringResource(R.string.play),
+                                                enabled = playableSongs.isNotEmpty(),
+                                                background = playPillBg,
+                                                foreground = playPillFg,
+                                                onClick = {
+                                                    if (playableSongs.isEmpty()) return@AlbumSolidPlayPill
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = albumData.album.title,
+                                                            items = playableSongs.map { it.toMediaMetadata() },
+                                                            playlistId = albumData.album.playlistId
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("album_play_button")
+                                            )
+
+                                            AlbumGlassCircleButton(
+                                                icon = R.drawable.solar_shuffle,
+                                                contentDescription = stringResource(R.string.shuffle),
+                                                enabled = playableSongs.isNotEmpty(),
+                                                tint = onBackdrop,
+                                                background = albumPalette.glassCircleBg,
+                                                borderColor = albumPalette.glassCircleBorder,
+                                                onClick = {
+                                                    if (playableSongs.isEmpty()) return@AlbumGlassCircleButton
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = albumData.album.title,
+                                                            items = playableSongs.map { it.toMediaMetadata() }.shuffled(),
+                                                            playlistId = albumData.album.playlistId
+                                                        )
+                                                    )
+                                                },
+                                                modifier = Modifier.testTag("album_shuffle_button")
+                                            )
+
+                                            val isBookmarked = albumData.album.bookmarkedAt != null
+                                            AlbumGlassCircleButton(
+                                                icon = if (isBookmarked) R.drawable.solar_check else R.drawable.solar_add,
+                                                contentDescription = stringResource(R.string.album_favorite),
+                                                enabled = true,
+                                                tint = if (isBookmarked && !albumPalette.isLight) fresnelColors.accent else onBackdrop,
+                                                background = albumPalette.glassCircleBg,
+                                                borderColor = albumPalette.glassCircleBorder,
+                                                onClick = {
+                                                    database.query {
+                                                        update(albumData.album.toggleLike())
+                                                    }
+                                                },
+                                                modifier = Modifier
+                                                    .semantics {
+                                                        contentDescription = context.getString(R.string.album_favorite)
+                                                    }
+                                                    .testTag("album_favorite_button")
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -687,6 +916,7 @@ fun AlbumScreen(
                             }
 
                             }
+                        }
                         }
 
                         // Editorial preview strictly below the artwork on solid opaque backdropColor
@@ -1028,7 +1258,10 @@ fun AlbumScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                )
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             val topIconTint = if (albumPalette.isLight) Color(0xFF111114) else Color.White

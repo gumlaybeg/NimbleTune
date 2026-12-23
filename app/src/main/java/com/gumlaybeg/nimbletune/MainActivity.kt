@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialogDefaults
@@ -585,8 +587,10 @@ class MainActivity : ComponentActivity() {
                 ) {
                     val focusManager = LocalFocusManager.current
                     val density = LocalDensity.current
-                    val windowsInsets = WindowInsets.systemBars
+                    val windowsInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
                     val bottomInset = with(density) { windowsInsets.getBottom(density).toDp() }
+                    val isCompactLandscape = maxWidth > maxHeight && maxWidth >= 560.dp && maxHeight < 540.dp
+                    val effectiveNavBarHeight = if (isCompactLandscape) 64.dp else NavigationBarHeight
 
                     val navController = rememberNavController()
                     val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -729,7 +733,7 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val navigationBarHeight by animateDpAsState(
-                        targetValue = if (shouldShowNavigationBar) NavigationBarHeight else 0.dp,
+                        targetValue = if (shouldShowNavigationBar) effectiveNavBarHeight else 0.dp,
                         animationSpec = NavigationBarAnimationSpec,
                         label = ""
                     )
@@ -758,10 +762,10 @@ class MainActivity : ComponentActivity() {
                     }
 
                     val playerAwareWindowInsets =
-                        remember(bottomInset, shouldShowNavigationBar, playerBottomSheetState.isDismissed) {
+                        remember(bottomInset, shouldShowNavigationBar, playerBottomSheetState.isDismissed, isCompactLandscape) {
                             var bottom = bottomInset
-                            if (shouldShowNavigationBar) bottom += NavigationBarHeight
-                            if (!playerBottomSheetState.isDismissed) bottom += MiniPlayerHeight
+                            if (shouldShowNavigationBar) bottom += effectiveNavBarHeight
+                            if (!playerBottomSheetState.isDismissed && !isCompactLandscape) bottom += MiniPlayerHeight
                             windowsInsets
                                 .only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
                                 .add(WindowInsets(top = AppBarHeight, bottom = bottom))
@@ -1516,18 +1520,19 @@ class MainActivity : ComponentActivity() {
                                     modifier = Modifier
                                         .align(Alignment.BottomCenter)
                                         .offset {
+                                            val totalTravel = bottomInset + effectiveNavBarHeight +
+                                                (if (isCompactLandscape) 24.dp else MiniPlayerHeight + 32.dp)
                                             if (navigationBarHeight == 0.dp) {
                                                 IntOffset(
                                                     x = 0,
-                                                    y = (bottomInset + NavigationBarHeight + MiniPlayerHeight + 32.dp).roundToPx()
+                                                    y = totalTravel.roundToPx()
                                                 )
                                             } else {
                                                 val slideOffset =
-                                                    (bottomInset + NavigationBarHeight + MiniPlayerHeight + 32.dp) *
-                                                        playerBottomSheetState.progress.coerceIn(0f, 1f)
+                                                    totalTravel * playerBottomSheetState.progress.coerceIn(0f, 1f)
                                                 val hideOffset =
-                                                    (bottomInset + NavigationBarHeight + MiniPlayerHeight + 32.dp) *
-                                                        (1f - navigationBarHeight / NavigationBarHeight)
+                                                    totalTravel *
+                                                        (1f - (navigationBarHeight / effectiveNavBarHeight).coerceIn(0f, 1f))
                                                 IntOffset(
                                                     x = 0,
                                                     y = (slideOffset + hideOffset).roundToPx()

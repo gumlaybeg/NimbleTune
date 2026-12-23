@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,6 +37,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -74,8 +76,10 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -241,8 +245,13 @@ fun ArtistScreen(
         label = "appleArtistTopBarAlpha",
     )
 
-    val statusBarTop = WindowInsets.systemBars.only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding()
-    val playerAwareBottom = LocalPlayerAwareWindowInsets.current.only(WindowInsetsSides.Bottom).asPaddingValues().calculateBottomPadding()
+    val awareInsets = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val layoutDirection = LocalLayoutDirection.current
+    val playerAwareBottom = awareInsets.calculateBottomPadding()
+    val horizontalCutoutStart = awareInsets.calculateLeftPadding(layoutDirection)
+    val horizontalCutoutEnd = awareInsets.calculateRightPadding(layoutDirection)
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenWidthDp >= 560
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val screenBackdrop = rememberLayerBackdrop()
 
@@ -373,7 +382,11 @@ fun ArtistScreen(
     ) {
         LazyColumn(
             state = lazyListState,
-            contentPadding = PaddingValues(bottom = playerAwareBottom + 28.dp),
+            contentPadding = PaddingValues(
+                start = horizontalCutoutStart,
+                end = horizontalCutoutEnd,
+                bottom = playerAwareBottom + 28.dp,
+            ),
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(screenBackdrop),
@@ -384,7 +397,7 @@ fun ArtistScreen(
                         Spacer(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(390.dp)
+                                .height(if (isLandscape) 224.dp else 390.dp)
                                 .background(MaterialTheme.colorScheme.onSurface)
                         )
                         Column(
@@ -460,12 +473,18 @@ fun ArtistScreen(
             } else {
                 // 1. Apple Music Edge-to-Edge Hero Header
                 item(key = "apple_artist_hero") {
-                    Box(
-                        modifier = Modifier
+                    // full square artist banner in landscape pushes every single button off screen, clamp it wide like apple music
+                    val heroModifier = if (isLandscape) {
+                        Modifier
+                            .fillMaxWidth()
+                            .height(if (configuration.screenHeightDp >= 500) 268.dp else 224.dp)
+                    } else {
+                        Modifier
                             .fillMaxWidth()
                             .heightIn(min = 340.dp, max = 440.dp)
                             .aspectRatio(0.95f)
-                    ) {
+                    }
+                    Box(modifier = heroModifier) {
                         if (thumbnail != null) {
                             AsyncImage(
                                 model = thumbnail.resize(1200, 1200),
@@ -1274,7 +1293,12 @@ fun ArtistScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = statusBarTop + 8.dp, bottom = 8.dp, start = 14.dp, end = 14.dp),
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    )
+                    .padding(vertical = 8.dp, horizontal = 14.dp),
             ) {
                 FresnelIconButton(
                     onClick = navController::navigateUp,
