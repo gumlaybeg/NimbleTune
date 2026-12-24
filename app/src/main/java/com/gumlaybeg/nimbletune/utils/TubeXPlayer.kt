@@ -63,6 +63,8 @@ object TubeXPlayer {
     private const val PREFS_NAME = "tubex_player_prefs"
     private const val PREF_PREMIUM_STATUS = "premium_status"
     private const val PREF_PREMIUM_COOKIE_HASH = "premium_cookie_hash"
+    private const val PREF_COOLING_AUDIO_CLIENTS = "cooling_audio_clients"
+    private const val PREF_COOLING_VIDEO_CLIENTS = "cooling_video_clients"
     private const val STREAM_CLIENT_FAILURE_TTL_MS = 5 * 60 * 1000L
     private const val DEFAULT_STREAM_TTL_SECONDS = 5 * 60
     private const val POTOKEN_WARMUP_VIDEO_ID = "jNQXAC9IVRw"
@@ -84,17 +86,77 @@ object TubeXPlayer {
     private val videoResolveLocks = ConcurrentHashMap<String, Mutex>()
     private val recentVideoResults = ConcurrentHashMap<String, RecentVideoResult>()
     private const val RECENT_VIDEO_RESULT_TTL_MS = 10_000L
-    private val CLIENT_UNPLAYABLE_REGEX = Regex("""->\s*([A-Z0-9_]+):\s*UNPLAYABLE""")
+    // match both unplayable and bot-check login_required so dead clients get benched immediately
+    private val CLIENT_REJECTED_REGEX = Regex("""->\s*([A-Z0-9_]+):\s*(?:UNPLAYABLE|LOGIN_REQUIRED)""")
 
     private data class RecentVideoResult(
         val data: TubeX.PlaybackData,
         val resolvedAtMs: Long,
     )
 
+    private fun parseCoolingPrefs(raw: String?, ttlMs: Long, nowMs: Long): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val result = LinkedHashMap<String, Long>()
+        raw.split(",").forEach { entry ->
+            val parts = entry.split(":")
+            if (parts.size != 2) return@forEach
+            val client = parts[0].trim().uppercase(java.util.Locale.ROOT)
+            val ts = parts[1].trim().toLongOrNull() ?: return@forEach
+            if (client.isNotEmpty() && client != "VISIONOS" && (nowMs - ts) in 0 until ttlMs) {
+                result[client] = ts
+            }
+        }
+        return result
+    }
+
+    private fun encodeCoolingPrefs(map: Map<String, Long>, ttlMs: Long, nowMs: Long): String =
+        map.entries
+            .filter { (client, ts) ->
+                client.isNotEmpty() && client != "VISIONOS" && (nowMs - ts) in 0 until ttlMs
+            }
+            .joinToString(",") { "${it.key}:${it.value}" }
+
+    private fun loadPersistedClientCooldowns(ctx: Context) {
+        val prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        parseCoolingPrefs(prefs.getString(PREF_COOLING_AUDIO_CLIENTS, null), AUDIO_CLIENT_COOLDOWN_MS, now)
+            .forEach { (client, ts) -> recentAudioClientRefusals.putIfAbsent(client, ts) }
+        parseCoolingPrefs(prefs.getString(PREF_COOLING_VIDEO_CLIENTS, null), VIDEO_CLIENT_COOLDOWN_MS, now)
+            .forEach { (client, ts) -> recentVideoClientRefusals.putIfAbsent(client, ts) }
+    }
+
+    private fun persistAudioCooldowns(nowMs: Long = System.currentTimeMillis()) {
+        val ctx = applicationContext ?: return
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(PREF_COOLING_AUDIO_CLIENTS, encodeCoolingPrefs(recentAudioClientRefusals, AUDIO_CLIENT_COOLDOWN_MS, nowMs))
+            .apply()
+    }
+
+    private fun persistVideoCooldowns(nowMs: Long = System.currentTimeMillis()) {
+        val ctx = applicationContext ?: return
+        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(PREF_COOLING_VIDEO_CLIENTS, encodeCoolingPrefs(recentVideoClientRefusals, VIDEO_CLIENT_COOLDOWN_MS, nowMs))
+            .apply()
+    }
+
     fun markAudioClientCooling(clientName: String, nowMs: Long = System.currentTimeMillis()) {
         val normalized = clientName.trim().uppercase(java.util.Locale.ROOT)
         if (normalized.isEmpty() || normalized == "VISIONOS") return
-        recentAudioClientRefusals[normalized] = nowMs
+        val prev = recentAudioClientRefusals.put(normalized, nowMs)
+        if (prev == null || (nowMs - prev) > 30_000L) {
+            persistAudioCooldowns(nowMs)
+        }
+    }
+
+    private fun markVideoClientCooling(clientName: String, nowMs: Long = System.currentTimeMillis()) {
+        val normalized = clientName.trim().uppercase(java.util.Locale.ROOT)
+        if (normalized.isEmpty() || normalized == "VISIONOS") return
+        val prev = recentVideoClientRefusals.put(normalized, nowMs)
+        if (prev == null || (nowMs - prev) > 30_000L) {
+            persistVideoCooldowns(nowMs)
+        }
     }
 
     private fun activeCoolingAudioClients(nowMs: Long = System.currentTimeMillis()): Set<String> {
@@ -107,7 +169,10 @@ object TubeXPlayer {
                 active += client
             }
         }
-        expired.forEach { recentAudioClientRefusals.remove(it) }
+        if (expired.isNotEmpty()) {
+            expired.forEach { recentAudioClientRefusals.remove(it) }
+            persistAudioCooldowns(nowMs)
+        }
         return active
     }
     private val urlHeadersCache: MutableMap<String, Map<String, String>> =
@@ -202,7 +267,12 @@ object TubeXPlayer {
 
     @Synchronized
     fun initialize(context: Context) {
-        if (applicationContext == null) applicationContext = context.applicationContext
+        if (applicationContext == null) {
+            val appCtx = context.applicationContext
+            applicationContext = appCtx
+            // reload benched clients so restarting the app doesn't immediately faceplant into the same 403s
+            loadPersistedClientCooldowns(appCtx)
+        }
     }
 
     private fun syncYouTubeContext() {
@@ -537,7 +607,7 @@ object TubeXPlayer {
                         "[$videoId] Video client ${data.streamClient} failed pre-flight probe (${probe.reason}); rotating client",
                     )
                     if (!data.streamClient.equals("VISIONOS", ignoreCase = true) && probe.reason.contains("403")) {
-                        recentVideoClientRefusals[data.streamClient] = System.currentTimeMillis()
+                        markVideoClientCooling(data.streamClient, System.currentTimeMillis())
                     }
                     markStreamClientFailed(videoId, data.streamClient)
                     if (attempt == 0) refreshAfterStreamRejection()
@@ -545,7 +615,9 @@ object TubeXPlayer {
                 }
                 YTPlayerUtils.VideoProbeResult.Ok,
                 YTPlayerUtils.VideoProbeResult.Inconclusive -> {
-                    recentVideoClientRefusals.remove(data.streamClient)
+                    if (recentVideoClientRefusals.remove(data.streamClient) != null) {
+                        persistVideoCooldowns()
+                    }
                     return Result.success(data)
                 }
             }
@@ -687,17 +759,29 @@ object TubeXPlayer {
                 DebugLogManager.logInfo(event.tag, message)
             }
             InnerTubeLogLevel.WARN -> {
+                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
+                    message.contains("Unable to resolve host", ignoreCase = true)
+                if (isOfflineDns) {
+                    Timber.tag(event.tag).d(message)
+                    return@InnerTubeLogger
+                }
                 Timber.tag(event.tag).w(message)
                 DebugLogManager.logWarn(event.tag, message)
-                CLIENT_UNPLAYABLE_REGEX.find(message)?.groupValues?.getOrNull(1)?.let { rejectedClient ->
+                CLIENT_REJECTED_REGEX.find(message)?.groupValues?.getOrNull(1)?.let { rejectedClient ->
                     if (!rejectedClient.equals("VISIONOS", ignoreCase = true)) {
                         val now = System.currentTimeMillis()
                         markAudioClientCooling(rejectedClient, now)
-                        recentVideoClientRefusals[rejectedClient] = now
+                        markVideoClientCooling(rejectedClient, now)
                     }
                 }
             }
             InnerTubeLogLevel.ERROR -> {
+                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
+                    message.contains("Unable to resolve host", ignoreCase = true)
+                if (isOfflineDns) {
+                    Timber.tag(event.tag).d(message)
+                    return@InnerTubeLogger
+                }
                 Timber.tag(event.tag).e(message)
                 DebugLogManager.logError(event.tag, message)
             }

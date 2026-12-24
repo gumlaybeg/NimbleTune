@@ -37,9 +37,9 @@ class PoTokenGenerator(context: Context) {
     private var webPoTokenGenerator: PoTokenWebView? = null
 
     private fun currentCooldownMs(): Long = when {
-        consecutiveFailures <= 1 -> 60_000L
-        consecutiveFailures == 2 -> 180_000L
-        else -> 300_000L
+        consecutiveFailures <= 1 -> 5 * 60_000L
+        consecutiveFailures == 2 -> 15 * 60_000L
+        else -> 30 * 60_000L
     }
 
     private fun isNetworkConnected(): Boolean {
@@ -91,11 +91,18 @@ class PoTokenGenerator(context: Context) {
             webViewBadImpl = true
             null
         } catch (e: Exception) {
-            consecutiveFailures++
-            val nextCooldownSec = currentCooldownMs() / 1000
-            Timber.tag(TAG).w("PO token generation unavailable (${e::class.simpleName ?: "unknown"}: ${e.message}); backing off ${nextCooldownSec}s")
-            lastFailureElapsedMs = SystemClock.elapsedRealtime()
-            clearGenerator()
+            val isOfflineDns = e.message?.contains("Unable to resolve host", ignoreCase = true) == true ||
+                e.message?.contains("UnknownHostException", ignoreCase = true) == true
+            if (isOfflineDns) {
+                Timber.tag(TAG).d("Skipping PO token while offline (${e::class.simpleName ?: "dns"})")
+                lastFailureElapsedMs = SystemClock.elapsedRealtime()
+            } else {
+                consecutiveFailures++
+                val nextCooldownSec = currentCooldownMs() / 1000
+                Timber.tag(TAG).w("PO token generation unavailable (${e::class.simpleName ?: "unknown"}: ${e.message}); backing off ${nextCooldownSec}s")
+                lastFailureElapsedMs = SystemClock.elapsedRealtime()
+                clearGenerator()
+            }
             null
         }
     }
@@ -120,9 +127,9 @@ class PoTokenGenerator(context: Context) {
     }
 
     private companion object {
-        // botguard inside a sleepy android webview takes forever, give it realistic headroom without looping forever
-        const val POTOKEN_TIMEOUT_MS = 26_000L
-        const val MIN_RETRY_BUDGET_MS = 12_000L
+        // sleepy vivo webview botguard can sit there forever, fail fast at 18s and back off hard
+        const val POTOKEN_TIMEOUT_MS = 18_000L
+        const val MIN_RETRY_BUDGET_MS = 10_000L
     }
 
     /**

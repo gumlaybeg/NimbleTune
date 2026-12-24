@@ -9,6 +9,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,15 +20,14 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -57,9 +58,11 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -76,18 +79,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import coil.compose.AsyncImage
 import com.gumlaybeg.nimbletune.LocalDatabase
 import com.gumlaybeg.nimbletune.LocalPlayerConnection
 import com.gumlaybeg.nimbletune.R
+import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyle
+import com.gumlaybeg.nimbletune.constants.LyricsAnimationStyleKey
+import com.gumlaybeg.nimbletune.constants.LyricsFont
+import com.gumlaybeg.nimbletune.constants.LyricsFontKey
 import com.gumlaybeg.nimbletune.db.entities.LyricsEntity
 import com.gumlaybeg.nimbletune.extensions.togglePlayPause
+import com.gumlaybeg.nimbletune.lyrics.LyricsUtils
 import com.gumlaybeg.nimbletune.models.MediaMetadata
+import com.gumlaybeg.nimbletune.ui.component.MetroLyricsLine
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelButton
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelEmphasis
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelGroupedSection
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelHairlineDivider
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelSegmentedControl
 import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
+import com.gumlaybeg.nimbletune.ui.screens.settings.LyricsPosition
+import com.gumlaybeg.nimbletune.utils.rememberEnumPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.Locale
@@ -97,6 +109,13 @@ private enum class TimingStudioMode {
     LINE,
     WORD,
     PREVIEW,
+}
+
+private enum class TimingPreviewStyle(val label: String, val animationStyle: LyricsAnimationStyle?) {
+    APPLE("Apple Music", LyricsAnimationStyle.APPLE),
+    METRO("MetroLyrics", LyricsAnimationStyle.METRO_LYRICS),
+    KARAOKE("Karaoke", LyricsAnimationStyle.KARAOKE),
+    RAW("Raw LRC", null),
 }
 
 @Immutable
@@ -126,8 +145,8 @@ private val LRC_TAG_STRIP = Regex("\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?]")
 private val ELRC_WORD_STRIP = Regex("<\\d{1,2}:\\d{2}(?:[.:]\\d{1,3})?>")
 private val EXISTING_LINE_TAG = Regex("^\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?](.*)$")
 private val EXISTING_WORD_TAG = Regex("<(\\d{1,2}):(\\d{2})(?:[.:](\\d{1,3}))?>([^<]*)")
-private val TRAILING_PARENS_BG = Regex("^(.*?)\\s+(\\([^()]{2,}\\))\\s*$")
-private val PURE_PARENS_BG = Regex("^\\([^()]+\\)$")
+private val TRAILING_PARENS_BG = Regex("^(.*?)\\s+(\\([^()]{1,}\\)|\\[[^\\[\\]]{1,}])[.,!?…]*\\s*$")
+private val PURE_PARENS_BG = Regex("^\\s*(?:\\([^()]+\\)|\\[[^\\[\\]]+])[.,!?…]*\\s*$")
 
 private fun parseMs(minStr: String, secStr: String, fracStr: String): Long {
     val min = minStr.toLongOrNull() ?: 0L
@@ -242,6 +261,7 @@ fun LyricsTimingDialog(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LyricsTimingScreen(
     mediaMetadata: MediaMetadata,
@@ -255,12 +275,24 @@ fun LyricsTimingScreen(
     val playerConnection = LocalPlayerConnection.current
     val colors = FresnelTheme.colors
 
+    val userAnimationStyle by rememberEnumPreference(LyricsAnimationStyleKey, defaultValue = LyricsAnimationStyle.APPLE)
+    val userLyricsFont by rememberEnumPreference(LyricsFontKey, defaultValue = LyricsFont.INTER)
+
     val isPlaying by (playerConnection?.isPlaying?.collectAsState() ?: remember { mutableStateOf(false) })
     val playerDuration by remember {
         mutableLongStateOf(playerConnection?.player?.duration?.takeIf { it > 0L } ?: (mediaMetadata.duration * 1000L).coerceAtLeast(1L))
     }
 
     var mode by remember { mutableStateOf(if (initialLyrics.isBlank()) TimingStudioMode.EDIT else TimingStudioMode.WORD) }
+    var previewStyle by remember(userAnimationStyle) {
+        mutableStateOf(
+            when (userAnimationStyle) {
+                LyricsAnimationStyle.METRO_LYRICS -> TimingPreviewStyle.METRO
+                LyricsAnimationStyle.KARAOKE -> TimingPreviewStyle.KARAOKE
+                else -> TimingPreviewStyle.APPLE
+            }
+        )
+    }
     var rawTextDraft by remember(initialLyrics) {
         mutableStateOf(
             initialLyrics.lines().joinToString("\n") { line ->
@@ -307,19 +339,34 @@ fun LyricsTimingScreen(
         }
     }
 
+    val previewListState = rememberLazyListState()
+
+    fun syncDraftFromLines() {
+        rawTextDraft = lines.joinToString("\n") { line ->
+            val prefix = if (line.isBackground) "{bg}" else ""
+            "$prefix${line.plainText}"
+        }
+    }
+
     fun applyDraftToLines() {
+        val existingByText = lines.groupBy { it.plainText }
         val parsed = rawTextDraft.lines()
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .map { text ->
                 val hasBg = text.contains("{bg}") || PURE_PARENS_BG.matches(text)
                 val cleanText = text.replace("{bg}", "").trim()
-                val existingMatch = lines.firstOrNull { it.plainText == cleanText }
+                val existingMatch = existingByText[cleanText]?.firstOrNull()
+                val tokens = cleanText.split(Regex("\\s+")).filter { it.isNotBlank() }
+                val words = if (existingMatch != null && existingMatch.words.map { it.text } == tokens) {
+                    // keep word timestamps intact when the user didn't actually touch the words
+                    existingMatch.words
+                } else {
+                    tokens.map { wordText -> TimingWord(text = wordText, startMs = null) }
+                }
                 TimingLine(
                     id = nextLineId++,
-                    words = cleanText.split(Regex("\\s+")).filter { it.isNotBlank() }.map { wordText ->
-                        TimingWord(text = wordText, startMs = null)
-                    },
+                    words = words,
                     lineStartMs = existingMatch?.lineStartMs,
                     isBackground = if (hasBg) true else existingMatch?.isBackground ?: false,
                 )
@@ -330,6 +377,96 @@ fun LyricsTimingScreen(
         activeLineIndex = activeLineIndex.coerceIn(0, (lines.size - 1).coerceAtLeast(0))
         activeWordIndex = 0
         stampHistory.clear()
+    }
+
+    fun autoTagBackgroundLines() {
+        var taggedCount = 0
+        if (mode == TimingStudioMode.EDIT) {
+            val out = mutableListOf<String>()
+            rawTextDraft.lines().forEach { rawLine ->
+                val t = rawLine.trim()
+                if (t.isEmpty()) {
+                    out += ""
+                    return@forEach
+                }
+                if (t.contains("{bg}")) {
+                    out += t
+                    return@forEach
+                }
+                if (PURE_PARENS_BG.matches(t)) {
+                    out += "{bg}$t"
+                    taggedCount++
+                    return@forEach
+                }
+                val trailingMatch = TRAILING_PARENS_BG.find(t)
+                if (trailingMatch != null) {
+                    val leadText = trailingMatch.groupValues[1].trim()
+                    val bgText = trailingMatch.groupValues[2].trim()
+                    if (leadText.isNotEmpty() && bgText.isNotEmpty()) {
+                        out += leadText
+                        out += "{bg}$bgText"
+                        taggedCount++
+                        return@forEach
+                    }
+                }
+                out += t
+            }
+            rawTextDraft = out.joinToString("\n")
+            applyDraftToLines()
+        } else {
+            val rebuilt = mutableListOf<TimingLine>()
+            lines.forEach { line ->
+                if (line.isBackground) {
+                    rebuilt += line
+                    return@forEach
+                }
+                val plain = line.plainText
+                if (PURE_PARENS_BG.matches(plain)) {
+                    rebuilt += line.copy(isBackground = true)
+                    taggedCount++
+                    return@forEach
+                }
+                val trailingMatch = TRAILING_PARENS_BG.find(plain)
+                if (trailingMatch != null) {
+                    val leadText = trailingMatch.groupValues[1].trim()
+                    val bgText = trailingMatch.groupValues[2].trim()
+                    val leadTokens = leadText.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    val bgTokens = bgText.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    if (leadTokens.isNotEmpty() && bgTokens.isNotEmpty()) {
+                        val leadWords = leadTokens.mapIndexed { i, tok ->
+                            line.words.getOrNull(i)?.takeIf { it.text == tok } ?: TimingWord(tok)
+                        }
+                        val bgWords = bgTokens.mapIndexed { i, tok ->
+                            line.words.getOrNull(leadTokens.size + i)?.takeIf { it.text == tok } ?: TimingWord(tok)
+                        }
+                        rebuilt += line.copy(words = leadWords, isBackground = false)
+                        rebuilt += TimingLine(
+                            id = nextLineId++,
+                            words = bgWords,
+                            lineStartMs = bgWords.firstNotNullOfOrNull { it.startMs },
+                            isBackground = true,
+                        )
+                        taggedCount++
+                        return@forEach
+                    }
+                }
+                rebuilt += line
+            }
+            if (taggedCount > 0) {
+                lines.clear()
+                lines.addAll(rebuilt)
+                activeLineIndex = activeLineIndex.coerceIn(0, (lines.size - 1).coerceAtLeast(0))
+                activeWordIndex = 0
+                syncDraftFromLines()
+            }
+        }
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        val msg = if (taggedCount > 0) {
+            "Tagged $taggedCount background ${if (taggedCount == 1) "line" else "lines"}"
+        } else {
+            "No background vocals found"
+        }
+        Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
     }
 
     fun stampNextLine() {
@@ -415,18 +552,23 @@ fun LyricsTimingScreen(
         val leadText = match.groupValues[1].trim()
         val bgText = match.groupValues[2].trim()
         if (leadText.isBlank() || bgText.isBlank()) return
-        val leadWords = leadText.split(Regex("\\s+")).filter { it.isNotBlank() }.map { TimingWord(it) }
-        val bgWords = bgText.split(Regex("\\s+")).filter { it.isNotBlank() }.map { TimingWord(it) }
+        val leadWords = leadText.split(Regex("\\s+")).filter { it.isNotBlank() }.mapIndexed { i, tok ->
+            line.words.getOrNull(i)?.takeIf { it.text == tok } ?: TimingWord(tok)
+        }
+        val bgWords = bgText.split(Regex("\\s+")).filter { it.isNotBlank() }.mapIndexed { i, tok ->
+            line.words.getOrNull(leadWords.size + i)?.takeIf { it.text == tok } ?: TimingWord(tok)
+        }
         lines[index] = line.copy(words = leadWords, isBackground = false)
         lines.add(
             index + 1,
             TimingLine(
                 id = nextLineId++,
                 words = bgWords,
-                lineStartMs = null,
+                lineStartMs = bgWords.firstNotNullOfOrNull { it.startMs },
                 isBackground = true,
             )
         )
+        syncDraftFromLines()
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
@@ -454,6 +596,30 @@ fun LyricsTimingScreen(
     val formattedPreview = remember(mode, lines.toList()) {
         if (mode == TimingStudioMode.PREVIEW) formatLinesToEnhancedLrc(lines) else ""
     }
+    val parsedPreviewEntries = remember(formattedPreview) {
+        if (formattedPreview.isNotBlank()) LyricsUtils.parseLyrics(formattedPreview) else emptyList()
+    }
+    val previewCurrentIdx = remember(parsedPreviewEntries, positionMs) {
+        if (parsedPreviewEntries.isNotEmpty()) {
+            LyricsUtils.findCurrentLineIndex(parsedPreviewEntries, positionMs)
+        } else -1
+    }
+    val previewActiveIndices = remember(parsedPreviewEntries, positionMs) {
+        if (parsedPreviewEntries.isNotEmpty()) {
+            LyricsUtils.findActiveLineIndices(parsedPreviewEntries, positionMs)
+        } else emptySet()
+    }
+
+    LaunchedEffect(mode, previewCurrentIdx) {
+        if (mode == TimingStudioMode.PREVIEW && previewCurrentIdx >= 0 && previewStyle != TimingPreviewStyle.RAW) {
+            previewListState.animateScrollToItem((previewCurrentIdx - 1).coerceAtLeast(0))
+        }
+    }
+
+    val totalLinesCount = lines.size
+    val timedLinesCount = lines.count { it.lineStartMs != null || it.words.any { w -> w.startMs != null } }
+    val totalWordsCount = lines.sumOf { it.words.size }
+    val timedWordsCount = lines.sumOf { l -> l.words.count { it.startMs != null } }
 
     val segmentItems = remember {
         listOf(
@@ -497,28 +663,44 @@ fun LyricsTimingScreen(
                     )
                 }
 
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 12.dp)
+                        .padding(horizontal = 10.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.lyrics_timing_title),
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = colors.content,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = mediaMetadata.title,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                        color = colors.secondaryContent,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (!mediaMetadata.thumbnailUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = mediaMetadata.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(0.5.dp, colors.separator, RoundedCornerShape(8.dp))
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.lyrics_timing_title),
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontSize = 15.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = (-0.2).sp,
+                            ),
+                            color = colors.content,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = mediaMetadata.title,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                            color = colors.secondaryContent,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
 
                 FresnelButton(
@@ -548,6 +730,8 @@ fun LyricsTimingScreen(
                 onSelected = { newMode ->
                     if (mode == TimingStudioMode.EDIT && newMode != TimingStudioMode.EDIT) {
                         applyDraftToLines()
+                    } else if (newMode == TimingStudioMode.EDIT && mode != TimingStudioMode.EDIT) {
+                        syncDraftFromLines()
                     }
                     mode = newMode
                 },
@@ -556,6 +740,69 @@ fun LyricsTimingScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
             )
+
+            // Quick utility bar across Edit / Line / Word modes
+            if (mode != TimingStudioMode.PREVIEW) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                ) {
+                    CompactStudioChip(
+                        label = stringResource(R.string.lyrics_timing_auto_bg),
+                        iconRes = R.drawable.solar_magic_wand,
+                        onClick = ::autoTagBackgroundLines,
+                    )
+                    CompactStudioChip(
+                        label = stringResource(R.string.lyrics_timing_clear_times),
+                        iconRes = R.drawable.solar_refresh,
+                        onClick = {
+                            for (i in lines.indices) {
+                                val l = lines[i]
+                                lines[i] = l.copy(
+                                    lineStartMs = null,
+                                    words = l.words.map { it.copy(startMs = null) }
+                                )
+                            }
+                            activeLineIndex = 0
+                            activeWordIndex = 0
+                            stampHistory.clear()
+                            Toast.makeText(context, "Cleared timestamps", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                    Spacer(Modifier.weight(1f))
+                    if (totalLinesCount > 0) {
+                        val badgeText = if (mode == TimingStudioMode.WORD) {
+                            "$timedWordsCount/$totalWordsCount"
+                        } else {
+                            "$timedLinesCount/$totalLinesCount"
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(colors.content.copy(alpha = 0.06f))
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = badgeText,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontFeatureSettings = "tnum",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                ),
+                                color = if (
+                                    (mode == TimingStudioMode.WORD && timedWordsCount == totalWordsCount && totalWordsCount > 0) ||
+                                    (mode != TimingStudioMode.WORD && timedLinesCount == totalLinesCount)
+                                ) colors.accent else colors.secondaryContent,
+                            )
+                        }
+                    }
+                }
+            }
 
             Spacer(Modifier.height(10.dp))
 
@@ -573,48 +820,13 @@ fun LyricsTimingScreen(
                                 .padding(horizontal = 16.dp)
                                 .verticalScroll(rememberScrollState())
                         ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                CompactStudioChip(
-                                    label = stringResource(R.string.lyrics_timing_auto_bg),
-                                    iconRes = R.drawable.solar_layers,
-                                    onClick = {
-                                        rawTextDraft = rawTextDraft.lines().joinToString("\n") { l ->
-                                            val t = l.trim()
-                                            if (PURE_PARENS_BG.matches(t) && !t.startsWith("{bg}")) "{bg}$t" else t
-                                        }
-                                        applyDraftToLines()
-                                    }
-                                )
-                                CompactStudioChip(
-                                    label = stringResource(R.string.lyrics_timing_clear_times),
-                                    iconRes = R.drawable.solar_refresh,
-                                    onClick = {
-                                        for (i in lines.indices) {
-                                            val l = lines[i]
-                                            lines[i] = l.copy(
-                                                lineStartMs = null,
-                                                words = l.words.map { it.copy(startMs = null) }
-                                            )
-                                        }
-                                        activeLineIndex = 0
-                                        activeWordIndex = 0
-                                        stampHistory.clear()
-                                    }
-                                )
-                            }
-
-                            Spacer(Modifier.height(10.dp))
-
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(18.dp))
                                     .background(colors.elevatedBackground)
-                                    .border(0.5.dp, colors.separator, RoundedCornerShape(16.dp))
-                                    .padding(14.dp)
+                                    .border(0.5.dp, colors.separator, RoundedCornerShape(18.dp))
+                                    .padding(16.dp)
                             ) {
                                 if (rawTextDraft.isEmpty()) {
                                     Text(
@@ -628,13 +840,13 @@ fun LyricsTimingScreen(
                                     onValueChange = { rawTextDraft = it },
                                     textStyle = TextStyle(
                                         color = colors.content,
-                                        fontSize = 15.sp,
-                                        lineHeight = 23.sp,
+                                        fontSize = 15.5.sp,
+                                        lineHeight = 25.sp,
                                     ),
                                     cursorBrush = SolidColor(colors.accent),
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(420.dp)
+                                        .heightIn(min = 380.dp)
                                 )
                             }
                             Spacer(Modifier.height(16.dp))
@@ -759,22 +971,29 @@ fun LyricsTimingScreen(
                                         Spacer(Modifier.height(6.dp))
 
                                         if (mode == TimingStudioMode.WORD) {
-                                            LazyRow(
+                                            // wrap every word cleanly instead of making people scroll sideways like animals
+                                            FlowRow(
                                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp),
                                                 modifier = Modifier.fillMaxWidth()
                                             ) {
-                                                itemsIndexed(line.words) { wIdx, word ->
+                                                line.words.forEachIndexed { wIdx, word ->
                                                     val isTargetWord = isActive && wIdx == activeWordIndex
                                                     val isTimed = word.startMs != null
                                                     Box(
                                                         modifier = Modifier
-                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .clip(RoundedCornerShape(10.dp))
                                                             .background(
                                                                 when {
                                                                     isTargetWord -> colors.accent
-                                                                    isTimed -> colors.accent.copy(alpha = 0.16f)
+                                                                    isTimed -> colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
                                                                     else -> colors.content.copy(alpha = 0.06f)
                                                                 }
+                                                            )
+                                                            .border(
+                                                                width = if (isTargetWord) 1.dp else 0.dp,
+                                                                color = if (isTargetWord) colors.accent else Color.Transparent,
+                                                                shape = RoundedCornerShape(10.dp),
                                                             )
                                                             .clickable {
                                                                 activeLineIndex = idx
@@ -784,7 +1003,7 @@ fun LyricsTimingScreen(
                                                                     positionMs = ts
                                                                 }
                                                             }
-                                                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                                                            .padding(horizontal = 10.dp, vertical = 6.dp)
                                                     ) {
                                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                                             Text(
@@ -803,6 +1022,7 @@ fun LyricsTimingScreen(
                                                                     text = formatTimestampMs(word.startMs!!),
                                                                     fontSize = 9.sp,
                                                                     fontFamily = FontFamily.Monospace,
+                                                                    fontFeatureSettings = "tnum",
                                                                     color = if (isTargetWord) Color.White.copy(alpha = 0.85f) else colors.secondaryContent,
                                                                 )
                                                             }
@@ -832,32 +1052,172 @@ fun LyricsTimingScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .padding(horizontal = 16.dp)
-                                .verticalScroll(rememberScrollState())
                         ) {
-                            CompactStudioChip(
-                                label = stringResource(R.string.lyrics_timing_copy),
-                                iconRes = R.drawable.solar_copy,
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(formattedPreview))
-                                    Toast.makeText(context, context.getString(R.string.lyrics_timing_copied), Toast.LENGTH_SHORT).show()
+                            // Preview style switcher + copy button
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                TimingPreviewStyle.entries.forEach { style ->
+                                    val isSelected = previewStyle == style
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (isSelected) colors.accent
+                                                else colors.elevatedBackground
+                                            )
+                                            .border(
+                                                width = 0.5.dp,
+                                                color = if (isSelected) colors.accent else colors.separator,
+                                                shape = CircleShape,
+                                            )
+                                            .clickable { previewStyle = style }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = style.label,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) Color.White else colors.content,
+                                        )
+                                    }
                                 }
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            FresnelGroupedSection {
-                                Text(
-                                    text = formattedPreview.ifBlank { stringResource(R.string.lyrics_timing_empty) },
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = 12.sp,
-                                        lineHeight = 18.sp,
-                                    ),
-                                    color = colors.content,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp)
+                                CompactStudioChip(
+                                    label = stringResource(R.string.lyrics_timing_copy),
+                                    iconRes = R.drawable.solar_copy,
+                                    onClick = {
+                                        clipboard.setText(AnnotatedString(formattedPreview))
+                                        Toast.makeText(context, context.getString(R.string.lyrics_timing_copied), Toast.LENGTH_SHORT).show()
+                                    }
                                 )
                             }
-                            Spacer(Modifier.height(16.dp))
+
+                            Spacer(Modifier.height(10.dp))
+
+                            if (previewStyle == TimingPreviewStyle.RAW) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .verticalScroll(rememberScrollState())
+                                ) {
+                                    FresnelGroupedSection {
+                                        Text(
+                                            text = formattedPreview.ifBlank { stringResource(R.string.lyrics_timing_empty) },
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = 12.sp,
+                                                lineHeight = 19.sp,
+                                            ),
+                                            color = colors.content,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(14.dp)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(16.dp))
+                                }
+                            } else {
+                                // live synced stage mimicking the real player surface
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .padding(bottom = 12.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(Color(0xFF141418))
+                                ) {
+                                    if (!mediaMetadata.thumbnailUrl.isNullOrBlank()) {
+                                        AsyncImage(
+                                            model = mediaMetadata.thumbnailUrl,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            alpha = 0.28f,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(
+                                                Brush.verticalGradient(
+                                                    colors = listOf(
+                                                        Color(0xB80E0E12),
+                                                        Color(0x9E0E0E12),
+                                                        Color(0xD80E0E12),
+                                                    )
+                                                )
+                                            )
+                                    )
+
+                                    if (parsedPreviewEntries.isEmpty()) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(24.dp)
+                                        ) {
+                                            Text(
+                                                text = if (lines.isEmpty()) {
+                                                    stringResource(R.string.lyrics_timing_empty)
+                                                } else {
+                                                    "Stamp a line or word first to see the live ${previewStyle.label} preview."
+                                                },
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = Color.White.copy(alpha = 0.72f),
+                                            )
+                                        }
+                                    } else {
+                                        val selectedAnim = previewStyle.animationStyle ?: LyricsAnimationStyle.APPLE
+                                        LazyColumn(
+                                            state = previewListState,
+                                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 28.dp),
+                                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                                            modifier = Modifier.fillMaxSize()
+                                        ) {
+                                            itemsIndexed(
+                                                items = parsedPreviewEntries,
+                                                key = { index, item -> "${item.time}_$index" }
+                                            ) { idx, entry ->
+                                                val nextEntryTime = parsedPreviewEntries.getOrNull(idx + 1)?.time
+                                                val isActive = idx in previewActiveIndices || idx == previewCurrentIdx
+                                                val distance = kotlin.math.abs(idx - previewCurrentIdx.coerceAtLeast(0))
+                                                MetroLyricsLine(
+                                                    entry = entry,
+                                                    nextEntryTime = nextEntryTime,
+                                                    playbackPositionProvider = { positionMs },
+                                                    isSynced = true,
+                                                    isActive = isActive,
+                                                    distanceFromCurrent = distance,
+                                                    lyricsTextPosition = LyricsPosition.LEFT,
+                                                    textColor = Color.White,
+                                                    showRomanized = false,
+                                                    showTranslated = false,
+                                                    onClick = {
+                                                        playerConnection?.player?.seekTo(entry.time)
+                                                        positionMs = entry.time
+                                                    },
+                                                    onLongClick = {},
+                                                    isSelected = false,
+                                                    isSelectionModeActive = false,
+                                                    isAutoScrollActive = true,
+                                                    expressiveAccent = Color.White,
+                                                    bgVisible = true,
+                                                    isLightBackground = false,
+                                                    lyricsTextSize = 23f,
+                                                    lyricsLineSpacing = 1.25f,
+                                                    compactMode = false,
+                                                    lyricsFont = userLyricsFont,
+                                                    animationStyle = selectedAnim,
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

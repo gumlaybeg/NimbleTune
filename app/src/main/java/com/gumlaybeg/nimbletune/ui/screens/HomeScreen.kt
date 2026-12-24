@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -760,17 +761,18 @@ fun HomeScreen(
                 item(key = "home_app_name") {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium.copy(
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp,
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontSize = 34.sp,
+                            lineHeight = 38.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = (-0.8).sp,
                         ),
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = FresnelTheme.colors.content,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)
                             .testTag("home_app_title"),
                     )
                 }
@@ -783,7 +785,8 @@ fun HomeScreen(
                         currentValue = selectedChip,
                         onValueUpdate = {
                             viewModel.toggleChip(it)
-                        }
+                        },
+                        modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
                     )
                 }
 
@@ -811,64 +814,81 @@ fun HomeScreen(
 
                 item(key = "trending_shortcut_card") {
                     val colors = FresnelTheme.colors
-                    val trendingShape = RoundedCornerShape(18.dp)
-                    Card(
-                        onClick = { navController.navigate("trending") },
-                        shape = trendingShape,
-                        colors = CardDefaults.cardColors(
-                            containerColor = colors.elevatedBackground,
-                        ),
+                    // ditch the clunky boxed card, apple music uses clean hairline editorial rows
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
                             .animateItem()
-                            .border(
-                                width = 0.5.dp,
-                                color = colors.separator.copy(alpha = if (colors.isDark) 0.45f else 0.55f),
-                                shape = trendingShape,
-                            )
-                            .testTag("home_trending_card"),
                     ) {
+                        FresnelHairlineDivider(
+                            insetStart = 16.dp,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .clickable { navController.navigate("trending") }
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("home_trending_card"),
                         ) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = colors.accent.copy(alpha = if (colors.isDark) 0.22f else 0.12f),
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.solar_trending_up),
-                                        contentDescription = stringResource(R.string.trending),
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(22.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors = listOf(
+                                                Color(0xFFFA586A),
+                                                Color(0xFFFA243C),
+                                            )
+                                        )
                                     )
-                                }
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.solar_trending_up),
+                                    contentDescription = stringResource(R.string.trending),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp)
+                                )
                             }
                             Spacer(Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.trending),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.25).sp,
+                                    ),
                                     color = colors.content,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
                                     text = stringResource(R.string.trending_apple_music_subtitle),
-                                    style = MaterialTheme.typography.bodySmall,
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        fontSize = 13.sp,
+                                        letterSpacing = (-0.1).sp,
+                                    ),
                                     color = colors.secondaryContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                             Icon(
                                 painter = painterResource(R.drawable.solar_chevron_right),
                                 contentDescription = stringResource(R.string.trending),
                                 tint = colors.tertiaryContent,
+                                modifier = Modifier.size(16.dp),
                             )
                         }
+                        FresnelHairlineDivider(
+                            insetStart = 16.dp,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
+                        Spacer(Modifier.height(6.dp))
                     }
                 }
 
