@@ -1,12 +1,15 @@
 plugins {
     id("com.android.library")
-    kotlin("android")
     alias(libs.plugins.kotlin.serialization)
 }
 
 android {
     namespace = "com.music.innertube"
-    compileSdk = 35
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 1
+        }
+    }
 
     defaultConfig {
         minSdk = 26
