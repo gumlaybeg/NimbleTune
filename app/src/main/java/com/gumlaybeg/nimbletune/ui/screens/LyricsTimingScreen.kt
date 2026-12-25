@@ -1020,9 +1020,11 @@ fun LyricsTimingScreen(
                                                             if (isTimed) {
                                                                 Text(
                                                                     text = formatTimestampMs(word.startMs!!),
-                                                                    fontSize = 9.sp,
-                                                                    fontFamily = FontFamily.Monospace,
-                                                                    fontFeatureSettings = "tnum",
+                                                                    style = TextStyle(
+                                                                        fontSize = 9.sp,
+                                                                        fontFamily = FontFamily.Monospace,
+                                                                        fontFeatureSettings = "tnum",
+                                                                    ),
                                                                     color = if (isTargetWord) Color.White.copy(alpha = 0.85f) else colors.secondaryContent,
                                                                 )
                                                             }
