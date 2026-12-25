@@ -7,7 +7,7 @@ package com.gumlaybeg.nimbletune.utils
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.vivimusic.tubex.extraction.AudioQuality as TubeXAudioQuality
+import com.metrolist.innertubex.extraction.AudioQuality as TubeXAudioQuality
 
 /**
  * Lightweight network tier helper that tunes startup buffer, next-track audio prefetch,

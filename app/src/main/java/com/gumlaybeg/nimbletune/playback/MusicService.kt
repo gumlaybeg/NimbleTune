@@ -1626,7 +1626,7 @@ class MusicService : MediaLibraryService(),
                     msg?.contains("corrupt", ignoreCase = true) == true) {
                     isCacheException = true
                 }
-                if (currentCause is com.vivimusic.tubex.extraction.StreamResolveException ||
+                if (currentCause is com.metrolist.innertubex.extraction.StreamResolveException ||
                     msg?.contains("UNPLAYABLE", ignoreCase = true) == true ||
                     msg?.contains("The page needs to be reloaded", ignoreCase = true) == true ||
                     msg?.contains("LOGIN_REQUIRED", ignoreCase = true) == true ||

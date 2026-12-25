@@ -167,7 +167,7 @@ dependencies {
     implementation(projects.innertube)
     implementation(projects.kugou)
     implementation(projects.lrclib)
-    implementation(libs.tubex)
+    implementation(libs.innertubex)
 
     coreLibraryDesugaring(libs.desugaring)
 

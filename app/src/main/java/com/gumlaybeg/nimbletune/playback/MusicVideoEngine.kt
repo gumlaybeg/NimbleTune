@@ -659,7 +659,7 @@ object MusicVideoEngine {
             onQualityLabelChanged?.invoke(videoId, stream.label)
             DebugLogManager.logInfo(
                 TAG,
-                "[$videoId] Starting dual-player video (${stream.label}, mime=${stream.mimeType}) via tubex/${stream.clientName}",
+                "[$videoId] Starting dual-player video (${stream.label}, mime=${stream.mimeType}) via innertubex/${stream.clientName}",
             )
 
             val audio = controller

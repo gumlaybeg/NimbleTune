@@ -305,7 +305,7 @@ object YTPlayerUtils {
         "TVHTML5" -> TVHTML5
         "TVHTML5_SIMPLY" -> TVHTML5_SIMPLY
         "TVHTML5_SIMPLY_EMBEDDED_PLAYER" -> TVHTML5_SIMPLY_EMBEDDED_PLAYER
-        else -> MAIN_CLIENT.copy(clientName = name, friendlyName = "$name (tubex)")
+        else -> MAIN_CLIENT.copy(clientName = name, friendlyName = "$name (InnerTubeX)")
     }
 
     fun headersForStreamUrl(streamUrl: String): Map<String, String> {
@@ -634,7 +634,7 @@ object YTPlayerUtils {
         fallbackTitle: String? = null,
         fallbackAuthor: String? = null,
     ): Result<PlaybackData> = runCatching {
-        Log.d(TAG, "Playback info requested: $videoId (tubex)")
+        Log.d(TAG, "Playback info requested: $videoId (innertubex)")
 
         val cachedFallbackId = resolvedFallbackIds[videoId]?.takeIf { isLikelyYouTubeVideoId(it) }
         val effectiveVideoId = cachedFallbackId ?: videoId
@@ -719,7 +719,7 @@ object YTPlayerUtils {
                 audioUrlOrigin[tubexData.streamUrl] = videoId to tubexData.streamClient
                 DebugLogManager.logInfo(
                     TAG,
-                    "[$videoId] Resolved verified audio (${tubexData.format.mimeType.substringBefore(';')}, itag=${tubexData.format.itag}) via tubex/${tubexData.streamClient} (attempt ${attempt + 1})"
+                    "[$videoId] Resolved verified audio (${tubexData.format.mimeType.substringBefore(';')}, itag=${tubexData.format.itag}) via innertubex/${tubexData.streamClient} (attempt ${attempt + 1})"
                 )
                 return@runCatching PlaybackData(
                     audioConfig = tubexData.audioConfig,
@@ -738,7 +738,7 @@ object YTPlayerUtils {
 
             DebugLogManager.logWarn(
                 TAG,
-                "[$videoId] Probe $verdict for tubex/${tubexData.streamClient} (attempt ${attempt + 1}/$MAX_AUDIO_PROBE_ATTEMPTS)"
+                "[$videoId] Probe $verdict for innertubex/${tubexData.streamClient} (attempt ${attempt + 1}/$MAX_AUDIO_PROBE_ATTEMPTS)"
             )
             if (verdict == AudioProbeVerdict.UNREACHABLE && unreachableFallback == null) {
                 unreachableFallback = tubexData
@@ -763,7 +763,7 @@ object YTPlayerUtils {
             audioUrlOrigin[tubexData.streamUrl] = videoId to tubexData.streamClient
             DebugLogManager.logWarn(
                 TAG,
-                "[$videoId] Falling back to unverified tubex/${tubexData.streamClient} stream after probe timeout"
+                "[$videoId] Falling back to unverified innertubex/${tubexData.streamClient} stream after probe timeout"
             )
             return@runCatching PlaybackData(
                 audioConfig = tubexData.audioConfig,
@@ -782,7 +782,7 @@ object YTPlayerUtils {
 
         DebugLogManager.logWarn(
             TAG,
-            "[$videoId] tubex audio extraction failed (${tubexError?.message ?: "all probed clients refused"})"
+            "[$videoId] innertubex audio extraction failed (${tubexError?.message ?: "all probed clients refused"})"
         )
 
         if (allowFallback && !isFallbackSearchRecentlyFailed(videoId)) {
@@ -794,7 +794,7 @@ object YTPlayerUtils {
 
             if (!queryTitle.isNullOrBlank()) {
                 val searchQuery = if (!queryAuthor.isNullOrBlank()) "$queryTitle $queryAuthor" else queryTitle
-                DebugLogManager.logInfo(TAG, "[$videoId] Unplayable track, attempting fallback search via tubex: $searchQuery")
+                DebugLogManager.logInfo(TAG, "[$videoId] Unplayable track, attempting fallback search via innertubex: $searchQuery")
                 val songHits = runCatching {
                     YouTube.search(query = searchQuery, filter = YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items
                 }.getOrNull().orEmpty()
@@ -826,7 +826,7 @@ object YTPlayerUtils {
                     if (fallbackData != null) {
                         resolvedFallbackIds[videoId] = fallbackVideoId
                         failedFallbackSearches.remove(videoId)
-                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved verified playable fallback via tubex: $fallbackVideoId")
+                        DebugLogManager.logInfo(TAG, "[$videoId] Resolved verified playable fallback via innertubex: $fallbackVideoId")
                         return@runCatching fallbackData.copy(
                             fallbackReason = "Verified fallback ($videoId -> $fallbackVideoId)"
                         )
@@ -838,7 +838,7 @@ object YTPlayerUtils {
             }
         }
 
-        throw tubexError ?: Exception("tubex returned no playable audio stream for $videoId")
+        throw tubexError ?: Exception("innertubex returned no playable audio stream for $videoId")
     }
 
     suspend fun videoStreamForPlayback(
@@ -855,7 +855,7 @@ object YTPlayerUtils {
         ).getOrElse { err ->
             DebugLogManager.logWarn(
                 TAG,
-                "[$videoId] tubex video resolution failed (${err.message})"
+                "[$videoId] innertubex video resolution failed (${err.message})"
             )
             throw err
         }
@@ -893,7 +893,7 @@ object YTPlayerUtils {
         lastResolvedVideoClient[videoId] = data.streamClient
         DebugLogManager.logInfo(
             TAG,
-            "[$videoId] Resolved ${mappedFormat.height}p video (${mappedFormat.mimeType.substringBefore(';')}, itag=${mappedFormat.itag}, max=${maxHeight}p) via tubex/${data.streamClient}",
+            "[$videoId] Resolved ${mappedFormat.height}p video (${mappedFormat.mimeType.substringBefore(';')}, itag=${mappedFormat.itag}, max=${maxHeight}p) via innertubex/${data.streamClient}",
         )
         VideoStreamData(
             format = mappedFormat,

@@ -168,7 +168,7 @@ fun NerdStatsDialog(
             }
         }
         playbackClientInfo?.isCached == true -> cachedLabel
-        else -> "Auto (tubex)"
+        else -> "Auto (InnerTubeX)"
     }
 
     val mime = currentFormat?.mimeType

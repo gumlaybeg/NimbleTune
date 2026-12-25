@@ -15,26 +15,25 @@ import com.music.innertube.models.IpVersion
 import com.music.innertube.models.Thumbnail
 import com.music.innertube.models.Thumbnails
 import com.music.innertube.models.response.PlayerResponse
-import com.vivimusic.tubex.InnerTube
-import com.vivimusic.tubex.InnerTubeLogEvent
-import com.vivimusic.tubex.InnerTubeLogLevel
-import com.vivimusic.tubex.InnerTubeLogger
-import com.vivimusic.tubex.TubeX
-import com.vivimusic.tubex.cipher.PlayerConfigRepository
-import com.vivimusic.tubex.cipher.RemotePlayerConfigStore
-import com.vivimusic.tubex.cipher.YouTubeCipherService
-import com.vivimusic.tubex.extraction.AudioQuality as TubeXAudioQuality
-import com.vivimusic.tubex.extraction.ContentHints
-import com.vivimusic.tubex.extraction.ExtractedStream
-import com.vivimusic.tubex.extraction.InnerTubeExtractor
-import com.vivimusic.tubex.extraction.PoTokenResult
-import com.vivimusic.tubex.extraction.StreamResolveException
-import com.vivimusic.tubex.extraction.TokenProvider
-import com.vivimusic.tubex.extraction.TokenProviderCapabilities
-import com.vivimusic.tubex.extraction.YtConfigParserImpl
-import com.vivimusic.tubex.extraction.generateClientPlaybackNonce
-import com.vivimusic.tubex.extraction.strategy.PoTokenProviderKind
-import com.vivimusic.tubex.models.YouTubeLocale
+import com.metrolist.innertubex.InnerTube
+import com.metrolist.innertubex.InnerTubeLogEvent
+import com.metrolist.innertubex.InnerTubeLogLevel
+import com.metrolist.innertubex.InnerTubeLogger
+import com.metrolist.innertubex.cipher.PlayerConfigRepository
+import com.metrolist.innertubex.cipher.RemotePlayerConfigStore
+import com.metrolist.innertubex.cipher.YouTubeCipherService
+import com.metrolist.innertubex.extraction.AudioQuality as TubeXAudioQuality
+import com.metrolist.innertubex.extraction.ContentHints
+import com.metrolist.innertubex.extraction.ExtractedStream
+import com.metrolist.innertubex.extraction.InnerTubeExtractor
+import com.metrolist.innertubex.extraction.PoTokenResult
+import com.metrolist.innertubex.extraction.StreamResolveException
+import com.metrolist.innertubex.extraction.TokenProvider
+import com.metrolist.innertubex.extraction.TokenProviderCapabilities
+import com.metrolist.innertubex.extraction.YtConfigParserImpl
+import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
+import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
+import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.plugins.HttpTimeout
@@ -57,7 +56,7 @@ import java.net.SocketAddress
 import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 
-/** Stream extraction entry point backed by the tubex library. */
+/** Stream extraction entry point backed by InnerTubeX. */
 object TubeXPlayer {
     private const val TAG = "TubeXPlayer"
     private const val PREFS_NAME = "tubex_player_prefs"
@@ -89,10 +88,18 @@ object TubeXPlayer {
     // match both unplayable and bot-check login_required so dead clients get benched immediately
     private val CLIENT_REJECTED_REGEX = Regex("""->\s*([A-Z0-9_]+):\s*(?:UNPLAYABLE|LOGIN_REQUIRED)""")
 
+    private val clientProfilesByVideo = ConcurrentHashMap<String, String>()
+
     private data class RecentVideoResult(
-        val data: TubeX.PlaybackData,
+        val data: PlaybackData,
         val resolvedAtMs: Long,
     )
+
+    private fun recordStreamProfile(videoId: String, clientName: String, profileId: String) {
+        if (clientName.isNotBlank() && profileId.isNotBlank()) {
+            clientProfilesByVideo["$videoId:$clientName"] = profileId
+        }
+    }
 
     private fun parseCoolingPrefs(raw: String?, ttlMs: Long, nowMs: Long): Map<String, Long> {
         if (raw.isNullOrBlank()) return emptyMap()
@@ -263,7 +270,48 @@ object TubeXPlayer {
         }
     }
 
-    val innerTube = InnerTube(httpClient)
+    private val logger = InnerTubeLogger { event ->
+        val details = event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
+        val message = event.message + details.takeUnless { event.details.isEmpty() }.orEmpty()
+        when (event.level) {
+            InnerTubeLogLevel.DEBUG -> {
+                Timber.tag(event.tag).d(message)
+            }
+            InnerTubeLogLevel.INFO -> {
+                Timber.tag(event.tag).i(message)
+                DebugLogManager.logInfo(event.tag, message)
+            }
+            InnerTubeLogLevel.WARN -> {
+                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
+                    message.contains("Unable to resolve host", ignoreCase = true)
+                if (isOfflineDns) {
+                    Timber.tag(event.tag).d(message)
+                    return@InnerTubeLogger
+                }
+                Timber.tag(event.tag).w(message)
+                DebugLogManager.logWarn(event.tag, message)
+                CLIENT_REJECTED_REGEX.find(message)?.groupValues?.getOrNull(1)?.let { rejectedClient ->
+                    if (!rejectedClient.equals("VISIONOS", ignoreCase = true)) {
+                        val now = System.currentTimeMillis()
+                        markAudioClientCooling(rejectedClient, now)
+                        markVideoClientCooling(rejectedClient, now)
+                    }
+                }
+            }
+            InnerTubeLogLevel.ERROR -> {
+                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
+                    message.contains("Unable to resolve host", ignoreCase = true)
+                if (isOfflineDns) {
+                    Timber.tag(event.tag).d(message)
+                    return@InnerTubeLogger
+                }
+                Timber.tag(event.tag).e(message)
+                DebugLogManager.logError(event.tag, message)
+            }
+        }
+    }
+
+    val innerTube = InnerTube(httpClient, logger = logger)
 
     @Synchronized
     fun initialize(context: Context) {
@@ -282,14 +330,6 @@ object TubeXPlayer {
             gl = YouTube.locale.gl,
             hl = YouTube.locale.hl,
         )
-
-        TubeX.cookie = YouTube.cookie
-        TubeX.visitorData = YouTube.visitorData
-        TubeX.dataSyncId = YouTube.dataSyncId
-        TubeX.gl = YouTube.locale.gl
-        TubeX.hl = YouTube.locale.hl
-        TubeX.proxy = YouTube.proxy
-        TubeX.proxyAuth = YouTube.proxyAuth
     }
 
     fun getHeadersForUrl(url: String): Map<String, String>? = urlHeadersCache[url]
@@ -337,7 +377,7 @@ object TubeXPlayer {
         if (applicationContext == null) return
         syncYouTubeContext()
         runCatching { bundle().extractor.prewarm() }
-        runCatching { tokenProvider.prewarm(YouTube.cookie) }
+        runCatching { prewarmPoToken() }
 
         try {
             val cookie = YouTube.cookie
@@ -502,10 +542,11 @@ object TubeXPlayer {
                         clientPlaybackNonce = generateClientPlaybackNonce(),
                     )
                 }
-                stream = requireNotNull(extracted) { "tubex returned no playable stream" }
+                stream = requireNotNull(extracted) { "innertubex returned no playable stream" }
             }
 
             check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
+            recordStreamProfile(videoId, stream.clientName, stream.profileId)
             val playbackData = stream.toPlaybackData()
             trackUrlHeaders(playbackData.streamUrl, playbackData.streamHeaders)
             Result.success(playbackData)
@@ -541,7 +582,7 @@ object TubeXPlayer {
     suspend fun resolveVideoStream(
         videoId: String,
         maxHeight: Int = 720,
-    ): Result<TubeX.PlaybackData> {
+    ): Result<PlaybackData> {
         val lockKey = "$videoId:$maxHeight"
         val mutex = videoResolveLocks.computeIfAbsent(lockKey) { Mutex() }
         // stop firing two identical video probes 10ms apart and getting double-slapped with 403s
@@ -562,7 +603,7 @@ object TubeXPlayer {
     private suspend fun resolveVideoStreamInternal(
         videoId: String,
         maxHeight: Int = 720,
-    ): Result<TubeX.PlaybackData> {
+    ): Result<PlaybackData> {
         syncYouTubeContext()
         val nowMs = System.currentTimeMillis()
         val preExcluded = recentVideoClientRefusals.entries
@@ -571,20 +612,26 @@ object TubeXPlayer {
             .take(MAX_PRE_EXCLUDED_VIDEO_CLIENTS)
             .map { it.key }
         if (preExcluded.isNotEmpty()) {
-            preExcluded.forEach { client -> TubeX.markStreamClientFailed(videoId, client, nowMs) }
+            preExcluded.forEach { client -> markStreamClientFailed(videoId, client, nowMs) }
         }
         var clearedPreExcluded = false
         var lastRefusalReason: String? = null
+        val videoHints = ContentHints(
+            wantVideo = true,
+            maxVideoHeight = maxHeight,
+        ).withStreamCapabilities(
+            allowHls = false,
+            allowSabr = false,
+            allowBoundedRange = true,
+        )
         repeat(MAX_VIDEO_PROBE_ATTEMPTS) { attempt ->
-            var result = TubeX.resolveVideoStream(
-                videoId = videoId,
-                maxHeight = maxHeight,
-            )
+            val excluded = failedStreamClients(videoId) + disabledStreamClients
+            var result = extractVideoPlaybackData(videoId, videoHints, excluded)
             if (result.isFailure && preExcluded.isNotEmpty() && !clearedPreExcluded) {
-                // oops we cooled off too many clients, wipe the slate and let tubex try them all once
+                // oops we cooled off too many clients, wipe the slate and let innertubex try them all once
                 clearedPreExcluded = true
-                TubeX.clearStreamClientFailures()
-                result = TubeX.resolveVideoStream(videoId = videoId, maxHeight = maxHeight)
+                clearStreamClientFailures(videoId)
+                result = extractVideoPlaybackData(videoId, videoHints, disabledStreamClients)
             }
             val data = result.getOrNull() ?: return result
             trackUrlHeaders(data.streamUrl, data.streamHeaders)
@@ -625,6 +672,39 @@ object TubeXPlayer {
         return Result.failure(IOException("Video stream refused across clients (${lastRefusalReason ?: "unknown"})"))
     }
 
+    private suspend fun extractVideoPlaybackData(
+        videoId: String,
+        hints: ContentHints,
+        excludedClients: Set<String>,
+    ): Result<PlaybackData> =
+        try {
+            val stream = bundle().extractor.extract(
+                videoId = videoId,
+                hints = hints,
+                excludedClients = excludedClients,
+                audioQuality = TubeXAudioQuality.LOW,
+                clientPlaybackNonce = generateClientPlaybackNonce(),
+            ) ?: return Result.failure(IOException("innertubex returned no playable video stream for $videoId"))
+            if (stream.videoUrl.isNullOrBlank()) {
+                return Result.failure(IOException("innertubex returned no video URL for $videoId"))
+            }
+            recordStreamProfile(videoId, stream.clientName, stream.profileId)
+            Result.success(stream.toVideoPlaybackData())
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: StreamResolveException) {
+            val cause = error.cause
+            Result.failure(
+                if (error.reason == StreamResolveException.Reason.NETWORK && cause != null) {
+                    cause
+                } else {
+                    error
+                },
+            )
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+
     private const val MAX_VIDEO_PROBE_ATTEMPTS = 4
 
     fun markStreamClientFailed(
@@ -632,21 +712,27 @@ object TubeXPlayer {
         clientName: String,
         nowMs: Long = System.currentTimeMillis(),
     ) {
-        TubeX.markStreamClientFailed(videoId, clientName, nowMs)
+        val profileId = clientProfilesByVideo["$videoId:$clientName"]
         recentVideoResults.keys.removeIf { it.startsWith("$videoId:") }
         streamClientFailures.compute(videoId) { _, failures ->
-            FailedStreamClients(failures?.clientNames.orEmpty() + clientName, nowMs)
+            val updated = buildSet {
+                addAll(failures?.clientNames.orEmpty())
+                add(clientName)
+                if (!profileId.isNullOrBlank()) add(profileId)
+            }
+            FailedStreamClients(updated, nowMs)
         }
     }
 
     fun clearStreamClientFailures(videoId: String? = null) {
-        TubeX.clearStreamClientFailures()
         if (videoId == null) {
             streamClientFailures.clear()
             recentVideoResults.clear()
+            clientProfilesByVideo.clear()
         } else {
             streamClientFailures.remove(videoId)
             recentVideoResults.keys.removeIf { it.startsWith("$videoId:") }
+            clientProfilesByVideo.keys.removeIf { it.startsWith("$videoId:") }
         }
     }
 
@@ -735,56 +821,15 @@ object TubeXPlayer {
             }
         }
 
-        override suspend fun prewarm(cookie: String?) {
-            val visitorData = innerTube.visitorData ?: YouTube.visitorData
-            if (!visitorData.isNullOrBlank()) {
-                poTokenGenerator.getWebClientPoToken(POTOKEN_WARMUP_VIDEO_ID, visitorData)
-            }
-        }
-
         override suspend fun close() {
             poTokenGenerator.close()
         }
     }
 
-    private val logger = InnerTubeLogger { event ->
-        val details = event.details.entries.joinToString(prefix = " [", postfix = "]") { "${it.key}=${it.value}" }
-        val message = event.message + details.takeUnless { event.details.isEmpty() }.orEmpty()
-        when (event.level) {
-            InnerTubeLogLevel.DEBUG -> {
-                Timber.tag(event.tag).d(message)
-            }
-            InnerTubeLogLevel.INFO -> {
-                Timber.tag(event.tag).i(message)
-                DebugLogManager.logInfo(event.tag, message)
-            }
-            InnerTubeLogLevel.WARN -> {
-                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
-                    message.contains("Unable to resolve host", ignoreCase = true)
-                if (isOfflineDns) {
-                    Timber.tag(event.tag).d(message)
-                    return@InnerTubeLogger
-                }
-                Timber.tag(event.tag).w(message)
-                DebugLogManager.logWarn(event.tag, message)
-                CLIENT_REJECTED_REGEX.find(message)?.groupValues?.getOrNull(1)?.let { rejectedClient ->
-                    if (!rejectedClient.equals("VISIONOS", ignoreCase = true)) {
-                        val now = System.currentTimeMillis()
-                        markAudioClientCooling(rejectedClient, now)
-                        markVideoClientCooling(rejectedClient, now)
-                    }
-                }
-            }
-            InnerTubeLogLevel.ERROR -> {
-                val isOfflineDns = message.contains("UnknownHostException", ignoreCase = true) ||
-                    message.contains("Unable to resolve host", ignoreCase = true)
-                if (isOfflineDns) {
-                    Timber.tag(event.tag).d(message)
-                    return@InnerTubeLogger
-                }
-                Timber.tag(event.tag).e(message)
-                DebugLogManager.logError(event.tag, message)
-            }
+    private suspend fun prewarmPoToken() {
+        val visitorData = innerTube.visitorData ?: YouTube.visitorData
+        if (!visitorData.isNullOrBlank()) {
+            poTokenGenerator.getWebClientPoToken(POTOKEN_WARMUP_VIDEO_ID, visitorData)
         }
     }
 
@@ -886,6 +931,81 @@ object TubeXPlayer {
                 audioTrack = null,
             ),
             streamUrl = audioUrl,
+            streamExpiresInSeconds = expiresAt
+                ?.let { ((it.toEpochMilliseconds() - System.currentTimeMillis()) / 1000L).toInt() }
+                ?.coerceAtLeast(1)
+                ?: DEFAULT_STREAM_TTL_SECONDS,
+            streamClient = clientName,
+            streamHeaders = headers,
+            requireBoundedRange = this.requireBoundedRange,
+            rangeChunkSizeBytes = this.rangeChunkSizeBytes,
+            useRangeChunks = this.useRangeChunks,
+        )
+    }
+
+    @OptIn(kotlin.time.ExperimentalTime::class)
+    private fun ExtractedStream.toVideoPlaybackData(): PlaybackData {
+        val resolvedVideoUrl = requireNotNull(videoUrl)
+        val metadata = mediaMetadata
+        val tracking = playbackTracking
+        val baseMime = videoMimeType.orEmpty().ifBlank { "video/mp4" }
+        val fullVideoMime = if (videoCodecs.isNullOrBlank()) {
+            baseMime
+        } else {
+            "$baseMime; codecs=\"$videoCodecs\""
+        }
+        return PlaybackData(
+            audioConfig = if (loudnessDb != null || perceptualLoudnessDb != null) {
+                PlayerResponse.PlayerConfig.AudioConfig(loudnessDb, perceptualLoudnessDb)
+            } else {
+                null
+            },
+            videoDetails = metadata?.let {
+                PlayerResponse.VideoDetails(
+                    videoId = videoId,
+                    title = it.title,
+                    author = it.author,
+                    channelId = it.channelId.orEmpty(),
+                    lengthSeconds = it.durationSeconds?.toString().orEmpty(),
+                    musicVideoType = it.musicVideoType,
+                    viewCount = it.viewCount,
+                    thumbnail = Thumbnails(
+                        it.thumbnails.map { thumbnail ->
+                            Thumbnail(thumbnail.url, thumbnail.width, thumbnail.height)
+                        },
+                    ),
+                )
+            },
+            playbackTracking = tracking?.let {
+                PlayerResponse.PlaybackTracking(
+                    videostatsPlaybackUrl = it.playbackUrl?.let(PlayerResponse.PlaybackTracking::VideostatsPlaybackUrl),
+                    videostatsWatchtimeUrl = it.watchtimeUrl?.let(PlayerResponse.PlaybackTracking::VideostatsWatchtimeUrl),
+                    atrUrl = null,
+                )
+            },
+            format = PlayerResponse.StreamingData.Format(
+                itag = 0,
+                url = resolvedVideoUrl,
+                mimeType = fullVideoMime,
+                bitrate = 0,
+                width = videoWidth,
+                height = videoHeight,
+                contentLength = null,
+                quality = "",
+                fps = null,
+                qualityLabel = videoHeight?.let { "${it}p" },
+                averageBitrate = null,
+                audioQuality = null,
+                approxDurationMs = metadata?.durationSeconds?.times(1000)?.toString(),
+                audioSampleRate = null,
+                audioChannels = null,
+                loudnessDb = loudnessDb,
+                lastModified = null,
+                signatureCipher = null,
+                cipher = null,
+                audioTrack = null,
+            ),
+            streamUrl = resolvedVideoUrl,
             streamExpiresInSeconds = expiresAt
                 ?.let { ((it.toEpochMilliseconds() - System.currentTimeMillis()) / 1000L).toInt() }
                 ?.coerceAtLeast(1)
