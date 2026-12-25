@@ -425,7 +425,8 @@ fun Modifier.pointerGlassLiftSquash(
     pressScale: Float = 0.955f,
     squashStrength: Float = 0.048f,
 ): Modifier = composed {
-    if (!enabled || !LocalLiquidGlassEnabled.current || LocalReduceAnimation.current) {
+    // keep lift & squash physics even when liquid glass is off unless the user reduced animations
+    if (!enabled || LocalReduceAnimation.current) {
         return@composed this
     }
 
@@ -574,7 +575,7 @@ fun Modifier.interactiveGlassSurface(
         Modifier.glassLiftSquash(
             interactionSource = interactionSource,
             selected = selected,
-            enabled = LocalLiquidGlassEnabled.current,
+            enabled = true,
             liftScale = liftScale,
             pressScale = pressScale,
             squashStrength = squashStrength,

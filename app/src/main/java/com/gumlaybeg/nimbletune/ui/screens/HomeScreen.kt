@@ -9,6 +9,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -128,6 +131,7 @@ import com.gumlaybeg.nimbletune.ui.component.SongGridItem
 import com.gumlaybeg.nimbletune.ui.component.SongListItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeGridItem
 import com.gumlaybeg.nimbletune.ui.component.YouTubeListItem
+import com.gumlaybeg.nimbletune.ui.component.glassLiftSquash
 import com.gumlaybeg.nimbletune.ui.component.shimmer.GridItemPlaceHolder
 import com.gumlaybeg.nimbletune.ui.component.shimmer.ShimmerHost
 import com.gumlaybeg.nimbletune.ui.component.shimmer.TextPlaceholder
@@ -758,23 +762,77 @@ fun HomeScreen(
                     }
                     .layerBackdrop(shuffleBackdrop)
             ) {
-                item(key = "home_app_name") {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineLarge.copy(
-                            fontSize = 34.sp,
-                            lineHeight = 38.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.8).sp,
-                        ),
-                        color = FresnelTheme.colors.content,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                item(key = "home_quick_pills") {
+                    val colors = FresnelTheme.colors
+                    // quick-access pills matching the screenshot bar under the branded header
+                    val quickPills = listOf(
+                        Triple(stringResource(R.string.trending), R.drawable.solar_trending_up, "trending"),
+                        Triple(stringResource(R.string.history), null, "history"),
+                        Triple(stringResource(R.string.stats), null, "stats"),
+                        Triple(stringResource(R.string.filter_liked), null, "auto_playlist/liked"),
+                        Triple(stringResource(R.string.filter_downloaded), null, "auto_playlist/downloaded"),
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 10.dp)
-                            .testTag("home_app_title"),
-                    )
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .animateItem()
+                    ) {
+                        quickPills.forEach { (label, iconRes, route) ->
+                            val pillInteraction = remember(route) { MutableInteractionSource() }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier
+                                    .glassLiftSquash(
+                                        interactionSource = pillInteraction,
+                                        liftScale = 1.045f,
+                                        pressScale = 0.945f,
+                                        squashStrength = 0.05f,
+                                    )
+                                    .clip(CircleShape)
+                                    .background(
+                                        colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
+                                        CircleShape,
+                                    )
+                                    .border(
+                                        width = 0.5.dp,
+                                        color = colors.accent.copy(alpha = if (colors.isDark) 0.24f else 0.14f),
+                                        shape = CircleShape,
+                                    )
+                                    .clickable(
+                                        interactionSource = pillInteraction,
+                                        indication = null,
+                                        onClick = { navController.navigate(route) },
+                                    )
+                                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                                    .then(if (route == "trending") Modifier.testTag("home_trending_card") else Modifier)
+                            ) {
+                                if (iconRes != null) {
+                                    Icon(
+                                        painter = painterResource(iconRes),
+                                        contentDescription = label,
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        letterSpacing = (-0.15).sp,
+                                    ),
+                                    color = colors.content,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
                 }
 
                 item {
@@ -786,7 +844,7 @@ fun HomeScreen(
                         onValueUpdate = {
                             viewModel.toggleChip(it)
                         },
-                        modifier = Modifier.padding(top = 2.dp, bottom = 12.dp)
+                        modifier = Modifier.padding(top = 0.dp, bottom = 10.dp)
                     )
                 }
 
@@ -809,86 +867,6 @@ fun HomeScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                item(key = "trending_shortcut_card") {
-                    val colors = FresnelTheme.colors
-                    // ditch the clunky boxed card, apple music uses clean hairline editorial rows
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .animateItem()
-                    ) {
-                        FresnelHairlineDivider(
-                            insetStart = 16.dp,
-                            modifier = Modifier.padding(end = 16.dp),
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { navController.navigate("trending") }
-                                .padding(horizontal = 16.dp, vertical = 12.dp)
-                                .testTag("home_trending_card"),
-                        ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0xFFFA586A),
-                                                Color(0xFFFA243C),
-                                            )
-                                        )
-                                    )
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.solar_trending_up),
-                                    contentDescription = stringResource(R.string.trending),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(21.dp)
-                                )
-                            }
-                            Spacer(Modifier.width(14.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.trending),
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        letterSpacing = (-0.25).sp,
-                                    ),
-                                    color = colors.content,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = stringResource(R.string.trending_apple_music_subtitle),
-                                    style = MaterialTheme.typography.bodySmall.copy(
-                                        fontSize = 13.sp,
-                                        letterSpacing = (-0.1).sp,
-                                    ),
-                                    color = colors.secondaryContent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Icon(
-                                painter = painterResource(R.drawable.solar_chevron_right),
-                                contentDescription = stringResource(R.string.trending),
-                                tint = colors.tertiaryContent,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                        FresnelHairlineDivider(
-                            insetStart = 16.dp,
-                            modifier = Modifier.padding(end = 16.dp),
-                        )
-                        Spacer(Modifier.height(6.dp))
                     }
                 }
 

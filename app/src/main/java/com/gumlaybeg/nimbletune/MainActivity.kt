@@ -30,21 +30,28 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.AlertDialogDefaults
@@ -90,11 +97,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastAny
 import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.window.Dialog
@@ -271,6 +280,7 @@ import com.gumlaybeg.nimbletune.utils.reportException
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner.Companion.destroyScanner
 import com.gumlaybeg.nimbletune.utils.scanners.LocalMediaScanner.Companion.scannerActive
+import com.gumlaybeg.nimbletune.ui.fresnel.FresnelTheme
 import com.gumlaybeg.nimbletune.utils.scanners.ScannerAbortException
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -714,8 +724,14 @@ class MainActivity : ComponentActivity() {
                         mutableStateOf(intent?.action == ACTION_SEARCH)
                     }
 
+                    val isHomeTopBarVisible = remember(active, navBackStackEntry, inSelectMode?.value) {
+                        !active &&
+                            navBackStackEntry?.destination?.route == Screens.Home.route &&
+                            inSelectMode?.value != true
+                    }
                     val shouldShowSearchBar = remember(active, navBackStackEntry, inSelectMode?.value) {
-                        (active || navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } ||
+                        (active || (navigationItems.fastAny { it.route == navBackStackEntry?.destination?.route } &&
+                                navBackStackEntry?.destination?.route != Screens.Home.route) ||
                                 navBackStackEntry?.destination?.route?.startsWith("search/") == true) &&
                                 inSelectMode?.value != true
                     }
@@ -894,6 +910,109 @@ class MainActivity : ComponentActivity() {
                         FresnelTextSelectionHost(modifier = Modifier.fillMaxSize()) {
                             Scaffold(
                             topBar = {
+                                AnimatedVisibility(
+                                    visible = isHomeTopBarVisible,
+                                    enter = fadeIn(),
+                                    exit = fadeOut()
+                                ) {
+                                    // home gets a real branded app bar instead of a floating search pill
+                                    val homeBarColors = FresnelTheme.colors
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .statusBarsPadding()
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(AppBarHeight)
+                                                .padding(start = 16.dp, end = 6.dp)
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier
+                                                    .size(34.dp)
+                                                    .background(
+                                                        color = homeBarColors.accent.copy(alpha = if (homeBarColors.isDark) 0.22f else 0.12f),
+                                                        shape = CircleShape,
+                                                    )
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_launcher_foreground),
+                                                    contentDescription = null,
+                                                    tint = homeBarColors.accent,
+                                                    modifier = Modifier.size(32.dp),
+                                                )
+                                            }
+                                            Spacer(Modifier.width(10.dp))
+                                            Text(
+                                                text = stringResource(R.string.app_name),
+                                                style = MaterialTheme.typography.titleLarge.copy(
+                                                    fontSize = 23.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    letterSpacing = (-0.5).sp,
+                                                ),
+                                                color = homeBarColors.content,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .testTag("home_app_title"),
+                                            )
+                                            IconButton(
+                                                onClick = { navController.navigate("trending") },
+                                                modifier = Modifier.testTag("trending_nav_button")
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.graph_up_linear),
+                                                    contentDescription = stringResource(R.string.trending),
+                                                    tint = homeBarColors.content,
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { navController.navigate("recognize") }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.soundwave_linear),
+                                                    contentDescription = stringResource(R.string.music_recognition),
+                                                    tint = homeBarColors.content,
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = {
+                                                    onActiveChange(true)
+                                                    coroutineScope.launch {
+                                                        delay(100)
+                                                        searchBarFocusRequester.requestFocus()
+                                                    }
+                                                }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.magnifier_linear),
+                                                    contentDescription = stringResource(R.string.search),
+                                                    tint = homeBarColors.content,
+                                                )
+                                            }
+                                            IconButton(
+                                                onClick = { navController.navigate("settings") }
+                                            ) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.settings_linear),
+                                                    contentDescription = stringResource(R.string.settings),
+                                                    tint = homeBarColors.content,
+                                                )
+                                            }
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(0.5.dp)
+                                                .background(homeBarColors.separator.copy(alpha = 0.45f))
+                                        )
+                                    }
+                                }
                                 AnimatedVisibility(
                                     visible = shouldShowSearchBar,
                                     enter = fadeIn(),
