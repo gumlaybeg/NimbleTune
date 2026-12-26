@@ -112,7 +112,10 @@ tasks.matching { it.name.contains("AarMetadata") }.configureEach {
 val kotlinVersion = libs.versions.kotlin.get()
 configurations.configureEach {
     resolutionStrategy.eachDependency {
-        if (requested.group == "org.jetbrains.kotlin" && requested.name.startsWith("kotlin-stdlib")) {
+        if (
+            requested.group == "org.jetbrains.kotlin" &&
+            (requested.name.startsWith("kotlin-stdlib") || requested.name == "kotlin-metadata-jvm")
+        ) {
             useVersion(kotlinVersion)
         }
     }

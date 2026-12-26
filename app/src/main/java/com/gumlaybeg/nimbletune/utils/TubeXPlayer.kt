@@ -31,7 +31,6 @@ import com.metrolist.innertubex.extraction.StreamResolveException
 import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
-import com.metrolist.innertubex.extraction.generateClientPlaybackNonce
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.metrolist.innertubex.models.YouTubeLocale
 import io.ktor.client.HttpClient
@@ -54,6 +53,7 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 
 /** Stream extraction entry point backed by InnerTubeX. */
@@ -89,6 +89,12 @@ object TubeXPlayer {
     private val CLIENT_REJECTED_REGEX = Regex("""->\s*([A-Z0-9_]+):\s*(?:UNPLAYABLE|LOGIN_REQUIRED)""")
 
     private val clientProfilesByVideo = ConcurrentHashMap<String, String>()
+    private const val CPN_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    private val cpnRandom = SecureRandom()
+
+    // innertubex stopped exporting this helper so roll our own damn 16-char youtube nonce
+    private fun generateClientPlaybackNonce(): String =
+        String(CharArray(16) { CPN_ALPHABET[cpnRandom.nextInt(CPN_ALPHABET.length)] })
 
     private data class RecentVideoResult(
         val data: PlaybackData,
@@ -404,6 +410,7 @@ object TubeXPlayer {
             if (isAccountPremiumConfirmed != true) {
                 bundle().extractor.extract(
                     videoId = POTOKEN_WARMUP_VIDEO_ID,
+                    hints = ContentHints(),
                     excludedClients = disabledStreamClients + "WEB_REMIX",
                     audioQuality = TubeXAudioQuality.AUTO,
                 )
